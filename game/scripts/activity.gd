@@ -487,6 +487,11 @@ func target_arrow() -> bool:
 	return true
 
 
+## Metres at which the world arrow gives way to the destination marker.
+func target_arrow_near() -> int:
+	return 12
+
+
 ## Whether the navigation guide should find a road to this destination.
 func target_by_road() -> bool:
 	return true

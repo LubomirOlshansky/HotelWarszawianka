@@ -17,6 +17,7 @@ class SlopingMap extends Fakes.FlatMap:
 
 func _initialize() -> void:
 	_straight_sweep()
+	_clearance()
 	_folded_sweep()
 	_patch_centres()
 	_spill_and_dump()
@@ -24,6 +25,16 @@ func _initialize() -> void:
 	if _failures == 0:
 		print("check_snow_field: OK")
 	quit(0 if _failures == 0 else 1)
+
+
+func _clearance() -> void:
+	var field := SnowField.make(_rect(0.0, 0.0, 12.0, 12.0), [_rect(5.0, 5.0, 7.0, 7.0)], CELL, 1.5)
+	_expect(not field.needs_cut(Vector2(0.75, 9.25)) and not field.needs_cut(Vector2(4.25, 6.25)),
+		"the border and shoulder around an obstacle are excluded from the score")
+	_expect(field.needs_cut(Vector2(1.75, 9.25)) and field.needs_cut(Vector2(3.25, 6.25)),
+		"snow beyond the clearance still counts")
+	_pass(field, 1.5, 10.5, 1.5, 10.5)
+	_expect(field.cleared_share() == 1.0 and field.leftovers().is_empty(), "the inset cut can earn all available coverage")
 
 
 func _straight_sweep() -> void:
@@ -131,10 +142,10 @@ func _spilling_run(clear_shoulders: bool) -> SnowField:
 	_expect(field.snow_at(Vector2(0.25, FULL_AT + 0.25)) == 0.0, "full blade covered the cut it just made")
 	_near(field.load, 1.0, "spill keeps load within capacity")
 	_near(_mass(field) + field.load * CAPACITY + field.dumped, initial, "spill and dump conserve mass")
+	_near((field.cleared_share() - before) * initial, 4.0, "the full blade still earns coverage for all fresh cells cut")
 	if clear_shoulders:
-		var reopened := (before - field.cleared_share()) * initial + 4.0
-		_expect(reopened > 0.0 and reopened <= 4.0 + 0.00001, "fractional spills overcharged cleared share")
-		_near(reopened, 4.0, "four units spilled onto clear shoulders")
+		var bank := Vector2(-1.25, FULL_AT + 0.25)
+		_expect(field.snow_at(bank) > 0.0 and not field.needs_cut(bank), "a bank on cleared snow is never scored again")
 	return field
 
 

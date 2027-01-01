@@ -3,7 +3,6 @@ extends Node3D
 ## The island's snow, cut asphalt and banks in one opaque batch. The blade heap and the
 ## last-patch markers each add one surface. Ground heights and instance slots are set up once.
 
-const SHADER := preload("res://shaders/snow_field.gdshader")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const UPDATE_INTERVAL := 0.1
 const ASPHALT_LIFT := 0.065  # above the lot and road overlays, below the street markings
@@ -127,7 +126,7 @@ func _update_markers() -> void:
 	var slot := 0
 	for p: Vector2 in _marker_points:
 		var amount := _field.snow_at(p)
-		if amount <= 0.0:
+		if not _field.needs_cut(p):
 			continue
 		var at := Vector3(p.x, _ground_at(p) + _height(amount) + 0.06, p.y)
 		batch.set_instance_transform(slot, Transform3D(Basis.IDENTITY, at))
@@ -287,7 +286,7 @@ func _build_nodes() -> void:
 
 static func _snow_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	material.shader = SHADER
+	material.shader = load("res://shaders/snow_field.gdshader")
 	return material
 
 

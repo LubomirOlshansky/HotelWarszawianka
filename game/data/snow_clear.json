@@ -1,7 +1,7 @@
 {
   "_note": "A 67.5 m stretch of the Plac Konstytucji car park. Edges (south to north) are the plowable aisle inside mdm_ground.py ISLAND, using its pt(s, t). Cars and street furniture keep their authored footprints.",
-  "start": [-529.68, 1341.45],
-  "toward": [-531.71, 1335.8],
+  "start": [-529.94, 1340.73],
+  "toward": [-531.96, 1335.09],
   "strips": [
     [[-537.32, 1342.07], [-522.26, 1336.65]],
     [[-538.5, 1338.78], [-526.46, 1334.44]],
@@ -17,6 +17,6 @@
     [[-545.23, 1273.18], [-538.64, 1270.81]]
   ],
   "dump": [[-542.33, 1276.81], [-538.19, 1275.32], [-539.68, 1271.18], [-543.82, 1272.67]],
-  "gags": {"slippers": [-518.33, 1313.05], "snowman": [-541.63, 1316.52], "chair": [-522.23, 1322.29], "tram": [-516.23, 1307.37]},
+  "gags": {"snowman": [-529.49, 1330.75], "chair": [-538.46, 1324.41], "slippers": [-527.74, 1307.81], "tram": [-530.29, 1295.98]},
   "pay": {"two_stars": 160, "three_stars_bonus": 60, "respect": 3}
 }

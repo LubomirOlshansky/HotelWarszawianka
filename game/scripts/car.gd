@@ -195,6 +195,7 @@ var steer_gain := 1.0
 ## "Ołdi TT" parody), the tuning multipliers (engine: top speed and pull, tyres: grip) and nitro.
 ## All 1.0 / off by default, so a car nobody has tuned drives exactly as before.
 var model := "hatch"
+var _tractor: Script
 var dashboard_boar := false
 ## F 2026-11-24 (bought at Mirek's, upgrades.gd LOOKS): the GT wing on the body (models.gd
 ## player_meshes `wing`, the same one mesh) and the underglow (one additive pad under the car,
@@ -2331,6 +2332,7 @@ func set_model(id: String) -> void:
 	var was_tractor := model == "tractor"
 	model = id if id in Models.PLAYER_BODIES or id in BORROWED else "hatch"
 	if was_tractor != (model == "tractor"):
+		_tractor = load("res://scripts/tractor.gd") if model == "tractor" else null
 		_apply_handling()
 	_fit_box()
 	_clear_snow_motion()
@@ -2355,8 +2357,8 @@ func blade_segment() -> Array:
 	if model != "tractor":
 		return []
 	var pose := global_transform if is_inside_tree() else transform
-	var left := pose * Models.Tractor.BLADE_LEFT
-	var right := pose * Models.Tractor.BLADE_RIGHT
+	var left: Vector3 = pose * _tractor.BLADE_LEFT
+	var right: Vector3 = pose * _tractor.BLADE_RIGHT
 	return [Vector2(left.x, left.z), Vector2(right.x, right.z)]
 
 
@@ -2405,7 +2407,7 @@ func _fit_box() -> void:
 	match model:
 		"ogorek": want = Models.Ogorek.HALF
 		"toilet_truck": want = TOILET_RIG_HALF
-		"tractor": want = Models.Tractor.HALF
+		"tractor": want = _tractor.HALF
 	if want == half:
 		return
 	half = want

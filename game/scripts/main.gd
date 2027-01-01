@@ -6272,7 +6272,7 @@ func _show_target() -> void:
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
 		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), act.nav_source(), not act.target_by_road(), ap.y, false, act.target_by_road())
-		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow(), ma)
+		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > act.target_arrow_near() and act.target_arrow(), ma)
 		_new_target(act.target_source(), ap)
 		return
 	if activities.focus(_quest_running(), missions):

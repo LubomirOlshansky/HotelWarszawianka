@@ -12,12 +12,12 @@ const QuestLines := preload("res://scripts/quest_lines.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Weather := preload("res://scripts/weather.gd")
-const Dressing := preload("res://scripts/snow_clear_dressing.gd")
 
 const PLACE := "res://data/snow_clear.json"
 const OBJECTS := "res://data/road_objects.json"
 const FIELD := "res://scripts/snow_field.gd"
 const SURFACE := "res://scripts/snow_surface.gd"
+const DRESSING := "res://scripts/snow_clear_dressing.gd"
 const KEEP := "snow_clear"
 const PILL := "snow_clear"
 const MODEL := "tractor"
@@ -25,14 +25,16 @@ const COLOUR := Color("#a8e0f3")
 const DARK := Color("#264559")
 const DUMP_COLOUR := Color("#ffc473")
 const PASS := 0.85
+const THIRD_STAR := 0.97
+const DUMP_SOON := 0.75
+const CLEARANCE := 1.5  # Half the 3 m cutting edge, around obstacles and inside the border.
 const POLL := 0.2
-const HIGHLIGHT_POLL := 1.0
+const SCRAPE_GAP := 0.65
 const BLADE_JUMP := 4.0
 const RESULT_CLOSE := 1
-const BOT_SPEED := 5.5
-const BOT_SWATH := 2.35
+const BOT_SPEED := 5.0
+const BOT_SWATH := 2.5
 
-## The mission check supplies these scripts until the parallel field and tractor parts land.
 var field_script: Script
 var surface_script: Script
 var _place: Dictionary
@@ -51,15 +53,16 @@ var _bounds := Rect2()
 var _holes: Array = []
 var _parked_bays: Dictionary
 var _world: Node3D
-var _dressing: Dressing
+var _dressing: Node3D
 var _field: RefCounted
 var _surface: Node3D
 var _own_model := ""
 var _lent_winter := false
 var _last_blade := Vector2.INF
 var _poll := 0.0
-var _highlight_in := 0.0
-var _highlighting := false
+var _patch := Vector2.INF
+var _first_bite := true
+var _scrape_wait := 0.0
 var _on_map := false
 var _mark_name := ""
 var _spots_ready := false
@@ -68,17 +71,10 @@ var _gags: Dictionary
 var _told: Dictionary
 var _bot_route := PackedVector2Array()
 var _bot_next := 0
+var _bot_back_from := Vector2.INF
 
 
 func install(ctx: GameCtx) -> bool:
-	if not ctx.car.has_method("blade_segment"):
-		return false  # The tractor and field are installed in separate parts of the feature.
-	if field_script == null and ResourceLoader.exists(FIELD):
-		field_script = load(FIELD)
-	if surface_script == null and ResourceLoader.exists(SURFACE):
-		surface_script = load(SURFACE)
-	if field_script == null or surface_script == null:
-		return false
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLACE))
 	if not data is Dictionary:
 		push_error("snow_clear.gd: missing or invalid mission data")
@@ -219,6 +215,10 @@ func _begin() -> void:
 		return
 	if hud.pill_shown(PILL):
 		hud.hide_pill()
+	if field_script == null:
+		field_script = load(FIELD)
+	if surface_script == null:
+		surface_script = load(SURFACE)
 	_prepare_spots()
 	_own_model = car.model
 	car.set_model(MODEL)
@@ -272,21 +272,24 @@ func _reset_try() -> void:
 	_clear_try()
 	_done = false
 	_told = {}
-	_field = field_script.make(_area, _holes)
+	_field = field_script.make(_area, _holes, 0.5, CLEARANCE)
 	_field.set_dump(_dump)
 	_surface = surface_script.new()
 	_world.add_child(_surface)
 	_surface.setup(_field, _surface_height)
-	_dressing = Dressing.new()
+	_dressing = load(DRESSING).new()
 	_world.add_child(_dressing)
 	_dressing.setup(_gags, _surface_height, _bounds.grow(4.0))
 	_put_car()
+	_first_bite = true
+	_scrape_wait = 0.0
+	_sweep_blade(0.0)
 	set_target(_dump_at, false, _at(_dump_at), 2.3)
 	_beacon.recolour(DUMP_COLOUR)
 	_poll = 0.0
-	_highlight_in = 0.0
-	_highlighting = false
+	_patch = Vector2.INF
 	_bot_next = 0
+	_bot_back_from = Vector2.INF
 	_bot_route = _sweep_route() if _flag == "bot" or autopilot else PackedVector2Array()
 	_progress(0.0)
 
@@ -294,33 +297,30 @@ func _reset_try() -> void:
 func _run_tick(dt: float) -> void:
 	if _done:
 		return
-	if not _bot_route.is_empty():
-		_step_bot(dt)
-	_sweep_blade()
+	_sweep_blade(dt)
 	_poll -= dt
-	_highlight_in -= dt
 	if _poll > 0.0:
 		return
 	_poll = POLL
 	var share: float = _field.cleared_share()
 	var end_of_passes := not _bot_route.is_empty() and _bot_next == _bot_route.size()
-	if share >= 1.0 or share >= PASS and end_of_passes:
+	if share >= THIRD_STAR:
 		_result_card()
 		return
 	if end_of_passes:
 		_bot_cleanup()
-	if share >= PASS and _highlight_in <= 0.0:
-		_surface.highlight(_field.leftovers())
-		_highlight_in = HIGHLIGHT_POLL
-		_highlighting = true
-	elif share < PASS and _highlighting:
-		_surface.highlight([])
-		_highlighting = false
+	if share >= PASS and not _field.needs_cut(_patch):
+		var remaining: Array = _field.leftovers(1)
+		if not remaining.is_empty():
+			_patch = remaining[0]
+			_surface.highlight([_patch])
+			set_target(_patch, false, _at(_dump_at), 2.3)
 	_progress(share)
 	_jokes()
 
 
-func _sweep_blade() -> void:
+func _sweep_blade(dt: float) -> void:
+	_scrape_wait -= dt
 	var blade: Array = car.blade_segment()
 	var at := _xz(car.global_position)
 	if blade.size() != 2 or car.global_position.y > _surface_height(at.x, at.y) + 1.1:
@@ -331,9 +331,25 @@ func _sweep_blade() -> void:
 	var mid := (left + right) * 0.5
 	if _last_blade.distance_squared_to(mid) > BLADE_JUMP * BLADE_JUMP:
 		_field.lift()
+	var carried: float = _field.load
+	var dumped: float = _field.dumped
 	_field.push(left, right)
 	_surface.load_wall(left, right, _field.load)
 	_last_blade = mid
+	if _field.fresh_cut > 0 and _scrape_wait <= 0.0:
+		if _sfx != null:
+			_sfx.play_at("wiper_rub", _at(mid), 5.0 if _first_bite else -1.0)
+		_scrape_wait = SCRAPE_GAP
+		if _first_bite:
+			Access.buzz(35, 0.3)
+			_first_bite = false
+	if carried > 0.0 and _field.dumped > dumped:
+		if _sfx != null:
+			_sfx.play("lift_ding", 2.0)
+		Access.buzz(60, 0.68)
+		_toast("unloaded")
+	elif carried < DUMP_SOON and _field.load >= DUMP_SOON:
+		_toast("dump")
 
 
 func _lift_blade() -> void:
@@ -349,44 +365,53 @@ func _progress(share: float) -> void:
 		hud.show_pill(str(claim[0]), str(claim[1]), PILL)
 	elif not eligible and hud.pill_shown(PILL):
 		hud.hide_pill()
-	var hint := _words("last" if eligible else ("dump" if _field.load >= 0.85 else "plow"))
-	var percent := mini(99, floori(share * 100.0 + 0.0001))
-	status(_label("name"), "%d%%" % percent, "", hint, share, colour, _label("blade") % floori(_field.load * 100.0))
+	var hint := "last" if eligible else "plow"
+	if not eligible and _field.load >= DUMP_SOON:
+		hint = "full" if _field.load >= 1.0 else "dump"
+	var percent := floori(share * 100.0 + 0.0001)
+	status(_label("name"), "%d%%" % percent, "", _words(hint), share, colour, _label("blade") % floori(_field.load * 100.0))
 
 
-## Small sightings at the edge of the job, once each. A loaded blade on the tram side earns a bell.
+## Give each sighting a few metres of lead-in, so it happens in the driver's view.
 func _jokes() -> void:
 	var at := _xz(car.global_position)
+	var forward := _ahead(car)
+	if car.forward_speed < 0.3:
+		return
 	for key: String in _gags:
 		if _told.has(key):
 			continue
 		var point := _point(_gags[key])
-		if key == "tram":
-			if not _last_blade.is_finite() or _last_blade.distance_to(point) > 3.0 or _field.load <= 0.0:
-				continue
-			if _sfx != null:
-				_sfx.tram_bell(_at(point))
-		elif at.distance_to(point) > 6.0:
+		var to := point - at
+		var ahead := to.dot(forward)
+		if ahead < 3.0 or ahead > 11.0 or absf(to.cross(forward)) > ahead * 0.75:
 			continue
 		_told[key] = true
+		if key == "tram" and _sfx != null:
+			_sfx.tram_bell(_at(point))
 		if key == "slippers":
 			_dressing.show_owner()
-		var words := _words(key)
-		hud.toast(str(words[0]), str(words[1]))
+		_toast(key)
 		break
+
+
+func _toast(key: String) -> void:
+	var words := _words(key)
+	hud.toast(str(words[0]), str(words[1]))
 
 
 ## Bank once before the card. The best percentage and stars survive a lower-scoring rematch.
 func _result_card() -> void:
 	_done = true
 	_lift_blade()
+	_surface.highlight([])
 	hide_status()
 	clear_target()
 	if hud.pill_shown(PILL):
 		hud.hide_pill()
 	var share: float = _field.cleared_share()
-	var perfect := share >= 1.0
-	var percent := 100 if perfect else mini(99, floori(share * 100.0 + 0.0001))
+	var perfect := share >= THIRD_STAR
+	var percent := floori(share * 100.0 + 0.0001)
 	var stars := 3 if perfect else 2
 	var saved: Variant = wallet.keep.get(KEEP)
 	var old: Dictionary = saved if saved is Dictionary else {}
@@ -483,12 +508,20 @@ func target_by_road() -> bool:
 
 
 func target_arrow() -> bool:
-	return has_target() and _field.load >= 0.85
+	return has_target() and (_patch.is_finite() or _field.load >= DUMP_SOON)
+
+
+func target_arrow_near() -> int:
+	return 2 if _patch.is_finite() else super()
 
 
 func hold_car(c: Node) -> void:
-	if phase == Phase.RUN and (_done or not _bot_route.is_empty()):
+	if phase != Phase.RUN:
+		return
+	if _done:
 		c.parked = true
+	elif not _bot_route.is_empty():
+		_hold_wheel(c)
 
 
 func drive_player() -> bool:
@@ -502,27 +535,34 @@ func _sweep_route() -> PackedVector2Array:
 	var width := 0.0
 	for strip: Array in strips:
 		width = maxf(width, _point(strip[0]).distance_to(_point(strip[1])))
-	var lanes := ceili(width / BOT_SWATH)
+	var lanes := maxi(2, ceili((width - 2.0 * CLEARANCE) / BOT_SWATH))
 	var route := PackedVector2Array()
-	for lane: int in lanes:
-		var share := (lane + 0.5) / lanes
-		for i: int in strips.size():
-			var strip: Array = strips[i if lane % 2 == 0 else strips.size() - 1 - i]
-			route.append(_point(strip[0]).lerp(_point(strip[1]), share))
+	var forward := _ahead(car)
+	for pass_index: int in lanes:
+		# Start in the middle. Skipping a lane gives room to turn at each end.
+		var shift := pass_index / (lanes / 2) if lanes % 2 == 0 else 0
+		var lane := (lanes / 2 + 2 * pass_index + shift) % lanes
+		var share := float(lane) / (lanes - 1)
+		for i: int in range(1 if pass_index == 0 else 0, strips.size()):
+			var index := i if pass_index % 2 == 0 else strips.size() - 1 - i
+			var strip: Array = strips[index]
+			var lo := _point(strip[0])
+			var hi := _point(strip[1])
+			var across := (hi - lo).normalized() * (CLEARANCE + 0.7)
+			var point := (lo + across).lerp(hi - across, share)
+			if index == strips.size() - 1:
+				point -= forward * 3.0  # Turn in the gap in the east row. The blade extends past the tractor.
+			route.append(point)
 	return route
 
 
-## Spilled banks can outlast the full sweep. Visit the biggest remaining patches and drop each load.
+## After the passes, drive to the largest remaining patches.
 func _bot_cleanup() -> void:
 	_bot_route.clear()
 	_bot_next = 0
-	var from := _last_blade
-	for patch: Vector2 in _field.leftovers(6):
-		_bot_leg(from, patch)
-		_bot_leg(patch, _dump_at)
-		from = _dump_at
-	if _bot_route.is_empty():
-		_bot_route = _sweep_route()
+	var remaining: Array = _field.leftovers(1)
+	if not remaining.is_empty():
+		_bot_leg(_xz(car.global_position), remaining[0])
 
 
 ## Along the aisle between targets, following its bends around the parked rows.
@@ -539,18 +579,40 @@ func _bot_leg(from: Vector2, to: Vector2) -> void:
 	_bot_route.append(to)
 
 
-func _step_bot(dt: float) -> void:
-	if _bot_next == _bot_route.size():
+## Use the same wheel and gas as the player. Ease off for the headland turns.
+func _hold_wheel(c: Node) -> void:
+	c.target_dir = Vector3.ZERO
+	c.braking = false
+	c.throttle = 0.0
+	c.steer = 0.0
+	if _bot_next >= _bot_route.size():
 		return
-	var blade: Array = car.blade_segment()
-	if blade.size() != 2:
-		return
-	var mid: Vector2 = (blade[0] + blade[1]) * 0.5
-	var next := mid.move_toward(_bot_route[_bot_next], BOT_SPEED * dt)
-	var at := _xz(car.global_position) + next - mid
-	car.global_position = Vector3(at.x, _surface_height(at.x, at.y) + 0.05, at.y)
-	if next.is_equal_approx(_bot_route[_bot_next]):
+	var at := _xz(c.global_position)
+	var to := _bot_route[_bot_next] - at
+	if to.length_squared() < 1.15 * 1.15:
 		_bot_next += 1
+		if _bot_next == _bot_route.size():
+			return
+		to = _bot_route[_bot_next] - at
+	var forward := _ahead(c)
+	var angle := forward.angle_to(to)
+	var nose := Vector3(forward.x, 0.0, forward.y)
+	# Make a three-point turn if the nose is about to run out of room.
+	if not _bot_back_from.is_finite() and absf(angle) > 0.45 and c.test_move(c.global_transform, nose * 0.7):
+		_bot_back_from = at
+	if _bot_back_from.is_finite():
+		if at.distance_squared_to(_bot_back_from) < 2.25 and not c.test_move(c.global_transform, -nose * 0.25):
+			c.steer = clampf(angle * 2.2, -1.0, 1.0)
+			c.braking = c.forward_speed > -1.8
+			return
+		_bot_back_from = Vector2.INF
+	c.steer = clampf(-angle * 2.2, -1.0, 1.0)
+	var speed := lerpf(BOT_SPEED, 1.3, smoothstep(0.12, 1.2, absf(angle)))
+	c.throttle = speed / c.top_speed()
+
+
+static func _ahead(c: Node3D) -> Vector2:
+	return Vector2(-sin(c.rotation.y), -cos(c.rotation.y))
 
 
 func _surface_height(x: float, z: float) -> float:

@@ -1,0 +1,2 @@
+- The plow starts facing fresh snow and sends you to the last patches one at a time. Clear 97% for three stars.
+- A full blade leaves snowbanks without taking away progress. You can hear the first cut and get a confirmation when you empty the blade.

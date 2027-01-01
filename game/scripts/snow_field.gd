@@ -6,10 +6,12 @@ extends RefCounted
 const CAPACITY_AREA := 180.0  # 60 m of fresh snow with a 3 m blade
 const EPS := 0.00001
 const OUTSIDE := -1.0
+const FRESH := 1
 
 var load: float = 0.0
 var dumped: float = 0.0
 var dirty: bool = true
+var fresh_cut: int = 0  ## Scored cells first cut by the last push.
 
 ## Read by SnowSurface. A one-cell gutter makes all of the field's outside faces addressable.
 var grid_origin: Vector2
@@ -21,9 +23,9 @@ var _snow: PackedFloat64Array
 var _changes: PackedInt32Array
 var _queued: PackedByteArray
 var _spill_cells := PackedInt32Array()
+var _unplowed: PackedByteArray
 var _initial: int = 0
-var _present: int = 0
-var _covered: float = 0.0
+var _remaining: int = 0
 var _capacity: float
 var _carry: float = 0.0
 var _dump_zone: PackedVector2Array
@@ -33,8 +35,8 @@ var _last_right: Vector2
 var _blade_down: bool = false
 
 
-## Rasterize the work area and its exclusions once. Every included cell starts with one unit.
-static func make(area: PackedVector2Array, holes: Array = [], cell := 0.5) -> SnowField:
+## Rasterize the work area once. The clearance leaves bare shoulders for the blade and its banks.
+static func make(area: PackedVector2Array, holes: Array = [], cell := 0.5, clearance := 0.0) -> SnowField:
 	var field := SnowField.new()
 	field.cell_size = cell
 	if cell <= 0.0 or not is_finite(cell) or area.size() < 3:
@@ -54,21 +56,34 @@ static func make(area: PackedVector2Array, holes: Array = [], cell := 0.5) -> Sn
 	field._changes.resize(count)
 	field._queued.resize(count)
 	field._spill_cells.resize(6)
+	field._unplowed.resize(count)
+	var inner: Array = Geometry2D.offset_polygon(area, -clearance) if clearance > 0.0 else [area]
+	var setbacks: Array[PackedVector2Array] = []
+	var footprints: Array[PackedVector2Array] = []
+	for hole: PackedVector2Array in holes:
+		if hole.size() < 3:
+			continue
+		footprints.append(hole)
+		if clearance > 0.0:
+			setbacks.append_array(Geometry2D.offset_polygon(hole, clearance, Geometry2D.JOIN_ROUND))
 	for i in count:
 		var point := field.cell_center(i)
-		if not Geometry2D.is_point_in_polygon(point, area):
+		if not Geometry2D.is_point_in_polygon(point, area) or _in_polygons(point, footprints):
 			continue
-		var excluded := false
-		for hole: PackedVector2Array in holes:
-			if hole.size() >= 3 and Geometry2D.is_point_in_polygon(point, hole):
-				excluded = true
-				break
-		if not excluded:
+		field._snow[i] = 0.0
+		if _in_polygons(point, inner) and not _in_polygons(point, setbacks):
 			field._snow[i] = 1.0
+			field._unplowed[i] = FRESH
 			field._initial += 1
-	field._covered = float(field._initial)
-	field._present = field._initial
+	field._remaining = field._initial
 	return field
+
+
+static func _in_polygons(point: Vector2, polygons: Array) -> bool:
+	for polygon: PackedVector2Array in polygons:
+		if Geometry2D.is_point_in_polygon(point, polygon):
+			return true
+	return false
 
 
 ## The heap empties as soon as the blade reaches this polygon.
@@ -82,6 +97,7 @@ func set_dump(zone: PackedVector2Array) -> void:
 
 ## Clear each cell centre reached by the blade linearly moving between its two poses.
 func push(left: Vector2, right: Vector2) -> void:
+	fresh_cut = 0
 	if grid_size == Vector2i.ZERO:
 		return
 	var cut := 0.0
@@ -104,7 +120,10 @@ func push(left: Vector2, right: Vector2) -> void:
 				if amount > 0.0 and _swept(cell_center(i) - _last_left, start, travel, turn):
 					cut += amount
 					last_cut = i
+					fresh_cut += _unplowed[i]
+					_unplowed[i] = 0
 					_write(i, 0.0)
+	_remaining -= fresh_cut
 	_carry += cut
 	if at_dump:
 		dumped += _carry
@@ -123,14 +142,16 @@ func lift() -> void:
 	_blade_down = false
 
 
-## Sum the cleared fraction of every original cell. A small spill can only cost its own mass,
-## and a bank higher than fresh snow cannot cost more than the cell it occupies.
+## A cell earns coverage once, even if a side bank later spills onto it.
 func cleared_share() -> float:
-	if _initial == 0:
-		return 0.0
-	if _present == 0:
-		return 1.0
-	return clampf(1.0 - _covered / float(_initial), 0.0, 1.0)
+	return float(_initial - _remaining) / float(_initial) if _initial > 0 else 0.0
+
+
+func needs_cut(p: Vector2) -> bool:
+	if not p.is_finite():
+		return false
+	var i := _index_at(p)
+	return i >= 0 and _unplowed[i] == FRESH
 
 
 ## Snow mass at a point, in fresh cells' worth. The field's holes and exterior read as clear.
@@ -139,10 +160,10 @@ func snow_at(p: Vector2) -> float:
 	return maxf(_snow[i], 0.0) if i >= 0 else 0.0
 
 
-## Largest four-connected patches first. The cell closest to each centroid always has snow.
+## Largest four-connected unplowed patches first. Side banks do not get a marker.
 func leftovers(max_n := 12) -> Array:
 	var points: Array[Vector2] = []
-	if max_n <= 0 or _present == 0:
+	if max_n <= 0 or _remaining == 0:
 		return points
 	var seen := PackedByteArray()
 	var queue := PackedInt32Array()
@@ -151,7 +172,7 @@ func leftovers(max_n := 12) -> Array:
 	var patches: Array[Vector3i] = []
 	var stride := grid_size.x
 	for i in _snow.size():
-		if seen[i] != 0 or _snow[i] <= 0.0:
+		if seen[i] != 0 or _unplowed[i] == 0:
 			continue
 		queue[0] = i
 		seen[i] = 1
@@ -164,7 +185,7 @@ func leftovers(max_n := 12) -> Array:
 			head += 1
 			for offset in 4:
 				var neighbour := j + _neighbour_offset(offset, stride)
-				if seen[neighbour] == 0 and _snow[neighbour] > 0.0:
+				if seen[neighbour] == 0 and _unplowed[neighbour] != 0:
 					queue[tail] = neighbour
 					seen[neighbour] = 1
 					tail += 1
@@ -215,8 +236,6 @@ func _index_at(p: Vector2) -> int:
 
 
 func _write(i: int, amount: float) -> void:
-	_present += int(amount > 0.0) - int(_snow[i] > 0.0)
-	_covered += minf(amount, 1.0) - minf(_snow[i], 1.0)
 	_snow[i] = amount
 	if _queued[i] == 0:
 		_queued[i] = 1

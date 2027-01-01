@@ -23,7 +23,6 @@ const Tiers := preload("res://scripts/tiers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Ogorek := preload("res://scripts/ogorek.gd")  # the sightseeing bus
-const Tractor := preload("res://scripts/tractor.gd")  # the snow-clearing loaner
 const RoofLoads := preload("res://scripts/roof_loads.gd")  # Mirek's loads on the player's roof
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Access := preload("res://scripts/access.gd")
@@ -2845,8 +2844,10 @@ static var _tractor: Array[ArrayMesh] = []
 ## The plough's fixed livery fits the same body, headlamp and taillamp slots as the bus.
 static func tractor_meshes() -> Array[ArrayMesh]:
 	if _tractor.is_empty():
+		var tractor: Script = load("res://scripts/tractor.gd")
+		var livery: String = tractor.NAME
 		var parts: Array[Shape] = [Shape.new(), Shape.new(), Shape.new()]
-		Tractor.build(parts[0], parts[1], parts[2], _text_rects(Tractor.NAME), PixelFont.width(Tractor.NAME))
+		tractor.build(parts[0], parts[1], parts[2], _text_rects(livery), PixelFont.width(livery))
 		for part: Shape in parts:
 			_tractor.append(part.mesh(true))
 	return _tractor

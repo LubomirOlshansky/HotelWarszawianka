@@ -4,7 +4,6 @@ extends SceneTree
 const Car := preload("res://scripts/car.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Models := preload("res://scripts/models.gd")
-const Tractor := Models.Tractor
 const STEP := 1.0 / 60.0
 
 var _failures := 0
@@ -38,6 +37,7 @@ func _run() -> void:
 	var own_grip := car.grip
 	var own_mesh := car._body_mesh.mesh.surface_get_arrays(0)
 	_expect(car.blade_segment().is_empty(), "the player's car has no snow contact edge")
+	_expect(not ResourceLoader.has_cached("res://scripts/tractor.gd"), "the garage car leaves the tractor unloaded")
 
 	car.set_model("tractor")
 	_expect(car.model == "tractor" and car.borrowed() and not car.nitro_fitted() and not car._neon_pad.visible,
@@ -83,7 +83,8 @@ func _check_meshes(car: Car) -> void:
 	var arrays := body.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	_expect(vertices.has(Tractor.BLADE_LEFT) and vertices.has(Tractor.BLADE_RIGHT), "the blade sockets are vertices of the cutting edge")
+	var tractor := car._tractor
+	_expect(vertices.has(tractor.BLADE_LEFT) and vertices.has(tractor.BLADE_RIGHT), "the blade sockets are vertices of the cutting edge")
 	_expect(uv.has(Vector2(Models.BLINK, 0)), "the beacon uses the shared actor flash")
 	print("tractor model: %d triangles across %d surfaces" % [triangles, parts.size()])
 
@@ -95,7 +96,7 @@ func _check_blade(car: Car) -> void:
 	car.transform = Transform3D(Basis.IDENTITY, Vector3(2.0, 0.0, 4.0))
 	var edge := car.blade_segment()
 	var centre := Vector2(17.0, -9.0)
-	var expected := centre + Vector2(-Tractor.HALF.y, 0.0)
+	var expected := centre + Vector2(-car.half.y, 0.0)
 	_expect(edge.size() == 2 and edge[0].is_equal_approx(expected + Vector2(0, 1.5))
 			and edge[1].is_equal_approx(expected - Vector2(0, 1.5)), "blade reports both ends, left first, on the world X/Z plane")
 	parent.transform = Transform3D.IDENTITY
