@@ -37,13 +37,13 @@ them read as themselves from the iso camera:
 
 ## Massing
 
-3D check: refs/genpark/3dtiles/genpark_top.png 2027-01-01; building X agrees: a long slab with a wider north end and a brown roof; Z and Y are still a building pit in the tiles, so they stay on photos and map heights.
+3D check: refs/genpark/3dtiles/genpark_top.png 2027-01-01; true-scale frames refs/m_gen_top, m_gen_w and m_eur_n; the plan of building X agrees, its height does not. Z and Y are still an open building pit in the tiles of that date, so for them there is no 3D comparison and they rest on photos and map heights. Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
 
 | Volume | Map | 3D view / street survey | Verdict |
 | --- | --- | --- | --- |
-| X body | 37.3 m, named outline | 90 m Wronia face and short Prosta end, with green band above the 4.3 m base | match: upper grid, parapet and plant |
-| Z body | 43.9 m, named outline | 4.3 m glazed base under the stone grid | match: footprint and upper body |
-| Z upper tier | 53.8 m; west outline | Three taller west storeys | match: existing upper tier |
+| X body | 37.3 m, named outline | Plan within 0.5 m: a long slab with a wider north end and a brown roof. Parapet about 47 to 48 m | differs: the map height is about 10 m too low, two to three storeys; grid, parapet and plant match |
+| Z body | 43.9 m, named outline | No 3D view, the tiles still show a pit; photos show a 4.3 m glazed base under the stone grid | match with the photos only: footprint and upper body |
+| Z upper tier | 53.8 m; west outline | No 3D view, the tiles still show a pit; photos show three taller west storeys | match with the photos only: existing upper tier |
 | Garage | Mapped shutter centred at (-2641.7, 260) | Planted canopy and guarded entry | fixed: shutter and frame at the mapped service spur |
 
 ## Facade
