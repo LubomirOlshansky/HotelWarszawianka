@@ -13619,6 +13619,8 @@ func _rail_taper(e: Vector2, on: Vector2, poly: PackedVector2Array, top: float, 
 	if not Geometry2D.is_point_in_polygon(e - on * 0.5 + over * 0.5, poly):
 		over = -over
 	var f := e + on * RAIL_TAPER_LEN + over * RAIL_TAPER_IN
+	if not stop_rail_clear(e, f, terrain_height(e.x, e.y)):
+		return  # a lane crosses the island's end there (Rondo Dmowskiego)
 	var y := top + (float(level.call(e)) if level.is_valid() else 0.0)
 	_solid(&"platform", [Vector3(e.x, y - 0.5, e.y), Vector3(f.x, y - 0.5, f.y), Vector3(f.x, y + 1.1, f.y),
 			Vector3(e.x, y - 0.5, e.y), Vector3(f.x, y + 1.1, f.y), Vector3(e.x, y + 1.1, e.y)], R2_TAPER)
