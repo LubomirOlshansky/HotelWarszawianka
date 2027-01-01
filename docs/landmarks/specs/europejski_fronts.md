@@ -10,7 +10,7 @@ Wronia 31 at (-2627, 193), north of Łucka in the game map, and the white Wronia
 
 ## 2. Massing
 
-3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights
+3D check: refs/europejski/3dtiles/europejski_top.png 2027-01-01; the office block with the blade, and the lower white houses north of it, agree.
 
 | Volume | Map | 3D view / street survey | Verdict |
 | --- | --- | --- | --- |

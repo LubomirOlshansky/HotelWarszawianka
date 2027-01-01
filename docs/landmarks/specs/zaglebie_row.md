@@ -6,7 +6,7 @@ The east side of al. Jana Pawła II at (−2119.5, −1028.4) faces west-northwe
 
 ## 2. Massing
 
-3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights
+3D check: refs/zaglebie_row/3dtiles/zaglebie_row_top.png 2027-01-01; nine green hipped roofs, two joined at Nowolipie and seven in the row, with the flat link behind, agree.
 
 | Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |

@@ -16,7 +16,7 @@ local reference locations for the linked galleries.
 
 ## 2. Massing
 
-3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights (ortho plan from the mapped platform outlines).
+3D check: refs/ratusz_solidarnosci/3dtiles/ratusz_solidarnosci_top.png 2027-01-01; both glass vaults agree in place, length and bend, and ratusz_andersa_top.png shows the flat shelters on both Andersa islands.
 
 | Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |

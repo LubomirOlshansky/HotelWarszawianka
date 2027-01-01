@@ -12,7 +12,7 @@ Identity pin: footprint centre x=-2627, z=193, east of Warsaw Spire's square acr
 
 ## 2. Massing
 
-3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights
+3D check: refs/europejski/3dtiles/europejski_top.png 2027-01-01; the blade over the wider block with the planted step agrees.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |

@@ -6,7 +6,7 @@ Al. Solidarności 82 (−2042, −938) is the northeast house, facing south-sout
 
 ## 2. Massing
 
-3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights
+3D check: refs/femina_crossing/3dtiles/femina_crossing_top.png 2027-01-01; the three L-shaped corner blocks, their heights and courtyard sides agree; the two northern corners carry a low round roof drum the model leaves out (seen only from the air).
 
 | Volume | Map footprint bounds (x, z) | 3D view | Verdict |
 | --- | --- | --- | --- |

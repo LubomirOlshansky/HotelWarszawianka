@@ -125,6 +125,7 @@ func _rs_vault(poly: PackedVector2Array, length: float) -> void:
 		var u := float(i) * 4.0
 		var edges := _rs_edges(poly, u)
 		var back := edges.y - 0.23
+		_g = _rs_slab(poly, u)  # the hall steps down the street with its slab
 		# The tube's outer face finishes at least 0.35 m short of the boarding edge.
 		var front := edges.x + 0.50
 		var rib := PackedVector3Array()
@@ -204,8 +205,9 @@ func _rs_shade(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	var r := b.lerp(c, 0.76)
 	var s := a.lerp(d, 0.76)
 	# Follow the slab and keep clear of the tactile band.
-	var y := _g + 0.016
-	_quad(Vector3(p.x, y, p.z), Vector3(q.x, y, q.z), Vector3(r.x, y, r.z), Vector3(s.x, y, s.z),
+	var y := a.y - RS_PROFILE[0].y + 0.016
+	var y1 := b.y - RS_PROFILE[0].y + 0.016
+	_quad(Vector3(p.x, y, p.z), Vector3(q.x, y1, q.z), Vector3(r.x, y1, r.z), Vector3(s.x, y, s.z),
 			Vector3.UP, PAL_PALE_CONCRETE.lerp(PAL_GLASS_PALE, 0.19))
 
 
@@ -251,7 +253,10 @@ func _rs_flat_roof(poly: PackedVector2Array, length: float) -> void:
 
 	_rs_panel_railing(poly)
 	for u: float in [3.2, 9.0]:
+		var level := _g
+		_g = _rs_slab(poly, u)
 		_rs_bench(u, back_post - 0.43)
+		_g = level
 	_rs_information(5.9, back_post - 0.12)
 	_kbox(3.3, 10.7, track + 0.12, track + 0.44, _g + 3.04, _g + 3.67, PAL_DARK_STEEL)
 	var facing := -_b
@@ -291,6 +296,10 @@ func _rs_panel_railing(poly: PackedVector2Array) -> void:
 		var a := _rs_point(u0, _rs_edges(poly, u0).y - 0.10, _rs_slab(poly, u0) + 0.92)
 		var b := _rs_point(u1, _rs_edges(poly, u1).y - 0.10, _rs_slab(poly, u1) + 0.92)
 		var n := Vector3(_b.x, 0.0, _b.y)
+		var foot := PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z)])
+		if not map.stop_rail_clear(foot[0], foot[1], a.y - 0.92):
+			continue  # the traffic's own lane
+		_collide_span(foot, minf(a.y, b.y) - 0.95, maxf(a.y, b.y), false)
 		_quad(a - Vector3.UP * 0.66, b - Vector3.UP * 0.66, b, a, n, PAL_ALUMINIUM)
 		_beam(a, b, 0.055, PAL_DARK_STEEL, false)
 		_beam(a - Vector3.UP * 1.15, a, 0.065, PAL_DARK_STEEL, false)
