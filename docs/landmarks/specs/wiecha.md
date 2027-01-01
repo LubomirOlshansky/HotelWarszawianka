@@ -48,7 +48,7 @@ views. A single charcoal fascia 0.40 m high meets the lower concrete band flush.
 | 0, Złota 11 | STRYCH loft windows and grey porch, WEGE FUD and its AUREOLA TEA counter, recessed BLISKI ZACHÓD, SŁOICZEK, PIEROŻKARNIA, steel door 11, KEBAB 24H hatch and a warm display north of the hatch | Grey stone, narrow strip window, loft gallery with iron rail and individual WEGE FUD letters |
 | 1, Chmielna | KISIEL SUSHI and adjoining glazing with doors, goods and sills | Existing strip window |
 | 2, link | Framed displays and doors | Existing strip window |
-| 3, Widok 26 | GWIEZDNY KUBEK green boards and two wide windows on the corner, KURA Z PIECA red sign, PIZZA CHATKA counter and stacked round signs | Grey concrete top and two clinker interruptions in the upper windows |
+| 3, Widok 26 | GWIEZDNY KUBEK green boards, two warm corner windows with counters, cups and pendant lamps, and a recessed door on the south face. KURA Z PIECA red sign, PIZZA CHATKA counter and stacked round signs | Grey concrete top and two clinker interruptions in the upper windows |
 
 AUREOLA TEA shares the glazed WEGE FUD frontage and has its own coloured board and
 blade. The seven leases have 0.70 m boards with warm lit lettering 0.45–0.5 m high.
@@ -108,8 +108,8 @@ By day and in rain: west sun catches the pale roof edges while the dark roofs ke
 
 ## 8. Detail level and budget
 
-L3. Round 4 measures 7,161 of 7,500 budgeted triangles for the four pavilions.
-Round 3 measured 7,256. Round 2 measured 6,570.
+L3. Round 5 measures 6,685 of 7,500 budgeted triangles for the four pavilions.
+Round 4 measured 7,161. Round 3 measured 7,256. Round 2 measured 6,570.
 The shopfronts, signs, ribbon and roof share the existing building surface.
 
 ## 9. Parts table
@@ -125,4 +125,4 @@ The shopfronts, signs, ribbon and roof share the existing building surface.
 | displays | Glazed quads and bulb strings | At shop-bay scale | Pavilion fronts | M_PAVILION and M_LAMP | Night activity |
 | signs | Box fascias and perpendicular blades with emblems | 0.7 m fascias, 0.8 × 0.8 m blades | Seven Złota 11 leases | M_STONE and M_LAMP | Names and emblems from the driving view |
 | awnings | `kit_shop_awning` | 1.1 m projection, 2.5 m at the outer lip | Three Złota 11 leases | M_STONE | Coloured shelter over the displays |
-| clinker | `kit_slab_cladding` and course lines | 0.23–0.25 m course height | Widok 26 corner and returns | M_STONE | Dark fired brick around two large shop windows |
+| clinker | Brick piers, sills and course lines | 0.25 m course height | Widok 26 corner and returns | M_STONE | Dark fired brick framing two display openings and the café door |

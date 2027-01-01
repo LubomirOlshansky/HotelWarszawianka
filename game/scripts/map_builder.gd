@@ -20369,6 +20369,8 @@ func _build_street_posts(material: Material) -> void:
 		if not _owns(at) or _posts.on_road(at) \
 				or _prop_room.taken(PropRoom.corners(at, 0.0, Vector2.ONE * RoadPosts.BOLLARD_RADIUS)):
 			continue  # in a lane, or in a trunk, a lamp or a fence that already closes the gap
+		if at.distance_to(FirstScene.KEBAB_PITCH) < FirstScene.KEBAB_PITCH_RADIUS:
+			continue
 		_prop_room.post(at, RoadPosts.BOLLARD_RADIUS)
 		var foot := Vector3(at.x, ground_height(at.x, at.y), at.y)
 		spots.append(Transform3D(Basis.IDENTITY, foot))

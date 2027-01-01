@@ -17,6 +17,9 @@ const Models := preload("res://scripts/models.gd")
 const FRAME_O := Vector2(-937.0, 210.1)
 const FRAME_S := Vector2(-0.34917, -0.93706)
 const FRAME_T := Vector2(0.93706, -0.34917)
+## The reserved kebab pitch on the western pavement north of Świętokrzyska.
+const KEBAB_PITCH := Vector2(-1124.5, -272.0)
+const KEBAB_PITCH_RADIUS := 6.0
 ## The passage side of the department stores, shared with the Christmas curtains.
 const WIECHA_BACK_GLASS := 60.1
 const WIECHA_GARDEN_T := 64.1

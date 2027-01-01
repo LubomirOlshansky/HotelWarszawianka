@@ -245,9 +245,13 @@ func _m140_shop_run(w: float, run: int) -> void:
 		var hi := float(shop.bays.y + 1) * pitch
 		var u := (lo + hi) * 0.5
 		var inset := 0.06 if shop.bays.y - shop.bays.x == 1 else 0.16
-		_m140_fascia(u, (hi - lo) * 0.5 - inset, shop.label, shop.fascia, shop.ink)
+		var fascia_floor := _street_pavement(u) + 3.21
 		if shop.has("awning"):
-			_m140_awning(u, shop.awning)
+			var hem := _street_pavement(u, 1.1) + 2.6
+			_m140_awning(u, hem, shop.awning)
+			# The cloth meets the wall 0.74 m above the hem. Leave a gap under the fascia.
+			fascia_floor = maxf(fascia_floor, hem + 0.90)
+		_m140_fascia(u, (hi - lo) * 0.5 - inset, shop.label, shop.fascia, shop.ink, fascia_floor)
 		if shop.has("blade"):
 			_m140_blade(lo + 0.22, shop.blade, shop.fascia, shop.ink)
 	if run == 2:
@@ -260,8 +264,9 @@ func _m140_shop_run(w: float, run: int) -> void:
 
 
 ## The one-metre fascia spans the shop's bays at the transoms.
-func _m140_fascia(u: float, hw: float, label: String, bg: Color, ink: Color) -> void:
-	_street_fascia(u, hw, _street_pavement(u) + 3.21, label, bg, ink, Callable(), 1.0, 0.60)
+func _m140_fascia(u: float, hw: float, label: String, bg: Color, ink: Color, floor_y := -INF) -> void:
+	var bottom := maxf(_street_pavement(u) + 3.21, floor_y)
+	_street_fascia(u, hw, bottom, label, bg, ink, Callable(), 1.0, 0.60)
 
 
 ## Stagger two solid colours on the lower panes. The high panels leave goods visible
@@ -278,9 +283,8 @@ func _m140_posters(u: float, hw: float, sill: float, head: float, colours: Array
 	_kquad(b - short, b + short, sill + 0.21, sill + (0.48 if door else 0.75), v, colours[1])
 
 
-## Set the awning's hem from the pavement directly under its 1.1 m projection.
-func _m140_awning(u: float, cloth: Color) -> void:
-	var hem := _street_pavement(u, 1.1) + 2.6
+## Hang the outer hem at its surveyed height above the pavement.
+func _m140_awning(u: float, hem: float, cloth: Color) -> void:
 	var hw := 2.3
 	kit_shop_awning(u, hem + 0.79, hw, cloth)
 	_kquad(u - hw, u + hw, hem, hem + 0.14, 1.1, cloth.darkened(0.13))
