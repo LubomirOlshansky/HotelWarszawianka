@@ -1385,6 +1385,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_build_tram_crossings(flat)
 		_drape_bias = 0.357
 		_build_tram_noses(flat)
+		_drape_bias = 0.05
+		_build_road_gaps(flat)
 		_drape_bias = 0.36
 		_build_kerbs(flat)
 		if _flat_cancelled():
@@ -9046,7 +9048,34 @@ func _draped_tri(st, a: Vector3, b: Vector3, c: Vector3, col: Color, depth: int)
 			_draped_tri(st, a, b, m, col, depth + 1)
 			_draped_tri(st, m, b, c, col, depth + 1)
 		return
+	if depth < 16 and _dk < 0 and _tn < 0 and not _rail_drape and not _t_h.is_empty():
+		var sab := _edge_sag(a, b, ab)
+		var sbc := _edge_sag(b, c, bc)
+		var sca := _edge_sag(c, a, ca)
+		if maxf(sab, maxf(sbc, sca)) > DRAPE_SAG:
+			if sab >= sbc and sab >= sca:
+				_draped_tri(st, a, (a + b) * 0.5, c, col, depth + 1)
+				_draped_tri(st, (a + b) * 0.5, b, c, col, depth + 1)
+			elif sbc >= sca:
+				_draped_tri(st, a, b, (b + c) * 0.5, col, depth + 1)
+				_draped_tri(st, a, (b + c) * 0.5, c, col, depth + 1)
+			else:
+				_draped_tri(st, a, b, (c + a) * 0.5, col, depth + 1)
+				_draped_tri(st, (c + a) * 0.5, b, c, col, depth + 1)
+			return
 	_emit_draped(st, a, b, c, col)
+
+
+## How far the ground stands off the middle of a draped edge (m). A piece of road follows the ground at its
+## corners only, and over the crest of a bank its 10 m lay up to 0.6 m inside the ground, a wedge of pavement
+## in the road (Aleja „Solidarności”, 2026-12-31). Judged by the edge alone, so the two triangles
+## that share it are cut at the same points and no crack opens between them.
+const DRAPE_SAG := 0.06
+const DRAPE_SAG_EDGE := 2.0
+func _edge_sag(a: Vector3, b: Vector3, length: float) -> float:
+	if length < DRAPE_SAG_EDGE:
+		return 0.0
+	return absf(terrain_height((a.x + b.x) * 0.5, (a.z + b.z) * 0.5) - (terrain_height(a.x, a.z) + terrain_height(b.x, b.z)) * 0.5)
 
 
 ## The longest edge a draped triangle keeps (m): the terrain grid's, or for the railway's ballast
@@ -12159,6 +12188,111 @@ func _build_kerbs(st) -> void:
 	_layer = L_GROUND
 
 
+## Asphalt under the holes in the road: OSM's streets are ribbons of a set width, so between a kerb and the
+## ribbon, or between two ribbons that meet at an angle, bare pavement showed as pale strips and wedges in
+## the road from behind the car (some 16 km of kerb, 2026-12-31). From each kerb a line runs out over the
+## road, up to GAP_REACH m or the next kerb; where it crosses at most GAP_WIDE m of nothing and then asphalt,
+## a sheet is laid there, under every other layer, so a lawn, a walk or a tram bed in the gap still shows.
+const GAP_REACH := 8.0
+const GAP_WIDE := 4.5
+const GAP_STEP := 2.0
+func _build_road_gaps(st) -> void:
+	var lines: Array[PackedVector2Array] = []
+	for k in data.get("kerbs", []):
+		if int(k.get("dk", -1)) < 0:
+			lines.append_array(_road_kerb_runs(_pts(k["p"])))
+	for a in data.get("islands", []):
+		var poly := _pts(a["p"])
+		if int(a.get("dk", -1)) >= 0 or poly.size() < 3:
+			continue
+		poly.append(poly[0])
+		if _ring_area(poly) <= 0.0:
+			poly.reverse()
+		lines.append(poly)
+	# Every kerb now has its pavement on the right, and the road on the left.
+	var kerbs := PlanTris.new()
+	var near: Array[PackedVector2Array] = []
+	for line in lines:
+		for i in line.size() - 1:
+			var a := line[i]
+			var b := line[i + 1]
+			if a.distance_to(b) < 0.05 or (_in_sector and not _touches(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y),
+					Vector3(a.x, 0, a.y), 2.0 * GAP_REACH)):
+				continue
+			var dir := (b - a).normalized()
+			var out := Vector2(-dir.y, dir.x) * KERB_W
+			kerbs.add(a, b, b + out)
+			kerbs.add(a, b + out, a + out)
+			near.append(PackedVector2Array([a, b]))
+	_layer = L_ROAD
+	for edge in near:
+		var length := edge[0].distance_to(edge[1])
+		var dir := (edge[1] - edge[0]) / length
+		var road := Vector2(dir.y, -dir.x)
+		var n := maxi(1, ceili(length / GAP_STEP))
+		var last := Vector2.ZERO
+		for k in n + 1:
+			# A hand's breadth off the ends, where the next kerb stands.
+			var at := edge[0] + dir * clampf(length * k / n, minf(0.1, length * 0.5), maxf(length - 0.1, length * 0.5))
+			var gap := _road_gap(_asphalt.along(at, road, GAP_REACH, 0.05), kerbs.along(at, road, GAP_REACH, 0.05))
+			if k > 0 and (gap.y > gap.x or last.y > last.x):
+				var g0 := last if last.y > last.x else gap
+				var g1 := gap if gap.y > gap.x else last
+				var p := edge[0] + dir * (length * (k - 1) / n)
+				var q := edge[0] + dir * (length * k / n)
+				var v: Array[Vector2] = [p + road * g0.x, q + road * g1.x, q + road * g1.y, p + road * g0.y]
+				_quad(st, Vector3(v[0].x, GAP_Y, v[0].y), Vector3(v[1].x, GAP_Y, v[1].y), Vector3(v[2].x, GAP_Y, v[2].y),
+						Vector3(v[3].x, GAP_Y, v[3].y), Vector3.UP, COL["road"])
+			last = gap
+	_layer = L_GROUND
+
+
+## From where to where (metres along the line, lapped a little under the asphalt) the ground lies bare:
+## (0, 0) when it doesn't, or when no asphalt follows. `road` and `kerbs` are triangles in the line's frame.
+const GAP_Y := 0.012
+const GAP_LAP := 0.3
+static func _road_gap(road: PackedVector2Array, kerbs: PackedVector2Array) -> Vector2:
+	var stop := GAP_REACH
+	for s in _cuts_on_line(kerbs):
+		if s.y > 0.15:
+			stop = minf(stop, maxf(s.x, 0.0))
+	var spans := _cuts_on_line(road)
+	spans.sort()
+	var from := -1.0
+	var to := 0.0
+	var reached := 0.0
+	for s in spans:
+		if s.x >= stop:
+			break
+		if s.x - reached > 0.08:
+			if s.x - reached > GAP_WIDE:
+				break
+			if from < 0.0:
+				from = reached
+			to = s.x
+		reached = maxf(reached, s.y)
+	return Vector2(maxf(from - GAP_LAP, 0.0), to + GAP_LAP) if from >= 0.0 else Vector2.ZERO
+
+
+## Where each of the triangles crosses the line y = 0: (from, to) along it.
+static func _cuts_on_line(tris: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for t in range(0, tris.size(), 3):
+		var lo := INF
+		var hi := -INF
+		for e in 3:
+			var a := tris[t + e]
+			var b := tris[t + (e + 1) % 3]
+			if (a.y > 0.0) == (b.y > 0.0):
+				continue
+			var x := a.x + (b.x - a.x) * a.y / (a.y - b.y)
+			lo = minf(lo, x)
+			hi = maxf(hi, x)
+		if hi > lo:
+			out.append(Vector2(lo, hi))
+	return out
+
+
 static func _ring_area(poly: PackedVector2Array) -> float:
 	var a := 0.0
 	for i in poly.size():
@@ -12194,10 +12328,23 @@ func _kerb(st, poly: PackedVector2Array, side: float) -> void:
 		_draped_wall(st, a2, b2, Y_ROAD - 0.02, KERB_UP, -out, KERB_FACE)
 
 
+func _line_sags(a: Vector2, b: Vector2, n: int) -> bool:
+	var length := a.distance_to(b) / n
+	for k in n:
+		var p := a.lerp(b, float(k) / n)
+		var q := a.lerp(b, float(k + 1) / n)
+		if _edge_sag(Vector3(p.x, 0.0, p.y), Vector3(q.x, 0.0, q.y), length) > DRAPE_SAG:
+			return true
+	return false
+
+
 ## A vertical face laid along the surface from a to b, between heights y0 and y1 above
 ## it, looking towards `facing` (so it shows from that side only).
 func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vector2, col: Color, span := 10.0) -> void:
 	var n := maxi(1, ceili(a.distance_to(b) / span))
+	# Bent as often as the layers beside it (`_edge_sag`), or a kerb's face leaves its own top.
+	while _dk < 0 and _tn < 0 and n < 16 and _line_sags(a, b, n):
+		n *= 2
 	var normal := Vector3(facing.x, 0.0, facing.y).normalized()
 	for k in n:
 		var p := a.lerp(b, float(k) / n)

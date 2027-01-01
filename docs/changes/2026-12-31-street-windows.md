@@ -18,6 +18,7 @@
 - Shop windows show frames, goods and the sky by day and the inside of the shop at night, where they were flat blue and white cards.
 - Small shops have painted boards with a trade you can read: SKLEP, LODY, PIZZA, BUTY.
 - Awnings hang above a walker's head.
+- No more pale patches and wedges of pavement in the asphalt.
 - Upstairs there are curtains and blinds, and lit rooms are brighter under their ceilings.
 
 ## Backlog
@@ -53,3 +54,4 @@
 - fixed: raising houses to their pavement brought yards, terraces and porches up to a bumper's height without a collider; the foot stands under the houses alone and stops a car, and low walls are solid as drawn (`_close_low_walls` in `landmarks/common.gd`). `senatorska_srebrny`, `plaza_przystan` and `tarasy` went back to their old level
 - fixed: awnings on low ground floors hung 1.2 to 1.6 m over the pavement (`AWNING_CLEAR` in `house_entrances.gd`, held by `check_house_types`)
 - found: `bar_a_boo`, `brzozowa_ogrody` and `kredytowa_3a` have 3 to 14 m2 of drawn ground or shell without a collider, 30 to 211 m from a street
+- fixed: asphalt followed the ground at its corners only and sank up to 0.6 m into it over a crest (`_edge_sag` in `map_builder.gd`); between a kerb and the road's ribbon bare pavement showed (`_build_road_gaps`)
