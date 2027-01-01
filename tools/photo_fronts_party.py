@@ -30,14 +30,27 @@ YARD_REACH m, it must reach a road (centrum.json `roads`, within its half width 
 meets another building at least YARD_SHARE of the front's height; one that does faces a yard wall,
 not a street. The rows already like that when this came in are in YARD_REVIEW, to be looked at one
 by one (a row that no longer fails has to leave the list, so it only shrinks).
+
+--check also fails a front buried in the measured wall (2026-12-31: 110 of 650 fronts stood behind the
+LoD2 wall of their own house, so only their ledges showed). A LoD2 plane along the front that covers over
+BURIED_SHARE of it must lie behind the front's glass, WALL_OUT + `out` from its edge. A plain rewrite sets
+`out` on the fronts that need it. Needs the derived game/map/lod2.bin; without it this part is skipped.
 """
+import array
 import json
+import math
+import struct
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONTS = ROOT / "game" / "data" / "photo_fronts.json"
 MAP = ROOT / "game" / "map" / "centrum.json"
+LOD2 = ROOT / "game" / "map" / "lod2.bin"
+LOD2_CELL = 30.0
+WALL_OUT = 0.30       # fronts.gd `_pf_painted`'s wall, out of the edge
+BURIED_SHARE = 0.12
+BURIED_MAX = 1.5      # further out it is a wing or a porch, not the front's own wall (Solec 22, Bracka 16)
 PROBE = 1.0            # m out of the front's edge
 MIN_NEIGHBOUR_H = 8.0  # m, a neighbour this tall makes the edge a party wall
 CELL = 32.0            # m, the outline index's cells
@@ -151,6 +164,68 @@ def yard_fronts(houses, data, cells):
     return out, seen
 
 
+def lod2_walls():
+    """The upright LoD2 triangles by LOD2_CELL m cell: ([(x, y, z) * 3], nx, nz, area); {} without the file."""
+    if not LOD2.exists():
+        return {}
+    raw = LOD2.read_bytes()
+    n = struct.unpack("<I", raw[:4])[0]
+    f = array.array("f")
+    f.frombytes(raw[4:4 + 4 * n * 6])
+    cells = {}
+    for k in range(0, 3 * n, 9):
+        nx, ny, nz = f[3 * n + k:3 * n + k + 3]
+        if abs(ny) > 0.2:
+            continue
+        p = [tuple(f[k + 3 * i:k + 3 * i + 3]) for i in range(3)]
+        a = [p[1][i] - p[0][i] for i in range(3)]
+        c = [p[2][i] - p[0][i] for i in range(3)]
+        area = 0.5 * math.sqrt((a[1] * c[2] - a[2] * c[1]) ** 2 + (a[2] * c[0] - a[0] * c[2]) ** 2
+                               + (a[0] * c[1] - a[1] * c[0]) ** 2)
+        if area < 1.5:
+            continue
+        xs, zs = [q[0] for q in p], [q[2] for q in p]
+        for i in range(int(min(xs) // LOD2_CELL), int(max(xs) // LOD2_CELL) + 1):
+            for j in range(int(min(zs) // LOD2_CELL), int(max(zs) // LOD2_CELL) + 1):
+                cells.setdefault((i, j), []).append((k, p, nx, nz, area))
+    return cells
+
+
+def wall_out(front, cells):
+    """How far out of the front's edge its house's LoD2 wall stands (m), or None."""
+    (ax, az), (bx, bz) = front["a"], front["b"]
+    w = math.hypot(bx - ax, bz - az)
+    ux, uz = (bx - ax) / w, (bz - az) / w
+    ox, oz = -uz, ux
+    seen, planes = set(), {}
+    for s in range(int(w // 10) + 1):
+        i, j = int((ax + ux * min(s * 10 + 2, w)) // LOD2_CELL), int((az + uz * min(s * 10 + 2, w)) // LOD2_CELL)
+        for q in [(i + x, j + z) for x in (-1, 0, 1) for z in (-1, 0, 1)]:
+            for k, p, nx, nz, area in cells.get(q, ()):
+                if k in seen or abs(nx * ox + nz * oz) < 0.97:
+                    continue
+                seen.add(k)
+                us = [(v[0] - ax) * ux + (v[2] - az) * uz for v in p]
+                vs = [(v[0] - ax) * ox + (v[2] - az) * oz for v in p]
+                if min(max(us), w) - max(min(us), 0.0) < 0.5 or max(vs) > 3.0 or min(vs) < -3.0:
+                    continue
+                planes[round(max(vs), 1)] = planes.get(round(max(vs), 1), 0.0) + area
+    big = [v for v, area in planes.items() if area > BURIED_SHARE * w * front["h"]]
+    return max(big) if big else None
+
+
+def buried(houses):
+    """(house, front, how far its LoD2 wall is out) for fronts whose glass is behind that wall."""
+    cells = lod2_walls()
+    out = []
+    for d in houses:
+        for f in d["fronts"]:
+            v = wall_out(f, cells) if cells else None
+            if v is not None and v < BURIED_MAX and v > f.get("out", 0.0) + WALL_OUT - 0.02:
+                out.append((d, f, v))
+    return out
+
+
 def main(argv):
     check = "--check" in argv
     text = FRONTS.read_text(encoding="utf-8")
@@ -180,6 +255,11 @@ def main(argv):
         if gone:
             print("  YARD_REVIEW rows that no longer face a yard (take them off the list): " + ", ".join(gone))
         bad = []
+        deep = buried(houses)
+        for d, f, v in deep[:20]:
+            print(f"  {d['id']} {d['name']}: front {f['a']} -> {f['b']} is buried, the LoD2 wall is {v:.1f} m out")
+        if deep:
+            bad.append(f"{len(deep)} fronts buried in their LoD2 wall")
         if found:
             bad.append(f"{len(found)} fronts on party walls in {houses_hit} houses")
         if yards:
@@ -189,6 +269,8 @@ def main(argv):
         state = "OK" if not bad else "; ".join(bad)
         print(f"photo_fronts_party: {state} ({total} fronts in {len(houses)} houses, {len(seen)} yard fronts under review)")
         return 0 if not bad else 1
+    for _d, f, v in buried(houses):
+        f["out"] = round(v - WALL_OUT + 0.06, 2)
     out = json.dumps(houses, separators=(",", ":"), ensure_ascii=False)
     if out != text:
         FRONTS.write_text(out, encoding="utf-8")

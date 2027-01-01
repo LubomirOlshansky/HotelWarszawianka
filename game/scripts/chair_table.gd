@@ -11,6 +11,10 @@ const LEAGUES := ["gentle", "staz", "etat", "zarzad"]
 const ZOOM_DEFAULT := 20.0
 const ZOOM_MIN := 14.0
 const ZOOM_MAX := 28.0
+## The race's ring on the service drive off Łucka, and the Spire's staff door beside it (map x, z). Here, so that
+## the door (spire_staff_door.gd) and `--chairs=door` place themselves without compiling the race.
+const RING := Vector2(-2712.5, 237.6)
+const DOOR := Vector2(-2719.6, 230.4)
 
 static var _table: Dictionary = {}
 

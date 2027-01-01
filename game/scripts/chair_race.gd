@@ -116,8 +116,8 @@ const START_WAIT := 20.0
 ## The staff door (chair-race.md 13.3, measured from centrum.json's roads): the ring on the service
 ## drive's north edge off Łucka, 2 m off its centre line, and the door in the tower's south face behind it
 ## (spire_staff_door.gd dresses it).
-const RING := Vector2(-2712.5, 237.6)
-const DOOR := Vector2(-2719.6, 230.4)
+const RING := Table.RING
+const DOOR := Table.DOOR
 const MARK_R := 120.0
 const PILL := "chairs"
 ## The saved league ladder's rungs in order (the gentle profile is STAŻ's until the first win).

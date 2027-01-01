@@ -1165,6 +1165,10 @@ func _run_tick(dt: float) -> void:
 				_close_result()
 
 
+const STAND_NEAR := 100.0  ## m from the car inside which a stand is looked at in every frame
+var _stand_turn := 0
+
+
 func _look_for_work() -> void:
 	_welcome()
 	var free := _free()
@@ -1184,11 +1188,19 @@ func _look_for_work() -> void:
 	var p := car.global_position
 	var speed: float = car.vel.length()
 	var slow: bool = speed < PULL_IN_SPEED
+	# The far stands' circles take turns, one a frame, so a new stand adds next to nothing to a frame.
+	_stand_turn = (_stand_turn + 1) % maxi(1, _stands.size())
 	for i in _stands.size():
 		var s := _stands[i]
 		if not bool(s["open"]) or (first_only and i != pinned) or not (held.is_empty() or is_same(s, held)):
 			continue
-		var d := _flat(p, s["ring"])
+		var ring: Vector3 = s["ring"]
+		if absf(ring.x - p.x) > STAND_NEAR or absf(ring.z - p.z) > STAND_NEAR:
+			s["cool"] = false
+			if i == _stand_turn:
+				_ring_size(i)
+			continue
+		var d := _flat(p, ring)
 		_ring_size(i)
 		if s["cool"]:
 			s["cool"] = d < 25.0

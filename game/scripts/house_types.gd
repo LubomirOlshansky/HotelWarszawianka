@@ -429,6 +429,35 @@ static func facade_grid(style: float) -> Vector3:
 			float(row[2]) * (1.0 + 0.16 * (fposmod(seed * 5.71, 1.0) - 0.5)))
 
 
+## The width of one window axis on a wall with this UV2.x, as house_facade() and old_town_facade() in
+## building.gdshader draw it (an untyped wall as type 3, an office's part as 12). 0 where the wall has no axes.
+static func bay_width(style: float) -> float:
+	if style >= 2.0 or style < -1.0:
+		return 0.0
+	style = typed_style(style)
+	if int((style - 1.0) * ROWS) == OLD_TOWN_ROW:
+		return 2.2 + 0.6 * fposmod(fposmod(facade_seed(style) * 2.0, 1.0) * 5.71, 1.0)
+	return facade_grid(style).z
+
+
+## A wall's UV2.x as the shader reads it: one with no type is a plain house (type 3), an office's part type 12.
+static func typed_style(style: float) -> float:
+	if style >= 1.0:
+		return style
+	return 1.0 + ((12 if style <= -0.0001 else 3) + fposmod(absf(style), 1.0) * 0.95) / float(ROWS)
+
+
+## The 20 numbers of house_facade()'s tables for a typed wall ([] where another function draws it).
+static func facade_row(style: float) -> Array:
+	if style < 1.0 or style >= 2.0 or int((style - 1.0) * ROWS) == OLD_TOWN_ROW:
+		return []
+	return data().get("types", {}).get(str(decode(style)), {}).get("facade", [])
+
+
+## The row old_town_facade() draws (building.gdshader T_OLDTOWN).
+const OLD_TOWN_ROW := 4
+
+
 ## The roof dress class of a type (0 generic, 1 tenement, 2 slab, 3 office).
 static func rhythm(type: int) -> int:
 	return int(data().get("types", {}).get(str(type), {}).get("rhythm", RHYTHM_GENERIC))

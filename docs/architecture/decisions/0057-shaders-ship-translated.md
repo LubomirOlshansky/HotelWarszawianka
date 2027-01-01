@@ -1,4 +1,4 @@
-# ADR-0056: Android ships its shaders translated, from a list the game writes itself
+# ADR-0057: Android ships its shaders translated, from a list the game writes itself
 
 - Status: accepted
 - Date: 2026-12-31
