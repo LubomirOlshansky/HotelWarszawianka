@@ -1,0 +1,94 @@
+{
+  "street": "Okrąg",
+  "walls": [
+    {
+      "id": "okrag_01", "a": [819.0, 286.7], "b": [834.1, 304.9], "len": 23.6, "kit": "blok", "seed": 2701,
+      "base": "#a39a8d", "plinth": "#827c72", "frame": "#d2cfc4", "courses": 0,
+      "units": [
+        {"k": "window", "at": 1.05, "w": 1.55, "sill": 0.4},
+        {"k": "window", "at": 4.55, "w": 2.55, "sill": 1.4},
+        {"k": "window", "at": 8.85, "w": 1.9, "sill": 1.4},
+        {"k": "window", "at": 13.95, "w": 2.7, "sill": 1.35},
+        {"k": "window", "at": 19.45, "w": 2.85, "sill": 1.35}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2025-07, strips 1–3 and map address",
+      "sure": "medium",
+      "note": "No. 12. Strips 2 and 3 show pale multi-light residential windows in rough grey-brown plaster, with low frosted glazing clipped at the left. The pole and branches hide much of the middle window. The far right shifts substantially between views, and the dark opening among the greenery in strip 1 cannot be placed confidently on this face."
+    },
+    {
+      "id": "okrag_10", "a": [830.4, 334.1], "b": [820.5, 321.8], "len": 15.8, "kit": "kamienica", "seed": 2710,
+      "base": "#a9a399", "plinth": "#7f786f", "frame": "#99948a", "courses": 0.42,
+      "units": [
+        {"k": "gate", "at": 2.95, "w": 3.7, "arch": true, "closed": "#494b49"},
+        {"k": "window", "at": 8.45, "w": 1.4, "dark": true}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2025-07, strip 1",
+      "sure": "medium",
+      "note": "Large rusticated blocks surround a broad shallow arch at the left and a smaller rectangular reveal farther right. Parked cars conceal both bottoms. The arch is treated as a closed passage and the rectangle as a window. The strip ends before the right part of the wall."
+    },
+    {
+      "id": "okrag_11", "a": [820.3, 443.0], "b": [825.7, 424.8], "len": 19.0, "kit": "blok", "seed": 2711,
+      "base": "#97806e", "plinth": "#796a5e", "frame": "#c0b9ac", "courses": 0.42,
+      "units": [
+        {"k": "window", "at": 1.15, "w": 1.8},
+        {"k": "door", "at": 7.65, "w": 2.15, "paint": "#504943", "number": "3D"},
+        {"k": "window", "at": 13.95, "w": 2.5, "sill": 1.35},
+        {"k": "window", "at": 17.6, "w": 1.95, "sill": 1.35}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2025-07, strips 1–2 and map address",
+      "sure": "medium",
+      "note": "No. 3D. The dark entrance and small canopy sit left of the number plaque. Strip 1 fixes the order and shows two barred or meshed windows to the right. Cars hide the threshold and most of the left window's lower edge. The terracotta cladding reads as thin vertical tiles between horizontal joints."
+    },
+    {
+      "id": "okrag_12", "a": [808.9, 481.5], "b": [814.5, 462.5], "len": 19.8, "kit": "blok", "seed": 2712,
+      "base": "#baaa8d", "plinth": "#8a7e67", "frame": "#c9c6bb", "courses": 0.42,
+      "units": [
+        {"k": "window", "at": 1.05, "w": 1.55, "sill": 1.35},
+        {"k": "window", "at": 6.2, "w": 3.75, "sill": 1.35},
+        {"k": "window", "at": 12.4, "w": 3.9, "sill": 1.35},
+        {"k": "door", "at": 17.25, "w": 1.65, "paint": "#59544a", "number": "3B"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2025-07, strips 1–2 and map address",
+      "sure": "medium",
+      "note": "No. 3B. Broad white windows sit in a buff base with thin horizontal joints. Strip 1 sets their positions. The left opening is cropped. The entrance at the right is inferred from the recess beyond the plaque, where the parked cars and camera mask cover the threshold."
+    },
+    {
+      "id": "okrag_13", "a": [801.1, 508.1], "b": [809.0, 481.5], "len": 27.7, "kit": "blok", "seed": 2713,
+      "base": "#9a9e99", "plinth": "#626862", "frame": "#545d57", "courses": 0,
+      "units": [
+        {"k": "window", "at": 1.45, "w": 2.0},
+        {"k": "door", "at": 3.5, "w": 1.35, "glazed": true, "paint": "#4f5751", "number": "3A"},
+        {"k": "window", "at": 8.1, "w": 5.45},
+        {"k": "window", "at": 15.4, "w": 3.4},
+        {"k": "window", "at": 21.3, "w": 4.95},
+        {"k": "door", "at": 25.25, "w": 1.9, "glazed": true, "paint": "#454f49"}
+      ],
+      "signs": [
+        {"over": [0.55, 4.25], "text": "DENTYSTA", "style": "gold letters, lit"},
+        {"over": [18.35, 25.85], "text": "LEKARZE", "style": "white box, black letters"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2025-07, strips 1–2 and map address",
+      "sure": "medium",
+      "note": "No. 3A. The left lettering identifies dentistry and the white right fascia identifies a specialist clinic. Broad dark glazing runs between square piers under the smooth grey overhang. Strip 1 sets the broad divisions. The parked cars hide the bases of the openings, so both glazed entrances are approximate."
+    }
+  ],
+  "skipped": [
+    {"id": "okrag_02", "why": "no evidence"},
+    {"id": "okrag_03", "why": "no evidence"},
+    {"id": "okrag_04", "why": "no evidence"},
+    {"id": "okrag_05", "why": "no evidence"},
+    {"id": "okrag_06", "why": "no evidence"},
+    {"id": "okrag_07", "why": "no evidence"},
+    {"id": "okrag_08", "why": "no evidence"},
+    {"id": "okrag_09", "why": "no evidence"}
+  ]
+}
