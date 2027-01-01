@@ -8,3 +8,7 @@
 - found: parked cars without wheels on Mazowiecka, Nowogrodzka and Towarowa
 - found: an awning goes into the kebab box at SOS MIESZANY; a tree and an ad column overlap on Aleje Jerozolimskie by the queue
 - found: the camera behind the car goes into the houses when the car stands on the pavement by a wall
+- found: on tree-lined streets (Marszałkowska, Poznańska) the crowns hide much of a queue from the road lane, and its surprise does not come on every approach
+- found: two blank boxes with blue spikes stand on and by the Targowa pavement near (781, -2176)
+- found: the "Discovered" note covers the back of the player's car in the view behind the car
+- found: two people stand in each other on the tram platform at Plac Zbawiciela
