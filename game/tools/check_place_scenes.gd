@@ -415,16 +415,17 @@ func _owner(e: Dictionary) -> void:
 	drive.call(-120.0, -PlaceScenes.NEAR - 8.0)
 	_expect(own.acts == 0, "%s: its surprise comes %.0f m away" % [id, absf(state["d"])])
 	# The radio's news is on the screen: the surprise waits beside a standing car for its end, or nobody is heard.
-	var radio := Radio.new()
-	own.dialogue = radio
+	var talk := Fakes.Dialogue.new()
+	talk.street_open = false
+	own.dialogue = talk
 	drive.call(state["d"], -18.0)
 	for i in 30:
 		own.step(PlaceScenes.TICK)
 	_expect(own.acts == 0, "%s: its surprise comes while the radio's news holds the speaking place" % id)
-	radio.free_now = true
+	talk.street_open = true
 	drive.call(state["d"], 60.0)
 	own.dialogue = null
-	radio.free()
+	talk.free()
 	_expect(own.acts == 1, "%s: no surprise on a drive past" % id)
 	_expect(not own._recency.needs_observation(), "%s: the driver did not see the surprise" % id)
 	_expect(show.stage == PlaceScenes.Stage.AFTER or show.stage == PlaceScenes.Stage.ACT, "%s: the surprise did not go on" % id)
@@ -442,17 +443,6 @@ func _owner(e: Dictionary) -> void:
 	sky.free()
 	walkers.free()
 	view.free()
-
-
-## dialogue.gd with one caption on the screen until `free_now`.
-class Radio extends Node:
-	var free_now := false
-	func street_free() -> bool:
-		return free_now
-	func say_ambient(_a: Variant, _s: String, _g: String, _t := "", _n := 0.0, _c := Color.WHITE, _h := 0.0, _p := false) -> Array:
-		return []
-	func say_reaction(_a: Variant, _s: String, _g: String, _t := "", _n := 0.0, _c := Color.WHITE, _h := 0.0, _p := false, _k := "") -> Array:
-		return []
 
 
 func _pavement() -> void:

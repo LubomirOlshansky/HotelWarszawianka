@@ -682,6 +682,11 @@ class Dialogue extends Node:
 		source.broadcast(station, l, fields, priority, on_shown, host)
 		source.free()
 
+	## dialogue.gd's `street_free`: false while a caption holds the one speaking place.
+	var street_open := true
+	func street_free() -> bool:
+		return street_open
+
 	## dialogue.gd's ambient chatter (a bystander's line): remembered the same way, as an AMBIENT line.
 	func say_ambient(anchor: Variant, who: String, group: String, tag := "", s := 4.0, c := Color("#ffd23f"), h := 2.6, p := false) -> Array:
 		return say(anchor, who, group, tag, s, c, h, p, Chatter.AMBIENT)
