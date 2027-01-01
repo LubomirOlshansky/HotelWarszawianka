@@ -647,7 +647,7 @@ const ENTRY_CLEAR := 0.35
 const ENTRY_NEAR := 0.06
 const ENTRY_SEAT := 0.2  ## how far behind the eye (m) the cabin is first seen
 const HANDOFF := 0.24
-const HANDOFF_CLEAR := 19.0  ## how near the car (m) the lens starts to draw at the handoff: its 21 m less its near plane
+const HANDOFF_CLEAR := 11.0  ## how near the car (m) the picture starts at the handoff: past the next house, short of the street under the frame
 ## A failed sector may keep returning to the worker queue. Bound the
 ## flight without treating a proxy as a safe destination.
 const MAX_VIEW_WAIT := 3.0
@@ -1057,6 +1057,8 @@ func draw_ghost(map: Node3D, cam: Camera3D, sun: DirectionalLight3D, post: Shade
 	if ghost_suspended:
 		reset_ghost()
 		ghost_suspended = false
+		if switching and not flying and not cut:
+			_open_at_once(map, cam.global_basis, seen)
 	var lift := Vector3(0.0, 3.5 if flying else 1.0, 0.0)
 	var car_view := cam.to_local(seen + lift)
 	var peek := peek_point(seen, Vector3.ZERO if flying else vel, flying, dt)
@@ -1093,6 +1095,17 @@ func draw_ghost(map: Node3D, cam: Camera3D, sun: DirectionalLight3D, post: Shade
 		var ppm := cam.get_viewport().get_visible_rect().size.y / cam.size
 		var c := cam.unproject_position(seen + lift)
 		ghost_px = Vector4(c.x, c.y - 0.2 * ghost_r * ppm, ghost_r / 0.78 * ppm, ghost_r * ppm)
+
+
+## A flight back up meets houses between the far camera and the car from its first frame: open the window already full
+## where one stands there. Eased in, it left the car behind a wall for three frames.
+func _open_at_once(roofs: Object, basis: Basis, pos: Vector3) -> void:
+	var middle: Array[Vector3] = [pos + Vector3.UP]
+	gate_hits[0] = covered(roofs, middle, basis.z)
+	crown_hits[0] = crowned(roofs, middle, basis.z)
+	gate_covered = gate_hits[0]
+	gate_open = 1.0 if gate_covered else 0.0
+	crown_open = 1.0 if crown_hits[0] else 0.0
 
 
 ## The panels painted on a wall use the same hole as the wall underneath them.
