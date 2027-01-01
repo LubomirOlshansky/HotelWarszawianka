@@ -597,6 +597,19 @@ func _probe() -> Dictionary:
 	# The activity that is on ("" when none) and the card that waits for a thumb, with its answers in order.
 	out["activity"] = m.activities.busy_tag() if m.get("activities") != null else ""
 	out["card"] = _card_key(m)
+	# These are reads only. The opening test still has to see the meter and result buttons and touch them.
+	out["tajny_paid"] = int(m.wallet.jobs.get("tajny", 0))
+	var boars: Variant = m.wallet.keep.get("boar_rush")
+	out["boar_runs"] = int(boars.get("runs", 0)) if boars is Dictionary else 0
+	out["horn"] = m.hud.horn_on and _named("nitro").has_area()
+	var panel: Control = m.hud.settings_panel
+	var feedback: Control = panel.get_node_or_null("FeedbackCard") as Control if panel != null else null
+	out["feedback_open"] = feedback != null and feedback.is_visible_in_tree()
+	for scene_name: String in ["KebabStand", "PalmTasting", "KemalWindow"]:
+		var scene := m.get_node_or_null(scene_name)
+		if scene != null and scene.get("inside") == true:
+			out["scene"] = scene_name
+			break
 	var answers := PackedStringArray()
 	if out["card"] != "":
 		var row: BoxContainer = m.hud._invite.buttons if m.hud._invite_up else (m.hud._call_buttons if m.hud._call_mode else m.hud._card_buttons)
@@ -614,6 +627,9 @@ func _probe() -> Dictionary:
 	var status: Dictionary = m.hud.status_now()
 	if not status.is_empty():
 		out["objective"] = str(status.get("objective", ""))
+		var clock := str(status.get("clock", "")).split(":")
+		if out["horn"] and out["activity"] == "boar_rush" and clock.size() == 2:
+			out["boar_clock"] = clock[0].to_int() * 60 + clock[1].to_int()
 	return out
 
 
