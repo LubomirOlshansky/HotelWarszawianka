@@ -7,6 +7,7 @@
       "units": [
         {"k": "door", "at": 1.35, "w": 1.15, "paint": "#5f4945"},
         {"k": "shop", "at": 4.95, "w": 1.95, "trade": "krawiec", "paint": "#49413e", "blade": "scissors"},
+        {"k": "poster_case", "at": 8.24, "w": 1.1, "sure": "low"},
         {"k": "window", "at": 11.15, "w": 1.2}
       ],
       "signs": [{"over": [3.75, 6.2], "text": "SZEW W MIG", "style": "charcoal painted"}],

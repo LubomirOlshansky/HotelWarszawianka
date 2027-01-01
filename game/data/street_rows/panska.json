@@ -5,6 +5,7 @@
      "units": [
        {"k": "window", "at": 4.85, "w": 5.5, "dark": true},
        {"k": "shop", "at": 12.85, "w": 8.5, "trade": "spozywczy", "glazed": true, "paint": "#52666b", "blade": "apple"},
+       {"k": "poster_case", "at": 19.31, "w": 1.1, "sure": "low"},
        {"k": "shop", "at": 24.75, "w": 6.45, "trade": "kantor", "glazed": true, "paint": "#444c4c", "blade": "coin"},
        {"k": "shop", "at": 30.95, "w": 4.95, "trade": "restauracja", "glazed": true, "paint": "#9c5147", "band": ["#903c32", "ROLKI RYŻU"]}
      ], "signs": [

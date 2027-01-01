@@ -1594,9 +1594,15 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _street_rows != null:
 		_street_rows.emit(walls, terrain_height, _out, _in_sector, _sector, street_row_audit, note_reach == 0)
 		for job in _row_entrances:
+			var start: Vector2 = job[0]
+			var axis: Vector2 = job[1]
+			var replaced: Array[Vector2] = _street_rows.replaced_spans(start, axis, job[2], job[3])
 			var clear := func(at: Vector2, half: float) -> bool:
-				var along: Vector2 = job[1] * half
-				return not _street_rows.overlaps(at - along, at + along, job[3], 0.4)
+				var mid := (at - start).dot(axis)
+				for span in replaced:
+					if mid + half + 0.15 >= span.x and mid - half - 0.15 <= span.y:
+						return false
+				return true
 			var extra := HouseEntrances.wall(job[0], job[1], job[2], job[3], job[4], job[5], job[6], job[7], terrain_height, clear)
 			_emit_roof_dress(walls, _entrance_arrays(extra))
 			if street_row_audit.has(&"enabled"):
@@ -16957,7 +16963,11 @@ func _index_relief_sign(sign: Transform3D) -> void:
 func _relief_wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, fit: Vector2,
 		style: float, eave: float, plaster: Color, house_at: Vector2, face := 0.0, plain := false, sectioned := false, cornice := false, joined_section := false) -> Dictionary:
 	var signs := _relief_sign_spans(a, dir, length, n, level, face)
-	var extra := HouseRelief.wall(a, dir, length, n, level, fit, style, eave, plaster, house_at, terrain_height, signs, face, plain, sectioned, cornice, joined_section)
+	var replaced: Array[Vector2] = []
+	if _street_rows != null:
+		replaced = _street_rows.replaced_spans(a + n * face, dir, length, n)
+	var extra := HouseRelief.wall(a, dir, length, n, level, fit, style, eave, plaster, house_at, terrain_height,
+			signs, face, plain, sectioned, cornice, joined_section, replaced)
 	_relief_metres += length
 	_relief_counts += extra["counts"] as Vector4i
 	return extra
