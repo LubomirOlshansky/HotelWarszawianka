@@ -31,6 +31,7 @@ extends SceneTree
 ##      recovery and a bowling chain. The old bump and night column run with --gangs=off.
 ##   godot --headless --path game --quit-after 600 --script res://tools/check_kukuryznik.gd -- --nosave
 
+const Chatter := preload("res://scripts/chatter.gd")
 const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
 const CityLife := preload("res://scripts/city_life.gd")
@@ -781,9 +782,27 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 		_expect(worst_low >= -0.025, "a %.0f km/h flight sank %.3f m into the ground" % [kmh, -worst_low])
 		_expect(air_parts == (3 if m.base == CityLife.SC_SOLO else 7), "the scooter and each rider must be in the air at %.0f" % kmh)
 		var spoken := dlg.count("kukuryznik", "fly_apart") - said
-		_expect(m.corn_crash == null and recover <= 8.0 and spoken == (2 if m.base == CityLife.SC_DUO else 1),
+		_expect(m.corn_crash == null and recover <= 8.0 and spoken == 1,
 				"at %.0f km/h the cast didn't shout and remount in 8 s" % kmh)
 		metrics.append("%.0f km/h: %.2f m high, %.2f m far, %.2f s recovery" % [kmh, c.height, span, recover])
+	# A bubble that finds no room is tried again, and their hello doesn't use up the grumble after a hit.
+	var words := dlg.say_words
+	dlg.say_words = []
+	var mute := _check_scooter(Vector2.ZERO, false)
+	life._scoots.assign([mute])
+	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
+	life._corn_launch(mute, Vector2(-0.2, 3.0), 30.0, false)
+	var tried := dlg.count("kukuryznik", "fly_apart")
+	for k in 120:
+		if mute.corn_crash != null:
+			life._corn_step(mute, CityLife.MOVE_TICK, Vector2.INF, Vector2.ZERO)
+	_expect(dlg.count("kukuryznik", "fly_apart") - tried >= 2, "a shout without room was not tried again")
+	dlg.say_words = words
+	var talk := Chatter.new()
+	talk.tick(60.0)
+	_expect(talk.take(Chatter.REACTION, 0, "kukuryznik_gang"), "the gang's hello had no room")
+	talk.tick(6.0)
+	_expect(talk.allows(Chatter.REACTION, 0, "kukuryznik_fly_apart"), "the gang's hello used up the grumble after a hit")
 	# The side with a wall still has room for a short landing.
 	map.wall_x = 2.65
 	var clipped := life._corn_end(Vector3.ZERO, Vector2(9, 0), 0.64)

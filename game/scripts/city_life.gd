@@ -558,7 +558,7 @@ class CornCrash:
 	var come := 0.0
 	var run := 0.0
 	var shouted := false
-	var passenger_shouted := false
+	var say_at := 0.0
 	var speaker := Vector3.ZERO
 	var passenger_at := Vector3.ZERO
 
@@ -5482,10 +5482,10 @@ func _scoot_exposure(m: Mover, family: StringName, span: float, provoked := fals
 
 
 ## A Kukuryźnik's line over his head (`reaction`: to the player, else ambient chatter).
-func _scoot_say(m: Mover, tag: String, reaction: bool, passenger := false) -> void:
+func _scoot_say(m: Mover, tag: String, reaction: bool, passenger := false) -> bool:
 	scoot_lines += 1
 	if dialogue == null:
-		return
+		return false
 	var anchor := func() -> Vector3:
 		var c := m.corn_crash
 		var at := m.b3 if m.trailed else m.p3
@@ -5493,9 +5493,12 @@ func _scoot_say(m: Mover, tag: String, reaction: bool, passenger := false) -> vo
 			at = c.passenger_at if passenger else c.speaker
 		return at + Vector3.UP * 2.2
 	if reaction:
-		dialogue.say_reaction(anchor, "", "kukuryznik", tag, 3.5, SCOOT_BUBBLE, 2.2, true, "kukuryznik_" + tag)
-	else:
-		dialogue.say_ambient(anchor, "", "kukuryznik", tag, 4.0, SCOOT_BUBBLE, 2.2, true)
+		return _was_said(dialogue.say_reaction(anchor, "", "kukuryznik", tag, 3.5, SCOOT_BUBBLE, 2.2, true, "kukuryznik_" + tag))
+	return _was_said(dialogue.say_ambient(anchor, "", "kukuryznik", tag, 4.0, SCOOT_BUBBLE, 2.2, true))
+
+
+static func _was_said(line: Variant) -> bool:
+	return line is Array and not (line as Array).is_empty()
 
 
 ## KEBAB FM's host on the Kukuryźniks (radio_host "kukuryznik", the mob's own "kukuryznik_mob"),
@@ -5662,6 +5665,7 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 			c.passenger_via = first / maxf(0.01, length)
 		far = maxf(far, length)
 	c.stand_at = _corn_stand(c)
+	c.say_at = c.stand_at - CORN_RISE
 	c.come = c.bike.distance_to(c.home) / CORN_RUN_V
 	# Around a wall they use the launch point as a waypoint and hurry on the longer return.
 	c.run = clampf(far / CORN_RUN_V, 0.20, 7.8 - c.stand_at - CORN_FIST_T - c.come)
@@ -5716,12 +5720,10 @@ func _corn_step(m: Mover, dt: float, car2: Vector2, ahead: Vector2) -> void:
 	else:
 		c.flight_share = 1.0
 		c.lift = 0.0
-	if c.e >= c.stand_at and not c.shouted:
-		c.shouted = true
-		_scoot_say(m, "fly_apart", true)
-	if m.base == SC_DUO and not c.passenger_shouted and c.e >= c.fist_at:
-		c.passenger_shouted = true
-		_scoot_say(m, "fly_apart", true, true)
+	if c.e >= c.say_at and not c.shouted:
+		# Another bubble may be up as he gets to his feet: he tries again until he rides off.
+		c.say_at = c.e + 0.5
+		c.shouted = _scoot_say(m, "fly_apart", true, m.base == SC_DUO and c.e >= c.fist_at)
 	if c.e >= c.back_at and not c.home_checked:
 		c.home_checked = true
 		_corn_clear_home(m, c, car2)

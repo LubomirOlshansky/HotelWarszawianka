@@ -60,7 +60,10 @@ const NEAR_MISS_GAP := 60.0
 ## REACTION_WINDOW after any reaction). Not while the car struggles, and one per LOUD_GAP s.
 ## "roof": the load on the player's roof (roof_tricks.gd), whose tree speaks while the car reverses, soon over STREET_KMH.
 ## A street skit's acted line can be heard on the approach, with the same reaction budget.
-const LOUD_KEYS := ["bump", "crazy", "bike", "roof", "street_skit"]
+## "kukuryznik_fly_apart": the scooter gang's grumble after the player knocked them over, even right after their hello.
+const LOUD_KEYS := ["bump", "crazy", "bike", "roof", "street_skit", "kukuryznik_fly_apart"]
+## Also with the car at a stop: the driver has braked to look by the time the knocked-over scooter riders sit up.
+const LOUD_STANDING := ["kukuryznik_fly_apart"]
 const LOUD_GAP := 10.0
 
 ## Reading time (F 2026-11-05: "messages disappear too fast, I don't have time to read"): how long
@@ -126,7 +129,7 @@ func passing() -> bool:
 ## The hit reply keeps the existing loud exception. The director still prices
 ## it as optional speech, just like the other reactions.
 func loud(kind: int, key: String) -> bool:
-	return kind == REACTION and key in LOUD_KEYS and (passing() or context == 2)
+	return kind == REACTION and key in LOUD_KEYS and (passing() or context == 2 or key in LOUD_STANDING)
 
 
 ## A knock leaves the car slow, touching and on the gas, which is what struggling means here. In the street
