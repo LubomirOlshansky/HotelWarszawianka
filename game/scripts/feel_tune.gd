@@ -44,12 +44,14 @@ const SNOW_GAME := 1
 ##   hold gets full opposite lock in ARROW_FLIP s (drive_controls.gd `_arrow_share`);
 ## ahead: the camera's look-ahead grows at most TRIAL_LEAD_RATE of the view a second (follow_camera.gd
 ##   `lead_rate`; the car only, never the helicopter).
+## bend: the gas eases by itself while the wheel is turned far (drive_controls.gd BEND_FROM).
 ## [label pl, label en, parts]
 const TRIAL := [
 	["Gra", "Game", []],
 	["Przyciski", "Arrows", ["arrows"]],
 	["Kamera", "Ahead", ["ahead"]],
-	["Razem", "Together", ["arrows", "ahead"]],
+	["Luz gazu", "Gas eases", ["bend"]],
+	["Razem", "Together", ["arrows", "ahead", "bend"]],
 ]
 ## The trial's step this session (0: the game) and its parts ({part: true}); drive_controls.gd and
 ## main.gd read `trial` live, so `clear` puts all of them back at once.

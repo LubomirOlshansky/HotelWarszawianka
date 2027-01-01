@@ -29,6 +29,7 @@ extends SceneTree
 const Models := preload("res://scripts/models.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Garage := preload("res://scripts/garage.gd")
+const RoadRules := preload("res://scripts/road_rules.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
@@ -59,6 +60,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const MirekCall := preload("res://scripts/mirek_call.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
+const Rivals := preload("res://scripts/rivals.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
 const Hud := preload("res://scripts/hud.gd")
 const FullMap := preload("res://scripts/full_map.gd")
@@ -79,6 +81,13 @@ const STOCK_TRIANGLES := {
 class TurnCar extends CharacterBody3D:
 	func relocate(to: Transform3D) -> void:
 		global_transform = to
+
+
+## The rivals as garage.gd `car_races` asks them.
+class RacingRival extends Node:
+	var on := true
+	func racing() -> bool:
+		return on
 
 
 ## Another activity whose run just ended, as mirek_call.gd reads it.
@@ -432,7 +441,7 @@ func _check_earning() -> void:
 		w.intro[MirekCall.StoryArc.OPENING_RULES] = 1
 		var m := _mirek(w, hud, [""])
 		if kind == "race":
-			var rival := Main.Rivals.new()
+			var rival := Rivals.new()
 			rival.wallet = w
 			rival._race_time = 45.0
 			rival._settle_win(0, 100, "race:1:Finish", true)
@@ -1240,13 +1249,34 @@ func _check_shop_rules() -> void:
 	_expect("rule engine level 2", Upgrades.rule("engine", 220, st), "buy")
 	_expect("engine 2 price", Upgrades.price("engine", st["tune"]), 220)
 	_expect("tyres maxed price", Upgrades.price("tyres", st["tune"]), 0)
+	# Respect's discount: the steps are ladder thresholds (a loss never takes one away), the rule asks what the shop
+	# shows, and a goal is reached by respect alone.
+	for d: Array in Upgrades.DISCOUNTS:
+		_expect("discount step %d is kept after a loss" % d[0], RoadRules.respect_floor(int(d[0]) + 5), int(d[0]))
+	_expect("discounts", [0, 99, 100, 339, 340, 639, 640, 9999].map(Upgrades.discount), [0, 0, 10, 10, 15, 15, 20, 20])
+	_expect("next discount", [Upgrades.next_discount(60), Upgrades.next_discount(340), Upgrades.next_discount(640)], [[40, 10], [300, 20], []])
+	var liked := {"car": "hatch", "cars": {}, "nitro": false, "tune": {}, "respect": 100}
+	_expect("nitro at 100 respect, 315 zł", Upgrades.rule("nitro", 315, liked), "buy")
+	_expect("nitro at 100 respect, 314 zł", Upgrades.rule("nitro", 314, liked), "short")
+	_expect("a car keeps its price", Upgrades.rule("bolonez", 299, liked), "short")
+	var wr := _wallet(315)
+	var gr := _garage(wr)
+	wr.keep[Garage.SAVING] = "nitro"
+	_expect("the goal waits", gr.any_rule_now("nitro"), "short")
+	wr.respect = 100
+	_expect("the goal is reached by respect", gr.any_rule_now("nitro"), "buy")
+	_expect("the goal's count", gr.goal_text().ends_with("315/315"), true)
+	_expect("a paint at 100 respect", [gr.price_now("yellow"), gr.rule_now("yellow")], [90, "buy"])
+	_expect("the nitro bought", [gr.choose_item("nitro"), int(wr.zl)], ["buy", 0])
+	gr.free()
+	wr.free()
 	# The numbers: the hatch as it was, the TT and the parts above it.
 	var base := Upgrades.stats("hatch", {}, false)
-	_expect("hatch top speed km/h", int(base["top_kmh"]), 108)
+	_expect("hatch top speed km/h", int(base["top_kmh"]), 116)
 	_expect("hatch pull", float(base["pull"]), 1.0)
 	_expect("hatch grip", float(base["grip"]), 1.0)
 	var fast := Upgrades.stats("tt", {"tyres": 3, "engine": 3}, true)
-	if int(fast["top_kmh"]) <= int(Upgrades.stats("tt", {}, false)["top_kmh"]) or int(Upgrades.stats("tt", {}, false)["top_kmh"]) <= 108:
+	if int(fast["top_kmh"]) <= int(Upgrades.stats("tt", {}, false)["top_kmh"]) or int(Upgrades.stats("tt", {}, false)["top_kmh"]) <= 116:
 		problems.append("shop: the TT and the engine do not add speed")
 	if float(fast["grip"]) <= float(Upgrades.stats("tt", {}, false)["grip"]):
 		problems.append("shop: the tyres do not add grip")
@@ -1360,7 +1390,9 @@ func _check_shop_buying() -> void:
 		var gb := _garage(wb)
 		if gb.item_rule_now(id) == "buy":
 			var was := str(gb.shop_state())
-			var cost := Upgrades.price(id, wb.tune)
+			# 20 % off at the most respect, a car never (counted here from the list price, not asked of `price`).
+			var list := Upgrades.list_price(id, wb.tune)
+			var cost := list if Upgrades.kind(id) == "car" else roundi(list * 0.8)
 			_expect("buys %s" % id, gb.choose_item(id), "buy")
 			_expect("%s costs its price" % id, int(wb.zl), 99999 - cost)
 			_expect("%s is handed over" % id, str(gb.shop_state()) != was, true)
@@ -1710,6 +1742,15 @@ func _check_shop_car() -> void:
 	# The TT and the GieR 86 are off sale (F 2026-12-10): a save that owns them drives them as ever.
 	w.cars["tt"] = 20261201
 	w.cars["gr86"] = 20261201
+	# No other car from MOJE AUTO while a rival races: he is matched to the one on the start line.
+	_expect("a switch of car, nobody races", Garage.car_races(car, null), false)
+	var rival := RacingRival.new()
+	rival.add_to_group(&"rivals")
+	root.add_child(rival)
+	_expect("a switch of car in a race", Garage.car_races(car, null), true)
+	rival.on = false
+	_expect("a switch of car after it", Garage.car_races(car, null), false)
+	rival.free()
 	var g := _garage(w)
 	g.car = car
 	g.choose_item("tt")

@@ -22,14 +22,14 @@ The green `gate` and the audit stay as they are; this page comes on top.
 2. **It stands beside the best of its kind.** Lay it next to the example F accepted (table below) and let the reviewer of your kind of
    work (skill `critique`, section 1) answer: level or better, or weaker, and at which second or in which corner? Weaker is not shown to F and not merged.
 3. **Sample first, then wide.** Work that a rule repeats (shops, windows, fences, signs, trees, a batch of scenes) starts with 12 to 16 different
-   places or the 2 hardest items. Fix the **cause** of each fault, take a **second, different** sample, and only when that one passes do the rest.
-   Then count the whole: how many of all have the fault. The count becomes a check whose number may only go down.
+   places or the 2 hardest items, and a **second, different** sample passes before the rest is done. The steps and the score: `docs/design/street-rounds.md`
+   section 4. Then count the whole: how many of all have the fault. The count becomes a check whose number may only go down.
 
 ## By kind of work
 
 | Kind | Measured (red stops it) | Looked at, beside |
 | --- | --- | --- |
-| **Streets, houses, shops, signs, trees, fences** | `floorlevel` (drawn ground floors against the pavement), `entrances` (doors under the pavement), `pois` (cars, benches, bollards in the way), `fronts`, `ground`, `colliders`, `drive`, `stuckspots`; draw calls and phone time where they grow | the real street from the same spot; `docs/design/street-level-checklist.md`; city-wide rounds: `docs/design/street-rounds.md`; accepted: the rebuilt reel places (Karowa, Plac Trzech Krzyży) |
+| **Streets, houses, shops, signs, trees, fences** | `floorlevel` (drawn ground floors against the pavement), `entrances` (doors under the pavement), `pois` (cars, benches, bollards in the way), `fronts`, `ground`, `colliders`, `drive`, `stuckspots`; draw calls and phone time where they grow | the real street from the same spot; `docs/design/street-level-checklist.md`; city-wide rounds: `docs/design/street-rounds.md`; typical houses are also laid beside Plac Zbawiciela from above in the evening, which F praised on 31 Dec; accepted: the rebuilt reel places (Karowa, Plac Trzech Krzyży) |
 | **Cut scenes, drawn or 3D** | `pixelscenes`; the share of repeated pictures and the longest still (`review_tiles.py CLIP`) are **a hint, not a verdict** | the film at full speed, with sound, beside `cow_roof` and `cow_clip` (drawn, F's pick of 31 Dec) and `oskar_goal` (movement); then the weakest second by name |
 | **Gameplay, missions, driving** | its own check, `opening-play` for the first minutes (a new player, from the title), no camera jump (`camera`) | `play-tester` on the branch from the title, in the default view; what the player waits, drives and repeats, in seconds and metres |
 | **Story, jokes, lines** | `language`, `stories`, `callcards`; fits its card on the smallest phone | read aloud beside Kebabulo's first call; skill `warsaw-tone`; somebody who doesn't know the story says what is going on, who is speaking, and whether everybody has one face and one name in all pictures |

@@ -11,12 +11,19 @@ const BlockCity := preload("res://scripts/block_city.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
+const BlankWalls := preload("res://scripts/blank_walls.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
+const HouseRelief := preload("res://scripts/house_relief.gd")
+const FacadeSections := preload("res://scripts/facade_sections.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const CityMaps := preload("res://scripts/city_maps.gd")
 ## Loop 2c: the parked cars' mesh and paints come from the vehicles' models (one source).
 const Models := preload("res://scripts/models.gd")
 const FurnitureModels := preload("res://scripts/furniture_models.gd")
+const RoadPosts := preload("res://scripts/road_posts.gd")
+const TreeRoom := preload("res://scripts/tree_room.gd")
+const PropRoom := preload("res://scripts/prop_room.gd")
+var _posts := RoadPosts.Layout.new()
 const FURNITURE_KINDS := ["lamp.led.single", "sign.d6"]
 const FURNITURE_KEYS := ["furniture_kinds", "furniture", "furniture_heads", "furniture_suppressed",
 		"furniture_signs", "furniture_payloads"]
@@ -40,6 +47,7 @@ const BarrierCull := preload("res://scripts/barrier_cull.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 ## W9 of the walls look: the marks on walls (graffiti, stains, ivy, slogans, banners) and their atlas.
 const WallMarks := preload("res://scripts/wall_marks.gd")
+const StreetAds := preload("res://scripts/street_ads.gd")
 ## Pasaż Wiecha's white Y masts stand in place of the map's lamps there (first_scene.gd PASAZ).
 const FirstScene := preload("res://scripts/first_scene.gd")
 const PalaceBasins := preload("res://scripts/palace_basins.gd")
@@ -208,6 +216,10 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 ## The chain stores' fronts' material (chain_front.gdshader): main.gd _update_ghost gives it the
 ## occlusion ghost's values with the building's (kept in the prebuilt index like fade_materials).
 @export_storage var chain_front_material: ShaderMaterial
+## The parody ads' one material (street_ads.gd). Not stored in index.res, like `broadleaf_mesh`: as a
+## dependency there it left three more load tokens at exit (TD-22); the prebuilt city loads it by path.
+var street_ads_material: ShaderMaterial
+const STREET_ADS_RES := "res://map/shared/street_ads.res"
 ## W9 of the walls look: the walls' slogans and banners (wall_mark.gdshader, `_build_marks`; null under
 ## classic). main.gd gives it the building material's see-through hole and ghost, so a word goes with
 ## the wall it is painted on.
@@ -262,6 +274,10 @@ var _resolved_furniture := false
 ## Lamps the light bake added where OpenStreetMap maps none (the bridges): x, z, yaw.
 var _extra_lamps := PackedFloat32Array()
 var _lod2_footprints: Array = []
+var _tree_room := TreeRoom.new()
+## This build's fences, posts, stops and parked cars, for the benches and bins that must keep out of them.
+var _prop_room := PropRoom.new()
+var _ad_cases: Array = []  # the street_ads.json cases that stand free here (street_ads.gd settle)
 ## Loop 3c: stored, so the prebuilt index (map/index.res) has the map's rectangle too.
 @export_storage var bounds: Rect2
 ## Map north (2026-10-31): the parts of `bounds` that are not map (centrum.json `outside`; today
@@ -445,6 +461,8 @@ var _chain_stores: Array = []
 
 func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> Dictionary:
 	_out = self
+	_relief_roads.clear()
+	_facade_outlines.clear()
 	# The monolithic diagnostic reads the same layer that the splitter files by support.
 	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	_setup(whole, building_mat, flat_mat)
@@ -639,6 +657,8 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_setup(index, building_mat, flat_mat)
 	_check_furniture(true)
 	index_data = index
+	_relief_roads.clear()
+	_facade_outlines.clear()
 	# `areas`: the lawns of the University Library's roof garden (landmarks.gd _find_buw);
 	# `platforms`: Powiśle's canopies stand on its platforms (landmarks.gd _find_powisle).
 	# `kladka`: the footbridge's layout (tools/kladka.py; landmarks/kladka.gd).
@@ -1298,8 +1318,37 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	return root
 
 
+var _facade_outlines := {}
+var _section_tiles := {}
+var _section_joints: Array[Array] = []
+var _section_cornices: Array[Array] = []
+var _section_uncut := {}
+var _section_stretches := 0
+var _section_count := 0
+var _section_triangles := 0
+var _section_longest := 0.0
+var _relief_counts := Vector4i.ZERO
+var _relief_metres := 0.0
+var _relief_jobs: Array[Array] = []
+var _relief_signs := {}
+var _relief_sign_reach := 0.0
+var _relief_roads := {}
+
+
 ## Loop 3c: everything but the colliders, in build order (one sector or the whole map).
 func _build_parts(marks, roofs_only: bool) -> void:
+	_section_stretches = 0
+	_section_count = 0
+	_section_triangles = 0
+	_section_longest = 0.0
+	_section_tiles.clear()
+	_section_joints.clear()
+	_section_cornices.clear()
+	_section_uncut.clear()
+	_sign_lines.clear()  # a neighbour's walls, noted before, would answer for this sector's words
+	_relief_counts = Vector4i.ZERO
+	_relief_metres = 0.0
+	_relief_jobs.clear()
 	if solo_site != "":
 		if solo_site.begins_with("furniture:"):
 			return  # The dev harness puts a single fixture in the capture world.
@@ -1328,6 +1377,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 				_build_landmark_signs(marks)
 		return
 	if not roofs_only:
+		_posts = RoadPosts.Layout.new()
+		_prop_room = PropRoom.new()
 		var flat := _new_surface()
 		# Loop 3d-2a: the ground is built last, so it can leave out what the flat layers on it
 		# cover whole (`_cover_on`: they note their outlines while they are laid).
@@ -1393,6 +1444,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_build_tram_crossings(flat)
 		_drape_bias = 0.357
 		_build_tram_noses(flat)
+		_drape_bias = 0.05
+		_build_road_gaps(flat)
 		_drape_bias = 0.36
 		_build_kerbs(flat)
 		if _flat_cancelled():
@@ -1481,9 +1534,20 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_build_shore()
 	if _cancelled():
 		return
+	_emit_sections(walls)
+	var neon_rows := _neon_rows(keep, marks)
+	_finish_wall_relief(walls, neon_rows)
+	if not _in_sector:
+		print("facade relief: %d bays, %d stair strips, %d balconies, %d triangles (%.1f per 20 m of eligible frontage)" % [
+				_relief_counts.x, _relief_counts.y, _relief_counts.z, _relief_counts.w,
+				20.0 * _relief_counts.w / maxf(_relief_metres, 1.0)])
+		print("facade sections: %d stretches, %d sections, %d net triangles, %.1f m longest uncut ordinary frontage" % [
+				_section_stretches, _section_count, _section_triangles, _section_longest])
+		print("facade uncut ordinary street stretches over 22 m: ", _section_uncut)
+	_dress_blank_walls(walls)
 	_add_mesh(walls, building_material, true)
 	_add_mesh(xmas, building_material, true, XMAS_SET)
-	_build_neon(keep, marks)
+	_build_neon(neon_rows)
 	_build_landmark_signs(marks)
 	_build_landmark_signs(marks, true)
 	if _cancelled():
@@ -1493,11 +1557,25 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	_build_street_furniture()
+	_posts.save(_out)
 	if _cancelled():
 		return
 	_build_props()
+	_posts = RoadPosts.Layout.new()
 	_build_chain_fronts()
 	_bridge_pockets(keep, marks)
+
+
+## One owner at the wall's midpoint, on the live city and when baking that same sector. With
+## `note_reach` the tiles round the sector come too: `add_overlay` turns down any other.
+func _dress_blank_walls(walls: Chunked) -> void:
+	for row: Array in _blank_wall_rows:
+		var p := BlankWalls.point(row)
+		if not _in_sector or note_reach != 0 or sector_of(p.x, p.y) == _sector:
+			walls.add_overlay(Chunked.tile_of(Vector3(p.x, 0.0, p.y)), BlankWalls.mesh_arrays(row))
+
+
+var _blank_wall_rows: Array = []
 
 
 ## Loop 3c: a chunked surface keeping only the sector's tiles while one is built.
@@ -1557,6 +1635,7 @@ func _touches(a: Vector3, b: Vector3, c: Vector3, pad := 0.01) -> bool:
 func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMaterial,
 		terrain_path := "res://map/terrain.json") -> void:
 	building_material = building_mat
+	_blank_wall_rows = BlankWalls.read_data()["walls"]
 	flat_material = flat_mat
 	data = d
 	_resolved_furniture = false
@@ -1813,6 +1892,38 @@ func _load_water() -> void:
 	_shore_zip = _shore.compress(FileAccess.COMPRESSION_ZSTD)
 
 
+## The baked lamps (x, z, yaw) without the ones beside a lamp that Nowy Świat's own dressing puts up: two poles
+## side by side in one flower tub.
+static func _off_place_lamps(lamps: PackedFloat32Array) -> PackedFloat32Array:
+	var own := PackedVector2Array()
+	for piece: Vector3 in dressing(["lamp"]):
+		own.append(Vector2(piece.x, piece.y))
+	var out := PackedFloat32Array()
+	for i in range(0, lamps.size() - 2, 3):
+		var at := Vector2(lamps[i], lamps[i + 1])
+		if not Array(own).any(func(p: Vector2) -> bool: return p.distance_squared_to(at) < 9.0):
+			out.append_array(lamps.slice(i, i + 3))
+	return out
+
+
+const DRESSING := "res://data/places/nowy_swiat_street.json"
+## What nowy_swiat_street.gd stands on the pavement -> the radius a parked car keeps out of.
+const DRESSING_ROOM := {"tub": 0.5, "lamp": 0.1, "bin": 0.25, "rack": 0.6, "bench": 0.5, "column": 0.6, "kiosk": 1.2, "bollard": 0.08, "cafe": 1.1}
+
+
+## Nowy Świat's hand-placed pieces of these kinds: x, z, radius.
+static func dressing(kinds: Array) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for part: Dictionary in (JSON.parse_string(FileAccess.get_file_as_string(DRESSING)) as Dictionary)["parts"]:
+		for season: String in ["fixed", "summer"]:
+			var pieces: Dictionary = part.get(season, {})
+			for kind: String in kinds:
+				for rows: Array in (pieces.get(kind, {}) as Dictionary).values():
+					for row: Array in rows:
+						out.append(Vector3(row[0], row[1], DRESSING_ROOM[kind]))
+	return out
+
+
 ## The baked street-lamp pools (tools/bake_lights.py): two bytes per metre, the streets' warm white
 ## and the neutral white (night plan C2). Kept as an image: each lamp's head glows in its pool's colour, and (loop 3d-2b)
 ## the sectors' slices come from it. Its grid is the AO map's.
@@ -1846,7 +1957,7 @@ func _load_lights() -> void:
 		return
 	_light_image = Image.create_from_data(w, h, false, Image.FORMAT_RG8, bytes.slice(20, end))
 	light_rect = Vector4(x0, z0, w * px, h * px)
-	_extra_lamps = bytes.slice(end + 4).to_float32_array()
+	_extra_lamps = _off_place_lamps(bytes.slice(end + 4).to_float32_array())
 
 
 ## The street-lamp posts inside `r`, from both lists: centrum.json's "lamps" and the bake's own at the
@@ -5342,7 +5453,7 @@ func _build_cutting(st) -> void:
 		for k in toe.size():
 			var wdir := (top[k + 1] - top[k]).normalized() if k + 1 < toe.size() else Vector2.ZERO
 			var free := not _cut_by_street(streets, top[k], wdir)
-			var mine := not _in_sector or _sector_rect.has_point(top[k])
+			var mine := _draws(top[k])
 			# The fence along a bank's top, in runs between the streets and the walls.
 			if wall[k] == 0 and free and mine:
 				fence.append(top[k])
@@ -5357,8 +5468,8 @@ func _build_cutting(st) -> void:
 			var seg := toe[k].distance_to(toe[k + 1])
 			if wall[k] == 1 and wall[k + 1] == 1 and seg > 0.05:
 				var mid := (toe[k] + toe[k + 1]) * 0.5
-				if mine or (not _in_sector or _sector_rect.has_point(mid)):
-					if not _in_sector or _sector_rect.has_point(mid):
+				if mine or _draws(mid):
+					if _draws(mid):
 						# Set back (rail_cut.gd SETBACK_MIN): the face stands on the grass's top.
 						_cut_wall_piece(st, toe[k] + outs[k] * setb[k], toe[k + 1] + outs[k + 1] * setb[k + 1], outs[k], outs[k + 1],
 								RailCut.wall_foot(fh[k], rh[k], setb[k]), RailCut.wall_foot(fh[k + 1], rh[k + 1], setb[k + 1]),
@@ -5443,7 +5554,7 @@ func _build_yard_platforms(st) -> void:
 		for k in n - 1:
 			var mid := (pts[k] + pts[k + 1]) * 0.5
 			var seg := pts[k].distance_to(pts[k + 1])
-			if _in_sector and not _sector_rect.has_point(mid):
+			if not _draws(mid):
 				run += seg
 				continue
 			var y0 := ys[k]
@@ -5478,7 +5589,7 @@ func _build_yard_platforms(st) -> void:
 			run += seg
 		# The two ends' faces.
 		for k: int in [0, n - 1]:
-			if _in_sector and not _sector_rect.has_point(pts[k]):
+			if not _draws(pts[k]):
 				continue
 			var g := ys[k] - RailYard.HEIGHT - 0.3
 			var d := (pts[mini(k + 1, n - 1)] - pts[maxi(k - 1, 0)]).normalized() * (-1.0 if k == 0 else 1.0)
@@ -5489,7 +5600,7 @@ func _build_yard_platforms(st) -> void:
 		for q in ring:
 			c += q
 		c /= ring.size()
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c, _box_of_pts(ring).size.length()):
 			continue
 		_platform_slab(st, ring, RailYard.HEIGHT)
 	_uv2 = Vector2.ZERO
@@ -5605,19 +5716,20 @@ func _station_sides(f: Array, tracks: Array) -> Vector2i:
 
 func _station_lamp(st, f: Array) -> void:
 	var p: Vector2 = f[0]
-	if _in_sector and not _sector_rect.has_point(p):
+	if not _draws(p):
 		return
 	var y := float(f[1])
 	var d: Vector2 = f[2]
 	_box_oriented(st, Vector3(p.x, y + 2.7, p.y), Basis.IDENTITY, Vector3(0.14, 5.4, 0.14), MAST_COL)
 	_box_oriented(st, Vector3(p.x, y + 5.45, p.y), Basis(Vector3.UP, atan2(-d.x, -d.y) + PI * 0.5),
 			Vector3(0.3, 0.16, 1.4), MAST_COL.darkened(0.2))
+	_file_mast(Vector3(p.x, y, p.y), 0.07)
 
 
 ## The station's name board: a blue panel with a white band (the name's line) on two posts.
 func _station_board(st, f: Array) -> void:
 	var p: Vector2 = f[0]
-	if _in_sector and not _sector_rect.has_point(p):
+	if not _draws(p):
 		return
 	var y := float(f[1])
 	var d: Vector2 = f[2]
@@ -5625,6 +5737,7 @@ func _station_board(st, f: Array) -> void:
 	for sx: float in [-1.35, 1.35]:
 		var q := p + d * sx
 		_box_oriented(st, Vector3(q.x, y + 1.35, q.y), b, Vector3(0.08, 2.7, 0.08), STATION_FRAME)
+		_file_mast(Vector3(q.x, y, q.y), 0.04)
 	_box_oriented(st, Vector3(p.x, y + 2.55, p.y), b, Vector3(3.0, 0.62, 0.08), STATION_BOARD_COL)
 	_box_oriented(st, Vector3(p.x, y + 2.55, p.y), b, Vector3(2.3, 0.12, 0.1), Color("#f2f2ee"))
 
@@ -5644,7 +5757,7 @@ func _station_shelter(st, f: Array, tracks: Array) -> void:
 		shift = -half * 0.6 if sides.x == 1 else half * 0.6
 	var b := Basis(Vector3.UP, atan2(-d.y, d.x))
 	var wall := p + nm * shift
-	if not (_in_sector and not _sector_rect.has_point(p)):
+	if _draws(p):
 		_box_oriented(st, Vector3(p.x, y + 2.75, p.y), b, Vector3(6.4, 0.14, half * 2.0 + 0.6), STATION_FRAME)
 		_box_oriented(st, Vector3(p.x, y + 2.83, p.y), b, Vector3(6.0, 0.04, half * 2.0 + 0.3), STATION_GLASS.darkened(0.15))
 		for sx: float in [-2.9, 2.9]:
@@ -5724,7 +5837,7 @@ func _build_footbridge_stairs(st) -> void:
 			if cum[k + 1] < a0 or cum[k] > b0:
 				continue
 			var mid := (pts[k] + pts[k + 1]) * 0.5
-			if _in_sector and not _sector_rect.has_point(mid):
+			if not _draws(mid):
 				continue
 			var d := pts[k + 1] - pts[k]
 			if d.length() < 0.05:
@@ -5775,7 +5888,7 @@ func _build_footbridge_stairs(st) -> void:
 			along /= hits.size()
 			if along < a0 or along > b0:
 				continue
-			if _in_sector and not _sector_rect.has_point(at):
+			if not _draws(at):
 				continue
 			# A station hall's site has its own way down (Warszawa Ochota: the stairs from the hall
 			# onto the island under it; F 2026-12-10 build 20 M2, "remove this building": a lift
@@ -5888,7 +6001,7 @@ const DECK_UNDER := 1.38
 func _build_rail_portals(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
 	for q: Vector2 in Trains.MOUTHS:
-		if _in_sector and not _sector_rect.has_point(q):
+		if not _draws(q):
 			continue  # a sector holds every rail it touches whole: one sector owns each mouth
 		var ends := PackedVector2Array()
 		var dir := Vector2.ZERO
@@ -5987,7 +6100,7 @@ func _build_rail_portals(st) -> void:
 ## a CATENARY_STEP grid line (so masts stand in step on parallel tracks and in every sector alike),
 ## on the track's outer side (the side with no other track within reach), its arm out over the
 ## track, and the contact wire along every track 5.6 m over the rails. Into the walls' surface
-## (no draw call of its own); not solid (the car never reaches the tracks' sides at that height).
+## (no draw call of its own); the feet also go in the roadside-post list.
 const CATENARY_STEP := 55.0
 const CATENARY_H := 5.6
 const MAST_H := 7.4
@@ -6004,7 +6117,7 @@ func _build_catenary(st) -> void:
 	for w: Array in plan["wires"]:
 		var p0: Vector2 = w[0]
 		var p1: Vector2 = w[1]
-		if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
+		if not _draws((p0 + p1) * 0.5):
 			continue  # the sector holding the piece's middle draws it
 		var y0 := float(w[2]) + CATENARY_H
 		var y1 := float(w[3]) + CATENARY_H
@@ -6013,7 +6126,7 @@ func _build_catenary(st) -> void:
 		_gantry(st, row)
 	for m: Array in plan["masts"]:
 		var p: Vector2 = m[0]
-		if not _in_sector or _sector_rect.has_point(p):
+		if _draws(p):
 			_mast(st, p, m[1], m[2], m[3])
 	_uv2 = Vector2.ZERO
 
@@ -6024,7 +6137,12 @@ func _build_catenary(st) -> void:
 ## with a leg MAST_OUT beyond each outer track), "masts": [[p, out, dir, y]] (a lone track's mast,
 ## its foot at p + out * MAST_OUT)}. Empty without rails.
 func catenary_plan() -> Dictionary:
-	var rails: Array = Trains.service_rails(data.get("rails", []))
+	# The whole map's rails, as for the signals: a sector's own file ends 48 m past its edge, so a
+	# wide portal on the edge was a row of six tracks in one sector and of four in the next, and its
+	# far leg stood in neither.
+	var whole: Dictionary = index_data if _in_sector and index_data.has("rails") else data
+	var near := _sector_rect.grow(96.0)
+	var rails: Array = Trains.service_rails(whole.get("rails", []))
 	if rails.is_empty():
 		return {}
 	var wires: Array = []
@@ -6037,6 +6155,8 @@ func catenary_plan() -> Dictionary:
 	for r in rails:
 		var poly := _pts(r["p"])
 		for i in poly.size() - 1:
+			if _in_sector and not near.intersects(Rect2(poly[i], Vector2.ZERO).expand(poly[i + 1]).grow(0.1)):
+				continue
 			for p: Vector2 in [poly[i], poly[i + 1], (poly[i] + poly[i + 1]) * 0.5]:
 				var key := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
 				var segs: PackedVector2Array = grid.get(key, PackedVector2Array())
@@ -6049,7 +6169,7 @@ func catenary_plan() -> Dictionary:
 			var a := poly[i]
 			var b := poly[i + 1]
 			var len := a.distance_to(b)
-			if len < 0.05:
+			if len < 0.05 or (_in_sector and not near.intersects(Rect2(a, Vector2.ZERO).expand(b).grow(0.1))):
 				continue
 			var d := (b - a) / len
 			var n := Vector2(-d.y, d.x)
@@ -6058,7 +6178,7 @@ func catenary_plan() -> Dictionary:
 			for k in pieces:
 				var p0 := a.lerp(b, float(k) / pieces)
 				var p1 := a.lerp(b, float(k + 1) / pieces)
-				if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
+				if not _draws((p0 + p1) * 0.5):
 					continue  # only the sector that draws it asks its heights
 				wires.append([p0, p1, rail_height(dk, p0.x, p0.y), rail_height(dk, p1.x, p1.y), n])
 			# Masts where the segment crosses a grid line across it.
@@ -6070,6 +6190,8 @@ func catenary_plan() -> Dictionary:
 			for g in range(g0, g1 + 1):
 				var t := (g * CATENARY_STEP - u0) / (u1 - u0) if absf(u1 - u0) > 0.001 else 0.0
 				var p := a.lerp(b, clampf(t, 0.0, 1.0))
+				if _in_sector and not near.has_point(p):
+					continue
 				var key := Vector3i(axis, g, dk)
 				var list: Array = crossings.get(key, [])
 				list.append([p, n, d, rail_height(dk, p.x, p.y)])
@@ -6467,7 +6589,7 @@ func _poly_dist(poly: PackedVector2Array, p: Vector2) -> float:
 func _build_rail_signals(st) -> void:
 	for sp: Array in rail_signal_spots():
 		var at: Vector2 = sp[0]
-		if _in_sector and not _sector_rect.has_point(at):
+		if not _draws(at):
 			continue
 		var d: Vector2 = sp[1]
 		var y: float = sp[2]
@@ -6494,6 +6616,7 @@ func _build_rail_signals(st) -> void:
 			_box_oriented(st, p3 + Vector3(0, 2.6, 0) + fwd * 0.09, basis, Vector3(0.34, 0.42, 0.03), SIGNAL_RIM)
 			_box_oriented(st, p3 + Vector3(0, 2.6, 0) + fwd * 0.1, basis, Vector3(0.34, 0.1, 0.03), SIGNAL_HEAD)
 			lenses = [5.25, 4.8, 4.35]
+			_file_mast(p3 + Vector3.UP * 0.1, 0.08)
 		var mid := (h0 + h1) * 0.5
 		_box_oriented(st, p3 + Vector3(0, mid, 0), basis, Vector3(0.42, h1 - h0, 0.24), SIGNAL_HEAD)
 		_box_oriented(st, p3 + Vector3(0, mid, 0) + fwd * 0.13, basis, Vector3(0.66, h1 - h0 + 0.24, 0.03), SIGNAL_RIM)
@@ -6518,7 +6641,7 @@ func _gantry(st, row: Array) -> void:
 	var first: Vector2 = row[0][0]
 	var last: Vector2 = row[row.size() - 1][0]
 	var mid := (first + last) * 0.5
-	if _in_sector and not _sector_rect.has_point(mid):
+	if not _draws(mid, first.distance_to(last) * 0.5 + 8.0):  # over six tracks it is wider than SEAM_DRAW
 		return
 	var across := (last - first).normalized()
 	var y := -INF
@@ -6536,6 +6659,7 @@ func _gantry(st, row: Array) -> void:
 	for p: Vector2 in [a, b]:
 		var foot := minf(rail_height(-1, p.x, p.y), y)
 		_box_oriented(st, Vector3(p.x, (foot - 0.3 + hi + 0.2) * 0.5, p.y), basis, Vector3(0.45, hi + 0.5 - foot, 0.45), MAST_COL)
+		_file_mast(Vector3(p.x, foot - 0.3, p.y), 0.225)
 		_box_oriented(st, Vector3(p.x, foot + 0.15, p.y), basis, Vector3(0.9, 0.5, 0.9), PORTAL_CONCRETE)
 	var c := (a + b) * 0.5
 	for h: float in [lo, hi]:
@@ -6578,6 +6702,7 @@ func _mast(st, p: Vector2, out: Vector2, d: Vector2, y: float) -> void:
 	var reach := out.length() * MAST_OUT
 	var foot := p + out * MAST_OUT
 	_box_oriented(st, Vector3(foot.x, y + MAST_H * 0.5 - 0.3, foot.y), basis, Vector3(0.32, MAST_H + 0.6, 0.32), MAST_COL)
+	_file_mast(Vector3(foot.x, y - 0.6, foot.y), 0.16)
 	var arm := basis.rotated(Vector3.UP, 0.0)
 	var mid := p + out * MAST_OUT * 0.5
 	var sideways := Basis(Vector3.UP, atan2(-out.x, -out.y))
@@ -6664,7 +6789,7 @@ func _build_tram_catenary(st) -> void:
 			for k in pieces:
 				var p0 := a.lerp(b, float(k) / pieces)
 				var p1 := a.lerp(b, float(k + 1) / pieces)
-				if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
+				if not _draws((p0 + p1) * 0.5):
 					continue
 				var y0 := deck_height(dk, p0.x, p0.y) + TRAM_WIRE_H
 				var y1 := deck_height(dk, p1.x, p1.y) + TRAM_WIRE_H
@@ -6754,7 +6879,7 @@ func _tram_pole_row(st, row: Array, tgrid: Dictionary, rgrid: Dictionary) -> voi
 	var first: Vector2 = row[0][0]
 	var last: Vector2 = row[row.size() - 1][0]
 	var mid := (first + last) * 0.5
-	if _in_sector and not _sector_rect.has_point(mid):
+	if not _draws(mid):
 		return
 	var d: Vector2 = row[0][1]
 	for r: Array in row:
@@ -6834,6 +6959,7 @@ func _tram_pole(st, p: Vector2, foot: float, wire: float) -> void:
 		_quad(st, a, b, c, d, (d - a).cross(b - a).normalized(), TRAM_POLE_COL)
 		if i > 0 and i < 5:
 			_tri(st, rim, c, d, Vector3.UP, TRAM_POLE_COL)
+	_file_mast(Vector3(p.x, foot - 0.3, p.y), 0.13)
 	_box_oriented(st, Vector3(p.x, foot + 0.12, p.y), Basis(), Vector3(0.42, 0.24, 0.42), PORTAL_CONCRETE)
 
 
@@ -6910,7 +7036,7 @@ func _build_srednicowy(st) -> void:
 	var mid_t := (MS_SIDE.x + MS_SIDE.y) * 0.5
 	for s: float in MS_PIERS:
 		var c := o + u * s + n * mid_t
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c):
 			continue
 		var top := deck_height(g, c.x, c.y) - 1.4 - MS_DEPTH_END - 0.45
 		_ms_pier(st, o, u, n, s, top)
@@ -6929,7 +7055,7 @@ func _build_srednicowy(st) -> void:
 				bots.append(Vector3(p.x, yt - depth, p.y))
 			for i in MS_PANELS:
 				var m := (tops[i] + bots[i + 1]) * 0.5
-				if _in_sector and not _sector_rect.has_point(Vector2(m.x, m.z)):
+				if not _draws(Vector2(m.x, m.z)):
 					continue  # the sector holding the panel's middle draws it
 				_ms_strut(st, tops[i] + Vector3.DOWN * 0.4, tops[i + 1] + Vector3.DOWN * 0.4, 0.6, 0.8, n3)
 				_ms_strut(st, bots[i], bots[i + 1], 0.7, 0.9, n3)
@@ -6943,7 +7069,7 @@ func _build_srednicowy(st) -> void:
 			# The end posts over the piers.
 			for i in [0, MS_PANELS]:
 				var e: Vector3 = bots[i]
-				if not _in_sector or _sector_rect.has_point(Vector2(e.x, e.z)):
+				if _draws(Vector2(e.x, e.z)):
 					_ms_strut(st, bots[i] + Vector3.DOWN * 0.45, tops[i], 0.7, 0.7, n3)
 		# Cross beams between each pair's two planes at the bottom chord, every other panel point.
 		for pair in [[MS_TRUSS[0], MS_TRUSS[1]], [MS_TRUSS[2], MS_TRUSS[3]]]:
@@ -6953,7 +7079,7 @@ func _build_srednicowy(st) -> void:
 				var p0 := o + u * s + n * float(pair[0])
 				var p1 := o + u * s + n * float(pair[1])
 				var pm := (p0 + p1) * 0.5
-				if _in_sector and not _sector_rect.has_point(pm):
+				if not _draws(pm):
 					continue
 				var depth := MS_DEPTH_MID + (MS_DEPTH_END - MS_DEPTH_MID) * pow(2.0 * a - 1.0, 2.0)
 				var y := deck_height(g, pm.x, pm.y) - 1.4 - depth
@@ -7081,7 +7207,7 @@ func _build_slasko(st) -> void:
 	var n3 := Vector3(n.x, 0.0, n.y)
 	for s: float in SD_PIERS:
 		var c := o + u * s
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c):
 			continue
 		var top := INF
 		for t: float in SD_GIRDERS:
@@ -7112,7 +7238,7 @@ func _build_slasko(st) -> void:
 				bots.append(Vector3(p.x, yt - depth, p.y))
 			for i in SD_PANELS:
 				var m := (tops[i] + bots[i + 1]) * 0.5
-				if _in_sector and not _sector_rect.has_point(Vector2(m.x, m.z)):
+				if not _draws(Vector2(m.x, m.z)):
 					continue  # the sector holding the panel's middle draws it
 				# The web, both faces; the bottom flange; a stiffener at each panel point.
 				for sgn: float in [1.0, -1.0]:
@@ -7128,7 +7254,7 @@ func _build_slasko(st) -> void:
 				var p0 := o + u * s + n * SD_GIRDERS[j]
 				var p1 := o + u * s + n * SD_GIRDERS[j + 1]
 				var pm := (p0 + p1) * 0.5
-				if _in_sector and not _sector_rect.has_point(pm):
+				if not _draws(pm):
 					continue
 				var y := deck_height(g, pm.x, pm.y) - SD_SLAB - SD_DEPTH_MID * 0.6
 				_pn_strut(st, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), 0.25, 0.3, u3, SD_STEEL.darkened(0.1))
@@ -7165,7 +7291,7 @@ func _sd_edges(st, o: Vector2, u: Vector2, n: Vector2, g: int) -> void:
 			if sm < SD_ENDS.x - 18.0 or sm > SD_ENDS.y + 30.0:
 				carry += length
 				continue
-			if _in_sector and not _sector_rect.has_point(pm):
+			if not _draws(pm):
 				carry += length
 				continue
 			var y0 := hs[i] - 0.08
@@ -7376,7 +7502,7 @@ func _build_lazienkowski(st) -> void:
 			var mid := (a + b) * 0.5
 			var ca := _lz_carriageway(a, hs[i])
 			var cb := _lz_carriageway(b, hs[i + 1])
-			if ca.is_empty() or cb.is_empty() or _in_sector and not _sector_rect.has_point(mid):
+			if ca.is_empty() or cb.is_empty() or not _draws(mid):
 				s += length
 				continue
 			var ra: float = ca[1]
@@ -7479,7 +7605,7 @@ func _build_lazienkowski_piers(st, cycle: Array[int]) -> void:
 	for s: float in LZ_PIERS:
 		for t: float in LZ_COLUMNS:
 			var c := o + u * s + n * t
-			if _in_sector and not _sector_rect.has_point(c):
+			if not _draws(c):
 				continue
 			var ground := terrain_height(c.x, c.y)
 			var road := deck_height(g, c.x, c.y)
@@ -7582,7 +7708,7 @@ func _build_poniatowski(st) -> void:
 			var p := o + u * s + n * t
 			top = minf(top, deck_height(g, p.x, p.y) - PN_SLAB - PN_DEPTH_END - 0.45)
 		caps.append(top)
-		if not _in_sector or _sector_rect.has_point(c):
+		if _draws(c):
 			_pn_pier(st, o, u, n, s, top)
 	var stops: Array[float] = [PN_ENDS.x]
 	for s: float in PN_PIERS:
@@ -8173,7 +8299,7 @@ func _build_kruczk_rail(st) -> void:
 			var s0 := KR_SPAN.x + i * step
 			var s1 := s0 + step
 			var mid: Vector2 = at.call((s0 + s1) * 0.5, side * KR_HALF)
-			if _in_sector and not _sector_rect.has_point(mid):
+			if not _draws(mid):
 				continue
 			var rg := road_g if s0 < 9.0 else road_g2
 			var top0: float = soffit.call(s0)
@@ -8214,7 +8340,7 @@ func _build_kruczk_rail(st) -> void:
 			var s0 := lerpf(a.x, a.y, float(i) / m)
 			var s1 := lerpf(a.x, a.y, float(i + 1) / m)
 			var mid: Vector2 = at.call((s0 + s1) * 0.5, 0.0)
-			if _in_sector and not _sector_rect.has_point(mid):
+			if not _draws(mid):
 				continue
 			var y0 := _kr_arch_y(s0, rg, soffit.call(s0))
 			var y1 := _kr_arch_y(s1, rg, soffit.call(s1))
@@ -8227,7 +8353,7 @@ func _build_kruczk_rail(st) -> void:
 		for e: float in [a.x, a.y]:
 			var into := 1.0 if e == a.x else -1.0   # the wall faces into the arch
 			var c: Vector2 = at.call(e, 0.0)
-			if _in_sector and not _sector_rect.has_point(c):
+			if not _draws(c):
 				continue
 			var q0: Vector2 = at.call(e, -KR_HALF)
 			var q1: Vector2 = at.call(e, KR_HALF)
@@ -8239,7 +8365,7 @@ func _build_kruczk_rail(st) -> void:
 			Vector2(KR_ARCHES[1].y, KR_SPAN.y)]
 	for b: Vector2 in solids:
 		var c: Vector2 = at.call((b.x + b.y) * 0.5, 0.0)
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c):
 			continue
 		var y0 := float(ground.call((b.x + b.y) * 0.5)) - 1.0
 		var y1: float = soffit.call((b.x + b.y) * 0.5)
@@ -8273,7 +8399,7 @@ func _pv_pier(st, f: Array, side: int, p: Vector3, k: int) -> void:
 	if kind == 1:
 		return
 	var c := _pv_at(f, side, p.x, (PV_PROUD - PV_RING) * 0.5)
-	if _in_sector and not _sector_rect.has_point(c):
+	if not _draws(c):
 		return
 	var u: Vector2 = f[1]
 	var n: Vector2 = f[2]
@@ -8346,7 +8472,7 @@ func _pv_span(st, f: Array, side: int, s0: float, s1: float, k: int) -> void:
 	if span < 2.0:
 		return
 	var mid := _pv_at(f, side, (s0 + s1) * 0.5)
-	if _in_sector and not _sector_rect.has_point(mid):
+	if not _draws(mid):
 		return  # the sector holding the span's middle draws it
 	var n: Vector2 = f[2]
 	var u: Vector2 = f[1]
@@ -8511,6 +8637,7 @@ func _pv_infill(st, f: Array, side: int, s0: float, s1: float, under: PackedFloa
 		if absf(s - midd) < 1.8:
 			continue
 		var c := _pv_at(f, side, s, -PV_INFILL_IN + 1.6)
+		_prop_room.post(c, 1.2)  # its parasol: no car is parked under it
 		var y := terrain_height(c.x, c.y)
 		_box_oriented(st, Vector3(c.x, y + 0.37, c.y), basis, Vector3(0.1, 0.74, 0.1), PV_STEEL.darkened(0.4))
 		_box_oriented(st, Vector3(c.x, y + 0.76, c.y), basis, Vector3(0.7, 0.04, 0.7), PV_TABLE)
@@ -8605,7 +8732,7 @@ func _build_garage_mouths(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
 	for g: Dictionary in GARAGE_MOUTHS:
 		var c: Vector2 = g["c"]
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c):
 			continue
 		var d: Vector2 = (g["d"] as Vector2).normalized()
 		var side := Vector2(-d.y, d.x)
@@ -9072,7 +9199,34 @@ func _draped_tri(st, a: Vector3, b: Vector3, c: Vector3, col: Color, depth: int)
 			_draped_tri(st, a, b, m, col, depth + 1)
 			_draped_tri(st, m, b, c, col, depth + 1)
 		return
+	if depth < 16 and _dk < 0 and _tn < 0 and not _rail_drape and not _t_h.is_empty():
+		var sab := _edge_sag(a, b, ab)
+		var sbc := _edge_sag(b, c, bc)
+		var sca := _edge_sag(c, a, ca)
+		if maxf(sab, maxf(sbc, sca)) > DRAPE_SAG:
+			if sab >= sbc and sab >= sca:
+				_draped_tri(st, a, (a + b) * 0.5, c, col, depth + 1)
+				_draped_tri(st, (a + b) * 0.5, b, c, col, depth + 1)
+			elif sbc >= sca:
+				_draped_tri(st, a, b, (b + c) * 0.5, col, depth + 1)
+				_draped_tri(st, a, (b + c) * 0.5, c, col, depth + 1)
+			else:
+				_draped_tri(st, a, b, (c + a) * 0.5, col, depth + 1)
+				_draped_tri(st, (c + a) * 0.5, b, c, col, depth + 1)
+			return
 	_emit_draped(st, a, b, c, col)
+
+
+## How far the ground stands off the middle of a draped edge (m). A piece of road follows the ground at its
+## corners only, and over the crest of a bank its 10 m lay up to 0.6 m inside the ground, a wedge of pavement
+## in the road (Aleja „Solidarności”, 2026-12-31). Judged by the edge alone, so the two triangles
+## that share it are cut at the same points and no crack opens between them.
+const DRAPE_SAG := 0.06
+const DRAPE_SAG_EDGE := 2.0
+func _edge_sag(a: Vector3, b: Vector3, length: float) -> float:
+	if length < DRAPE_SAG_EDGE:
+		return 0.0
+	return absf(terrain_height((a.x + b.x) * 0.5, (a.z + b.z) * 0.5) - (terrain_height(a.x, a.z) + terrain_height(b.x, b.z)) * 0.5)
 
 
 ## The longest edge a draped triangle keeps (m): the terrain grid's, or for the railway's ballast
@@ -9335,7 +9489,7 @@ var _exact_strip := false
 
 
 ## A polyline as a flat band; square caps overlap at the joints.
-func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, extend := true, level := Callable()) -> void:
+func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, extend := true, level := Callable(), post_road := false) -> void:
 	if Landmarks.era == 1930 and poly.size() > 0 and (col == COL["road"] or col == COL["road_minor"]) and _era_1930_at(poly[0]):
 		col = SETTS
 	var hw := width * 0.5
@@ -9358,6 +9512,8 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 			a -= dir * hw
 			b += dir * hw
 		var side := Vector2(-dir.y, dir.x) * hw
+		if post_road:
+			_posts.road(PackedVector2Array([a + side, b + side, b - side, a - side]))
 		if level.is_valid():
 			var n := maxi(1, ceili(a.distance_to(b) / PLATFORM_DECK_STEP))
 			for j in n:
@@ -11069,6 +11225,7 @@ func _build_roads(st) -> void:
 		# A lower depth bias (between the rail beds' and the roads') keeps it under every street.
 		_drape_bias = MINOR_ROAD_BIAS if minor and keep >= 0.0 else keep
 		_dk = int(r.get("dk", -1))
+		var post_road := _dk < 0 and not bool(r.get("bridge", false))
 		var full := _pts(r["p"])
 		var tapered: bool = r.has("wv")
 		var hide: Array = r.get("hide", [])
@@ -11096,7 +11253,7 @@ func _build_roads(st) -> void:
 					ws.append(ws[e])
 					cs.append(cs[e])
 				prof = [ws, cs]
-				_band_var(st, rp, prof[0], prof[1], y, col)
+				_band_var(st, rp, prof[0], prof[1], y, col, post_road)
 				var mid := _offset_var(rp, prof[1])
 				for i in rp.size():
 					if i > 0 and i < rp.size() - 1:
@@ -11106,6 +11263,8 @@ func _build_roads(st) -> void:
 						continue
 					# At a tapered join both ways are this wide: the patch only rounds the joint.
 					_disc(st, mid[i], prof[0][i] * 0.5, y, col)
+					if post_road:
+						_posts.road_disc(mid[i], prof[0][i] * 0.5)
 				continue
 			var poly := _offset(run[0], float(r.get("c", 0.0)))
 			# Smooth roads loop 6 (F's crop at Marszałkowska by Złota): the same half-width run
@@ -11116,7 +11275,7 @@ func _build_roads(st) -> void:
 			if run[2] and poly.size() >= 2:
 				var pe := poly.size() - 1
 				poly.append(poly[pe] + (poly[pe] - poly[pe - 1]).normalized() * w * 0.5)
-			_strip(st, poly, w, y, col, false)
+			_strip(st, poly, w, y, col, false, Callable(), post_road)
 			# Round patches fill the gaps at the ends and wherever the road bends; not
 			# where an area takes over (the area has the exact shape there).
 			for i in poly.size():
@@ -11127,6 +11286,8 @@ func _build_roads(st) -> void:
 					continue
 				if bend > 0.12:
 					_disc(st, poly[i], w * 0.5, y, col)
+					if post_road:
+						_posts.road_disc(poly[i], w * 0.5)
 				else:
 					_bend_wedge(st, poly[i - 1], poly[i], poly[i + 1], w * 0.5, y, col)
 	_drape_bias = keep
@@ -11290,7 +11451,7 @@ static func _offset_var(poly: PackedVector2Array, off: PackedFloat32Array) -> Pa
 ## A band between two offset lines of `poly` (widths and centre offsets per point): one quad per
 ## piece, shared edges, so its width can change smoothly along it (cut into the 10 m pieces the
 ## draped strips use).
-func _band_var(st, poly: PackedVector2Array, ws: PackedFloat32Array, cs: PackedFloat32Array, y: float, col: Color) -> void:
+func _band_var(st, poly: PackedVector2Array, ws: PackedFloat32Array, cs: PackedFloat32Array, y: float, col: Color, post_road := false) -> void:
 	var lo := PackedFloat32Array()
 	var hi := PackedFloat32Array()
 	for i in poly.size():
@@ -11303,6 +11464,8 @@ func _band_var(st, poly: PackedVector2Array, ws: PackedFloat32Array, cs: PackedF
 		if d.length() < 0.01:
 			continue
 		_axis = d.normalized()
+		if post_road:
+			_posts.road(PackedVector2Array([right[i], right[i + 1], left[i + 1], left[i]]))
 		var pieces := maxi(1, ceili(d.length() / 10.0)) if _drape_bias >= 0.0 else 1
 		for k in pieces:
 			var t0 := float(k) / pieces
@@ -11349,16 +11512,22 @@ func _build_carriageways(st) -> void:
 		var road_col: Color = COL["road_minor"] if minor else COL["road"]
 		if c.has("tone"):
 			road_col = Color(c["tone"])  # a car park's own aisle tone (centralna_ground.py)
-		_fill(st, _pts(c["p"]), Y_ROAD - (0.005 if minor else 0.0), road_col)
+		var poly := _pts(c["p"])
+		if _dk < 0 and not bool(c.get("bridge", false)):
+			_posts.road(poly)
+		_fill(st, poly, Y_ROAD - (0.005 if minor else 0.0), road_col)
 	# Round 3 (F: "one clean asphalt surface"): the bare pockets walled in by roads where a
 	# driveway leaves a street (`asphalt_fills`, tools/road_smooth.py fill_pockets).
 	_drape_bias = MINOR_ROAD_BIAS if keep >= 0.0 else keep
 	for f in data.get("asphalt_fills", []):
+		var poly := _pts(f["p"])
+		if int(f.get("dk", -1)) < 0 and not bool(f.get("bridge", false)):
+			_posts.road(poly)
 		if f.has("g"):
 			# Laid on the terrain grid's own triangles: a wide sheet in a hollow (tools/karowa_road.py).
-			_fill_on_grid(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
+			_fill_on_grid(st, poly, Y_ROAD - 0.005, COL["road"])
 		else:
-			_fill(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
+			_fill(st, poly, Y_ROAD - 0.005, COL["road"])
 	_drape_bias = keep
 	_dk = -1
 	_layer = L_GROUND
@@ -11511,7 +11680,7 @@ func _basin_water(st, poly: PackedVector2Array) -> bool:
 	if basin.is_empty():
 		return false
 	var c: Vector2 = basin["c"]
-	if not _owns(c):
+	if not _draws(c):
 		return true
 	var y := PalaceBasins.water_y(self, basin)
 	var r := (float(basin["r"]) + float(basin["r_in"])) * 0.5
@@ -12185,6 +12354,111 @@ func _build_kerbs(st) -> void:
 	_layer = L_GROUND
 
 
+## Asphalt under the holes in the road: OSM's streets are ribbons of a set width, so between a kerb and the
+## ribbon, or between two ribbons that meet at an angle, bare pavement showed as pale strips and wedges in
+## the road from behind the car (some 16 km of kerb, 2026-12-31). From each kerb a line runs out over the
+## road, up to GAP_REACH m or the next kerb; where it crosses at most GAP_WIDE m of nothing and then asphalt,
+## a sheet is laid there, under every other layer, so a lawn, a walk or a tram bed in the gap still shows.
+const GAP_REACH := 8.0
+const GAP_WIDE := 4.5
+const GAP_STEP := 2.0
+func _build_road_gaps(st) -> void:
+	var lines: Array[PackedVector2Array] = []
+	for k in data.get("kerbs", []):
+		if int(k.get("dk", -1)) < 0:
+			lines.append_array(_road_kerb_runs(_pts(k["p"])))
+	for a in data.get("islands", []):
+		var poly := _pts(a["p"])
+		if int(a.get("dk", -1)) >= 0 or poly.size() < 3:
+			continue
+		poly.append(poly[0])
+		if _ring_area(poly) <= 0.0:
+			poly.reverse()
+		lines.append(poly)
+	# Every kerb now has its pavement on the right, and the road on the left.
+	var kerbs := PlanTris.new()
+	var near: Array[PackedVector2Array] = []
+	for line in lines:
+		for i in line.size() - 1:
+			var a := line[i]
+			var b := line[i + 1]
+			if a.distance_to(b) < 0.05 or (_in_sector and not _touches(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y),
+					Vector3(a.x, 0, a.y), 2.0 * GAP_REACH)):
+				continue
+			var dir := (b - a).normalized()
+			var out := Vector2(-dir.y, dir.x) * KERB_W
+			kerbs.add(a, b, b + out)
+			kerbs.add(a, b + out, a + out)
+			near.append(PackedVector2Array([a, b]))
+	_layer = L_ROAD
+	for edge in near:
+		var length := edge[0].distance_to(edge[1])
+		var dir := (edge[1] - edge[0]) / length
+		var road := Vector2(dir.y, -dir.x)
+		var n := maxi(1, ceili(length / GAP_STEP))
+		var last := Vector2.ZERO
+		for k in n + 1:
+			# A hand's breadth off the ends, where the next kerb stands.
+			var at := edge[0] + dir * clampf(length * k / n, minf(0.1, length * 0.5), maxf(length - 0.1, length * 0.5))
+			var gap := _road_gap(_asphalt.along(at, road, GAP_REACH, 0.05), kerbs.along(at, road, GAP_REACH, 0.05))
+			if k > 0 and (gap.y > gap.x or last.y > last.x):
+				var g0 := last if last.y > last.x else gap
+				var g1 := gap if gap.y > gap.x else last
+				var p := edge[0] + dir * (length * (k - 1) / n)
+				var q := edge[0] + dir * (length * k / n)
+				var v: Array[Vector2] = [p + road * g0.x, q + road * g1.x, q + road * g1.y, p + road * g0.y]
+				_quad(st, Vector3(v[0].x, GAP_Y, v[0].y), Vector3(v[1].x, GAP_Y, v[1].y), Vector3(v[2].x, GAP_Y, v[2].y),
+						Vector3(v[3].x, GAP_Y, v[3].y), Vector3.UP, COL["road"])
+			last = gap
+	_layer = L_GROUND
+
+
+## From where to where (metres along the line, lapped a little under the asphalt) the ground lies bare:
+## (0, 0) when it doesn't, or when no asphalt follows. `road` and `kerbs` are triangles in the line's frame.
+const GAP_Y := 0.012
+const GAP_LAP := 0.3
+static func _road_gap(road: PackedVector2Array, kerbs: PackedVector2Array) -> Vector2:
+	var stop := GAP_REACH
+	for s in _cuts_on_line(kerbs):
+		if s.y > 0.15:
+			stop = minf(stop, maxf(s.x, 0.0))
+	var spans := _cuts_on_line(road)
+	spans.sort()
+	var from := -1.0
+	var to := 0.0
+	var reached := 0.0
+	for s in spans:
+		if s.x >= stop:
+			break
+		if s.x - reached > 0.08:
+			if s.x - reached > GAP_WIDE:
+				break
+			if from < 0.0:
+				from = reached
+			to = s.x
+		reached = maxf(reached, s.y)
+	return Vector2(maxf(from - GAP_LAP, 0.0), to + GAP_LAP) if from >= 0.0 else Vector2.ZERO
+
+
+## Where each of the triangles crosses the line y = 0: (from, to) along it.
+static func _cuts_on_line(tris: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for t in range(0, tris.size(), 3):
+		var lo := INF
+		var hi := -INF
+		for e in 3:
+			var a := tris[t + e]
+			var b := tris[t + (e + 1) % 3]
+			if (a.y > 0.0) == (b.y > 0.0):
+				continue
+			var x := a.x + (b.x - a.x) * a.y / (a.y - b.y)
+			lo = minf(lo, x)
+			hi = maxf(hi, x)
+		if hi > lo:
+			out.append(Vector2(lo, hi))
+	return out
+
+
 static func _ring_area(poly: PackedVector2Array) -> float:
 	var a := 0.0
 	for i in poly.size():
@@ -12220,10 +12494,23 @@ func _kerb(st, poly: PackedVector2Array, side: float) -> void:
 		_draped_wall(st, a2, b2, Y_ROAD - 0.02, KERB_UP, -out, KERB_FACE)
 
 
+func _line_sags(a: Vector2, b: Vector2, n: int) -> bool:
+	var length := a.distance_to(b) / n
+	for k in n:
+		var p := a.lerp(b, float(k) / n)
+		var q := a.lerp(b, float(k + 1) / n)
+		if _edge_sag(Vector3(p.x, 0.0, p.y), Vector3(q.x, 0.0, q.y), length) > DRAPE_SAG:
+			return true
+	return false
+
+
 ## A vertical face laid along the surface from a to b, between heights y0 and y1 above
 ## it, looking towards `facing` (so it shows from that side only).
 func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vector2, col: Color, span := 10.0) -> void:
 	var n := maxi(1, ceili(a.distance_to(b) / span))
+	# Bent as often as the layers beside it (`_edge_sag`), or a kerb's face leaves its own top.
+	while _dk < 0 and _tn < 0 and n < 16 and _line_sags(a, b, n):
+		n *= 2
 	var normal := Vector3(facing.x, 0.0, facing.y).normalized()
 	for k in n:
 		var p := a.lerp(b, float(k) / n)
@@ -12449,6 +12736,24 @@ func _owns(c: Vector2) -> bool:
 	return not _in_sector or _sector_rect.has_point(c)
 
 
+## Files a mast, pole or signal post the car can hit, once: a builder behind `_draws` also runs in the
+## neighbouring sectors, so only the sector its foot stands in keeps the post (check_road_posts.gd).
+func _file_mast(foot: Vector3, radius: float) -> void:
+	if _owns(Vector2(foot.x, foot.z)):
+		_posts.add(foot, radius, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
+
+
+## Whether this build draws the thing round `c`: a sector draws every thing up to `reach` m past its
+## edge as well, and its surface and colliders then keep the triangles whose middle lies in it
+## (chunked_surface.gd `only`, `_file_solids`), so each triangle is kept by exactly one sector.
+## Never ask `_owns` for triangles: the sector with the middle dropped what hung over its edge and the
+## neighbour never drew it, which took tram poles, portal legs and half walls out of the sectored city
+## (2027-01-01, check_sector_seams.gd). `_owns` is for instances, which nothing cuts.
+const SEAM_DRAW := 24.0
+func _draws(c: Vector2, reach := SEAM_DRAW) -> bool:
+	return not _in_sector or _sector_rect.grow(reach).has_point(c)
+
+
 static func _centre_of(poly: PackedVector2Array) -> Vector2:
 	var c := Vector2.ZERO
 	for q in poly:
@@ -12479,14 +12784,14 @@ func _build_pkin_bays(st) -> void:
 	_layer = L_MARK
 	for bay: Array in pkin_grounds().get("bays", []):
 		var poly := _pts(bay)
-		if poly.size() < 3 or not _owns(_centre_of(poly)):
+		if poly.size() < 3 or not _draws(_centre_of(poly)):
 			continue
 		poly.append(poly[0])
 		_strip(st, poly, 0.15, Y_MARK, PKIN_BAY, false)
 	for b: Array in pkin_grounds().get("forecourt", {}).get("bands", []):
 		var a := Vector2(b[0], b[1])
 		var c := Vector2(b[2], b[3])
-		if _owns((a + c) * 0.5):
+		if _draws((a + c) * 0.5):
 			_strip(st, PackedVector2Array([a, c]), 0.45, Y_MARK - 0.01, PKIN_GRANITE_BAND, false)
 	_layer = L_GROUND
 
@@ -12496,9 +12801,11 @@ func _build_pkin_bays(st) -> void:
 func _build_pkin_bushes(st) -> void:
 	for bed: Array in pkin_grounds().get("scrub", []):
 		var poly := _pts(bed)
-		if poly.size() < 3 or not _owns(_centre_of(poly)):
+		if poly.size() < 3:
 			continue
 		var box := _box_of_pts(poly)
+		if not _draws(box.get_center(), box.size.length()):
+			continue
 		var x := box.position.x + 0.8
 		while x < box.end.x:
 			var z := box.position.y + 0.8
@@ -13614,6 +13921,7 @@ func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float, level
 	for flat: Array in a.get("re", []):
 		var run := _profile_run(profile, _inset_run(_pts(flat), poly, 0.15))
 		for part in _rail_beside_lanes(run):
+			_prop_room.line(part, "fence")
 			if level.is_valid():
 				barriers.railing_along(st, part, 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, true, &"platform", 2.0, NAN, NAN, level, top)
 			else:
@@ -14324,7 +14632,7 @@ func _build_slasko_bus(st, group: int) -> void:
 			var length := a.distance_to(b)
 			while length > 0.01 and next <= s + length and next <= total - SD_BUS_END:
 				var at := a.lerp(b, (next - s) / length)
-				if not _in_sector or _sector_rect.has_point(at):
+				if _draws(at):
 					_pixel_shape(st, BUS_TEXT, at, (b - a) / length, 0.12, 0.8, false)
 				next += SD_BUS_STEP
 			s += length
@@ -14775,16 +15083,19 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		var use := str(bld.get("u", ""))
 		if use != "" and SmallBuildings.draws(use) and not bld.has("pil") and not bld.has("cut") and mh < 0.5:
 			# Thin towers (F, 2026-11-07): a researched small building drawn as what it is.
-			SmallBuildings.build(self, st, use, poly, ground, h, hsh)
+			var stand := SmallBuildings.stand(self, use, poly, ground, h, bld)
+			h = stand.y
+			SmallBuildings.build(self, st, use, poly, stand.x, h, hsh, bld)
+			SmallBuildings.footing(self, st, use, poly, stand.x)
 			if SmallBuildings.solid(use):
 				for i in poly.size():
 					var a := poly[i]
 					var b := poly[(i + 1) % poly.size()]
 					if not _open_wall((a + b) * 0.5, open):
-						var g1 := ground + minf(5.0, h)
+						var g1 := stand.x + minf(5.0, h)
 						_solid(&"small_building", [Vector3(a.x, ground - 1.0, a.y), Vector3(b.x, ground - 1.0, b.y),
 								Vector3(b.x, g1, b.y), Vector3(a.x, ground - 1.0, a.y), Vector3(b.x, g1, b.y),
-								Vector3(a.x, g1, a.y)], {"same": true, "h": h if h > 0.5 else float(SmallBuildings.LOOK.get(use, SmallBuildings.LOOK["unknown"])[2])})
+								Vector3(a.x, g1, a.y)], {"same": true, "h": h})
 			continue
 		var glass := h > 55.0
 		var wall := _tall_wall_colour(bld["c"], hsh) if glass \
@@ -14857,6 +15168,7 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				var side := (poly[(i + 1) % poly.size()] - poly[i]).normalized()
 				feet.append(PackedVector2Array([poly[i], poly[(i + 1) % poly.size()], Vector2(side.y, -side.x)]))
 			levels = _pavement_levels(feet)
+		var fronts: Array[FacadeFront] = []
 		for i in poly.size():
 			var a := poly[i]
 			var b := poly[(i + 1) % poly.size()]
@@ -14887,12 +15199,37 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				var fit := _bay_fit(run, length, bay)
 				face.uv_lo.x = fit.x
 				face.uv_hi.x = fit.x + length * fit.y
-				if mh < 0.5 and length >= 4.0 and not st.none and _faces_road((a + b) * 0.5, Vector2(n.x, n.z)):
-					var extra := HouseEntrances.wall(a, edge / length, length, Vector2(n.x, n.z), level, fit, face.uv2.x,
-							ground + wall_h, terrain_height)
-					var keep_uv2 := _uv2
-					_emit_roof_dress(st, {"pos": PackedVector3Array(extra["pos"]), "nrm": extra["nrm"], "col": extra["col"]})
-					_uv2 = keep_uv2
+				if mh < 0.5 and length >= 4.0:
+					_note_sign_line((a + b) * 0.5, Vector2(n.x, n.z), length, level, face.uv2.x)
+				if mh < 0.5 and length >= 1.5 and not st.none:
+					var front := FacadeFront.new()
+					front.a = a
+					front.dir = edge / length
+					front.n = Vector2(n.x, n.z)
+					front.length = length
+					front.level = level
+					front.top = ground + wall_h
+					front.eave = front.top
+					front.cornice = rise > 0.0 or roles.is_empty()
+					front.paint = wall
+					front.house_at = plan.get_center()
+					front.style = face.uv2.x
+					front.fit = fit
+					front.host = Chunked.tile_of((p0 + p1 + p2) / 3.0)
+					var mid := (a + b) * 0.5
+					front.entrances = length >= 4.0 and _faces_road(mid, front.n)
+					front.street = not bld.has("cut") and not bld.has("pil") and front.top - level > HouseRelief.MIN_HEIGHT \
+							and _relief_faces_road(a, front.dir, length, front.n)
+					front.protected = not front.street or not skin.is_empty() or wall.a < 0.75 or not HouseRelief.supports(front.style, maxf(length, HouseRelief.MIN_LENGTH)) \
+							or not _relief_clear(marks, mid, front.n, length)
+					var mapped := Color.TRANSPARENT
+					if not HouseTypes.replaces_osm(HouseTypes.zone_at(mid), bld["c"]):
+						mapped = Color.from_string(str(bld["c"]).replace("grey", "gray"), Color.TRANSPARENT)
+					if skin.is_empty() and not bld.has("cut") and not bld.has("pil"):
+						_prepare_facade(front, marks, mapped, HouseTypes.keeps_look(poly), true)
+					if front.entrances or not front.protected or not front.sections.is_empty():
+						face.front = front
+						fronts.append(front)
 			walls.append(face)
 			run += length
 			if mh < 2.0 and not _open_wall((a + b) * 0.5, open):
@@ -14901,6 +15238,8 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				var g1 := ground + minf(5.0, h)
 				_solid(cls, [Vector3(a.x, g0, a.y), Vector3(b.x, g0, b.y), Vector3(b.x, g1, b.y),
 						Vector3(a.x, g0, a.y), Vector3(b.x, g1, b.y), Vector3(a.x, g1, a.y)], {"same": true, "h": wall_h})
+		_bent_facade_sections(fronts, true)
+		_wrap_facade_corners(fronts)
 		if rise > 0.0:
 			_pitched_gables(st, pitched, ground + wall_h, wall_h, wall, poly, roles)
 		_uv2 = Vector2(_uv2.x, -1.0)
@@ -14932,6 +15271,7 @@ class OsmWall:
 	var uv_lo: Vector2
 	var uv_hi: Vector2
 	var uv2: Vector2
+	var front: FacadeFront
 	## Its place in the drawing order (the last tie-break of `wins`).
 	var id := 0
 	## SHARED_PLANE's, for `wins` (a tie in height within it is a tie).
@@ -15043,6 +15383,8 @@ func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
 						covers.append(Rect2(s0, y0, s1 - s0, y1 - y0))
 		if covers.is_empty() or not share_osm_planes:
 			_osm_wall_piece(st, w, length, 0.0, length, w.lo, w.hi)
+			if w.front != null:
+				_facade_details(w.front, {}, st)
 			continue
 		var cuts: Array[float] = [0.0, length]
 		for c in covers:
@@ -15070,6 +15412,9 @@ func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
 			for f in free:
 				if f.y - f.x > SHARED_SLIVER:
 					_osm_wall_piece(st, w, length, s0, s1, f.x, f.y)
+
+		if w.front != null:
+			_facade_details(w.front, {}, st, covers)
 
 
 ## PT-82's roofs: parts mapped at one height whose outlines overlap (Kemal's block: three 20.8 m
@@ -15170,6 +15515,18 @@ func _osm_wall_piece(st, w: OsmWall, length: float, s0: float, s1: float, y0: fl
 	_uv2 = w.uv2
 	if log_osm_faces:
 		osm_wall_log.append([qa, qb, Vector2(w.n.x, w.n.z), y0, y1])
+	if w.front != null and not w.front.sections.is_empty():
+		var a := FacadeSections.WallVertex.new(p0, w.n, Vector2(ua, v0), w.uv2, c0, s0)
+		var b := FacadeSections.WallVertex.new(p1, w.n, Vector2(ub, v0), w.uv2, c0, s1)
+		var c := FacadeSections.WallVertex.new(p2, w.n, Vector2(ub, v1), w.uv2, c1, s1)
+		var d := FacadeSections.WallVertex.new(p3, w.n, Vector2(ua, v1), w.uv2, c1, s0)
+		if ((p1 - p0).cross(p2 - p0).dot(w.n) > 0.0) == CLOCKWISE_FRONT:
+			_cut_facade_tri(w.front, [a, c, b])
+			_cut_facade_tri(w.front, [a, d, c])
+		else:
+			_cut_facade_tri(w.front, [a, b, c])
+			_cut_facade_tri(w.front, [a, c, d])
+		return
 	_tri_shaded(st, p0, p1, p2, w.n, c0, c0, c1, Vector2(ua, v0), Vector2(ub, v0), Vector2(ub, v1))
 	_tri_shaded(st, p0, p2, p3, w.n, c0, c1, c1, Vector2(ua, v0), Vector2(ub, v1), Vector2(ua, v1))
 
@@ -15610,7 +15967,7 @@ func _build_lod2(walls, marks) -> Array:
 	small_runs_dropped = {}
 	# R4: each kept building's triangle run, typed after the historic districts' pass.
 	var building_runs: Array[Vector3i] = []
-	var standing: Array[Vector2i] = []  # every building's run, for _stand_lod2
+	var standing: Array[Array] = []  # each building's run and its centre, for _stand_lod2
 	var t0 := 0
 	var ri := 0
 	while t0 < count:
@@ -15659,7 +16016,7 @@ func _build_lod2(walls, marks) -> Array:
 			else:
 				pos = _shared_lod2_run(marks, pos, nrm, t0, t1, Rect2(lo, hi - lo), dropped)
 				building_runs.append(Vector3i(t0, t1, 0))
-		standing.append(Vector2i(t0, t1))
+		standing.append([Vector2i(t0, t1), (lo + hi) * 0.5])
 		t0 = t1
 	var facades := _tenement_facades(pos, nrm, col, uv2, dropped)
 	col = facades[0]
@@ -15670,13 +16027,14 @@ func _build_lod2(walls, marks) -> Array:
 	var dress: Dictionary = facades[2]
 	if not walls.none:
 		_roof_dress(pos, nrm, col, uv, uv2, building_runs, dress, repainted[2])
-		var stood := _stand_lod2(marks, pos, nrm, uv, uv2, dropped, standing, dress)
+		var stood := _stand_lod2(marks, pos, nrm, col, uv, uv2, dropped, standing, dress)
 		uv = stood[0]
 		uv2 = stood[1]
 	# Split into tiles by triangle, like the other city meshes (not on the roof pass).
 	var tiles := {}
+	var draw_cut: Dictionary = dress.get("draw_cut", {})
 	for t in range(0, count if not walls.none else 0, 3):
-		if dropped[t / 3]:
+		if dropped[t / 3] or draw_cut.has(t):
 			continue
 		var centre := (pos[t] + pos[t + 1] + pos[t + 2]) / 3.0
 		var key := Chunked.tile_of(centre)
@@ -15689,7 +16047,7 @@ func _build_lod2(walls, marks) -> Array:
 			(tile[2] as Array).append(col[t + k])
 			(tile[3] as Array).append(uv[t + k])
 			(tile[4] as Array).append(uv2[t + k])
-	# The Old Town's dormers and chimneys: extra triangles in the same tiles (no collision).
+	# Roof and facade dress: extra triangles in the same tiles, with the same building material.
 	var dress_pos: PackedVector3Array = dress["pos"]
 	for t in range(0, dress_pos.size() if not walls.none else 0, 3):
 		var key := Chunked.tile_of((dress_pos[t] + dress_pos[t + 1] + dress_pos[t + 2]) / 3.0)
@@ -15700,19 +16058,12 @@ func _build_lod2(walls, marks) -> Array:
 			(tile[0] as Array).append(dress_pos[t + k])
 			(tile[1] as Array).append((dress["nrm"] as PackedVector3Array)[t + k])
 			(tile[2] as Array).append((dress["col"] as PackedColorArray)[t + k])
-			(tile[3] as Array).append(Vector2(-1.0, -1.0))
-			(tile[4] as Array).append(Vector2(0.5, -1.0))
+			(tile[3] as Array).append((dress["uv"] as PackedVector2Array)[t + k])
+			(tile[4] as Array).append((dress["uv2"] as PackedVector2Array)[t + k])
 	# Loop 2b: into the walls' tile meshes (same material): one draw call per tile, not two.
 	for key in tiles:
 		var tile: Array = tiles[key]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(tile[0])
-		arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(tile[1])
-		arrays[Mesh.ARRAY_COLOR] = PackedColorArray(tile[2])
-		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(tile[3])
-		arrays[Mesh.ARRAY_TEX_UV2] = PackedVector2Array(tile[4])
-		walls.add_arrays(key, arrays)
+		walls.add_arrays(key, _wall_arrays(tile[0], tile[1], tile[2], tile[3], tile[4]))
 	# Walls are what the car bumps into; roofs (and wall tops) are what the helicopter can't fly through.
 	# Loop 3b: not where a wall stands in a lane (`lod2_open`, tools/bake_structures.py).
 	var open: Array = data.get("lod2_open", [])
@@ -15755,15 +16106,28 @@ func _build_lod2(walls, marks) -> Array:
 	return keep
 
 
+## The unindexed attributes of one wall tile or an attachment to it, using the building material.
+static func _wall_arrays(pos: Array, nrm: Array, col: Array, uv: Array, uv2: Array) -> Array:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(pos)
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(nrm)
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray(col)
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(uv)
+	arrays[Mesh.ARRAY_TEX_UV2] = PackedVector2Array(uv2)
+	return arrays
+
+
 ## A house's drawn floors stand on the pavement in front of its wall (F, 2026-12-31, Hoża: "the ground floor
 ## is sunk into the ground"). The shader draws doors and shops up from UV.y = 0, and that line was the
 ## building's lowest corner, its foot sunk 0.7 m more (tools/bake_gugik.py), so every ground floor lay 0.7 m
 ## under the pavement and the uphill ones up to 2 m. Now UV.y counts from the pavement: one level for all of a
 ## building's walls that face one way (`_pavement_levels`), so floors stay level along a front.
 ## [uv, uv2]; the walls themselves don't move.
-func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
-		dropped: PackedByteArray, runs: Array[Vector2i], dress: Dictionary) -> Array:
-	for run in runs:
+func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray, uv: PackedVector2Array, uv2: PackedVector2Array,
+		dropped: PackedByteArray, runs: Array[Array], dress: Dictionary) -> Array:
+	for building in runs:
+		var run: Vector2i = building[0]
 		var feet: Array[PackedVector2Array] = []
 		var line := INF  # the height the bake counted from
 		var left := 0.0  # the run's lowest UV.x: a wall under its line with UV.x < 0 would read as a roof
@@ -15790,7 +16154,7 @@ func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: Pa
 			for k in range(t, t + 3):
 				uv[k] = Vector2(uv[k].x - floorf(left), pos[k].y - level)
 				uv2[k].y += line - level
-		uv = _fit_lod2_bays(marks, pos, nrm, uv, uv2, dropped, run, dress)
+		uv = _fit_lod2_bays(marks, pos, nrm, col, uv, uv2, dropped, run, dress, building[1])
 	return [uv, uv2]
 
 
@@ -15798,8 +16162,8 @@ func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: Pa
 ## began and ended with a sliver of a window at the corner. Each flat stretch of a building's wall gets a whole number of
 ## axes, set in its middle (`_bay_fit`). Two triangles that meet along a slanted edge are one wall even where the model
 ## bends it a little: with axes of their own, that edge cut windows and doors into wedges (Filtrowa, 2027-01-01).
-func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
-		dropped: PackedByteArray, run: Vector2i, dress: Dictionary) -> PackedVector2Array:
+func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray, uv: PackedVector2Array, uv2: PackedVector2Array,
+		dropped: PackedByteArray, run: Vector2i, dress: Dictionary, house_at: Vector2) -> PackedVector2Array:
 	var planes: Array = []  # [normal, a point on it, UV2.x, triangles, their spans along it]
 	var slants := {}  # the middle of a slanted edge -> the triangles that meet there
 	var mids := {}    # triangle -> the middles of its slanted edges; the triangles still to place
@@ -15846,6 +16210,7 @@ func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv:
 				for mate: int in slants[mid]:
 					waiting.append([mate, plane])
 			mids.erase(t)
+	var fronts: Array[FacadeFront] = []
 	for plane: Array in planes:
 		var bay := HouseTypes.bay_width(plane[2])
 		if bay <= 0.0:
@@ -15870,64 +16235,698 @@ func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv:
 					var s := (Vector2(pos[k].x, pos[k].z) - (plane[1] as Vector2)).dot(tangent)
 					uv[k].x = fit.x + (s - wall.x) * fit.y
 				break
-		_wall_entrances(marks, pos, uv, plane, walls, bay, dress)
+		if marks != null:
+			fronts.append_array(_lod2_fronts(marks, pos, col, uv, plane, walls, bay, house_at))
+	_bent_facade_sections(fronts)
+	_wrap_facade_corners(fronts)
+	var roof: PackedVector3Array = (dress.get("eave_dress", {}) as Dictionary).get(run.x, PackedVector3Array())
+	for f in fronts:
+		f.cornice = (f.sections.size() > 1 or f.bend_section >= 0) and _free_eave(f, roof)
+		_facade_details(f, dress)
+		if f.sections.is_empty():
+			continue
+		var hidden: Dictionary = dress.get_or_add("draw_cut", {})
+		for t in f.triangles:
+			var tri: Array[FacadeSections.WallVertex] = []
+			for k in range(t, t + 3):
+				var p := pos[k]
+				var along := (Vector2(p.x, p.z) - f.a).dot(f.dir)
+				tri.append(FacadeSections.WallVertex.new(p, nrm[k], uv[k], uv2[k], col[k], along))
+			_cut_facade_tri(f, tri)
+			hidden[t] = true
 	return uv
 
 
-## The steps, canopies and awnings (HouseEntrances) of one plane of a LoD2 building's walls, on the stretches that
-## reach the pavement and face a street. Dobra's and Tamka's tenements have their own shop fronts (`_powisle_trim`).
-func _wall_entrances(marks, pos: PackedVector3Array, uv: PackedVector2Array, plane: Array, walls: Array[Vector2], bay: float,
-		dress: Dictionary) -> void:
+## Read the pavement and eave over the joined stretch. The lower measured corners need
+## not be at the same height, so the render pass keeps their original interpolated UV.y.
+func _lod2_fronts(marks, pos: PackedVector3Array, col: PackedColorArray, uv: PackedVector2Array, plane: Array,
+		walls: Array[Vector2], bay: float, house_at: Vector2) -> Array[FacadeFront]:
+	var fronts: Array[FacadeFront] = []
 	var n: Vector2 = plane[0]
 	var origin: Vector2 = plane[1]
 	var tangent := Vector2(-n.y, n.x)
 	for wall in walls:
-		var low := INF
-		var top := -INF
-		var level := 0.0
+		var f := FacadeFront.new()
+		f.n = n
+		f.dir = tangent
+		f.a = origin + tangent * wall.x
+		f.length = wall.y - wall.x
+		f.fit = _bay_fit(absf(wall.x) + absf(origin.dot(tangent)), f.length, bay)
+		f.style = plane[2]
+		f.house_at = house_at
+		f.low = INF
+		f.top = -INF
+		var near := INF
+		var far := -INF
+		var profile := PackedVector2Array()
 		for i in (plane[3] as Array).size():
 			var span: Vector2 = plane[4][i]
 			if span.x < wall.x or span.y > wall.y:
 				continue
-			for k in range(int(plane[3][i]), int(plane[3][i]) + 3):
-				low = minf(low, uv[k].y)
-				top = maxf(top, pos[k].y)
-				level = pos[k].y - uv[k].y
-		var length := wall.y - wall.x
-		var mid := origin + tangent * (wall.x + length * 0.5)
-		if low > 0.3 or length < 4.0 or not _faces_road(mid, n) or _street_distance(mid) < POWISLE_SHOP_REACH \
-				or marks.replaces(mid - n) or not marks.skin_at(Rect2(mid - n, Vector2.ZERO)).is_empty():
-			continue  # too high, no street, or a street set's own front stands before this wall
-		var fit := _bay_fit(absf(wall.x) + absf(origin.dot(tangent)), length, bay)
-		var extra := HouseEntrances.wall(origin + tangent * wall.x, tangent, length, n, level, fit, plane[2], top, terrain_height)
-		if not (extra["pos"] as Array).is_empty():
-			_add_dress(dress, {"pos": PackedVector3Array(extra["pos"]), "nrm": PackedVector3Array(extra["nrm"]),
-					"col": PackedColorArray(extra["col"])})
+			var t: int = plane[3][i]
+			f.triangles.append(t)
+			for k in range(t, t + 3):
+				f.low = minf(f.low, uv[k].y)
+				if pos[k].y > f.top:
+					f.top = pos[k].y
+					f.paint = col[k]
+				f.level = pos[k].y - uv[k].y
+				var delta := Vector2(pos[k].x, pos[k].z) - origin
+				profile.append(Vector2(delta.dot(tangent), pos[k].y))
+				near = minf(near, delta.dot(n))
+				far = maxf(far, delta.dot(n))
+		var mid := f.a + tangent * f.length * 0.5
+		if f.low <= 0.3 and f.length >= 4.0:
+			_note_sign_line(mid, n, f.length, f.level, f.style)
+		f.entrances = f.low <= 0.3 and f.length >= 4.0 and _faces_road(mid, n) and _street_distance(mid) >= POWISLE_SHOP_REACH \
+				and not marks.replaces(mid - n) and marks.skin_at(Rect2(mid - n, Vector2.ZERO)).is_empty()
+		f.street = f.low <= 1.1 and f.top - f.level > HouseRelief.MIN_HEIGHT and f.paint.a >= 0.75 \
+				and _relief_faces_road(f.a, tangent, f.length, n)
+		f.protected = not f.street or not HouseRelief.supports(f.style, maxf(f.length, HouseRelief.MIN_LENGTH)) or f.paint.a < 0.75 \
+				or not _relief_clear(marks, mid, n, f.length)
+		f.face = far
+		f.bend = far - near
+		var t := f.triangles[0]
+		f.host = Chunked.tile_of((pos[t] + pos[t + 1] + pos[t + 2]) / 3.0)
+		_prepare_facade(f, marks)
+		if not f.entrances and f.protected and f.sections.is_empty():
+			continue
+		f.eave = _relief_eave(profile) if f.street else f.top
+		fronts.append(f)
+	return fronts
 
 
-## True when a carriageway lies up to 22 m in front of a wall at `mid` facing `out` and no house stands between.
+## The render plan for one whole street-facing plane stretch. The source triangles continue
+## to own the roof and collision data, including where the new render mesh has section edges.
+class FacadeFront:
+	var a: Vector2
+	var dir: Vector2
+	var n: Vector2
+	var length: float
+	var level: float
+	var low: float
+	var top: float
+	var eave: float
+	var bend: float
+	var face: float
+	var fit: Vector2
+	var style: float
+	var paint: Color
+	var house_at: Vector2
+	var host: Vector2i
+	var protected: bool
+	var street: bool
+	var entrances: bool
+	var cornice: bool
+	var bend_section := -1
+	var shop_band := -INF
+	var awnings: Dictionary = {}
+	var triangles: Array[int] = []
+	var draw_counted := false
+	var sections: Array[FacadeSections.Section] = []
+
+
+## Index surveyed outline data only for the facade pass. Compact spatial lookup keeps long
+## front planning independent of the OSM building list's numbering in each sector.
+func _facade_context(f: FacadeFront) -> Dictionary:
+	if _facade_outlines.is_empty():
+		var buildings: Array = data.get("buildings", [])
+		# A long survey wall may meet an outline beyond this sector's margin. Both builds
+		# use the unsplit source, read once per builder and released after indexing.
+		if _in_sector and FileAccess.file_exists("res://map/centrum.json"):
+			var source: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+			if source is Dictionary:
+				buildings = source.get("buildings", buildings)
+		for building: Dictionary in buildings:
+			var poly := _pts(building["p"])
+			if poly.size() < 3:
+				continue
+			var box := HouseTypes.outline_bounds(poly)
+			var entry := [poly, box, building.get("c", ""), HouseTypes.keeps_look(poly)]
+			for x in range(floori(box.position.x / 32.0), floori(box.end.x / 32.0) + 1):
+				for z in range(floori(box.position.y / 32.0), floori(box.end.y / 32.0) + 1):
+					(_facade_outlines.get_or_add(Vector2i(x, z), []) as Array).append(entry)
+	var search := Rect2(f.a, Vector2.ZERO).expand(f.a + f.dir * f.length).grow(2.0)
+	var mid := f.a + f.dir * f.length * 0.5 - f.n * 0.9
+	var hints := PackedFloat32Array()
+	var mapped := Color.TRANSPARENT
+	var best := INF
+	var kept := false
+	for x in range(floori(search.position.x / 32.0), floori(search.end.x / 32.0) + 1):
+		for z in range(floori(search.position.y / 32.0), floori(search.end.y / 32.0) + 1):
+			for entry: Array in _facade_outlines.get(Vector2i(x, z), []):
+				var poly: PackedVector2Array = entry[0]
+				var box: Rect2 = entry[1]
+				if not box.intersects(search):
+					continue
+				var touches := Geometry2D.is_point_in_polygon(mid, poly)
+				for p in poly:
+					var delta := p - f.a
+					var s := delta.dot(f.dir)
+					if s > 1.0 and s < f.length - 1.0 and absf(delta.dot(f.n)) <= 1.65:
+						hints.append(s)
+						touches = true
+				if touches and bool(entry[3]):
+					kept = true
+				if Geometry2D.is_point_in_polygon(mid, poly):
+					var d := absf(box.get_area())
+					var c := Color.from_string(str(entry[2]).replace("grey", "gray"), Color.TRANSPARENT)
+					if not HouseTypes.replaces_osm(HouseTypes.zone_at(mid), entry[2]) \
+				and (d < best or d == best and c.to_html() < mapped.to_html()):
+						mapped = c
+						best = d
+	return {"hints": hints, "paint": mapped, "keep": kept}
+
+
+## Separate ownership of the host wall from the wider clearance around relief. A
+## neighboring site can touch a corner or protect a shop without owning the upper wall.
+func _prepare_facade(f: FacadeFront, marks, mapped := Color.TRANSPARENT, keep := false, osm := false) -> void:
+	if not HouseRelief.supports(f.style, maxf(f.length, HouseRelief.MIN_LENGTH)) or f.paint.a < 0.75:
+		return
+	var ordinary := HouseTypes.decode(HouseTypes.typed_style(f.style)) <= 5
+	var mid := f.a + f.dir * f.length * 0.5
+	if not f.street:
+		if not ordinary or f.length <= FacadeSections.MIN_STRETCH or not _relief_faces_road(f.a, f.dir, f.length, f.n):
+			return
+		# Tall upper walls just above a survey podium can change plaster and window
+		# rhythm without moving their pavement origin or adding street-level kit.
+		if f.top - f.level - maxf(0.0, f.low) <= HouseRelief.MIN_HEIGHT:
+			_uncut_facade(f, "below 8 m")
+			return
+		var first_floor := HouseTypes.facade_grid(HouseTypes.typed_style(f.style)).x
+		if f.low > maxf(2.3, first_floor + 0.35):
+			_uncut_facade(f, "raised above pavement")
+			return
+		f.street = true
+	if f.length <= FacadeSections.minimum_stretch(f.style):
+		if ordinary and not f.protected:
+			_section_longest = maxf(_section_longest, f.length)
+		return
+	var context := _facade_context(f)
+	var hints: PackedFloat32Array = context["hints"]
+	keep = keep or bool(context["keep"])
+	if not osm:
+		mapped = context["paint"]
+	if keep:
+		if ordinary:
+			_uncut_facade(f, "keep_look")
+		return
+	if f.protected:
+		for fraction: float in [0.15, 0.35, 0.5, 0.65, 0.85]:
+			var at := mid + f.dir * ((fraction - 0.5) * f.length)
+			var inside := at + f.n * (f.face - 0.75)
+			if _street_distance(at) < POWISLE_SHOP_REACH or _nowy_swiat(inside) or _historic(inside, 0.0):
+				if ordinary:
+					_uncut_facade(f, "surveyed street look")
+				return
+			if marks.replaces(inside) or not marks.skin_at(Rect2(inside, Vector2.ZERO)).is_empty():
+				if ordinary:
+					_uncut_facade(f, "landmark ownership")
+				return
+	var reserved := _placed_section_spans(f)
+	if f.protected and f.entrances:
+		f.awnings = HouseEntrances.wall(f.a, f.dir, f.length, f.n, f.level, f.fit, f.style, f.top, terrain_height)
+		reserved.append_array(f.awnings["awning_spans"])
+		if not f.awnings["awning_spans"].is_empty():
+			f.shop_band = HouseTypes.facade_grid(f.style).x
+	_plan_facade(f, hints, mapped, false, reserved)
+	if ordinary and f.sections.is_empty():
+		_uncut_facade(f, "no clear window pier")
+
+
+func _uncut_facade(f: FacadeFront, reason: String) -> void:
+	_section_uncut[reason] = int(_section_uncut.get(reason, 0)) + 1
+	_section_longest = maxf(_section_longest, f.length)
+
+
+## Project actual chain placements, including corner returns, into this wall's axes.
+## The small margin keeps the boundary trim clear of the hardware.
+func _placed_section_spans(f: FacadeFront) -> Array[Vector2]:
+	var reserved: Array[Vector2] = []
+	for store: Dictionary in _chain_stores:
+		var a := Vector2(store["a"][0], store["a"][1])
+		var b := Vector2(store["b"][0], store["b"][1])
+		_reserve_section_segment(f, a, b, reserved)
+		var fit: Dictionary = store["fit"]
+		var end := float(fit.get("corner_end", 0.0))
+		if end != 0.0:
+			var n := Vector2(store["n"][0], store["n"][1]).normalized()
+			var dir := Vector2(n.y, -n.x)
+			var start := (a + b) * 0.5 + dir * (a.distance_to(b) * end * 0.5)
+			var reach := minf(2.4, float(fit.get("corner_len", 2.4))) + 0.4
+			_reserve_section_segment(f, start, start + dir.rotated(-end * float(fit.get("corner_turn", PI * 0.5))) * (reach * end), reserved)
+	return reserved
+
+
+static func _reserve_section_segment(f: FacadeFront, a: Vector2, b: Vector2, reserved: Array[Vector2]) -> void:
+	var p := a - f.a
+	var q := b - f.a
+	if maxf(absf(p.dot(f.n) - f.face), absf(q.dot(f.n) - f.face)) > 1.65:
+		return
+	var lo := minf(p.dot(f.dir), q.dot(f.dir)) - 0.4
+	var hi := maxf(p.dot(f.dir), q.dot(f.dir)) + 0.4
+	if hi > 0.0 and lo < f.length:
+		reserved.append(Vector2(lo, hi))
+
+
+## Decide where the facade changes once, in its original fitted axis coordinates. Then fit
+## each tenement section afresh. Panel sections carry the block's original door/window axes.
+func _plan_facade(f: FacadeFront, hints: PackedFloat32Array, mapped: Color, keep: bool, reserved: Array[Vector2] = []) -> void:
+	if not f.street or f.top - f.level <= HouseRelief.MIN_HEIGHT \
+				or not HouseRelief.supports(f.style, maxf(f.length, HouseRelief.MIN_LENGTH)):
+		return
+	var typed := HouseTypes.typed_style(f.style)
+	var count := HouseTypes.decode(typed)
+	var cuts := PackedFloat32Array([0.0, f.length]) if keep else FacadeSections.boundaries(f.length, f.fit, typed, f.a, hints, reserved)
+	if cuts.size() <= 2:
+		return
+	var previous := Color.TRANSPARENT
+	var previous_style := -1.0
+	for i in cuts.size() - 1:
+		var start := cuts[i]
+		var length := cuts[i + 1] - start
+		var place := FacadeSections.place_seed(f.a + f.dir * (start + length * 0.5))
+		var style := f.style
+		var fit := Vector2(f.fit.x + start * f.fit.y, f.fit.y)
+		if count <= 5:
+			style = HouseTypes.encode(count, place)
+			if previous_style >= 0.0 and HouseTypes.facade_grid(style).distance_to(HouseTypes.facade_grid(previous_style)) < 0.075:
+				style = HouseTypes.encode(count, fposmod(place + 0.37, 1.0))
+			var bay := HouseTypes.facade_grid(style).z
+			fit = _bay_fit(absf((f.a + f.dir * start).dot(f.dir)), length, bay)
+			fit.x = roundf(fit.x / bay) * bay
+			fit.y = maxf(1.0, roundf(length * fit.y / bay)) * bay / length
+		var paint := FacadeSections.paint_for(typed, mapped if mapped.a > 0.0 else f.paint, mapped.a > 0.0, i,
+				place if count <= 5 else FacadeSections.place_seed(f.house_at), previous)
+		f.sections.append(FacadeSections.Section.new(Vector2(start, cuts[i + 1]), fit, style, paint))
+		previous = paint
+		previous_style = style
+
+
+## A long street frontage can make several shallow turns in the survey. Keep its
+## planes and turn the existing outline corners into boundaries between houses.
+func _bent_facade_sections(fronts: Array[FacadeFront], osm := false) -> void:
+	var candidates: Array[FacadeFront] = []
+	for f in fronts:
+		if f.protected or f.length < HouseRelief.MIN_LENGTH or f.length > FacadeSections.minimum_stretch(f.style) or not f.sections.is_empty():
+			continue
+		var type := HouseTypes.decode(HouseTypes.typed_style(f.style))
+		if (type in [1, 2, 3, 5] or type in [6, 7, 8, 9, 10]) and not _facade_context(f)["keep"] and _placed_section_spans(f).is_empty():
+			candidates.append(f)
+	var unvisited := {}
+	var next := {}
+	var preceding := {}
+	for f in candidates:
+		unvisited[f] = true
+		var end := f.a + f.dir * f.length
+		var best := 0.62
+		for other in candidates:
+			if f == other or f.n.dot(other.n) < 0.965 or f.style != other.style:
+				continue
+			# Gable tips and tiny recesses vary on adjacent measured planes. The
+			# shared pavement and a compatible upper wall identify the frontage.
+			if absf(f.level - other.level) > 0.85 or absf(f.top - other.top) > 3.5:
+				continue
+			var gap := end.distance_to(other.a)
+			if gap < best:
+				best = gap
+				next[f] = other
+		if next.has(f):
+			preceding[next[f]] = true
+	for first in candidates:
+		if preceding.has(first) or not unvisited.has(first) or not next.has(first):
+			continue
+		var chain: Array[FacadeFront] = []
+		var length := 0.0
+		var f := first
+		while f != null and unvisited.erase(f):
+			chain.append(f)
+			length += f.length
+			f = next.get(f)
+		if length <= FacadeSections.minimum_stretch(first.style) or chain.size() < 2:
+			continue
+		_section_stretches += 1
+		_section_count += chain.size()
+		var previous := Color.TRANSPARENT
+		var mapped: Color = _facade_context(first)["paint"]
+		for i in chain.size():
+			var part := chain[i]
+			var place := FacadeSections.place_seed(part.a + part.dir * (part.length * 0.5))
+			var type := HouseTypes.decode(HouseTypes.typed_style(part.style))
+			var panel := type in [6, 7, 8, 9, 10]
+			var style := part.style if panel else HouseTypes.encode(type, place)
+			var fit := part.fit
+			if not panel:
+				var bay := HouseTypes.bay_width(style)
+				fit = _bay_fit(absf(part.a.dot(part.dir)), part.length, bay)
+				fit.x = roundf(fit.x / bay) * bay
+				fit.y = maxf(1.0, roundf(part.length * fit.y / bay)) * bay / part.length
+			var paint := FacadeSections.paint_for(HouseTypes.typed_style(style), mapped if mapped.a > 0.0 else part.paint,
+					mapped.a > 0.0, i, FacadeSections.place_seed(part.house_at) if panel else place, previous)
+			part.sections.append(FacadeSections.full(part.length, fit, style, paint))
+			part.bend_section = i
+			if osm:
+				part.cornice = part.cornice and absf(part.eave - first.eave) < 0.4
+			previous = paint
+
+
+## Wrap the first or last paint field onto the short return of a corner house. A return
+## keeps its own window coordinates. Prefer the longest street front when two meet it.
+func _wrap_facade_corners(fronts: Array[FacadeFront]) -> void:
+	for short in fronts:
+		if short.protected or short.length > FacadeSections.MIN_STRETCH or not short.sections.is_empty():
+			continue
+		var best := 0.0
+		var colour := Color.TRANSPARENT
+		for long in fronts:
+			if (long.sections.size() < 2 and long.bend_section < 0) or long.length < best or absf(long.n.dot(short.n)) > 0.75:
+				continue
+			for side in 2:
+				var at := long.a + long.dir * (long.length if side == 1 else 0.0)
+				if minf(at.distance_to(short.a), at.distance_to(short.a + short.dir * short.length)) < 0.7:
+					colour = long.sections[-1 if side == 1 else 0].paint
+					best = long.length
+		if colour.a > 0.0 and not _facade_context(short)["keep"]:
+			short.sections.append(FacadeSections.full(short.length, short.fit, short.style, colour))
+
+
+## Sections share the same entrances and relief builder as a whole facade, with a local U
+## fit. The ground line, outward plane and original eave remain common to the entire stretch.
+func _facade_details(f: FacadeFront, dress: Dictionary, st = null, covers: Array[Rect2] = []) -> void:
+	var sections := f.sections
+	if sections.is_empty():
+		sections = [FacadeSections.full(f.length, f.fit, f.style, f.paint)]
+	var sectioned := sections.size() > 1 or f.bend_section >= 0
+	for i in sections.size():
+		var section := sections[i]
+		var covered := false
+		for cover in covers:
+			if section.span.x < cover.end.x and section.span.y > cover.position.x:
+				covered = true
+				break
+		if covered:
+			continue
+		var a := f.a + f.dir * section.span.x
+		var length := section.span.y - section.span.x
+		var at := a + f.dir * (length * 0.5)
+		var entrances := f.entrances or sections.size() > 1 and f.street and not f.protected and f.low <= 0.45
+		var kept_base := f.shop_band > 0.0 and sectioned
+		if sectioned and not kept_base and f.low <= 0.3 and length >= 4.0:
+			_note_sign_line(at, f.n, length, f.level, section.style, true)
+		if (kept_base and i == 0) or (not kept_base and entrances and length >= 4.0 \
+				and (not sectioned or not _on_chain_front(at, f.n, length * 0.5))):
+			var extra := f.awnings if kept_base else HouseEntrances.wall(a, f.dir, length, f.n, f.level, section.fit, section.style, f.top, terrain_height)
+			if not (extra["pos"] as Array).is_empty():
+				var solid := {"pos": PackedVector3Array(extra["pos"]), "nrm": PackedVector3Array(extra["nrm"]),
+						"col": PackedColorArray(extra["col"])}
+				if st == null:
+					_add_dress(dress, solid)
+				else:
+					_emit_roof_dress(st, solid)
+		var cornice := sectioned and f.cornice and f.bend <= HouseRelief.MAX_BEND \
+				and HouseTypes.decode(HouseTypes.typed_style(section.style)) <= 5 and f.eave - f.level > 4.0
+		if cornice:
+			var stone := posmod(f.bend_section if f.bend_section >= 0 else i + floori(FacadeSections.place_seed(f.a) * 2.0), 2) == 0
+			_section_cornices.append([f.host, a, f.dir, f.n, length, f.eave, f.face, section.paint, stone])
+		if f.street and not f.protected and f.bend <= HouseRelief.MAX_BEND and f.eave - f.level > HouseRelief.MIN_HEIGHT \
+				and HouseRelief.supports(section.style, length):
+			_relief_jobs.append([f.host, [a, f.dir, length, f.n, f.level, section.fit, section.style, f.eave, section.paint, f.house_at, f.face, f.style < 1.0, sections.size() > 1, cornice, f.bend_section >= 0]])
+		if (section.span.x > 0.0 or f.bend_section > 0) and f.bend <= HouseRelief.MAX_BEND \
+				and HouseTypes.decode(HouseTypes.typed_style(section.style)) <= 5:
+			_section_joints.append([f.host, a, f.dir, f.n, f.level, f.eave, f.face, section.paint, maxf(f.low, f.shop_band),
+					sections[i - 1].paint if i > 0 else section.paint])
+
+
+## Put each piece in its source triangle's tile. Account for the original triangle in
+## the batching threshold, so clipping cannot put a new tile or draw call on this wall.
+func _cut_facade_tri(f: FacadeFront, tri: Array[FacadeSections.WallVertex]) -> void:
+	if not f.draw_counted and f.sections.size() > 1:
+		f.draw_counted = true
+		_section_stretches += 1
+		_section_count += f.sections.size()
+	var key := Chunked.tile_of((tri[0].pos + tri[1].pos + tri[2].pos) / 3.0)
+	var tile: Array = _section_tiles.get_or_add(key, [[], [], [], [], [], 0])
+	var pieces := FacadeSections.pieces(tri, f.sections, f.paint, f.shop_band)
+	for p in pieces:
+		for attr in 5:
+			(tile[attr] as Array).append(p[attr])
+	var added := pieces.size() - 3
+	tile[5] += added
+	_section_triangles += added / 3
+
+
+func _emit_sections(st: Chunked) -> void:
+	for key: Vector2i in _section_tiles:
+		var tile: Array = _section_tiles[key]
+		st.add_arrays(key, _wall_arrays(tile[0], tile[1], tile[2], tile[3], tile[4]), tile[5])
+	_section_tiles.clear()
+
+
+## Parapets or other roof mesh near the wall's eave take precedence. Triangles set
+## back on the roof leave the cornice free, even when a chimney is on the same run.
+static func _free_eave(f: FacadeFront, roof: PackedVector3Array) -> bool:
+	for t in range(0, roof.size(), 3):
+		var lo := INF
+		var hi := -INF
+		var near := false
+		for v in 3:
+			var p := roof[t + v]
+			var delta := Vector2(p.x, p.z) - f.a
+			var x := delta.dot(f.dir)
+			lo = minf(lo, x)
+			hi = maxf(hi, x)
+			if absf(delta.dot(f.n) - f.face) <= 0.55 and absf(p.y - f.eave) <= 0.75:
+				near = true
+		if near and hi > 0.05 and lo < f.length - 0.05:
+			return false
+	return true
+
+
+## The highest level a stretch reaches throughout. Between projected vertices the triangle
+## edges are linear. Use the highest edge that runs at or above a height across each interval,
+## then take the lowest such height. A gable tip cannot set this height for the whole wall.
+static func _relief_eave(profile: PackedVector2Array) -> float:
+	var cuts := PackedFloat32Array()
+	for p in profile:
+		cuts.append(p.x)
+	cuts.sort()
+	var eave := INF
+	for i in cuts.size() - 1:
+		var left := cuts[i]
+		var right := cuts[i + 1]
+		if right - left < 0.001:
+			continue
+		var mid := (left + right) * 0.5
+		var high := -INF
+		for t in range(0, profile.size(), 3):
+			for k in 3:
+				var a := profile[t + k]
+				var b := profile[t + (k + 1) % 3]
+				if mid <= minf(a.x, b.x) or mid >= maxf(a.x, b.x):
+					continue
+				var slope := (b.y - a.y) / (b.x - a.x)
+				high = maxf(high, a.y + minf((left - a.x) * slope, (right - a.x) * slope))
+		eave = minf(eave, high)
+	return eave
+
+
+## A street set or measured shop front keeps the whole stretch clear of the generic kit.
+func _relief_clear(marks, mid: Vector2, n: Vector2, length: float) -> bool:
+	var along := Vector2(-n.y, n.x) * (length * 0.5)
+	for p: Vector2 in [mid - along, mid, mid + along]:
+		var inside := p - n
+		if _street_distance(p) < POWISLE_SHOP_REACH or _nowy_swiat(inside) or _historic(inside, 0.0) \
+				or marks.replaces(inside) or not marks.skin_at(Rect2(inside, Vector2.ZERO)).is_empty():
+			return false
+	# Test the host wall inside its corners. A photo front meeting the wall at a
+	# neighbour's corner does not own the rest of the stretch.
+	var inside_ends := along.limit_length(maxf(0.0, length * 0.5 - 0.35))
+	return not _overlaps_facade_site(PackedVector2Array([mid - inside_ends - n * 0.9, mid + inside_ends - n * 0.9,
+			mid + inside_ends - n * 0.08, mid - inside_ends - n * 0.08]), marks)
+
+
+## Resolve the wall jobs after the roof grid is complete, using the exact signs we will draw.
+## File each attachment under its existing host tile, including across a sector edge.
+func _finish_wall_relief(walls: Chunked, neon_rows: Array[Array]) -> void:
+	_relief_signs.clear()
+	_relief_sign_reach = 0.0
+	for row in neon_rows:
+		_index_relief_sign(row[1])
+	_reserve_venue_signs()
+	_reserve_chain_fronts()
+	var tiles := {}
+	for job in _relief_jobs:
+		var key: Vector2i = job[0]
+		if walls.only.has_area() and not walls.only.has_point(key):
+			continue
+		var extra: Dictionary = _relief_wall.callv(job[1])
+		if (extra["pos"] as Array).is_empty():
+			continue
+		if not tiles.has(key):
+			tiles[key] = [[], [], [], [], []]
+		var tile: Array = tiles[key]
+		(tile[0] as Array).append_array(extra["pos"])
+		(tile[1] as Array).append_array(extra["nrm"])
+		(tile[2] as Array).append_array(extra["col"])
+		(tile[3] as Array).append_array(extra["uv"])
+		(tile[4] as Array).append_array(extra["uv2"])
+	for key: Vector2i in tiles:
+		var tile: Array = tiles[key]
+		walls.add_arrays(key, _wall_arrays(tile[0], tile[1], tile[2], tile[3], tile[4]), tile[0].size())
+	for job in _section_joints:
+		var key: Vector2i = job[0]
+		if walls.only.has_area() and not walls.only.has_point(key):
+			continue
+		var at: Vector2 = job[1]
+		var dir: Vector2 = job[2]
+		var n: Vector2 = job[3]
+		var face: float = job[6]
+		# One piece from eave to pavement, or none: a pipe that stops over a shop board looks broken.
+		if float(job[8]) > 0.6 or not _relief_sign_spans(at - dir * 0.16, dir, 0.32, n, 0.0, face).is_empty():
+			continue
+		var front := at + n * (face + 0.12)
+		var bottom := terrain_height(front.x, front.y) + 0.1
+		var extra := HouseRelief.joint(at, dir, n, bottom, float(job[5]) - 0.05, face, job[7], job[9])
+		var count: int = extra["pos"].size()
+		if count > 0:
+			walls.add_arrays(key, _wall_arrays(extra["pos"], extra["nrm"], extra["col"], extra["uv"], extra["uv2"]), count)
+			_section_triangles += count / 3
+	_section_joints.clear()
+	for job in _section_cornices:
+		var key: Vector2i = job[0]
+		if walls.only.has_area() and not walls.only.has_point(key):
+			continue
+		var extra := HouseRelief.section_cornice(job[1], job[2], job[3], job[4], job[5], job[6], job[7], job[8])
+		var count: int = extra["pos"].size()
+		walls.add_arrays(key, _wall_arrays(extra["pos"], extra["nrm"], extra["col"], extra["uv"], extra["uv2"]), count)
+		_section_triangles += count / 3
+	_section_cornices.clear()
+	_relief_jobs.clear()
+	_relief_signs.clear()
+
+
+## The bars' and shops' own names hang on walls that the running game finds with rays, after this build.
+## tools/survey_venue_signs.gd writes those places down, so that no bay or belt covers a name.
+func _reserve_venue_signs() -> void:
+	var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
+	if not rows is Dictionary:
+		return
+	for id: String in rows:
+		var r: Array = rows[id]
+		var n := Vector3(r[2], 0.0, r[3]).normalized()
+		_index_relief_sign(Transform3D(Basis(Vector3(n.z, 0.0, -n.x) * float(r[4]), Vector3.UP * 0.01, n), Vector3(r[0], r[5], r[1])))
+
+
+## Chain fascia and blade signs can also cross the first-floor band. Reserve the shop width
+## with enough height for its badge, blade or podium, so the rest of its host stays eligible.
+func _reserve_chain_fronts() -> void:
+	for store: Dictionary in _chain_stores:
+		var a := Vector2(store["a"][0], store["a"][1])
+		var b := Vector2(store["b"][0], store["b"][1])
+		var n := Vector2(store["n"][0], store["n"][1]).normalized()
+		var fit: Dictionary = store["fit"]
+		var foot := _chain_ground((a + b) * 0.5 + n * float(store["proud"]), n)
+		var height := maxf(float(fit.get("top", FrontKit.GLASS_TOP)) + 2.25, 6.0)
+		if bool(fit.get("pavilion", false)):
+			height = maxf(height, float(fit.get("h", 5.0)) + 0.5)
+		if str(fit.get("model", "")) == "podium_canopy":
+			height = maxf(height, float(fit.get("podium", [8.0])[0]) + 1.0)
+		var mid := (a + b) * 0.5
+		var width := a.distance_to(b)
+		# A corner return is also allowed to face the adjoining wall.
+		var corner := float(fit.get("corner_end", 0.0))
+		var at := Vector3(mid.x, foot, mid.y)
+		_index_relief_sign(Transform3D(Basis(Vector3(n.y, 0, -n.x) * (width + 0.4), Vector3.UP * height * 2.0,
+				Vector3(n.x, 0, n.y)), at))
+		if corner != 0.0:
+			var turn := corner * float(fit.get("corner_turn", PI * 0.5))
+			var across := Vector3(n.y, 0, -n.x)
+			var return_axis := across.rotated(Vector3.UP, turn)
+			var return_normal := Vector3(n.x, 0, n.y).rotated(Vector3.UP, turn)
+			var width_return := minf(2.4, float(fit.get("corner_len", 2.4)))
+			var centre := at + across * (corner * width * 0.5) + return_axis * (corner * (width_return * 0.5 + 0.05))
+			_index_relief_sign(Transform3D(Basis(return_axis * (width_return + 0.7), Vector3.UP * height * 2.0, return_normal), centre))
+
+
+func _index_relief_sign(sign: Transform3D) -> void:
+	_relief_sign_reach = maxf(_relief_sign_reach, sign.basis.x.length() * 0.5 + 2.0)
+	var at := sign.origin
+	var key := Vector2i(floori(at.x / 24.0), floori(at.z / 24.0))
+	if not _relief_signs.has(key):
+		_relief_signs[key] = []
+	(_relief_signs[key] as Array).append(sign)
+
+
+## Project nearby signs into this wall's local metres. Each span reserves just its own width.
+func _relief_wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, fit: Vector2,
+		style: float, eave: float, plaster: Color, house_at: Vector2, face := 0.0, plain := false, sectioned := false, cornice := false, joined_section := false) -> Dictionary:
+	var signs := _relief_sign_spans(a, dir, length, n, level, face)
+	var extra := HouseRelief.wall(a, dir, length, n, level, fit, style, eave, plaster, house_at, terrain_height, signs, face, plain, sectioned, cornice, joined_section)
+	_relief_metres += length
+	_relief_counts += extra["counts"] as Vector4i
+	return extra
+
+
+
+func _relief_sign_spans(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, face: float) -> Array[Vector3]:
+	var signs: Array[Vector3] = []
+	var search := Rect2(a, Vector2.ZERO).expand(a + dir * length).grow(_relief_sign_reach)
+	for x in range(floori(search.position.x / 24.0), floori(search.end.x / 24.0) + 1):
+		for z in range(floori(search.position.y / 24.0), floori(search.end.y / 24.0) + 1):
+			for sign: Transform3D in _relief_signs.get(Vector2i(x, z), []):
+				var delta := Vector2(sign.origin.x, sign.origin.z) - a
+				var normal := Vector2(sign.basis.z.x, sign.basis.z.z)
+				if n.dot(normal) < 0.85 or absf(delta.dot(n) - face) > 1.6:
+					continue
+				var mid := delta.dot(dir)
+				var half := sign.basis.x.length() * 0.5 + HouseRelief.NEON_GAP
+				if mid + half > 0.0 and mid - half < length:
+					signs.append(Vector3(mid - half, mid + half, sign.origin.y + sign.basis.y.length() * 0.5 - level))
+	return signs
+
+
+## Upper floors are visible past medians and little greens. Use the full road index so a
+## stretch on a sector fringe makes the same decision as it does in the whole city.
+func _relief_faces_road(a: Vector2, dir: Vector2, length: float, n: Vector2) -> bool:
+	if _relief_roads.is_empty():
+		var source := index_data if _in_sector else data
+		_relief_roads = _carriage_cells(source.get("roads", []))
+	for f: float in [0.5, 0.2, 0.8]:
+		if _road_in_reach(_relief_roads, a + dir * (f * length), n, 42):
+			return true
+	return false
+
+
+## The ground-floor kit needs a close carriageway in front of the midpoint.
 func _faces_road(mid: Vector2, out: Vector2) -> bool:
 	if not _data_streets.has(&"carriage"):
-		var cells := {}
-		for r in data.get("roads", []):
-			if bool(r.get("bridge", false)) or str(r.get("k", "")) in ["service", "footway", "path"]:
-				continue
-			var line: Array = r["p"]
-			for i in range(0, line.size() - 3, 2):
-				var a := Vector2(line[i], line[i + 1])
-				var b := Vector2(line[i + 2], line[i + 3])
-				var steps := maxi(1, ceili(a.distance_to(b) / 4.0))
-				for k in steps + 1:
-					var p := a.lerp(b, float(k) / steps)
-					var cell := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
-					if not cells.has(cell):
-						cells[cell] = PackedVector2Array()
-					var points: PackedVector2Array = cells[cell]
-					points.append(p)
-					cells[cell] = points
-		_data_streets[&"carriage"] = [cells]
-	var near: Dictionary = _data_streets[&"carriage"][0]
-	for d: float in [5.0, 9.0, 13.0, 17.0, 21.0]:
+		_data_streets[&"carriage"] = [_carriage_cells(data.get("roads", []))]
+	return _road_in_reach(_data_streets[&"carriage"][0], mid, out, 22)
+
+
+func _carriage_cells(roads: Array) -> Dictionary:
+	var cells := {}
+	for r in roads:
+		if bool(r.get("bridge", false)) or str(r.get("k", "")) in ["service", "footway", "path"]:
+			continue
+		var line: Array = r["p"]
+		for i in range(0, line.size() - 3, 2):
+			var a := Vector2(line[i], line[i + 1])
+			var b := Vector2(line[i + 2], line[i + 3])
+			var steps := maxi(1, ceili(a.distance_to(b) / 4.0))
+			for k in steps + 1:
+				var p := a.lerp(b, float(k) / steps)
+				var cell := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
+				if not cells.has(cell):
+					cells[cell] = PackedVector2Array()
+				var points: PackedVector2Array = cells[cell]
+				points.append(p)
+				cells[cell] = points
+	return cells
+
+
+func _road_in_reach(near: Dictionary, mid: Vector2, out: Vector2, reach: int) -> bool:
+	for d in range(5, reach, 4):
 		var q := mid + out * d
 		var cell := Vector2i(floori(q.x / 8.0), floori(q.y / 8.0))
 		for dz in range(-1, 2):
@@ -15953,6 +16952,7 @@ static func _bay_fit(seat: float, length: float, bay: float) -> Vector2:
 
 
 const BLANK_TO := 0.036      # how far into an axis nothing is drawn (building.gdshader: a shop front begins at 0.04)
+const NEON_SCALE := 0.7     # of Neon.PIXEL's letters: a shop's word fits between its board and the windows over it
 const BLANK_JOINT := 0.045   # m left before that strip, where the shader draws a panel joint
 const FOOT_REACH := 3.5   # m: a wall that starts this low stands on the ground (UV.y of its foot)
 const STAND_MAX := 5.0    # m between a building's lowest corner and its pavement
@@ -15997,9 +16997,9 @@ func _pavement_levels(feet: Array[PackedVector2Array]) -> Dictionary:
 
 
 ## Small researched uses that LoD2 covers with a plain box but that small_buildings.gd draws as
-## what they are (the kiosk by Park Odkrywców, 441,-729): [index, outline bounds] of each OSM
-## building with one of these uses, 8 to 60 m2, that LoD2 did not leave to OSM.
-const SMALL_OVER_USES := ["kiosk", "pavilion", "staircase_or_lift_head"]
+## what they are (the kiosk by Park Odkrywców, 441,-729) or, for "none", that are gone:
+## [index, outline bounds] of each OSM building with one of these uses, 8 to 71 m2, that LoD2 did not leave to OSM.
+const SMALL_OVER_USES := ["kiosk", "kiosk_dark", "kiosk_ruch", "pavilion", "staircase_or_lift_head", "none"]
 var _small_hit: Array = []
 ## `_small_overrides` is read once per map data (a sector build or the whole city), not per run.
 var _small_over_cache: Array = []
@@ -16025,7 +17025,7 @@ func _small_overrides() -> Array:
 			continue
 		var poly := _pts(bld["p"])
 		var area := absf(_poly_area(poly))
-		if area < 8.0 or area > 60.0:
+		if area < 8.0 or area > 71.0:
 			continue
 		var lo := poly[0]
 		var hi := poly[0]
@@ -16497,7 +17497,43 @@ func _real_crown(real: Array, crowns: Array, kinds: Array, i: int) -> Array:
 		radius = float(leafy[2])
 		base = float(leafy[3])
 		kind = TreeKind.MAPLE
-	return [x, z, ground, base, top, radius, kind, h, set_one]
+	# Clear of the houses (tree_room.gd): the crown narrower, the foot a step off the wall, or no tree.
+	_use_tree_room(real)
+	if _tree_room.twin(i):
+		return []
+	var lean := Vector3.ZERO if kind == TreeKind.POPLAR or kind == TreeKind.SPRUCE else _tree_lean(h) * Vector3(0, (base + top) * 0.5, 0)
+	var fit := _tree_room.fit(Vector2(x, z), base, top, maxf(radius, TreeRoom.LEAST), Vector2(lean.x, lean.z))
+	if fit.is_empty():
+		return []
+	if fit[2] < top or fit[3] < radius:
+		top = fit[2]
+		radius = fit[3]
+	return [fit[0], fit[1], ground, base, top, radius, kind, h, set_one]
+
+
+func _use_tree_room(trees: Array) -> void:
+	_tree_room.use(data.get("buildings", []), _lod2_footprints, data.get("lamps", []), _extra_lamps, trees,
+			data.get("lines", []), _tree_pits())
+
+
+## Where no tree grows whatever the scan says: the stairs down to a passage or a station (a tree there took its height
+## from the pit's floor, and its crown came through the glass at Ratusz), and under a stop's shelter.
+func _tree_pits() -> Array[PackedVector2Array]:
+	if is_same(_pits_of, data):
+		return _pits
+	_pits_of = data
+	_pits = []
+	for sk: Dictionary in SUNKEN:
+		if sk.has("b") and not sk.get("raise", false) and float(sk.get("drop", 0.0)) > 1.0:
+			_pits.append(PackedVector2Array(sk["ring"]))
+	var rows: Array = data.get("shelters", [])
+	for i in range(0, rows.size() - 2, 3):
+		_pits.append(PropRoom.corners(Vector2(rows[i], rows[i + 1]), float(rows[i + 2]), PropRoom.HALF[&"shelter"]))
+	return _pits
+
+
+var _pits: Array[PackedVector2Array] = []
+var _pits_of := {}
 
 
 ## The LEAFY_TREES row of the scanned tree at this spot, or [].
@@ -16589,6 +17625,10 @@ const LEAFY_TREES := [
 
 
 func _build_trees() -> void:
+	var stems := PackedInt32Array()
+	var broad_posts := PackedInt32Array()
+	var needle_posts := PackedInt32Array()
+	var leafy_posts := PackedInt32Array()
 	var list: Array = data.get("trees", [])
 	var all_spots: Array[Transform3D] = []
 	var broad: Array[Transform3D] = []
@@ -16608,7 +17648,12 @@ func _build_trees() -> void:
 		var t := Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3(s, s * (0.9 + h * 0.3), s)), Vector3(x, terrain_height(x, z) - 0.2, z))
 		all_spots.append(t)
 		var osm_kind := _tree_kind(x, z, 10.0 * s, 3.0 * s, 3.0 * s, int(list[i + 3]) == 1)
+		var sy := t.basis.get_scale().y
+		var top := (7.4 if osm_kind >= TreeKind.SPRUCE else 6.51) * sy
+		var row := _posts.tree(t.origin, top, s * RoadPosts.trunk_radius(0.3, 0.22, 2.8 * sy), 2.8 * sy) if _owns(Vector2(x, z)) else -1
+		stems.append(row)
 		if osm_kind >= TreeKind.SPRUCE:
+			needle_posts.append(row)
 			needle.append(t)
 			needle_col.append(_tree_colour(h))
 			needle_kind.append(_tree_custom(osm_kind, h))
@@ -16616,6 +17661,7 @@ func _build_trees() -> void:
 			broad.append(t)
 			broad_col.append(_tree_colour(h))
 			broad_kind.append(_tree_custom(osm_kind, h))
+			broad_posts.append(row)
 
 	# GUGiK trees from the 2023 laser scan: each crown is stretched to the tree's real
 	# radius and spans its real crown base to its top; the trunk fills the gap below.
@@ -16654,12 +17700,26 @@ func _build_trees() -> void:
 				foot + lean * Vector3(0, base - low * sy, 0))
 		# a re-sized tree keeps a fresh olive green (F's November photo of the oak), not seed 0's dark
 		var colour := _tree_colour(h) if set_one.is_empty() else Color(0.95, 1.12, 0.8)
+		var trunk_h := base + (top - base) * 0.3
+		var girth := clampf(0.55 + top / 28.0, 0.6, 1.7)
+		var radius_at_bumper := girth * RoadPosts.trunk_radius(0.3, 0.22, trunk_h)
+		var leafy_tree := not is_needle and not _leafy_tree_at(float(real[i]), float(real[i + 1])).is_empty()
+		if leafy_tree:
+			trunk_h = base + 0.15
+			girth = 0.6 + top / 16.0
+			var y := clampf(0.8 * 2.8 / maxf(trunk_h, 0.01), 0.0, 2.8)
+			radius_at_bumper = girth * (lerpf(0.2, 0.13, y / 0.22) if y < 0.22 else lerpf(0.13, 0.11, clampf((y - 0.22) / 1.28, 0.0, 1.0)))
+		var stem_centre := foot if leafy_tree else foot + lean * Vector3(0, trunk_h * 0.5, 0)
+		var drawn := _owns(Vector2(x, z)) and _owns(Vector2(stem_centre.x, stem_centre.z))
+		var row := _posts.tree(foot, top, radius_at_bumper, trunk_h) if drawn else -1
 		# The mesh follows the kind (the needle flag only when no kind is stored).
-		if kind >= TreeKind.SPRUCE:
+		if is_needle:
+			needle_posts.append(row)
 			needle.append(t)
 			needle_col.append(colour)
 			needle_kind.append(_tree_custom(kind, h))
-		elif not _leafy_tree_at(x, z).is_empty():
+		elif leafy_tree:
+			leafy_posts.append(row)
 			leafy.append(t)
 			leafy_col.append(Color(1.13, 1.18, 0.88))  # golden, not the maples' orange
 			leafy_kind.append(_tree_custom(kind, h))
@@ -16672,10 +17732,10 @@ func _build_trees() -> void:
 			broad.append(t)
 			broad_col.append(colour)
 			broad_kind.append(_tree_custom(kind, h))
-		var trunk_h := base + (top - base) * 0.3
-		var girth := clampf(0.55 + top / 28.0, 0.6, 1.7)
+			broad_posts.append(row)
+		stems.append(row)
 		real_trunks.append(Transform3D(lean * Basis(Vector3.UP, h * TAU).scaled(Vector3(girth, trunk_h / 2.8, girth)),
-				foot + lean * Vector3(0, trunk_h * 0.5, 0)))
+				stem_centre))
 
 	_make_shared()
 	var lifted: Array[Transform3D] = []
@@ -16683,13 +17743,13 @@ func _build_trees() -> void:
 		lifted.append(Transform3D(t.basis, t.origin + Vector3(0, 1.4 * t.basis.get_scale().y, 0)))
 	lifted.append_array(real_trunks)
 	var no_colours: Array[Color] = []
-	for batch in _tree_multimesh(_shared["trunk"], _shared["trunk_mat"], lifted, no_colours):
+	for batch in _tree_multimesh(_shared["trunk"], _shared["trunk_mat"], lifted, no_colours, [], null, &"", null, [], stems, PackedInt32Array(), &"trunk"):
 		batch.set_meta(StreetTrees.BATCH, &"trunk")
-	for batch in _tree_multimesh(_shared["broadleaf"], leaf_material, broad, broad_col, broad_kind, null, &"", _shared["broadleaf_shadow"]):
+	for batch in _tree_multimesh(_shared["broadleaf"], leaf_material, broad, broad_col, broad_kind, null, &"", _shared["broadleaf_shadow"], [], broad_posts, PackedInt32Array(), &"crown"):
 		batch.set_meta(StreetTrees.BATCH, &"broadleaf")
-	_tree_multimesh(_shared["conifer"], leaf_material, needle, needle_col, needle_kind)
-	_tree_multimesh(_shared["leafy_trunk"], _shared["trunk_mat"], leafy_trunks, no_colours)
-	_tree_multimesh(_shared["leafy"], leaf_material, leafy, leafy_col, leafy_kind, null, &"", _shared["broadleaf_shadow"])
+	_tree_multimesh(_shared["conifer"], leaf_material, needle, needle_col, needle_kind, null, &"", null, [], needle_posts, PackedInt32Array(), &"crown")
+	_tree_multimesh(_shared["leafy_trunk"], _shared["trunk_mat"], leafy_trunks, no_colours, [], null, &"", null, [], leafy_posts, PackedInt32Array(), &"trunk")
+	_tree_multimesh(_shared["leafy"], leaf_material, leafy, leafy_col, leafy_kind, null, &"", _shared["broadleaf_shadow"], [], leafy_posts, PackedInt32Array(), &"crown")
 
 
 ## Loop 3c: the materials and meshes of the trees, lamps, signals, parked cars, props, lamp
@@ -16740,6 +17800,7 @@ func _make_shared() -> void:
 	_shared["fixture"] = fixture
 	cut_materials = [leaf_material, trunk_mat, fixture]
 	_shared["signal"] = FurnitureModels.traffic_signal()
+	_shared["bollard"] = RoadPosts.bollard_mesh()
 	_shared["parked"] = Models.parked_mesh()
 	var car_paint := leaf_material.duplicate() as ShaderMaterial
 	car_paint.set_shader_parameter("sway", 0.0)
@@ -16760,6 +17821,8 @@ func _make_shared() -> void:
 	chain_front_material = ShaderMaterial.new()
 	chain_front_material.shader = GpuQuirks.chain_front_shader()
 	_shared["chain_front"] = chain_front_material
+	street_ads_material = StreetAds.material()
+	_shared["street_ads"] = street_ads_material
 	_shared["panel_box"] = panel_box()
 	fade_materials.append(panel_material)
 	# W9: the walls' slogans and banners: wall_mark.gdshader with the atlas WallMarks draws (only under
@@ -16810,11 +17873,7 @@ func _make_shared() -> void:
 	_box(chopin, Vector3(0, 0.8, 0.22), Vector3(1.8, 0.4, 0.1), granite)
 	_box(chopin, Vector3(0.82, 0.64, -0.1), Vector3(0.14, 0.04, 0.14), Color("#c4c8cc"))
 	_shared["bench_chopin"] = chopin.commit()
-	var bin := SurfaceTool.new()
-	bin.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(bin, Vector3(0, 0.45, 0), Vector3(0.45, 0.9, 0.45), Color("#3e5a44"))
-	_box(bin, Vector3(0, 0.92, 0), Vector3(0.5, 0.06, 0.5), Color("#2c2e30"))
-	_shared["bin"] = bin.commit()
+	_shared["bin"] = FurnitureModels.litter_bin()
 	var rack := SurfaceTool.new()
 	rack.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for z in [-0.9, -0.3, 0.3, 0.9]:
@@ -16999,7 +18058,8 @@ func _build_marks() -> void:
 
 func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], colours: Array[Color],
 		custom: Array[Color] = [], parent: Node = null, tag := &"", shadow_mesh: Mesh = null,
-		tile_origins: Array[Vector3] = []) -> Array[MultiMeshInstance3D]:
+		tile_origins: Array[Vector3] = [], post_slots := PackedInt32Array(),
+		wet_offsets := PackedInt32Array(), post_kind := &"") -> Array[MultiMeshInstance3D]:
 	var made: Array[MultiMeshInstance3D] = []
 	# One MultiMesh per tile, so off-screen tiles are skipped.
 	var tiles := {}
@@ -17045,6 +18105,10 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			if mesh == _shared["broadleaf"]:
 				twin.set_meta(StreetTrees.BATCH, &"broadleaf_shadow")
 			(parent if parent != null else _out).add_child(twin)
+			if post_kind != &"":
+				twin.set_meta(RoadPosts.KIND_META, post_kind)
+			if not post_slots.is_empty():
+				_posts.draw(twin, members, post_slots, wet_offsets)
 		if tag != &"":
 			mmi.set_meta(tag, key)  # step 8a: the parked cars' tile (soft_things.gd moves a pushed one)
 		if tag == PARKED_TILE:
@@ -17067,6 +18131,10 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 				placed.append(spots[i])
 			mmi.set_meta(&"r2_spots", placed)
 		(parent if parent != null else _out).add_child(mmi)
+		if post_kind != &"":
+			mmi.set_meta(RoadPosts.KIND_META, post_kind)
+		if not post_slots.is_empty():
+			_posts.draw(mmi, members, post_slots, wet_offsets)
 		made.append(mmi)
 	return made
 
@@ -17620,8 +18688,7 @@ func _place_styled_lamps(fixtures: Dictionary, heads: Array[Transform3D], glows:
 				heads.append(Transform3D(Basis(), t * head))
 				glows.append(glow)
 				supports.append(t.origin)
-		for mmi in _tree_multimesh(_shared[kind], _shared["fixture"], spots, [], lamp_glows):
-			mmi.add_to_group(SMALL_CASTERS, true)
+		_draw_post_lamps(kind, spots, lamp_glows, 0.074 if kind == "bent_arm" else 0.10)
 
 
 ## Add the pilot's owned single LED supports to the existing lamp batch.
@@ -17680,6 +18747,8 @@ func _build_street_furniture() -> void:
 		var z := float(list[i + 1])
 		if fixtures.has(Vector2(x, z)) or suppressed.has(Vector2(x, z)):
 			continue
+		if _in_shelter(Vector2(x, z)):
+			continue  # the stop has its own lit poster; the pole came through its roof
 		if FirstScene.on_pasaz(Vector2(x, z)):
 			continue  # first_scene.gd's Y mast stands here
 		if Landmarks.mk_covers(Vector2(x, z), 1.0):
@@ -17755,12 +18824,9 @@ func _build_street_furniture() -> void:
 		_collect_fixture_heads("lamp.led.single", t, heads, supports)
 	_build_resolved_furniture(spots, glows, heads, supports)
 	var none: Array[Color] = []
-	for mmi in _tree_multimesh(_shared["lamp"], _shared["fixture"], spots, none, glows):
-		mmi.add_to_group(SMALL_CASTERS, true)
-	for mmi in _tree_multimesh(_shared["lantern"], _shared["fixture"], lanterns, none, lantern_glows):
-		mmi.add_to_group(SMALL_CASTERS, true)
-	for mmi in _tree_multimesh(_shared["kp_lamp"], _shared["fixture"], kp, none, kp_glows):
-		mmi.add_to_group(SMALL_CASTERS, true)
+	_draw_post_lamps("lamp", spots, glows, 0.089)
+	_draw_post_lamps("lantern", lanterns, lantern_glows, 0.065)
+	_draw_post_lamps("kp_lamp", kp, kp_glows, 0.07)
 	for t in lanterns:
 		heads.append(Transform3D(Basis(), t * LANTERN_HEAD))
 		supports.append(t.origin)
@@ -17772,12 +18838,13 @@ func _build_street_furniture() -> void:
 	_place_styled_lamps(fixtures, heads, glows, supports)
 	_place_mdm_candelabras(heads, glows, supports)
 	_wet_lamps = _wet_lamp_records(heads, glows, supports)
+	var street_heads := heads.size()
 	## Use the registered head colour for the stadium crown in the existing lamp batch.
 	heads.append_array(_av_heads)
 	for t in _av_heads:
 		glows.append(_marks.aviation_colours.get(t.origin, AVIATION_GLOW))
 		supports.append(t.origin)
-	_build_lamp_halos(heads, glows, supports)
+	_build_lamp_halos(heads, glows, supports, street_heads)
 
 	spots = []
 	list = data.get("signals", [])
@@ -17786,9 +18853,14 @@ func _build_street_furniture() -> void:
 		var z := float(list[i + 1])
 		if Landmarks.era == 1930 and _era_1930_at(Vector2(x, z)):
 			continue
-		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), Vector3(x, terrain_height(x, z), z)))
-	for mmi in _tree_multimesh(_shared["signal"], metal, spots, none):
+		var foot := Vector3(x, terrain_height(x, z), z)
+		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), foot))
+		if _owns(Vector2(x, z)):
+			_posts.add(foot, 0.07, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
+	for mmi in _tree_multimesh(_shared["signal"], metal, spots, none, [], null, &"", null, [], PackedInt32Array(), PackedInt32Array(), &"signal"):
 		mmi.add_to_group(SMALL_CASTERS, true)
+	_build_street_posts(metal)
+
 
 	# Parked cars: one mesh per tile, with sRGB paint and a preset packed into colour alpha.
 	spots = []
@@ -17803,16 +18875,26 @@ func _build_street_furniture() -> void:
 	for i in range(0, kerbside.size() - 2, 3):
 		list.append_array([kerbside[i], kerbside[i + 1], kerbside[i + 2], i % 97])
 	var posts := _posts_by_cell()
+	var fences := _fences_by_cell()
+	var near_spots := {}  # cell of 6 m -> places in `spots`, for `_on_other_car`
 	for i in range(0, list.size() - 3, 4):
 		var x := float(list[i])
 		var z := float(list[i + 1])
 		var at := Vector2(x, z)
-		if _post_in_car(posts, at, float(list[i + 2])):
+		var yaw := float(list[i + 2])
+		var slide := _off_fence(fences, at, yaw)
+		if is_nan(slide):
+			continue
+		var stood := at + Vector2(sin(yaw), cos(yaw)) * slide  # every check below is of the place it stands on
+		if _post_in_car(posts, stood, yaw):
 			continue
 		if _parked_blocked(x, z) or (not authored.has(at) and not HouseTypes.keeps_parked(at)):
 			continue  # a landmark's clear spot, or a zone that parks thinner (house types)
-		var yaw := float(list[i + 2])
-		spots.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(x, terrain_height(x, z), z)))
+		if _prop_room.taken(PropRoom.corners(stood, yaw, Vector2(0.8, 2.0))) \
+				or _on_other_car(spots, near_spots, stood, yaw):  # last: it notes the car as standing
+			continue
+		spots.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(stood.x, terrain_height(stood.x, stood.y), stood.y)))
+		_prop_room.box(&"car", stood, yaw)
 		yaws.append(yaw)
 		var paint := Models.parked_paint(x, z, int(list[i + 3]))
 		paint.a = (255.0 - paint.a) / 255.0
@@ -18117,16 +19199,19 @@ var _osm_house_colour := Color(0, 0, 0, 0)
 func _unowned_office(poly: PackedVector2Array, marks) -> bool:
 	if marks == null:
 		return false
+	return not _historic(_box_of_pts(poly).get_center(), 0.0) and not _overlaps_facade_site(poly, marks)
+
+
+## A measured site owns every part of its facade, including the short fronts on a long outline.
+func _overlaps_facade_site(poly: PackedVector2Array, marks) -> bool:
 	var box := _box_of_pts(poly)
-	if _historic(box.get_center(), 0.0):
-		return false
 	for site: Dictionary in marks.sites:
 		if not box.intersects(site["box"]):
 			continue
 		for ring: PackedVector2Array in site["zone"]:
 			if not Geometry2D.intersect_polygons(poly, ring).is_empty():
-				return false
-	return true
+				return true
+	return false
 
 
 ## The OSM-path house's house type (house types, PR 1; 0 untyped): today's R4 rule says whether it is a
@@ -18169,12 +19254,14 @@ func _osm_kept_look(bld: Dictionary, poly: PackedVector2Array, centre: Vector2, 
 			or not _tamka_look(bld, poly, centre, hsh).is_empty()
 
 
-## Pour roof detail with its existing solid-colour roof encoding into the wall tiles.
+## Pour dress into the wall tiles. Earlier dress keeps its solid-colour roof encoding.
 func _emit_roof_dress(st, extra: Dictionary) -> void:
-	st.set_uv(Vector2(-1.0, -1.0))
-	st.set_uv2(Vector2(0.5, -1.0))
 	var pos: PackedVector3Array = extra["pos"]
+	var uv: PackedVector2Array = extra.get("uv", PackedVector2Array())
+	var uv2: PackedVector2Array = extra.get("uv2", PackedVector2Array())
 	for k in pos.size():
+		st.set_uv(HouseRelief.SOLID_UV if uv.is_empty() else uv[k])
+		st.set_uv2(HouseRelief.SOLID_STYLE if uv2.is_empty() else uv2[k])
 		st.set_normal(extra["nrm"][k])
 		st.set_color(extra["col"][k])
 		st.add_vertex(pos[k])
@@ -18522,6 +19609,7 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 		var extra := RoofDress.building(pos, nrm, col, uv, run.x, run.y, kind, _historic((lo + hi) * 0.5, 0.0),
 				district.has("pilot"), district.get("record", []))
 		if not (extra["pos"] as PackedVector3Array).is_empty():
+			(dress.get_or_add("eave_dress", {}) as Dictionary)[run.x] = extra["pos"]
 			_add_dress(dress, extra)
 	if not _in_sector:
 		print("roofs: %d parapet edges, %d chimneys, %d rooms, %d antennas, %d triangles (RF2-RF3)" % [RoofDress.parapets,
@@ -18595,7 +19683,8 @@ func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: 
 ## arrays are copies).
 func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
 		uv2: PackedVector2Array, dropped: PackedByteArray) -> Array:
-	var dress := {"pos": PackedVector3Array(), "nrm": PackedVector3Array(), "col": PackedColorArray()}
+	var dress := {"pos": PackedVector3Array(), "nrm": PackedVector3Array(), "col": PackedColorArray(),
+			"uv": PackedVector2Array(), "uv2": PackedVector2Array()}
 	var cell := 24.0
 	var grid := {}
 	var polys: Array[PackedVector2Array] = []
@@ -18915,12 +20004,25 @@ func _tile_colour(hsh: int) -> Color:
 	return col.lightened(shade) if shade > 0.0 else col.darkened(-shade)
 
 
-## Appends `extra` ("pos", "nrm", "col") to `dress`. Packed arrays are copies when read out of
-## a Dictionary, so they are written back.
+## Append dress with optional window coordinates, keeping one entry per vertex for each channel.
+## Release the dictionary's reference before appending so packed arrays can grow in place.
 func _add_dress(dress: Dictionary, extra: Dictionary) -> void:
 	for key: String in ["pos", "nrm", "col"]:
 		var merged = dress[key]
+		dress[key] = null
 		merged.append_array(extra[key])
+		dress[key] = merged
+	for key: String in ["uv", "uv2"]:
+		var merged: PackedVector2Array = dress[key]
+		dress[key] = null
+		if extra.has(key):
+			merged.append_array(extra[key])
+		else:
+			var start := merged.size()
+			merged.resize(start + extra["pos"].size())
+			var solid := HouseRelief.SOLID_UV if key == "uv" else HouseRelief.SOLID_STYLE
+			for k in range(start, merged.size()):
+				merged[k] = solid
 		dress[key] = merged
 
 
@@ -19169,14 +20271,80 @@ func _kp_facing(at: Vector2, segs: Array) -> Vector2:
 
 ## A soft glow round every lamp head (glow.gdshader, billboards; `heads` in world space),
 ## under a "LampHalos" node the game shows only when the lights are on. Each halo shares its pole's tile.
-func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color], supports: Array[Vector3]) -> void:
+func _draw_post_lamps(kind: String, spots: Array[Transform3D], glows: Array[Color], radius: float) -> void:
+	var slots := PackedInt32Array()
+	for t in spots:
+		if _owns(Vector2(t.origin.x, t.origin.z)):
+			var row := _posts.add(t.origin, radius, RoadPosts.SOLID_HIGH, RoadPosts.FALL_METAL)
+			_posts.lamps[t.origin] = row
+			slots.append(row)
+		else:
+			slots.append(-1)
+	for mmi in _tree_multimesh(_shared[kind], _shared["fixture"], spots, [], glows, null, &"", null, [], slots, PackedInt32Array(), &"lamp"):
+		mmi.add_to_group(SMALL_CASTERS, true)
+
+
+## The pavement's low bollards fall like the lamps, so each is an instance of its own: the ones of
+## street_details.json (its merged mesh leaves them out) and the ones the street rules place
+## (street_bollards.json, [x, z, yaw]). The poles of the stop, parking and D-6 signs are drawn by
+## their own scripts in merged meshes, so they can only hold the car.
+func _build_street_posts(material: Material) -> void:
+	for piece in dressing(DRESSING_ROOM.keys()):
+		if not _in_sector or _sector_rect.grow(6.0).has_point(Vector2(piece.x, piece.y)):
+			_prop_room.post(Vector2(piece.x, piece.y), piece.z)
+	for pole in RoadPosts.plate_poles():
+		if not _in_sector or _sector_rect.grow(6.0).has_point(Vector2(pole.x, pole.y)):
+			_prop_room.post(Vector2(pole.x, pole.y), pole.z)
+	var spots: Array[Transform3D] = []
+	var slots := PackedInt32Array()
+	for r in range(0, _posts.rows.size(), RoadPosts.STRIDE):
+		_prop_room.post(Vector2(_posts.rows[r], _posts.rows[r + 2]), _posts.rows[r + 3])
+	_ad_cases = StreetAds.settle(self)
+	for at: Vector2 in RoadPosts.bollard_spots():
+		if not _owns(at) or _posts.on_road(at) \
+				or _prop_room.taken(PropRoom.corners(at, 0.0, Vector2.ONE * RoadPosts.BOLLARD_RADIUS)):
+			continue  # in a lane, or in a trunk, a lamp or a fence that already closes the gap
+		_prop_room.post(at, RoadPosts.BOLLARD_RADIUS)
+		var foot := Vector3(at.x, ground_height(at.x, at.y), at.y)
+		spots.append(Transform3D(Basis.IDENTITY, foot))
+		slots.append(_posts.add(foot, RoadPosts.BOLLARD_RADIUS, RoadPosts.BOLLARD_HIGH, RoadPosts.FALL_LOW))
+	for mmi in _tree_multimesh(_shared["bollard"], material, spots, [], [], null, &"", null, [], slots, PackedInt32Array(), &"bollard"):
+		mmi.add_to_group(SMALL_CASTERS, true)
+	for pole: Vector3 in RoadPosts.sign_poles():
+		var at := Vector2(pole.x, pole.y)
+		if not _owns(at):
+			continue
+		var y := ground_height(at.x, at.y)
+		var top := platform_top(at.x, at.y)
+		_posts.add(Vector3(at.x, y if is_nan(top) else maxf(y, top), at.y), pole.z, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
+		_prop_room.post(at, pole.z)
+	var signs: Array = data.get("furniture_signs", [])
+	for i in range(0, signs.size(), 7):
+		var at := Vector2(signs[i], signs[i + 1])
+		if _owns(at):
+			_posts.add(Vector3(at.x, ground_height(at.x, at.y), at.y), 0.04, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
+			_prop_room.post(at, 0.04)
+
+
+func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color], supports: Array[Vector3],
+		street_heads := 0) -> void:
 	var holder := Node3D.new()
 	holder.name = "LampHalos"
 	# Loop 3c: in the group main.gd shows at night, so every sector's halos follow the lights.
 	holder.add_to_group("night_lights", true)
 	_out.add_child(holder)
 	var none: Array[Color] = []
-	_tree_multimesh(_shared["halo_quad"], _shared["halo"], heads, glows, none, holder, &"", null, supports)
+	var slots := PackedInt32Array()
+	var wet_offsets := PackedInt32Array()
+	var wet := 0
+	for i in heads.size():
+		var t := supports[i]
+		var owned := _owns(Vector2(t.x, t.z))
+		slots.append(_posts.lamps.get(t, -1) if i < street_heads and owned else -1)
+		wet_offsets.append(wet)
+		if owned or note_reach != 0:
+			wet += 7  # same order and stride as _wet_lamp_records
+	_tree_multimesh(_shared["halo_quad"], _shared["halo"], heads, glows, none, holder, &"", null, supports, slots, wet_offsets)
 	for c in holder.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -19367,7 +20535,49 @@ func _build_landmark_signs(marks, xmas := false) -> void:
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _build_neon(keep: Array, marks) -> void:
+## Where a shop's neon goes on a painted house wall: its foot over the door covers and across the top of the shop
+## board, so the word lights the strip under the first floor's windows. [the wall's middle, normal, length, height], by
+## cells of 16 m, noted as the walls are drawn (`_sign_line`).
+var _sign_lines := {}
+
+
+## A house cut from a longer wall (`section`) answers before the whole wall that it came from.
+func _note_sign_line(mid: Vector2, n: Vector2, length: float, level: float, style: float, section := false) -> void:
+	var grid := HouseTypes.facade_grid(HouseTypes.typed_style(style))
+	if grid.x <= 0.0:
+		return
+	var cell := Vector2i((mid / 16.0).floor())
+	if not _sign_lines.has(cell):
+		_sign_lines[cell] = []
+	(_sign_lines[cell] as Array).append([mid, n, length, level + sign_foot(grid.x, HouseEntrances.cover_top(style)), section])
+
+
+## The foot of a neon word over the pavement: over the door covers, its letters just over a ground floor `storey` high.
+static func sign_foot(storey: float, cover: float) -> float:
+	return maxf(storey - Neon.PAD * Neon.PIXEL * NEON_SCALE - 0.05, cover + 0.05)
+
+
+## The height of the word's foot on the wall at `mid` facing `out`; over a plain ground floor where no wall is noted.
+func _sign_line(mid: Vector2, out: Vector2) -> float:
+	var home := Vector2i((mid / 16.0).floor())
+	var best := INF
+	var height := terrain_height(mid.x, mid.y) + 3.5
+	for cx in range(-2, 3):
+		for cz in range(-2, 3):
+			for w: Array in _sign_lines.get(home + Vector2i(cx, cz), []):
+				var n: Vector2 = w[1]
+				var away := mid - (w[0] as Vector2)
+				if n.dot(out) < 0.95 or absf(away.dot(n)) > 1.5 or absf(away.dot(n.orthogonal())) > float(w[2]) * 0.5 + 0.5:
+					continue
+				var rank := away.length() - (1000.0 if w[4] else 0.0)
+				if rank < best:
+					best = rank
+					height = w[3]
+	return height
+
+
+## One placement pass feeds the sign mesh and the facade clearances.
+func _neon_rows(keep: Array, marks) -> Array[Array]:
 	var streets := {}
 	for r in data["roads"]:
 		if String(r["k"]) in ["service", "footway", "path", "track"]:
@@ -19394,9 +20604,7 @@ func _build_neon(keep: Array, marks) -> void:
 		if float(bld["mh"]) < 0.5 and not bld.has("br"):
 			polys.append(_pts(bld["p"]))
 
-	var spots: Array[Transform3D] = []
-	var colours: Array[Color] = []
-	var custom: Array[Color] = []
+	var rows: Array[Array] = []
 	for poly in polys:
 		if poly.size() < 3:
 			continue
@@ -19438,19 +20646,29 @@ func _build_neon(keep: Array, marks) -> void:
 		var word := ""
 		for attempt in 4:
 			var w: String = Neon.WORDS[int(fposmod(pick * 97.0 + attempt * 3.0, 1.0) * Neon.WORDS.size()) % Neon.WORDS.size()]
-			if Neon.length_of(w) + 1.5 <= best:
+			if Neon.length_of(w) * NEON_SCALE + 1.5 <= best:
 				word = w
 				break
-		if word == "" or _on_chain_front(best_mid, best_out, Neon.length_of(word) * 0.5):
+		if word == "" or _on_chain_front(best_mid, best_out, Neon.length_of(word) * NEON_SCALE * 0.5):
 			continue
 		var row := Neon.WORDS.find(word)
-		var ground := terrain_height(best_mid.x, best_mid.y)
-		spots.append(Neon.place(word, Vector3(best_mid.x, ground + 2.7, best_mid.y), Vector3(best_out.x, 0.0, best_out.y)))
+		var sign := Neon.place(word, Vector3(best_mid.x, _sign_line(best_mid, best_out), best_mid.y),
+				Vector3(best_out.x, 0.0, best_out.y), NEON_SCALE)
 		var tone := fposmod(pick * 53.7, 1.0)
-		colours.append(Neon.colour_for(word, tone))
 		var width := float(Neon.word_width(word) + 2 * Neon.PAD) / Neon.ATLAS_W
 		var plate := 1.0 if fposmod(pick * 19.3, 1.0) < 0.45 else 0.0
-		custom.append(Color(row, width, plate, fposmod(pick * 71.9, 1.0)))
+		rows.append([word, sign, tone, Color(row, width, plate, fposmod(pick * 71.9, 1.0))])
+	return rows
+
+
+func _build_neon(rows: Array[Array]) -> void:
+	var spots: Array[Transform3D] = []
+	var colours: Array[Color] = []
+	var custom: Array[Color] = []
+	for row in rows:
+		spots.append(row[1])
+		colours.append(Neon.colour_for(row[0], row[2]))
+		custom.append(row[3])
 	if spots.is_empty():
 		return
 	_make_shared()
@@ -19743,17 +20961,32 @@ func _build_props() -> void:
 	if _in_sector:
 		plots = plots.filter(func(plot: Array) -> bool: return _near.intersects(plot[1]))
 	var benches: Array = (data.get("benches", []) as Array) + street_seat_rows(_sector_rect if _in_sector else Rect2())
-	var split := _split_chopin_benches(_bench_rows(_open_prop_rows(benches, plots)))
+	# What can't move goes in first, then each kind keeps out of all before it (prop_room.gd).
+	for kind: StringName in [&"shelter", &"column"]:
+		var fixed := _open_prop_rows(data.get("%ss" % kind, []), plots)
+		for i in range(0, fixed.size() - 2, 3):
+			_prop_room.box(kind, Vector2(fixed[i], fixed[i + 1]), float(fixed[i + 2]))
+	for wall: Dictionary in data.get("walls", []):
+		_prop_room.line(_pts(wall["p"]), "wall")
+	for wall: Dictionary in data.get("citywalls", []):
+		_prop_room.line(_pts(wall["p"]), "citywall")
+	_station_benches = _free_station(&"bench", _station_benches)
+	_station_bins = _free_station(&"bin", _station_bins)
+	_use_tree_room(data.get("trees3d", []))  # its outlines of the houses, for `_prop_ground`
+	benches = _prop_room.settle(&"bench", _bench_rows(_open_prop_rows(benches, plots)), _prop_ground)
+	var split := _split_chopin_benches(benches)
 	_props(_shared["bench"], metal, split[0], 0.0, none, true, [], _station_benches, &"prop", 1)
 	_props(_shared["bench_chopin"], metal, split[1], 0.0, none, true)
-	_props(_shared["bin"], metal, _open_prop_rows(data.get("bins", []), plots), 0.0, none, true, [], _station_bins, &"prop", 3)
 	# The furnished racks at the north end of Garbarska replace this mapped rack.
 	var racks: Array = []
 	var bikes: Array = _open_prop_rows(data.get("bikes", []), plots)
 	for i in range(0, bikes.size() - 2, 3):
 		if not Vector2(bikes[i], bikes[i + 1]).is_equal_approx(Vector2(-443.9, -1392.0)):
 			racks.append_array([bikes[i], bikes[i + 1], bikes[i + 2]])
+	racks = _prop_room.settle(&"rack", racks, _prop_ground)
 	_props(_shared["rack"], metal, racks, 0.0, none, true, [], [], &"prop", 2)
+	var bins := _prop_room.settle(&"bin", _open_prop_rows(data.get("bins", []), plots), _prop_ground)
+	_props(_shared["bin"], metal, bins, 0.0, none, true, [], _station_bins, &"prop", 3)
 	var tints: Array[Color] = []
 	var list: Array = []
 	var columns := _open_prop_rows(data.get("columns", []), plots)
@@ -19769,12 +21002,50 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
+	StreetAds.build(self, shelters)
+
+
+## The tram stops' own benches and bins that don't stand in a lamp or a fence, filed so that the map's keep off them.
+func _free_station(kind: StringName, spots: Array[Transform3D]) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for t in spots:
+		var at := Vector2(t.origin.x, t.origin.z)
+		var yaw := atan2(t.basis.z.x, t.basis.z.z)
+		if not _prop_room.taken(PropRoom.corners(at, yaw, PropRoom.HALF[kind] - Vector2.ONE * 0.06)):
+			_prop_room.box(kind, at, yaw)
+			out.append(t)
+	return out
+
+
+## Whether a bench, rack or bin from `from` may stand at `to`: the same sector (its neighbour would not draw it), off
+## the carriageway, on the same level (no step onto a platform or into a stairwell) and not at a house's wall.
+func _prop_ground(from: Vector2, to: Vector2) -> bool:
+	if Vector2i((from / SECTOR).floor()) != Vector2i((to / SECTOR).floor()) or _posts.on_road(to):
+		return false
+	if absf(_prop_height(from) - _prop_height(to)) > 0.2:
+		return false
+	return float(_tree_room.wall(to, 0.0, 2.5)[0]) > 0.45
+
+
+func _prop_height(at: Vector2) -> float:
+	var top := platform_top(at.x, at.y)
+	var y := terrain_height(at.x, at.y)
+	return y if is_nan(top) else maxf(y, top)
+
+
+func _in_shelter(at: Vector2) -> bool:
+	var rows: Array = data.get("shelters", [])
+	for i in range(0, rows.size() - 2, 3):
+		var mid := Vector2(rows[i], rows[i + 1])
+		if mid.distance_squared_to(at) < 6.0 and Geometry2D.is_point_in_polygon(at, PropRoom.corners(mid, float(rows[i + 2]), PropRoom.HALF[&"shelter"])):
+			return true
+	return false
 
 
 ## Where the map's tree trunks and lamps stand, by cells of 8 m, for `_post_in_car`.
 func _posts_by_cell() -> Dictionary:
 	var out := {}
-	for source: Array in [[data.get("trees3d", []), 6], [data.get("lamps", []), 2], [Array(_extra_lamps), 3]]:
+	for source: Array in [[data.get("trees3d", []), 6], [data.get("lamps", []), 2], [Array(_extra_lamps), 3], [data.get("bikes", []), 3]]:
 		var rows: Array = source[0]
 		for i in range(0, rows.size() - 1, int(source[1])):
 			var p := Vector2(rows[i], rows[i + 1])
@@ -19784,10 +21055,27 @@ func _posts_by_cell() -> Dictionary:
 			if not out.has(cell):
 				out[cell] = []
 			(out[cell] as Array).append(p)
+	# A bench is longer than a post: its middle and both ends (13 of the map's benches stood inside a car).
+	var benches: Array = data.get("benches", [])
+	for i in range(0, benches.size() - 2, 3):
+		var mid := Vector2(benches[i], benches[i + 1])
+		if _in_sector and not _sector_rect.grow(6.0).has_point(mid):
+			continue
+		for p: Vector2 in _bench_points(mid, float(benches[i + 2])):
+			var cell := Vector2i((p / 8.0).floor())
+			if not out.has(cell):
+				out[cell] = []
+			(out[cell] as Array).append(p)
 	return out
 
 
-## Whether a trunk or a lamp stands inside the body of a car parked at `at`: about 160 of the map's own bays lie on
+## Where a bench at `at`, turned by `yaw`, must keep clear of a parked car: its middle and its two ends.
+static func _bench_points(at: Vector2, yaw: float) -> Array[Vector2]:
+	var along := Vector2(cos(yaw), -sin(yaw)) * 0.8
+	return [at, at + along, at - along]
+
+
+## Whether a trunk, a lamp, a bike rack or a bench stands inside the body of a car parked at `at`: about 160 of the map's own bays lie on
 ## one, and from behind the car the trunk grew out of a roof (2026-12-31). Such a bay stays empty.
 static func _post_in_car(posts: Dictionary, at: Vector2, yaw: float) -> bool:
 	var home := Vector2i((at / 8.0).floor())
@@ -19798,6 +21086,83 @@ static func _post_in_car(posts: Dictionary, at: Vector2, yaw: float) -> bool:
 				if absf(local.x) < 0.95 and absf(local.y) < 2.25:
 					return true
 	return false
+
+
+## Whether a car at `at` would stand inside one placed already (the map has 61 such pairs); if not, it takes its place
+## in `cells` as the next of `spots`.
+static func _on_other_car(spots: Array, cells: Dictionary, at: Vector2, yaw: float) -> bool:
+	var home := Vector2i((at / 6.0).floor())
+	var mine: Array[Vector2] = [Vector2(sin(yaw), cos(yaw)), Vector2(cos(yaw), -sin(yaw))]
+	for cx in range(-1, 2):
+		for cz in range(-1, 2):
+			for i: int in cells.get(home + Vector2i(cx, cz), []):
+				var t: Transform3D = spots[i]
+				var away := Vector2(t.origin.x, t.origin.z) - at
+				var theirs: Array[Vector2] = [Vector2(t.basis.z.x, t.basis.z.z), Vector2(t.basis.x.x, t.basis.x.z)]
+				var gap := -INF
+				for axis: Vector2 in [mine[0], mine[1], theirs[0], theirs[1]]:
+					gap = maxf(gap, absf(away.dot(axis)) - 2.15 * (absf(mine[0].dot(axis)) + absf(theirs[0].dot(axis)))
+							- 0.88 * (absf(mine[1].dot(axis)) + absf(theirs[1].dot(axis))))
+				if gap < -0.1:
+					return true
+	if not cells.has(home):
+		cells[home] = []
+	(cells[home] as Array).append(spots.size())
+	return false
+
+
+## The map's fences, walls and hedges as pieces [a, b], by cells of 8 m, for `_off_fence`.
+func _fences_by_cell() -> Dictionary:
+	var out := {}
+	for l: Dictionary in data.get("lines", []):
+		if str(l["k"]) == "platform":
+			continue
+		var line: Array = l["p"]
+		for i in range(0, line.size() - 3, 2):
+			var a := Vector2(line[i], line[i + 1])
+			var b := Vector2(line[i + 2], line[i + 3])
+			if _in_sector and not _sector_rect.grow(6.0).intersects(Rect2(a, Vector2.ZERO).expand(b).grow(0.1)):
+				continue
+			var steps := maxi(1, ceili(a.distance_to(b) / 6.0))
+			for k in steps:
+				var piece := PackedVector2Array([a.lerp(b, float(k) / steps), a.lerp(b, float(k + 1) / steps)])
+				var cell := Vector2i(((piece[0] + piece[1]) / 16.0).floor())
+				if not out.has(cell):
+					out[cell] = []
+				(out[cell] as Array).append(piece)
+	return out
+
+
+const FENCE_SLIDE := 0.8   # m a car parked through a fence may be moved; where that isn't enough its bay stays empty
+
+
+## How far along itself a car parked at `at` moves to stand clear of a fence that cuts its nose or tail, NAN when it
+## can't: 170 of the map's bays had a fence through them (Leszczyńska, 2027-01-01).
+static func _off_fence(fences: Dictionary, at: Vector2, yaw: float) -> float:
+	var home := Vector2i((at / 8.0).floor())
+	var slide := 0.0
+	for cx in range(-1, 2):
+		for cz in range(-1, 2):
+			for piece: PackedVector2Array in fences.get(home + Vector2i(cx, cz), []):
+				var a := (piece[0] - at).rotated(yaw)
+				var b := (piece[1] - at).rotated(yaw)
+				if minf(a.x, b.x) > 0.9 or maxf(a.x, b.x) < -0.9:
+					continue
+				if absf(b.x - a.x) > 0.01:   # only the part beside or in the body
+					var from := a
+					var d := b - a
+					a = from + d * clampf((-0.9 - from.x) / d.x, 0.0, 1.0)
+					b = from + d * clampf((0.9 - from.x) / d.x, 0.0, 1.0)
+				if minf(a.y, b.y) > 2.15 or maxf(a.y, b.y) < -2.15:
+					continue
+				var near := minf(absf(a.y), absf(b.y))
+				if a.y * b.y <= 0.0 or 2.25 - near > FENCE_SLIDE:
+					return NAN
+				var move := (near - 2.25) * signf(a.y)
+				if slide * move < 0.0:
+					return NAN   # a fence at each end
+				slide = move if absf(move) > absf(slide) else slide
+	return slide
 
 
 ## The benches (or, with `file`, the parked cars) put on streets where the map has none (tools/bake_street_seats.py), [x, z, yaw] flat
@@ -19858,11 +21223,7 @@ func _build_chain_fronts() -> void:
 		var base := (a + b) * 0.5 + n2 * float(r["proud"])
 		var n := Vector3(n2.x, 0.0, n2.y)
 		var x := Vector3.UP.cross(n).normalized()   # x along the wall, y up, z out to the street
-		var foot := base + n2 * CHAIN_FOOT
-		var y := ground_height(base.x, base.y)
-		var y_street := ground_height(foot.x, foot.y)
-		if absf(y - y_street) > 1.0:
-			y = y_street   # a house set in a slope or under a viaduct: its wall line is on the upper ground
+		var y := _chain_ground(base, n2)
 		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, y, base.y) + n * 0.02)
 		var fit: Dictionary = r["fit"]
 		if body:
@@ -19879,6 +21240,14 @@ func _build_chain_fronts() -> void:
 	mi.material_override = _shared["chain_front"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_out.add_child(mi)
+
+
+## Match the shop build's ground reference, including units cut into a slope or viaduct.
+func _chain_ground(base: Vector2, n: Vector2) -> float:
+	var foot := base + n * CHAIN_FOOT
+	var y := ground_height(base.x, base.y)
+	var street := ground_height(foot.x, foot.y)
+	return street if absf(y - street) > 1.0 else y
 
 
 ## A kebab shop's body, `box` in its wall frame `xf`: four walls, so the car stops at the serving window's
@@ -20126,7 +21495,7 @@ func _bridge_pockets(keep: Array, marks) -> void:
 		var a := walls[w]
 		var b := walls[w + 1]
 		var mid := (a + b) * 0.5
-		if _in_sector and not _sector_rect.has_point(mid):
+		if not _draws(mid, a.distance_to(b)):
 			continue
 		if _open_wall(a, open) or _open_wall(b, open) or _open_wall(mid, open):
 			continue
@@ -20514,4 +21883,8 @@ func ghost_extras() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	if chain_front_material != null:
 		out.append(chain_front_material)
+	if street_ads_material == null and ResourceLoader.exists(STREET_ADS_RES):
+		street_ads_material = load(STREET_ADS_RES) as ShaderMaterial  # the prebuilt city's (the sectors share this one)
+	if street_ads_material != null:
+		out.append(street_ads_material)
 	return out

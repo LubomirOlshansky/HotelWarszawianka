@@ -1,5 +1,5 @@
 shader_type spatial;
-// FROZEN COPY for old Adrenos (gpu_quirks.gd), the ground as main had it at 7c27f613 (23 December 2026):
+// OWN COPY, kept in step with the city's data by hand (ADR-0056), for old Adrenos (gpu_quirks.gd), the ground as main had it at 7c27f613 (23 December 2026):
 // the last version the Nothing Phone 1's driver links. Every other GPU runs ../ground.gdshader.
 // Ground, parks, paths, roads, markings and rails. UV.x carries each layer's
 // depth bias: the vertex is pulled that many metres towards the camera in
@@ -78,10 +78,13 @@ const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0
 // MINOR_ROAD_BIAS and the higher, more coarsely draped road surface inside a lot.
 const float LOT_PAINT_BIAS = 0.46;
 // ground.gdshader's: no layer lies higher than this under a street-level lens (m)
-const float LENS_LIFT = 0.14;
+const float LENS_LIFT = 0.09;
 // Road paint and rails on top of that: 8 mm over the asphalt was less than its long pieces sag, and zebras and rails
 // broke up into crumbs from behind the car (2026-12-31).
-const float PAINT_LIFT = 0.04;
+const float PAINT_LIFT = 0.09;
+// The bare ground under all that is drawn as if it lay this much lower (metres, depth alone): a street's asphalt spans up to
+// 10 m in one piece, and where the ground bulges under it pale patches of pavement stood in the road (2026-12-31).
+const float GROUND_SINK = 0.15;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -94,7 +97,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + min(0.18 * bias, (LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, (LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias) - GROUND_SINK * float(UV.y < -0.5)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
@@ -910,8 +913,7 @@ void fragment() {
 			float under_lamps = surf.r > 0.0 ? 0.0 : surf.g * (255.0 / 160.0);
 			// F 2026-12-10 ("the lamps' light too"): the pools are smooth on every night, dry too,
 			// like the cars' headlights (#1486); the bands are gone from the ground.
-			vec4 pool = under_deck ? pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 1.0, wetness)
-					: lamp_pool(wp, FRAGCOORD.xy, 1.0, wetness);
+			vec4 pool = pool_smooth(under_deck ? vec2(under_lamps, 0.0) : city_light_at(wp) * (255.0 / 160.0), wetness);
 			// Wet asphalt shows the lamps more as streaks than as pools (look D, F 2026-12-08): the soft
 			// pool dims a little and the streak below brightens. Only where a streak can stand (road and
 			// paving out from under a deck, wet_streaks.gdshader's land mask) the full dimming; grass and the road

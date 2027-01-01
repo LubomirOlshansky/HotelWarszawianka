@@ -141,12 +141,15 @@ func _check_vault_edge(platform: Dictionary, vertices: PackedVector3Array) -> vo
 	var inset := INF
 	var headroom := INF
 	var poly: PackedVector2Array = platform.poly
+	var hall: Dictionary = Stops.RS_VAULTS[platform.stop]
+	var lines := Stops.new()
 	for vertex in vertices:
 		var at := Vector2(vertex.x, vertex.z)
 		var rel := at - (platform.origin as Vector2)
 		var u := rel.dot(platform.axis)
 		var v := rel.dot(platform.inward)
-		if absf(v) >= 1.35 or u < -0.13 or u > float(platform.length) + 0.13 or vertex.y < 2.5:
+		if u < hall.front[0].x - 0.13 or u > hall.front[-1].x + 0.13 or vertex.y < 2.5 \
+				or absf(v - lines._rs_line_at(hall.front, u)) > 0.5:
 			continue
 		headroom = minf(headroom, vertex.y - float(platform.h) - 0.1)
 		tested += 1
