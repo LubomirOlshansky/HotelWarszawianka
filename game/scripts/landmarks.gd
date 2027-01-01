@@ -2794,7 +2794,8 @@ func block_eaves_at(p: Vector2) -> Dictionary:
 func _eaves_of(s: Dictionary) -> Dictionary:
 	if not s.has("eaves"):
 		return {}
-	var g := _ground_under(s["raw"])
+	var stood := _stood_ground(s["raw"], str(s["key"]))
+	var g := stood.x + stood.y
 	var tops := PackedFloat32Array()
 	for e in s["eaves"]:
 		tops.append(g + float(e) if e != null else NAN)
@@ -3827,6 +3828,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		# Marking a whole triangle's bounds there could give the next house's card.
 		_id = 0 if s.has("pick_rings") else int(s.get("pick_id", 0))
 		_r2 = {"site": key}
+		_close_low = closes_low_walls(key)
+		_low_walls.clear()
 		_walls.clear()
 		_caps.clear()
 		_holes = s.get("courts", [] as Array[PackedVector2Array])
@@ -5592,8 +5595,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 						_mark_zone(s)  # no body of its own to tap: the block's outline
 				elif s.has("skin"):
 					_mark_zone(s)
-		if not _plinths.is_empty():
-			_build_plinths()
+		_build_plinths()
 		if xmas:
 			_xmas_end((s["box"] as Rect2).grow(SITE_REACH * 2.0))
 		if s.has("pick_rings"):

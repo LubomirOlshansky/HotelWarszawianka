@@ -22,6 +22,7 @@ const WALLS := ["wall", "struct_wall", "pocket"]
 ## A pole nearer to the crown's middle than this share of its reach comes out through the leaves.
 const DEEP := 0.7
 const POLES_LEFT := 15  # 6 on 31 Dec 2026; poles the map does not list (masts of the tram wires)
+const TWIN := 1.5
 const RAILS_LEFT := 90  # 76; no room on either side
 
 var _space: PhysicsDirectSpaceState3D
@@ -44,6 +45,8 @@ func _run() -> void:
 	root.add_child(map)
 	map._load_lights()  # its lamps are poles too
 	var trees := 0
+	var feet := {}  # every drawn tree's row, by the metre: two trunks this near are one tree drawn twice
+	var twins := 0
 	var fitted := 0
 	var through := {}  # what stands in the crowns -> how many
 	var in_pole := 0
@@ -75,6 +78,15 @@ func _run() -> void:
 				continue
 			trees += 1
 			var foot := Vector2(one[0], one[1])
+			var row_at := Vector2(real[i], real[i + 1])
+			var cell := Vector2i(row_at.round())
+			for a in range(-2, 3):
+				for b in range(-2, 3):
+					for other: Vector2 in feet.get(cell + Vector2i(a, b), []):
+						twins += int(other.distance_to(row_at) < TWIN)
+			feet.get_or_add(cell, []).append(row_at)
+			if one[6] != Map.TreeKind.SPRUCE and one[6] != Map.TreeKind.PINE and float(one[3]) < 1.0 and float(one[4]) > 3.0:
+				through["crown on the grass"] = int(through.get("crown on the grass", 0)) + 1
 			if map._tree_room.off_rail(foot).length() > 0.1:
 				through["trunk in a fence"] = int(through.get("trunk in a fence", 0)) + 1
 			if float(one[3]) < TreeRoom.POLE_HIGH:
@@ -107,6 +119,8 @@ func _run() -> void:
 	print("check_tree_room: %s" % through)
 	if int(through.get("pole in a crown", 0)) > POLES_LEFT or int(through.get("trunk in a fence", 0)) > RAILS_LEFT:
 		problems.append("more crowns with a pole through them (%d allowed) or trunks in a fence (%d): %s" % [POLES_LEFT, RAILS_LEFT, through])
+	if twins > 0 or through.has("crown on the grass"):
+		problems.append("%d pairs of trunks under %.1f m apart, %d crowns with no trunk to see" % [twins, TWIN, int(through.get("crown on the grass", 0))])
 	if "--write" in args:
 		_write(rows)
 		problems = _rule()
@@ -179,6 +193,8 @@ func _rule() -> PackedStringArray:
 	if room.twin(18) or not room.twin(24):
 		bad.append("a tree listed twice doesn't grow once")
 	bad.append_array(_beside())
+	if TreeRoom.stem(0.9, 3.9) < 1.3 or TreeRoom.stem(2.5, 9.0) != 2.5:
+		bad.append("a small tree has no trunk to see, or a tall one's crown moved")
 	var far := room.fit(Vector2(20, 5), 4, 10, 3, Vector2.ZERO)
 	if far != [20.0, 5.0, 10.0, 3.0]:
 		bad.append("a tree in the open changed: %s" % [far])

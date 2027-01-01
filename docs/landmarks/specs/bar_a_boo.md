@@ -10,21 +10,22 @@ reference locations for the linked galleries.
 ## 1. Identity
 
 - Tall glazed arch with three doors, a dark horizontal bar, and a thick pale rim.
-- The triangular steel and glass shell falls towards the back. White facets
-  descend to its dark base on both sides.
+- A white shell of triangular panels swells behind the arch. Two white light
+  funnels with dark glass lids stand over its rear half.
 - Lit lettering and a round hanging sign mark the entrance. A curved turquoise
   counter and warm ceiling light are visible from the plaza.
 - Six tables, three parasols, low planters and string lights flank the approach.
 
 ## 2. Massing
 
-3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights (ortho plan from the mapped landmark outline).
+3D check: refs/bar_a_boo/3dtiles/bar_a_boo_top.png 2027-01-01; the earlier low glass shell was wrong; rebuilt white, 9 m high, with two light funnels at the back.
 
 | Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |
-| Front arch | 4.3 m default mass on the restaurant outline | Street-photo brief and mapped plan | fixed: 14 m face rising to 8.5 m |
-| Shell | About 25 × 17 m in the plaza frame | Street-photo brief and mapped plan | fixed: faceted shell, 22.6 m deep, falling to 4 m |
-| Terrace | Plaza paving | Street-photo brief | fixed: shallow two-sided group of tables around the central approach |
+| Front arch | 4.3 m default mass on the restaurant outline | Glazed arch about 9.5 m wide and 6.6 m high, leaning into the shell | fixed: 10.4 m arch, 7 m high |
+| Shell | About 25 × 17 m in the plaza frame | White tiled shell, 9 m high behind the arch, a skylight on the crown, oval side windows | fixed: 14 m wide, 9 m high, 20.6 m deep, one skylight and two oval windows a side |
+| Light funnels | not mapped | Two white tubes over the rear half, about 15 m and 13 m high, with dark glass lids tilted to the back | fixed: 14.8 m and 13.0 m |
+| Terrace | Plaza paving | White parasols in front of the arch | fixed: shallow two-sided group of tables around the central approach |
 
 ## 3. Facade
 
@@ -32,8 +33,8 @@ reference locations for the linked galleries.
 | --- | --- | --- | --- | --- | --- |
 | Entrance | North-west plaza | 315 | [refs/bar_a_boo/photos/plaza_front.jpg][glazing] | yes | Glazed arch with deep doors and an open view to the interior |
 | Left return | North-east plaza edge | 45 | [refs/bar_a_boo/photos/shell_left.jpg][shell] | no | Triangular white panels meet the dark ground line |
-| Right return | South-west plaza edge | 225 | [refs/bar_a_boo/photos/shell_right.jpg][shell] | no | Enclosure under a falling ridge of steel and glass |
-| Rear | South-east service side | 135 | [refs/bar_a_boo/photos/shell_rear.jpg][shell] | no | Low end to the irregular triangulated shell |
+| Right return | South-west plaza edge | 225 | [refs/bar_a_boo/photos/shell_right.jpg][shell] | no | White enclosure with oval windows |
+| Rear | South-east service side | 135 | [refs/bar_a_boo/photos/shell_rear.jpg][shell] | no | Low end of the shell under the two funnels |
 
 The three door bays use the shared ground row for the jambs. The leaves sit
 0.6 m behind the face and the centre leaf swings inward. Dark mullions break up
@@ -41,13 +42,13 @@ the reflective glass and run into the arch above the 3 m transom.
 
 ## 4. Roof
 
-Six receding shell bays under a falling ridge. Pale blue-green glass fills the
-upper triangles. Steel edges divide the facets, with pale solid panels on the
-lower hips.
+Six shell bays of white triangular panels with thin steel joints. One bay of the
+crown is glass. The funnels grow out of the rear bays, and each has a thick white
+rim with its lid sunk a quarter of a metre.
 
 ## 5. Colour
 
-Silver-white shell and dark steel joinery. Blue-green glazing, a dark granite
+White shell and dark steel joinery. Blue-green glazing, a dark granite
 plinth and a warm turquoise counter. The terrace uses cream fabric and restrained
 greens and browns.
 

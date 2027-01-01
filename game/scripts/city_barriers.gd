@@ -2608,16 +2608,17 @@ static func _encloses(flat: Array) -> bool:
 ## `pts` with a point added wherever the ground leaves the straight line between two of them by more than
 ## KERB_OFF m: a kerb the car rolls over lies on the ground, where a 60 m piece between two corners would
 ## stand up to the bonnet over a dip.
-func _on_ground(pts: PackedVector2Array) -> PackedVector2Array:
+func _on_ground(pts: PackedVector2Array, dips := false) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for i in pts.size() - 1:
 		out.append(pts[i])
-		_ground_points(pts[i], pts[i + 1], out)
+		_ground_points(pts[i], pts[i + 1], out, dips)
 	out.append(pts[-1])
 	return out
 
 
-func _ground_points(a: Vector2, b: Vector2, out: PackedVector2Array) -> void:
+## With `dips` only the hollows count: a stop's slab climbing each raised bed beside the street stood over the bonnet.
+func _ground_points(a: Vector2, b: Vector2, out: PackedVector2Array, dips := false) -> void:
 	var steps := int(a.distance_to(b) / KERB_STEP)
 	if steps < 2:
 		return
@@ -2628,16 +2629,18 @@ func _ground_points(a: Vector2, b: Vector2, out: PackedVector2Array) -> void:
 	for k in range(1, steps):
 		var t := float(k) / steps
 		var p := a.lerp(b, t)
-		var off := absf(float(map.terrain_height(p.x, p.y)) - lerpf(ga, gb, t))
+		var off := lerpf(ga, gb, t) - float(map.terrain_height(p.x, p.y))
+		if not dips:
+			off = absf(off)
 		if off > most:
 			most = off
 			worst = k
 	if worst == 0:
 		return
 	var mid := a.lerp(b, float(worst) / steps)
-	_ground_points(a, mid, out)
+	_ground_points(a, mid, out, dips)
 	out.append(mid)
-	_ground_points(mid, b, out)
+	_ground_points(mid, b, out, dips)
 
 
 static func _mapped_posts(l: Dictionary) -> bool:
@@ -2690,7 +2693,9 @@ func _draw_piece(st, piece: PackedVector2Array, style: Array, look: Dictionary, 
 			k["base"] = h - minf(float(band["h"]), h * 0.30)
 		_kit_draw(st, piece, k)
 	if look.is_empty():
-		var run := piece if solid or style != FenceAnswers.kerb_style() else _on_ground(piece)
+		# A kerb, and a bus stop's slab the car climbs: one straight 25 m slab stood up to the bonnet over a dip.
+		var low := not solid and (cls == &"platform" or style == FenceAnswers.kerb_style())
+		var run := _on_ground(piece, cls == &"platform") if low else piece
 		wall_along(st, run, float(style[1]), float(style[2]), Color(style[0]), solid, cls)
 	elif look.has("panel"):
 		panel_along(st, piece, look, solid, cls)

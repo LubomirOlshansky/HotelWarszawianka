@@ -18,7 +18,9 @@ const DEPTH := 4.0
 const TRUNK := 0.45
 const INSIDE := 2.5  # deeper in an outline than this: a yard's hole or a house that is gone
 const CELL := 24.0
-const POLE := 1.0  # a tree this near to a taller tree grows through it
+const POLE := 1.6  # a tree this near to a taller tree grows through it: the scan often splits one crown in two (Targowa)
+const STEM := 1.5  # a small tree shows this much trunk, or its crown sits on the grass like a bush (Koszykowa)
+const STEM_SHARE := 0.36  # of its height at the most
 const LAMP := 1.6  # nearer to a lamp's pole than this the two look grown together, by day and by night
 const REACH := 12.0
 const LEAF := 0.65  # leaves to a pole: Krakowskie's lamps carry baskets half a metre wide
@@ -101,9 +103,11 @@ func _crowd(trees: Array) -> void:
 		if _in_pole(Vector2(trees[i], trees[i + 1])):
 			_gone[key] = true
 	_conifers(trees)
+	# Against every taller tree, dropped or not, so that the order of the rows changes nothing.
+	var before := _gone.duplicate()
 	for i in range(0, trees.size() - 5, 6):
 		var mine := Vector3(trees[i + 2], trees[i], trees[i + 1])
-		if _gone.has(_key(mine.y, mine.z)):
+		if before.has(_key(mine.y, mine.z)):
 			continue
 		for j: int in _around(near, mine.y, mine.z, trees):
 			var other := Vector3(trees[j + 2], trees[j], trees[j + 1])
@@ -202,10 +206,15 @@ func twin(i: int) -> bool:
 	return _twins.has(i)
 
 
+## Where the crown of a tree `top` metres tall starts: no lower than a trunk one can see.
+static func stem(base: float, top: float) -> float:
+	return maxf(base, minf(STEM, top * STEM_SHARE))
+
+
 func _around(near: Dictionary, x: float, z: float, trees: Array) -> Array[int]:
 	var out: Array[int] = []
-	for a in [-1, 0, 1]:
-		for b in [-1, 0, 1]:
+	for a in range(-2, 3):
+		for b in range(-2, 3):
 			for j: int in near.get(Vector2i(roundi(x) + a, roundi(z) + b), []):
 				if Vector2(float(trees[j]) - x, float(trees[j + 1]) - z).length() < POLE:
 					out.append(j)

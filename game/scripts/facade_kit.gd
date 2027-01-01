@@ -150,6 +150,11 @@ func _flooded(mode: float) -> float:
 	return mode
 
 
+## Set while a site is built whose drawn low walls all have to stop a car (landmarks/common.gd `_close_low_walls`).
+var _close_low := false
+var _low_walls := PackedVector3Array()
+
+
 ## One triangle into the city mesh, the roof grid and the picking grid. `top` is the
 ## wall top above the ground (UV2.y), uv the shader's wall coordinates (x < 0 on tops).
 func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector2, ub: Vector2, uc: Vector2,
@@ -179,6 +184,8 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector
 	st.add_vertex(c)
 	if roof and not _no_roof:
 		map._roof_triangle(a, b, c, absf(n.y) >= 0.3)
+	if _close_low and absf(n.y) < 0.3:
+		_low_walls.append_array(PackedVector3Array([a, b, c]))
 	if _id > 0:
 		_mark_pick(a, b, c)
 
