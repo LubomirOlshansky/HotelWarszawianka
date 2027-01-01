@@ -207,9 +207,9 @@ void vertex() {
 			float world_len = length(mat3(MODEL_MATRIX) * side_dir);
 			VERTEX = c + side_dir * CUSTOM0.w * 1.8 / max(world_len, 1e-3);
 			if (UV.y > 2.5) {
-				// Each branch thickens around its own centre line, only while its crown goes (below):
-				// earlier, single twigs pierce a full crown.
-				float branches = max(1.0 - smoothstep(0.22, 0.30, leaves), step(0.001, tree_season.w));
+				// Branches stand for the crown, never beside it: a tree half way keeps its state for the whole
+				// season, and its twigs pierced what was left of the crown.
+				float branches = max(step(leaves, 0.26), step(0.001, tree_season.w));
 				VERTEX = mix(c, VERTEX, branches);
 			} else if (UV.y < 1.5) {
 				VERTEX = mix(LIMB_FOOT, VERTEX, bare * limbs);
@@ -232,13 +232,12 @@ void vertex() {
 			// stick out past it and the silhouette reads as branches.
 			vec3 grown = d * (1.0 + min(LUMPS * S_LUMPY[kind], 0.3) * lump / 2.6);
 			if (UV.y < -1.5) {
-				// A thinning crown gets a little smaller and keeps its shape. The last leaves go in a
-				// short step: half way, a crown is a collar round a bare trunk. Then only branches show.
+				// A thinning crown gets a little smaller and keeps its shape. The last leaves go at once:
+				// half way, a crown is a collar round a bare trunk. Then only branches show.
 				float hanging = 1.0 - smoothstep(0.38, 0.76, leaves);
-				float winter = max(1.0 - smoothstep(0.22, 0.30, leaves), step(0.001, tree_season.w));  // in the snow all are bare
+				float winter = max(step(leaves, 0.26), step(0.001, tree_season.w));  // in the snow all are bare
 				vec3 fork = vec3(0.0, 2.58, 0.0);
-				float canopy = mix(mix(1.0, 0.80, hanging), 0.08, winter);
-				VERTEX = fork + (CROWN_MIDDLE + grown - fork) * vec3(canopy, mix(canopy, 0.07, winter), canopy);
+				VERTEX = fork + (CROWN_MIDDLE + grown - fork) * mix(1.0, 0.80, hanging) * (1.0 - winter);
 			} else {
 				VERTEX = CROWN_MIDDLE + grown * mix(1.0, 0.92, thin) * mix(1.0, 0.85, bare);
 			}

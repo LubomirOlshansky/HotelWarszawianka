@@ -15,8 +15,7 @@
 - found: traffic signals are unlit at night (the same dull red, amber and green as before)
 - found: on a doorway close ahead (Tamka) the headlight draws a hard-edged, cut disc from Behind
 - found: parked cars' wheels read as thin black strips from Behind (Świętokrzyska)
-
-- found: layered near crowns for single trees (not whole batches) would be cheap enough for every phone
+- found: layered near crowns for single trees (not whole batches) could come back to phones, not measured
 
 ## Evidence
 
