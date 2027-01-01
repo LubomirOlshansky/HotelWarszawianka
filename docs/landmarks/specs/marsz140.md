@@ -30,7 +30,7 @@ The Mapillary street pictures are from September 2024. The numbered files use th
 | west | Marszałkowska | 270 | refs/marsz140/s620.jpg, refs/marsz140/s598.jpg, refs/marsz140/s576.jpg, refs/marsz140/s556.jpg, refs/marsz140/s534.jpg, refs/marsz140/s512.jpg, refs/marsz140/east.jpg (first row and first tile of row two) | yes | long aligned terraces, three loggia tiers, light stone piers, the glazed bands and the passage |
 | south | Świętokrzyska | 180 | refs/marsz140/s512.jpg, refs/marsz140/s470.jpg | yes | end wall, ground-floor openings and dark red rounded canopy |
 | north | north return | 0 | none (trees and street furniture hide most of the return and its door arrangement) | no | carry the base and window rhythm around the corner |
-| east | yard | 90 | none (the yard-facing walls have no direct view in the supplied set) | no | simple window rows along the mapped back contour |
+| east | yard | 90 | none (the yard-facing walls have no direct view in the supplied set) | no | simple window rows along the mapped back contour, including the former photo fronts' flat ground-floor rhythms of 4 and 6 bays on the north returns and 4 bays on each east run |
 
 The three runs between porticos carry 10, 13 and 9 residential axes north to south. Each portico uses a three-axis `kit_rhythm` with equal weights. Alternate 2.3 m and 1.2 m base openings on the connecting runs. At the two middle porticos, the photos show a large clear centre and smaller upper squares to the sides.
 
@@ -84,7 +84,7 @@ By day and in rain: the west sun lights the pale front in the afternoon; the awn
 
 ## 8. Detail level and budget
 
-L2, triangle budget 11,399, an exception for a 158 m front on the game's first street. The 158 m opening view measures 10,857 triangles on the flat-ground mesh probe, with a budget of 11,399 after allowing up to 5% headroom. The existing two city-mesh tiles and building material carry the frontage. All new details sit below 10 m. The portico refit resizes the existing posts.
+L2, triangle budget 11,399, an exception for a 158 m front on the game's first street. The site measures 10,981 triangles on the flat-ground mesh probe, including 18 painted yard openings. The existing two city-mesh tiles and building material carry the frontage. All new details sit below 10 m. The portico refit resizes the existing posts.
 
 ## 9. Parts table
 

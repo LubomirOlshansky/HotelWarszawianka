@@ -5,9 +5,9 @@ extends RefCounted
 const GroundKit := preload("res://scripts/ground_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Sections := preload("res://scripts/facade_sections.gd")
+const Meta := preload("res://scripts/street_row_meta.gd")
 
 const PATH := "res://data/street_rows/"
-const VENUE_SIGNS := &"street_row_venue_signs"
 const PROUD := 0.33
 const LINE_REACH := 1.6
 const FACING := 0.98
@@ -189,7 +189,7 @@ func offer(a: Vector2, dir: Vector2, out: Vector2, width: float, top: float, ins
 static func _rise(paints: Array, span: Vector2) -> float:
 	var rise := INF
 	for p: Array in paints:
-		if p.size() > 3 and minf(float(p[1]), span.y) - maxf(float(p[0]), span.x) > 0.5:
+		if p.size() > 3 and minf(float(p[1]), span.y) - maxf(float(p[0]), span.x) > 0.001:
 			rise = minf(rise, float(p[3]))
 	return rise if rise < INF else 0.0
 
@@ -198,6 +198,7 @@ static func _rise(paints: Array, span: Vector2) -> float:
 func emit(walls: Chunked, ground: Callable, root: Node3D, in_sector: bool, sector: Vector2i, audit: Dictionary,
 		report_missing: bool) -> void:
 	var counts := {}
+	var auditing := audit.has(&"enabled")
 	var venue_signs := {}
 	for row in _active:
 		var own := not in_sector or row.sector == sector
@@ -205,7 +206,7 @@ func emit(walls: Chunked, ground: Callable, root: Node3D, in_sector: bool, secto
 		if row.host == null:
 			if own and row.status.is_empty() and report_missing:
 				print("street_rows: %s has no drawn wall" % id)
-			if own and not row.status.is_empty():
+			if auditing and own and not row.status.is_empty():
 				counts[id] = [row.status, 0]
 			continue
 		var host := row.host
@@ -220,7 +221,7 @@ func emit(walls: Chunked, ground: Callable, root: Node3D, in_sector: bool, secto
 				print("street_rows: %s cannot fit under its first-floor line" % id)
 			continue
 		if not own:
-			if audit.has(&"enabled"):
+			if auditing:
 				(audit.get_or_add(&"foreign", {}) as Dictionary)[id] = fit
 			continue
 		if not walls.add_overlay(Chunked.tile_of(Vector3(at.x, 0.0, at.y)), fit.arrays):
@@ -228,7 +229,9 @@ func emit(walls: Chunked, ground: Callable, root: Node3D, in_sector: bool, secto
 			if report_missing:
 				print("street_rows: %s has no wall mesh in its sector" % id)
 			continue
-		counts[id] = [host.kind, vertices.size() / 3]
+		if auditing:
+			counts[id] = [host.kind, vertices.size() / 3]
+			audit[id] = fit
 		for rec: Dictionary in fit.records:
 			if not rec.has("venue_sign"):
 				continue
@@ -241,12 +244,10 @@ func emit(walls: Chunked, ground: Callable, root: Node3D, in_sector: bool, secto
 			venue_signs[sign.id] = Transform3D(
 					Basis(axis * box.size.x, Vector3.UP * box.size.y, normal),
 					Vector3(p.x, centre.y, p.y))
-		if audit.has(&"enabled"):
-			audit[id] = fit
 	if not counts.is_empty():
 		root.set_meta(&"street_rows", counts)
 	if not venue_signs.is_empty():
-		root.set_meta(VENUE_SIGNS, venue_signs)
+		root.set_meta(Meta.VENUE_SIGNS, venue_signs)
 
 
 ## The measured unit centres, signs and awnings all use the same fit. Their thresholds use
@@ -286,7 +287,11 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 		pavement.append(y - 0.035)
 		foot = minf(foot, y - 0.04)
 		high = maxf(high, y)
-	if levels.is_empty() or host.top - high < 2.65:
+	# Display glazing can fit under a lower slab. Keep the taller clearance
+	# for rows with actual passage openings.
+	var has_entry: bool = spec.units.any(func(unit: Dictionary) -> bool: return unit.k in ["door", "gate", "garage"])
+	var clearance := 2.65 if has_entry else 2.50
+	if levels.is_empty() or host.top - high < clearance:
 		return fit
 	var kit := GroundKit.new()
 	var st := SurfaceTool.new()

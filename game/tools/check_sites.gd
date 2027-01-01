@@ -2810,6 +2810,19 @@ func _check_railway_plaza(marks) -> void:
 		for hall: Array in site.get("halls", []):
 			var centre: Vector2 = hall[0]
 			var half: Vector2 = hall[1]
+			var left := 2.0 * half.y * 0.18
+			var pitch := (2.0 * (half.y - left) + Railway.SRD_PIER) / 5.0
+			for side: float in [-1.0, 1.0]:
+				for bay in 5:
+					var u := -half.y + left + pitch * bay + (pitch - Railway.SRD_PIER) * 0.5
+					var mouth := centre + axis * half.x * side + out * u
+					var hit := _srd_wall_depth(collision, mouth, axis * side)
+					if absf(hit - Railway.SRD_RECESS) > 0.06:
+						problems.append("srodmiescie: bay %d at %s blocks at %.2f m instead of its recessed glass" % [bay, mouth, hit])
+					if bay < 4:
+						var pier := mouth + out * pitch * 0.5
+						if absf(_srd_wall_depth(collision, pier, axis * side)) > 0.06:
+							problems.append("srodmiescie: no car wall at pier %s" % pier)
 			var ends := PackedVector3Array()
 			for p: Vector3 in rec.pos:
 				var local := Vector2(p.x, p.z) - centre
@@ -2833,6 +2846,21 @@ func _check_railway_plaza(marks) -> void:
 			for ring: PackedVector2Array in site["zone"]:
 				if not Geometry2D.intersect_polygons(ring, well_ring).is_empty():
 					problems.append("%s: zone overlaps metro well %s" % [site["key"], well["key"]])
+
+
+## Intersect the vertical car-wall strips at bumper height in the flat site fixture.
+func _srd_wall_depth(faces: PackedVector3Array, mouth: Vector2, out: Vector2) -> float:
+	var nearest := -INF
+	for i in range(0, faces.size(), 6):
+		var a := faces[i]
+		var b := faces[i + 1]
+		if maxf(a.y, faces[i + 2].y) < 0.8 or a.y > 0.8:
+			continue
+		var hit: Variant = Geometry2D.segment_intersects_segment(mouth + out * 0.25, mouth - out * 2.0,
+				Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if hit != null:
+			nearest = maxf(nearest, ((hit as Vector2) - mouth).dot(out))
+	return nearest
 
 
 ## Plac Zbawiciela's northwest corner house (#1514): its body is one simple ring, it stays out of
@@ -3433,6 +3461,16 @@ func _check_wiecha_lane(key: String, walls: PackedVector3Array, first: int) -> v
 		for item: Array in FirstScene.ITEMS:
 			if item[0] == "garden" and float(item[2]) + FirstScene.WIECHA_GARDEN_HALF_DEPTH > clear[0].position.y:
 				problems.append("dtc: planted box at s %.1f reaches into the passage lane" % item[1])
+	if key == "wiecha":
+		var cafes := 0
+		for item: Array in FirstScene.ITEMS:
+			if item[0] != "cafe" or absf(float(item[1])) > 36.0 or float(item[2]) < 60.0:
+				continue
+			cafes += 1
+			if float(item[2]) - 1.3 < clear[0].end.y:
+				problems.append("wiecha: a Złota 11 parasol reaches into the passage lane")
+		if cafes != 3:
+			problems.append("wiecha: Złota 11 has %d of its 3 café sets" % cafes)
 	for j in range(first, walls.size(), 6):
 		var a := Vector2(walls[j].x, walls[j].z) - FirstScene.FRAME_O
 		var b := Vector2(walls[j + 1].x, walls[j + 1].z) - FirstScene.FRAME_O

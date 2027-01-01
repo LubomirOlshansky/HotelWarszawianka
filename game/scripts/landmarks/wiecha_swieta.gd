@@ -18,7 +18,7 @@ const WX_RAINBOW := [Color(1.0, 0.15, 0.2), Color(1.0, 0.55, 0.1), Color(1.0, 0.
 const WX_BENCH_AT := Vector2(-121.4, 66.6)
 ## Curtains and flat firs on the shared shop glazing line. Keep strands clear of the entry
 ## recess, both glass doors at the north end, and the ivy on Wars' stair towers.
-const WX_CURTAINS := [[-48.8, -45.0], [3.0, 9.0], [79.0, 85.0], [-119.0, -115.0]]
+const WX_CURTAINS := [[-49.55, -45.0], [2.30, 10.34], [79.0, 88.05], [-119.50, -114.14]]
 const WX_FLAT_FIRS := [-109.0, -136.5]
 ## The neon shapes further south on the stores' side: [kind, u, v].
 const WX_SHAPES := [["heart", -141.0, 64.4], ["cane", -151.0, 64.6], ["ball", -162.0, 65.6]]

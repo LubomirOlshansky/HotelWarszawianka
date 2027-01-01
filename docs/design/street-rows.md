@@ -31,13 +31,17 @@ Aleja Solidarności, Jana Pawła II, Kopernika, Mokotowska).
 
 `tools/check_street_rows.py` checks the files without the game.
 
-The drawn wall supplies the first-floor datum and the plane. A row needs the same facing, a line within 1.6 m, and at least 90% overlap.
+The drawn wall supplies the first-floor datum and the plane. The lowest first-floor line on the span caps the row.
+A row needs the same facing, a line within 1.6 m, and at least 90% overlap.
 Unit widths, centres and authored spans scale to the fit. Board spacing is measured after fitting. Each unit takes its own pavement height.
+Rows with passage openings require 2.65 m above the pavement. Display-only rows can fit into 2.50 m beneath the first floor.
 The sector containing the survey midpoint puts the whole row into the existing wall batch and material. The row has a citywide allowance of
 25% more triangles, with all dressing built once. MapBuilder defers the painted floor's entrance props until the row resolves, then removes
 whole awnings, door hoods and steps whose footprints cross its span. The same span clears the old ground-storey relief belt, including the
-fallback above a reserved sign. Chain fronts, kebab stands and landmark sites keep their frontage.
+fallback above a reserved sign. A partly covered ordinary shop leaves plain painted wall outside the row. An opening clear at both piers
+keeps its dressing even if the row occupies the blade's place. Chain fronts, kebab stands and landmark sites keep their frontage.
 
 Run `tools/verify.sh --only=streetrows` to check survey gaps, board spacing and contrast, window treatments, and the triangles in the owning
-sector's wall mesh. The Godot check also fits every row in memory. With a baked city present, its `--prebuilt` mode compares triangles against
-the saved sectors.
+sector's wall mesh. The Godot check also fits every row in memory and samples both sectors of a real crossing. With a baked city present,
+the gate uses `--prebuilt --all` to compare triangles and venue transforms against every affected saved sector. Release sectors store the fitted
+venue transforms. The audit keeps row counts and placement statuses during the check.

@@ -51,7 +51,7 @@ const CAFE_FRONT_IDS := ["kawa_kropka", "glon_dobra", "kawa_storczyk", "kawa_man
 ## Cafés whose house model draws their shopfront and name (STORCZYK: Tamka 33, street_tamka.gd). They keep the
 ## venue's wall and door for the coffee run, but get no second front and no neon over the drawn fascia.
 const BUILT_IN_IDS := ["kawa_storczyk"]
-const StreetRows := preload("res://scripts/street_rows.gd")
+const StreetRowMeta := preload("res://scripts/street_row_meta.gd")
 const CHAIN_FRONTS_PATH := "res://data/chain_fronts.json"
 ## The chain store table (tools/chain_stores.py): the real FROGS, built into their walls by the city
 ## builder (map_builder._build_chain_fronts); their doors are the stamp stops here.
@@ -1245,7 +1245,7 @@ func _place_steps(key: Vector2i, root: Node3D) -> Array[Callable]:
 	for i: int in b["venues"]:
 		out.append(func() -> void:
 			if int(venues[i]["state"]) == 0:
-				var row_signs: Dictionary = root.get_meta(StreetRows.VENUE_SIGNS, {})
+				var row_signs: Dictionary = root.get_meta(StreetRowMeta.VENUE_SIGNS, {})
 				_place_venue(i, get_world_3d().direct_space_state, row_signs.get(venues[i].id, Transform3D.IDENTITY)))
 	for i: int in b["chains"]:
 		out.append(func() -> void: _place_chain(chains[i], get_world_3d().direct_space_state))

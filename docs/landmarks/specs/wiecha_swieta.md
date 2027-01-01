@@ -33,7 +33,7 @@ The pasaż behind the Eastern Wall dressed for Christmas: what makes it read, in
 | Neon fir | -127, 68.4 | 5.6 m, r 2.1 m |
 | Bench, orange ball, gold half | -121.4/66.6, -112.4/64.9, -118.2/63.9 | ball r 1.0, half r 1.05 |
 | Bauble benches | -97/75.6, -69.6/83.2 | r 1.75, tipped 24° |
-| LED curtains | Sawa -38..-31, 1..9; Junior 73..80; Wars -104.5..-99.5 | 0.4-4.6 m up |
+| LED curtains | Sawa −49.55 to −45 and 2.30 to 10.34, Junior 79 to 88.05, Wars −119.50 to −114.14 | 27.0 m and 123 LED strands on clear glass |
 | Flat neon firs on Wars | -109.2, -134 | 4.5 m |
 | Heart, cane, ring | -141, -151, -162 | 2.4 m on posts |
 
@@ -82,7 +82,7 @@ round the decorations, the stores' side one through the gingerbread man. Both fo
 ## 9. Detail level and budget
 
 L3 for the hero pieces (the stars, the tunnel, the fir), L1 for the curtains and shapes. Triangle
-budget 27000 (measured 26,230; `check_mesh_quality.gd`): an exception to the L3 cap, as Jarmark's,
+budget 27000 (measured 26,240 by `check_mesh_quality.gd`), an exception to the L3 cap, as Jarmark's,
 since it is a whole 250 m street of decorations in one site, 22 stars alone about 14,000; +0 draw
 calls.
 
@@ -96,5 +96,5 @@ calls.
 | tinsel | blue board in a lavender border, bulbs | 2.6 x 3.0 m | 13.6, 66.9 | M_LAMP | the blue frame |
 | fir | eight half-fins, yellow and red tubes, film | 5.6 m, r 2.1 m | -127, 68.4 | M_LAMP | the neon fir |
 | baubles | opened striped ball, rim, bench | r 1.75 m, tipped 24° | -97/75.6, -69.6/83.2 | M_LAMP purple and gold | bauble benches |
-| curtains | glow quad and LED strands | 5-8 m long, 0.1-4.6 m | stores' glass | M_LAMP | LED curtains |
+| curtains | glow quad and LED strands | 4.55–9.05 m long, 0.1–4.6 m high | stores' glass | M_LAMP | LED curtains |
 | shapes | tubes on posts | 2.4 m | -141, -151, -162 | M_LAMP, metal | heart, cane, ring |

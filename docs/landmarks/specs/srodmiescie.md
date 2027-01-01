@@ -20,6 +20,8 @@ Two 1963 stair pavilions frame the square below the Palace of Culture. The stree
 
 The long faces have five openings between broad end cheeks. Four 1.10 m square freestanding piers stop 0.40 m short of glazing set 1.50 m behind the outer wall line. On each east face, pale frames pick out two 2.20 m glazed double doors. Two 1.88 × 1.40 m boards pair yellow departures with white arrivals in the middle bay. Original 1.58 × 1.62 m posters flank them in the outer bays. The Aleje portal has a projecting frame, a wide granite step and a five-column, four-row pane grid. The east pavilion carries the red LUZIK shop fascia with 0.50 m lettering.
 
+Car walls follow the cheeks, their returns, the piers and the recessed pane line. The granite plinth and portal step have low colliders at their drawn heights.
+
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
 | Aleje ends | south-southeast toward Aleje Jerozolimskie | 0 | refs/srodm2/map_1485115582507843.jpg, refs/srodm2/map_1586313243200718.jpg | yes | Tall recessed glazing and stone cheeks, with the red shop panel on the east pavilion. |

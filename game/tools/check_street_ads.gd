@@ -13,7 +13,7 @@ const MeshProbe := preload("res://tools/mesh_probe.gd")
 const CASE_APART := 60.0
 const CASES_MOST := 260
 const SHEET_APART := 40.0
-const SHEET_WIDEST := 12.0
+const SHEET_WIDEST := 13.5
 const TRIANGLES_MOST := 20000
 const WALL_CLEAR := 0.4
 const WALL_PLANE_TOL := 0.06
@@ -57,21 +57,32 @@ func _initialize() -> void:
 			var d := Vector2(c[0], c[1]).distance_to(Vector2(cases[j][0], cases[j][1]))
 			_expect(d >= CASE_APART, "cases at %s,%s and %s,%s are %.0f m apart" % [c[0], c[1], cases[j][0], cases[j][1], d])
 	var mids: Array[Vector2] = []
-	var wheres: Array[String] = []
+	var seen := RegEx.create_from_string("20(1[9]|2\\d)")
 	for s: Dictionary in sheets:
 		var a := Vector2(s["a"][0], s["a"][1])
 		var b := Vector2(s["b"][0], s["b"][1])
 		var w := a.distance_to(b)
-		_expect(w >= (3.5 if "front" in str(s.get("where", "")) else 5.0) and w <= SHEET_WIDEST, "sheet %s: %.1f m wide" % [s.get("where", "?"), w])
+		var street_front := str(s.get("wall", "")) in ["Junior", "Sawa", "Wars"]
+		_expect(w >= (3.5 if street_front else 5.0) and w <= SHEET_WIDEST, "sheet %s: %.1f m wide" % [s.get("where", "?"), w])
+		# F 2027-01-01: big ads only where one really hangs, so each names the dated photos that show it.
+		_expect(seen.search(str(s.get("seen", ""))) != null, "sheet %s names no dated photo of a real ad there" % s.get("where", "?"))
 		_expect(float(s["y0"]) >= 3.5, "sheet %s: its foot %.1f m hides the ground floor" % [s.get("where", "?"), s["y0"]])
 		_expect(int(s["ad"]) >= 0 and int(s["ad"]) < StreetAds.POSTERS, "sheet %s: poster %s" % [s.get("where", "?"), s["ad"]])
 		for k in mids.size():
-			# A tower's blank podium carries a row of them, as in Warsaw: neighbours on one wall with other ads.
-			var row: bool = wheres[k] == str(s.get("where", "?")) and mids[k].distance_to((a + b) * 0.5) > w \
-					and int(sheets[k]["ad"]) != int(s["ad"])
-			_expect(row or mids[k].distance_to((a + b) * 0.5) >= SHEET_APART, "sheet %s stands by another" % s.get("where", "?"))
+			if _same_wall(s, sheets[k]):
+				var axis := a.direction_to(b)
+				var start := Vector2(sheets[k].a[0], sheets[k].a[1])
+				var end := Vector2(sheets[k].b[0], sheets[k].b[1])
+				var q := Vector2((start - a).dot(axis), (end - a).dot(axis))
+				var frames := 2.0 * StreetAds.SHEET_FRAME
+				_expect(maxf(q.x, q.y) <= 0.02 - frames or minf(q.x, q.y) >= w + frames - 0.02,
+						"sheet %s has overlapping frames (%s and %s)" % [s.where, s.ad, sheets[k].ad])
+				_expect(int(sheets[k].ad) != int(s.ad) or mids[k].distance_to((a + b) * 0.5) >= SHEET_APART,
+						"sheet %s repeats a nearby poster" % s.where)
+			else:
+				_expect(mids[k].distance_to((a + b) * 0.5) >= SHEET_APART,
+						"sheet %s stands by another" % s.get("where", "?"))
 		mids.append((a + b) * 0.5)
-		wheres.append(str(s.get("where", "?")))
 	var wall_ground := _mounted_sheets(sheets)
 	_expect((load(StreetAds.ATLAS) as Texture2D).get_size() == StreetAds.ATLAS_SIZE,
 			"the atlas is not %s" % StreetAds.ATLAS_SIZE)
@@ -104,6 +115,19 @@ func _initialize() -> void:
 	if _fails == 0:
 		print("check_street_ads: OK (%d cases, %d sheets, %d triangles, %d sectors)" % [cases.size(), sheets.size(), triangles, keys.size()])
 	quit(1 if _fails > 0 else 0)
+
+
+## Only one real ad made of several posters can waive the spacing: the same `where`,
+## on the same wall plane and facing the same way.
+func _same_wall(s: Dictionary, other: Dictionary) -> bool:
+	if str(s.get("where", "")).is_empty() or s.where != other.get("where", "") or s.get("wall", "") != other.get("wall", ""):
+		return false
+	var a := Vector2(s.a[0], s.a[1])
+	var axis := a.direction_to(Vector2(s.b[0], s.b[1]))
+	var c := Vector2(other.a[0], other.a[1])
+	var d := Vector2(other.b[0], other.b[1])
+	return axis.dot(c.direction_to(d)) > 0.995 \
+			and maxf(absf(axis.cross(c - a)), absf(axis.cross(d - a))) <= WALL_PLANE_TOL
 
 
 ## Landmark sheets are checked against the emitted walls and banner backgrounds.

@@ -61,7 +61,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		# 2026-12-20 (chain-shops PR 1): the chain stores' fronts, built with the street
 		"scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json", "data/fuel_stations.json", "data/street_benches.json", "data/street_cars.json",
 		"data/shopfronts.json", "data/stand_sites.json", "scripts/ground_kit.gd", "scripts/shop_dress.gd", "scripts/ordinary_shop_dress.gd", "scripts/street_ads.gd", "data/street_ads.json",
-		"scripts/street_rows.gd", "data/kebab_stands.json"]
+		"scripts/street_rows.gd", "scripts/street_row_meta.gd", "data/kebab_stands.json"]
 ## TD-10 (2026-11-15): and every file of landmarks.gd's base chain (`scripts/landmarks/*.gd`, by name).
 const CITY_INPUT_DIRS := ["scripts/landmarks", "data/street_fronts", "data/street_blocks", "data/street_rows"]
 

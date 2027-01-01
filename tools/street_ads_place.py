@@ -6,7 +6,8 @@
 A case stands by the kerb of a main street with its two faces up and down the road, at most one every
 SPACING m, clear of lanes, carriageways, trees, tram tracks, houses, junctions, crossings' kerb drops, cycle paths,
 lamps, benches, columns and shelters (their own end panel carries the posters). Not on the Royal Route or
-in the Old Town, where Warsaw has none. The "sheets" in the same file are chosen by hand and are kept.
+in the Old Town, where Warsaw has none. The "sheets" in the same file are chosen by hand and are kept: each
+hangs where dated photos show a big ad in the real city (F 2027-01-01), never on a wall because it is blank.
 The same map gives the same rows.
 """
 import json
@@ -199,7 +200,8 @@ def spread(data):
 
 
 def write(data):
-    lines = ['{', '"_about": "street_ads.gd: sheets on end walls (by hand: a to b as read, foot y0 m over the ground), '
+    lines = ['{', '"_about": "street_ads.gd: sheets only where a big ad really hangs (by hand: a to b as read, foot y0 m over the '
+             'ground or named wall base, seen: the dated photos that show it), '
              'cases [x, z, yaw, ad] (tools/street_ads_place.py).",', '"sheets": [']
     lines.append(",\n".join(json.dumps(s, ensure_ascii=False) for s in data["sheets"]))
     lines += ['],', '"cases": [']

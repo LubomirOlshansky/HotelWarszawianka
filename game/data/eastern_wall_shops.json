@@ -83,6 +83,7 @@
     },
     "Sawa": {
       "banners": [
+        {"face": "west", "at": 0.40, "w": 10.0, "y0": 12.5, "y1": 16.1, "lines": ["SAMSONG"], "bg": "#1f3f8f"},
         {"face": "north", "at": 0.45, "w": 11.0, "lines": ["PÓŁ", "CENY"], "bg": "#26282c"},
         {"face": "south", "at": 0.5, "lines": ["DO WYNAJĘCIA"], "bg": "#f2efe6", "ink": "#c8322e"},
         {"face": "west", "at": 0.455, "w": 12.8, "y0": 6.5, "y1": 11.9, "lines": ["DRUGIE", "PÓŁ TEŻ"], "bg": "#ba2137", "ink": "#fff2de", "print": true, "en": ["THE OTHER", "HALF TOO"]},
@@ -169,6 +170,8 @@
     },
     "Wars": {
       "banners": [
+        {"face": "west", "at": 0.35, "w": 8.0, "y0": 12.5, "y1": 16.1, "lines": ["LODY"], "bg": "#e0a21c"},
+        {"face": "west", "at": 0.62, "w": 10.0, "y0": 12.5, "y1": 16.1, "lines": ["PROMOCJA"], "bg": "#8a2b7a"},
         {"face": "south", "at": 0.82, "top": true, "w": 6.5, "lines": ["TAK MAKS"], "bg": "#d0161e"},
         {"face": "west", "at": 0.92, "top": true, "w": 6.0, "lines": ["FROGS"], "bg": "#4fae3b"},
         {"face": "west", "at": 0.5, "top": true, "w": 6.5, "lines": ["TAK MAKS"], "bg": "#d0161e"},
