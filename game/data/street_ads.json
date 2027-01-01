@@ -37,11 +37,6 @@
 {"ad": 7, "a": [-947.367, 90.0485], "b": [-946.1261, 93.4282], "y0": 6.5, "wall": "Junior", "where": "Junior's street front"},
 {"ad": 3, "a": [-944.7086, 97.2891], "b": [-943.4678, 100.6688], "y0": 6.5, "wall": "Junior", "where": "Junior's street front"},
 {"ad": 4, "a": [-942.047, 104.5385], "b": [-940.8062, 107.9182], "y0": 6.5, "wall": "Junior", "where": "Junior's street front"},
-{"ad": 8, "a": [-920.1336, 164.0572], "b": [-918.8903, 167.4397], "y0": 6.5, "wall": "Sawa", "where": "Sawa's street front"},
-{"ad": 6, "a": [-917.6155, 170.9079], "b": [-916.3734, 174.2871], "y0": 6.5, "wall": "Sawa", "where": "Sawa's street front"},
-{"ad": 11, "a": [-915.0974, 177.7586], "b": [-913.8553, 181.1378], "y0": 6.5, "wall": "Sawa", "where": "Sawa's street front"},
-{"ad": 14, "a": [-912.576, 184.6181], "b": [-911.3372, 187.9885], "y0": 6.5, "wall": "Sawa", "where": "Sawa's street front"},
-{"ad": 17, "a": [-910.0579, 191.4688], "b": [-908.8159, 194.848], "y0": 6.5, "wall": "Sawa", "where": "Sawa's street front"},
 {"ad": 12, "a": [-877.8573, 278.9786], "b": [-876.6175, 282.3587], "y0": 6.5, "wall": "Wars", "where": "Wars's street front"},
 {"ad": 9, "a": [-874.9669, 286.8585], "b": [-873.7272, 290.2386], "y0": 6.5, "wall": "Wars", "where": "Wars's street front"},
 {"ad": 18, "a": [-872.0766, 294.7384], "b": [-870.8368, 298.1185], "y0": 6.5, "wall": "Wars", "where": "Wars's street front"}

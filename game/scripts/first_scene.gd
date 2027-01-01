@@ -132,6 +132,15 @@ const SOLID := {"kiosk": Vector2(1.45, 1.1), "stall": Vector2(1.2, 0.9), "shelte
 
 
 
+## The Sawa shop pavement uses the street datum so its exclusion and kerb meet the map.
+static func sawa_pavement() -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for p: Vector2 in [Vector2(-42.1, 20.95), Vector2(-36.0, 22.68), Vector2(80.45, 22.75),
+			Vector2(80.45, 38.6), Vector2(-42.1, 38.6)]:
+		ring.append(FRAME_O - FRAME_S * p.x + FRAME_T * p.y)
+	return ring
+
+
 ## Builds the mesh and the colliders; `map` gives the ground (map_builder.ground_height).
 func build() -> void:
 	var st := SurfaceTool.new()

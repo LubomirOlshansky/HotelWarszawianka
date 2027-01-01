@@ -219,6 +219,7 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 ## The parody ads' one material (street_ads.gd). Not stored in index.res, like `broadleaf_mesh`: as a
 ## dependency there it left three more load tokens at exit (TD-22); the prebuilt city loads it by path.
 var street_ads_material: ShaderMaterial
+const SAWA_FRONT_RES := "res://art/ads/sawa_front.tres"
 const STREET_ADS_RES := "res://map/shared/street_ads.res"
 ## W9 of the walls look: the walls' slogans and banners (wall_mark.gdshader, `_build_marks`; null under
 ## classic). main.gd gives it the building material's see-through hole and ghost, so a word goes with
@@ -1785,6 +1786,23 @@ func _add_mesh(st, material: Material, shadows: bool, group := &"") -> void:
 		if group != &"":
 			mi.add_to_group(group, true)
 		_out.add_child(mi)
+
+
+## The facade has one small transparent surface, owned by the sector around its centre.
+## A file-backed material keeps that same resource on the runtime and prebuilt paths.
+func add_sawa_glazing(mesh: ArrayMesh) -> void:
+	if not _owns(Vector2(-898.0, 222.0)):
+		return
+	var front := MeshInstance3D.new()
+	front.name = "SawaGlazing"
+	front.mesh = mesh
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		front.material_override = load(SAWA_FRONT_RES) as ShaderMaterial
+	else:
+		# The runtime streamer's ready callback loads this just before the sector is shown.
+		front.set_meta(&"sawa_material", SAWA_FRONT_RES)
+	front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_out.add_child(front)
 
 
 ## The OLD comparison copy goes when the stretch has passed its phone measure.
@@ -3654,7 +3672,14 @@ func _load_decks() -> void:
 ## Marszałkowska (`steps` between the walls) and the wide west stair ("Schody Kokota"). Rotunda:
 ## the wedge between the planters north-west of Rotunda PKO, the stair down to its lower floor and
 ## the underpass (`steps` 11 m, 3.6 m down, then the landing under the Rotunda's edge).
+const SAWA_STAIR_RING := [Vector2(-919.372, 186.670), Vector2(-915.845, 196.134),
+		Vector2(-913.362, 195.209), Vector2(-916.888, 185.745)]
 const SUNKEN := [
+	# Marszałkowska by Sawa: the long street-side parapet encloses this underpass stair.
+	{"key": "sawa_stair", "site": "dtc", "style": "parapet", "sub": 32, "hb": NAN, "drop": 3.35,
+		"a": Vector2(-914.627, 195.680), "b": Vector2(-918.153, 186.216),
+		"ring": SAWA_STAIR_RING},
+
 	{"key": "patelnia", "sub": 10, "hb": 10.0, "a": Vector2(-911.5, 400.0), "b": Vector2(-911.5, 400.0),
 		"ring": [Vector2(-884.1, 424.3), Vector2(-883.7, 422.1), Vector2(-884.9, 416.0), Vector2(-886.1, 410.0),
 			Vector2(-887.7, 402.3), Vector2(-888.3, 401.5), Vector2(-885.5, 393.2), Vector2(-889.4, 376.1),
@@ -12163,6 +12188,7 @@ const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 ## game/tools/check_site_ground.gd: every OSM flight end in a footprint, and every flight the site
 ## builds, lies in it.
 const SITE_FLIGHTS := {
+	"dtc": [SAWA_STAIR_RING],
 	"zaglebie_row": [
 		[Vector2(-2107.17, -1004.61), Vector2(-2104.80, -1000.19), Vector2(-2105.84, -999.63), Vector2(-2108.21, -1004.06)],
 		[Vector2(-2092.78, -977.72), Vector2(-2090.41, -973.30), Vector2(-2091.45, -972.74), Vector2(-2093.82, -977.17)],

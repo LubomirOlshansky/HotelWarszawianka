@@ -1,6 +1,8 @@
 # Domy Towarowe Centrum (the Eastern Wall's stores): spec
 
 Site key `dtc` in `game/scripts/landmarks/centre.gd` (`_find_dtc`, `_build_dtc`, `_dtc_sign`).
+Sawa stands at game x −883, z 211, on the east side of Marszałkowska and faces west. Its north corner and
+west curtain wall are identified by the signs in `refs/dtc/real/front2024_m008_1035146838080975.jpg`.
 Written 2026-11-01 in a cloud thread (first scene item 3, docs/design/first-scene.md) from
 the OpenStreetMap parts in `centrum.json`: each store is mapped in 3D (a glazed ground floor
 0 to 5.5 m, the curtain-wall box 5.5 to 17.5 m whose outline is the named landmark, and top
@@ -69,8 +71,10 @@ passer-by say "the Eastern Wall's stores":
 1. **Long, low glass boxes** (17.5 m) against the Palace and the towers behind them.
 2. **The box floats over a recessed glazed shop floor**: the upper floors cantilever over the
    pavement on all sides, an aluminium slab edge over the shop windows.
-3. **Dark blue-grey reflective curtain walls** in a vertical grid: strong dark mullions, thin floor lines.
-4. **Their names on the roof** in big lit letters, read from far down Marszałkowska.
+3. **Sawa's alternating glass**: four rows of milky blue-green panes, clear windows to the two
+   sales floors, and flush pictures or a near-black panel.
+4. **The Sawa arcade and strip of pleached trees**, with the lower red-trimmed link at the south end.
+5. **Junior and Wars's names on the roof**, read from far down Marszałkowska.
 
 ## 2. Massing
 
@@ -100,12 +104,12 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 | Junior shop floor | part at -931, 80: h 5.5 m (OSM tag only), 30 corners, 91 x 24 m, 2116 m2 | glazed shop floor set back under the cantilever | match: shop floor 0 to 5.5 m, set back 4.5 m, fascia 0.8 m |
 | Junior box | part at -931, 71: h 17.5 m (OSM tag only), 16 corners, 97 x 30 m, 2875 m2 | one long curtain-wall box | match: curtain wall to 17.5 m, cornice 0.9 m |
 | Junior crown | part at -931, 79: h 20.5 m (OSM tag only), 12 corners, 86 x 23 m, 1812 m2 | a lower bronze-louvred crown on the north end only | differs: the map's 20.5 m part spans the whole store; built 3.6 m high on the north end only (F's aerial) |
-| Sawa shop floor | part at -875, 215: h 5.5 m (OSM tag only), 28 corners, 99 x 24 m, 2295 m2 | glazed shop floor | match: 0 to 5.5 m, mapped piers |
-| Sawa box | Sawa at -883, 211: h 17.5 m (OSM tag only), 20 corners, 104 x 30 m, 3100 m2 | one long curtain-wall box, no crown | match: 17.5 m, no crown on Sawa (F's aerial) |
-| Sawa and Wars tops | parts at -863, 249 (h 20.5 m, 42 corners, 194 x 24 m, 4497 m2) and -869, 247 (h 23.5 m, 44 corners, 194 x 24 m, 3597 m2) | the 3D view shows no 20 to 23 m volume over Sawa | differs: two 194 m long tags over Sawa, the link and Wars; only Wars's south half gets the 3.6 m crown |
+| Sawa shop floor | part at -875, 215: h 5.5 m (OSM tag only), 28 corners, 99 x 24 m, 2295 m2 | glazed shop floor | fixed: west refit, 0 to 5.5 m, outer glass 4.65 m inside the upper box; mapped east shop datum kept |
+| Sawa box | Sawa at -883, 211: h 17.5 m (OSM tag only), 20 corners, 104 x 30 m, 3100 m2 | one long curtain-wall box, no crown | match: west refit keeps the mapped 17.5 m slab, 16.9 m glass head; thin pavilion visible in the 2024–26 street photos |
+| Sawa and Wars tops | parts at -863, 249 (h 20.5 m, 42 corners, 194 x 24 m, 4497 m2) and -869, 247 (h 23.5 m, 44 corners, 194 x 24 m, 3597 m2) | the 3D view shows no 20 to 23 m volume over Sawa | differs: the two 194 m map volumes overstate the height. Sawa's street photos show a narrow 2.76 m pavilion; Wars's south crown retains its 3.6 m height |
 | Wars shop floor | part at -846, 294: h 5.5 m (OSM tag only), 26 corners, 83 x 24 m, 1915 m2 | glazed shop floor | match: 0 to 5.5 m |
 | Wars box | Wars at -853, 308: h 17.5 m (OSM tag only), 29 corners, 84 x 30 m, 2489 m2 | one long curtain-wall box | match: 17.5 m |
-| Wars-Sawa link | parts at -868, 260: h 17.5 m (20 x 30 m, 545 m2) and h 5.5 m (8 x 18 m, 138 m2), unnamed | a glazed link, lower, narrower and farther back from the street | fixed: the unnamed 17.5 m part drew a green tenement; a glazed bridge stands in the gap (`_dtc_link`) |
+| Wars-Sawa link | parts at -868, 260: h 17.5 m (20 x 30 m, 545 m2) and h 5.5 m (8 x 18 m, 138 m2), unnamed | a glazed link, lower, narrower and farther back from the street | fixed: the glass link is 0.85 m lower at the street edge, with the existing upper line along Pasaż Wiecha |
 | Junior-Sawa gap | no part; footpaths cross it | an open street with parked cars (Mapillary 1289763325519989 of 2024-09, 133908462404550 of 2022-07) | fixed 2026-12-31: the code drew a second glazed link here, with no collider; removed, and the two store ends it hid are dressed |
 | service boxes | not mapped | lower boxes stepping along the east sides | fixed: two boxes per store, 13.7 m and 10.8 m, on the east side (`_dtc_service`); heights not measured on the view |
 | Scena Relax | part at -886, 97: h 14.0 m (OSM tag only), 6 corners, 38 x 24 m, 910 m2 | a low block between Junior and Sawa | not ours: its own model `_build_scena_relax` |
@@ -122,9 +126,8 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 - **Middle (6.3-16.6 m)**: pale green-grey glass between the campaign posters and the banners.
   Campaign posters from street_ads.json (3.6 m wide) hang there from 6.5 to 11.9 m. The west ground-floor leases keep their existing layout.
 - **Banners**: Junior's cream UNIKAT / NOWA SERIA panel and Wars's PIERÓG SPORT
-  and PSTRYK emblems sit below 12 m, with solid printed strokes and gaps of at least 0.12 m. Sawa's red sale
-  panels read DRUGIE PÓŁ TEŻ, OSTATNIE SZTUKI and WSZYSTKO MUSI ODJECHAĆ in the
-  same cream lettering. The Wars corner keeps its LED screen and the loop it plays.
+  and PSTRYK emblems sit below 12 m, with solid printed strokes and gaps of at least 0.12 m.
+  The Wars corner keeps its LED screen and the loop it plays.
 - **Shops and ads**: `game/data/eastern_wall_shops.json` places the banners, shops and furniture.
   The `interior` swatch sets the daylight display colour and `goods` selects shelves for small shops.
   The recessed fronts follow the mapped shop wall. The fascia stands 0.20 m proud of the glazing
@@ -132,11 +135,11 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
   pavement sample and runs to a high transom. A 1.80 m double entrance is set 0.24 m back from
   the display line. A `two_storey` entry still colours the curtain wall's first floor. The
   TAK MAKS portals mark their recessed doors. The Wars–Sawa link has a SZAFISKO
-  entrance and warm street displays. DOKŁADKA has a wider navy fascia beside POPIEL on Widok.
+  entrance from the passage and a separate TAK MAKS entrance from Marszałkowska. DOKŁADKA has a wider navy fascia beside POPIEL on Widok.
 - **Cornice (17-17.5 m)**: aluminium, the roof's edge.
 - **Top storey (17.5-20.5 m)**: pale panels in M_SKIN S_DARK (a fine dark grid), 3 m in from
   the edge on every side.
-- **Sign**: the store's parody name (JUNIOREK, SAWKA, WARSIK: brands only as parodies) on a
+- **Sign**: the parody name of Junior or Wars (JUNIOREK, WARSIK) on a
   steel frame standing on the cornice over the south end, the face the game's camera sees
   from the street (down Marszałkowska); letters at most 3.2 m tall, the word over 75 % of the
   end; lit by day and night like the other landmark signs (`signs`, the neon atlas). Real
@@ -145,10 +148,49 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| west | Marszałkowska | 270 | refs/s1_dtcn/street/map_1069142070384686.jpg, refs/s1_dtcn/street/map_1547114349346042.jpg, refs/s1_dtcn/street/map_1889845351502999.jpg, refs/s1_pkos/street/map_398608398935953.jpg, refs/s1_pkos/street/map_1182216236373221.jpg | yes | Two display rows, banners and corner LED over the shaded arcade and street shops. |
+| west | Marszałkowska | 270 | refs/dtc/real/strip24.jpg, refs/dtc/real/drive2026aug_m-28_1805984907242648.jpg, refs/s1_dtcn/street/map_1069142070384686.jpg, refs/s1_dtcn/street/map_1547114349346042.jpg, refs/s1_dtcn/street/map_1889845351502999.jpg, refs/s1_pkos/street/map_398608398935953.jpg, refs/s1_pkos/street/map_1182216236373221.jpg | yes | Two display rows, banners and corner LED over the shaded arcade and street shops. |
 | south | Chmielna and Złota | 0 | refs/first_route/day/000.jpg, refs/first_route/day/005.jpg | yes | The curtain wall's end, banners and the shops wrapping the Widok corner |
 | north | Sienkiewicza | 180 | refs/s1_pkos/street/map_392727975492100.jpg | yes | The recessed shopfront returns around the corner. Slim dark frames divide full-height glazing. |
 | east | Pasaż Wiecha | 90 | none (F's written ground-floor survey, 2027-01-01) | no | Ivy stair towers, a shallow arcade, tenant glazing and four-row blocks of colour |
+
+### Sawa on Marszałkowska
+
+The red 0 m tick is at x 36 on the 3,494 px September 2024 strip. Ten metres measure 182 px.
+At x 109, 337, 655, 865, 1,092, 1,329, 1,602 and 1,838 the fronts change finish, allowing
+about 1 m for features repeated at the joins. Positions below are strip metres measured south
+from the north corner. The 106 m elevation fits the 103.1 m mapped slab. The narrower glazed
+part of the link fills the centre of the 19.4 m mapped gap, with grey shoulders on either side.
+
+| Strip metres | Upper wall, 6.3–16.9 m | Ground floor or pavement |
+| --- | --- | --- |
+| 0–4 | Dark clear glass, two lines of PÓŁ CENY | Glass returns around the north corner |
+| 4–16.5 | Scarlet PÓŁ CENY campaign, illustrated boar | LOTNY KOT, a hanging LOTNY KOT sign, POMARAŃCZ screen and the first column |
+| 16.5–34 | Frosted blue-green glass | ZAWIJAS, oval planters towards the north and the stair parapet at 26–37 |
+| 34–45.5 | Clear glass with red-lit rooms, two lines of white letters | ROSOMAK lightbox, green KROMKA lettering, LUKA and the bus-stop post |
+| 45.5–58 | Scarlet PÓŁ CENY campaign, illustrated pigeon | Red goods and shelves, pleached trees |
+| 58–71 | Frosted blue-green glass | Second advertising column around 60 and the recessed shop glass |
+| 71–86 | Near-black ribbed plate, three white slanted skewers | TRZY PASKI glazing, small signs and tree bays |
+| 86–99 | Clear glass, two smaller lines of white letters | TRZY PASKI displays and tree bays |
+| 99–106 | Frosted glass meets the south return | Glazed return behind the soffit |
+| 106–121 | Recessed TAK MAKS glass, its own lower cornice and red perimeter | Red ground-floor portal and low planted bowls across the link |
+
+Clear upper bays have two 2.8 m deep rooms with columns, slabs and rows of light strips. Frosted
+panes have a pale blue-green tint. The curtain joints follow the four observed rows and roughly
+2.9 m bays. Its double aluminium cornice has a fine rail. The 2.76 m pavilion starts about 4 m in
+from the north corner, with dark vertical fins beneath a slim rounded coping.
+
+The shop glass sits 4.65 m back under a dark soffit, with round downlights, 1.5 m dark joinery, a
+2.6 m transom, pale piers and 2.8 m deep rooms. The panes sit 0.14 m behind the mullions. The shop
+names and the two red campaign layouts follow the November 2026 drive photos. The pictures are
+original artwork and the Polish lettering is triangulated from the game's IBM Plex Sans. The
+dark wall's three skewers replace the real sports mark.
+
+Pale slabs cover the west sidewalk up to the existing kerb. The seven trees have 4 × 2.7 × 1.5 m
+clipped crowns, raised 2.1 m on dark trunks, with low timber benches. The five mapped lamp
+supports and their night pools stay. The site's exclusion clears mapped trees, bins, bike racks
+and advertising columns from the rebuilt pavement. The stair occupies the mapped underpass
+approach and descends 3.35 m. Recessed glazing, new piers, terraced stair walls, bowls, advertising
+columns and tree trunks have colliders. The arcade itself is open to the car.
 
 ### Pasaż Wiecha
 
@@ -224,22 +266,25 @@ the west faces (parked in QUESTIONS).
 | Air-handling units | #a3aaac, top #8d9497 | M_STONE |
 | Sign | tube (1.0, 0.86, 0.55), warm white | neon atlas (LandmarkSigns) |
 
-No new material: everything goes into the city's building surface (+0 draw calls) and the
-landmark signs' MultiMesh (+0).
+Sawa's clear panes and pictures share one file-backed material and one surface. Mullions, letters,
+rooms and street furniture use the city's building surface. The fringe goes in the existing
+Christmas geometry path.
 
 ## 6. Ground and night
 
 The pavement under the cantilever is open up to the recessed shop wall. Collision follows the
 piers and closed door recesses. Thresholds take the higher of two samples half a metre out.
-Display figures stand on sill plates attached to the plinth. The pavement round the stores and the furniture on the
-opposite pavement are first-scene items 4-5 (`first_scene.gd`), not this site. Card:
+Display figures stand on sill plates attached to the plinth. Sawa’s west paving and solid furniture are part of the site. The opposite pavement furniture
+comes from first-scene items 4–5 (`first_scene.gd`). Card:
 "Domy Towarowe Centrum", PL "Trzy szklane domy towarowe Ściany Wschodniej, 1962–1970. Nazwy
 po Warsie i Sawie z legendy.", EN "The Eastern Wall's three glass department stores,
 1962–1970, named after the legend's Wars and Sawa."
 
 ## Night and hours
 
-Night check: refs/s1_pkos/street/map_392727975492100.jpg (Mapillary dusk reference, reviewed 2026-12-31).
+Night check: refs/dtc/real/night2026nov_m012_2333981944110701.jpg 2027-01-01 and
+refs/dtc/real/night2026nov_m084_1188786820350193.jpg. The other site fronts use
+refs/s1_pkos/street/map_392727975492100.jpg (Mapillary dusk reference, reviewed 2026-12-31).
 
 Family: screens and shop glass, neon and letters
 
@@ -252,18 +297,23 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 | lobby | west banners and PÓŁ CENY's passage windows and dog board | Warm shop glass, backlit oat board and muted red print | Dusk through dawn | Existing pavilion glass, M_LAMP, M_MEMBRANE and neon atlas |
 | screen | Wars's corner facing Marszałkowska and Widok | The colours of its loop (tiles, Christmas window, washes, the permit board) | Day and night | Existing `dtc_screen` |
 | letters | shop names and the hanging cube under the cantilever | Bright tenant lettering | Dusk through dawn | `kit_letters`, M_LAMP |
-| letters | JUNIOREK, SAWKA, WARSIK over each south end | Warm white | All night | Neon atlas (`_dtc_sign`) |
+| letters | JUNIOREK and WARSIK over the south ends | Warm white | All night | Neon atlas (`_dtc_sign`) |
+| lobby | Sawa's shop arcade and clear upper rooms | Warm displays, cool upper ceiling strips, red at 34–45.5 m | Dusk through dawn | M_PAVILION, M_LAMP and M_MEMBRANE behind clear glass |
+| screen | Sawa's two flush campaign prints | Red, lit through the ads' night globals | Day and night | One compressed 1024 × 1024 atlas with mipmaps, loaded with the pane surface |
+| letters | Sawa's shop and upper names | Separate cream-white strokes, red ROSOMAK on white | Day and night | Font triangles in the shared building mesh |
+| edges | TAK MAKS upper frame and Sawa's soffit fringe | Red perimeter and white Christmas drops | Night; white drops only with Christmas enabled | M_NIGHT_LAMP, M_LAMP, shared Christmas surface |
 
 By day and in rain: the frosted pale green-grey curtain wall takes the sky and the low sun; the
 white arcade ceiling and the wet pavement under the cantilever carry the shops' warm light.
 
 ## 7. Detail level and budget
 
-L2, triangle budget 27,500, an exception for three whole stores on the game's first street.
-Round 3 raised the flat-ground number from 23,984
-for the banner emblems and denser stair ivy. Round 5 measures 25,782 triangles.
-They share the existing building surface.
-The existing LED wall uses its one draw across both faces of the corner.
+L2 for the whole site, with Sawa's photographed street elevation modelled at L3. The DTC site
+budget is 52,000 triangles in the shared building surface, an exception for the three department stores. Before the refit DTC
+emitted 25,782 triangles on flat ground. The refit emits 46,785 opaque triangles and 588 in the
+shared glazing and poster surface. The 321 Christmas drops add 642 triangles, for 48,015 total
+and a net increase of 22,233. The four opaque tile coordinates are the same as before. The Sawa
+surface adds one draw. The Christmas fringe can occupy up to two 128 m Christmas tiles here.
 
 ## 8. Parts table
 

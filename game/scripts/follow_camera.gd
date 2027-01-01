@@ -1150,18 +1150,28 @@ func _ghost_materials(map: Node3D, post: ShaderMaterial, walls: Array[ShaderMate
 	return walls + [map.flat_material, post] + _neon_mats + map.ghost_extras()
 
 
-## Neon from a streamed sector shares the window with the rest of the city.
+## Give the sector's neon and Sawa panes the same cutaway as the wall when their nodes arrive.
 func add_ghost_neon(root: Node3D) -> void:
+	var glazing := root.get_node_or_null("SawaGlazing") as MeshInstance3D
+	if glazing != null:
+		if glazing.material_override == null and glazing.has_meta(&"sawa_material"):
+			glazing.material_override = load(str(glazing.get_meta(&"sawa_material"))) as ShaderMaterial
+		_register_ghost_material(glazing.material_override as ShaderMaterial)
 	var holder := root.get_node_or_null("Neon")
 	if holder == null:
 		return
 	for child in holder.get_children():
 		var geometry := child as GeometryInstance3D
-		var m := geometry.material_override as ShaderMaterial if geometry != null else null
-		if m != null and not _neon_mats.has(m):
-			_neon_mats.append(m)
-			if ghost_suspended:
-				m.set_shader_parameter("occlusion_radius", 0.0)
+		if geometry != null:
+			_register_ghost_material(geometry.material_override as ShaderMaterial)
+
+
+## Runtime and prebuilt sectors share the file-backed material for each of these surfaces.
+func _register_ghost_material(m: ShaderMaterial) -> void:
+	if m != null and not _neon_mats.has(m):
+		_neon_mats.append(m)
+		if ghost_suspended:
+			m.set_shader_parameter("occlusion_radius", 0.0)
 
 
 ## The see-through gate for this frame: walks the roof grid every GATE_EVERY s from the vehicle's

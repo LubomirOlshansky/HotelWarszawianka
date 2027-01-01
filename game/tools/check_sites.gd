@@ -66,7 +66,7 @@ const WSPOLNA_FRONT_PARTS := [
 ]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
-	"dtc": 27500,
+	"dtc": 52000,
 	"wiecha": 7500,
 	"scena_relax": 600,
 		"marsz138": 6500,
