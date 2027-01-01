@@ -8,6 +8,8 @@ The OSM outline, 14 m, foyer to 4 m.
 
 ## Facade
 Glass at street level with slim columns, a concrete band, a plain hall above.
+On the 38 m passage side, two warm KADR bays and a service door face the north
+approach. The KINO (Cinema) poster case sits farther south on the café stretch.
 
 ## Roof
 A flat grey roof over the hall, seen plainly from the air.
@@ -19,7 +21,7 @@ Yellow #ecb92c, concrete #b9b6ad, hall #918e87, foyer #2e3c44; M_STONE.
 A concrete canopy over the foyer. The word is built on the banner and glows at night.
 
 ## Detail level and budget
-L2, triangle budget 600. Shots: the south front on Złota.
+L2, triangle budget 600. Shots cover the wide south front and the north approach to the passage.
 
 ## Parts table
 | id | shape | size | position | material | feature |

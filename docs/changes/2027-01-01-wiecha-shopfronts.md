@@ -2,6 +2,7 @@
 - A coffee shop wraps the Widok 26 brick corner, and the planted boxes stay solid as the car passes.
 - Big campaign posters and lit sale banners hang over the shops on Marszałkowska. A blue river picture wraps Wars's LED wall.
 - Pasaż Wiecha gains fuller ivy, lit corner signs and two KADR displays at Scena Relax.
+- A clean gallery fascia frames the passage, with brighter shop signs, a cinema poster case and a lit display by the kebab hatch.
 
 ## Roadmap
 
@@ -32,3 +33,11 @@ The site and chain checks passed. The final mesh checks passed at 25,922 of
 27,500 triangles for DTC and 7,256 of 7,500 for Wiecha after separating two
 adjacent banners and overlapping ivy. Day and night Behind views are pending
 the city bake.
+
+Round 4 replaces the ledge that caught the sawtooth shadow with a flush
+0.40 m fascia. KADR now faces the north approach, alongside a service door
+and a cinema poster case. The shared building surface also carries the lit
+Widok and Chmielna signs, the HOP DO MISKI light and the warm displays.
+Flat-ground counts are 24,738 for DTC, 7,161 for Wiecha and 364 for Scena Relax.
+The site, DTC and Wiecha mesh, and chain-front checks passed. Behind views on
+the runtime and prebuilt paths still need a renderer.

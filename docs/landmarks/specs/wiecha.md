@@ -39,12 +39,13 @@ Widok 26 is a broad mechanical roof.
 The passage fronts share the department stores' glazed door and display kit. Fitted
 half-metre sills, individual fascia colours and piers divide the ground floor by
 premises. The upper ribbon follows the mapped sides with a 1.5 m frame pitch.
-Round 3 fits panes and mullions flush between two concrete bands to remove the
-proud strips above the toothed shadow in the Behind views.
+The panes and mullions sit flush between two concrete bands. Round 4 removes
+the projecting slab that caught the toothed daytime shadow in the Behind
+views. A single charcoal fascia 0.40 m high meets the lower concrete band flush.
 
 | Outline | Ground floor on the passage | Upper band |
 | --- | --- | --- |
-| 0, Złota 11 | STRYCH loft windows and grey porch, WEGE FUD and its AUREOLA TEA counter, recessed BLISKI ZACHÓD, SŁOICZEK, PIEROŻKARNIA, steel door 11, KEBAB 24H hatch | Grey stone, narrow strip window, loft gallery with iron rail and individual WEGE FUD letters |
+| 0, Złota 11 | STRYCH loft windows and grey porch, WEGE FUD and its AUREOLA TEA counter, recessed BLISKI ZACHÓD, SŁOICZEK, PIEROŻKARNIA, steel door 11, KEBAB 24H hatch and a warm display north of the hatch | Grey stone, narrow strip window, loft gallery with iron rail and individual WEGE FUD letters |
 | 1, Chmielna | KISIEL SUSHI and adjoining glazing with doors, goods and sills | Existing strip window |
 | 2, link | Framed displays and doors | Existing strip window |
 | 3, Widok 26 | GWIEZDNY KUBEK green boards and two wide windows on the corner, KURA Z PIECA red sign, PIZZA CHATKA counter and stacked round signs | Grey concrete top and two clinker interruptions in the upper windows |
@@ -56,9 +57,10 @@ double-sided square 0.8 m blade above 2.6 m, with a cup, jar, pieróg or kebab e
 facing along the passage. BLISKI ZACHÓD, SŁOICZEK and PIEROŻKARNIA have short awnings
 in their fascia colours with their front edges 2.5 m above the pavement.
 BLISKI ZACHÓD also has cream parasols and a short festoon. The dark wall at the
-north mouth is Scena Relax's west foyer. Its open stretch carries two lit KADR
-displays and a 0.55 m word on the board. Junior's MANGUSTA lights face it from
-the west side of the passage. Scena Relax has its own site spec.
+north mouth is Scena Relax's west foyer. Two lit KADR displays and a service
+door sit near the approach, with a wall-mounted cinema poster case farther
+along the café stretch. All of the additions sit below 4 m. Junior's MANGUSTA
+glazing faces them across the passage.
 
 ## 4. Roof
 
@@ -106,8 +108,8 @@ By day and in rain: west sun catches the pale roof edges while the dark roofs ke
 
 ## 8. Detail level and budget
 
-L3. Round 3 measures 7,256 of 7,500 budgeted triangles for the four pavilions,
-including panes and mullions fitted into the upper ribbon. Round 2 measured 6,570.
+L3. Round 4 measures 7,161 of 7,500 budgeted triangles for the four pavilions.
+Round 3 measured 7,256. Round 2 measured 6,570.
 The shopfronts, signs, ribbon and roof share the existing building surface.
 
 ## 9. Parts table

@@ -188,7 +188,7 @@
         [-140, -133.9, 2, ["#a2347b", "#7b4da2", "#e580b9"]],
         [-112, -105.85, 3, ["#bc388a", "#7750aa", "#de77ae"]]
       ],
-      "east_link": {"face": "east", "s": [-81, -64], "chain": "szafisko", "glass": "#c59b81"},
+      "east_link": {"face": "east", "s": [-81, -64], "chain": "szafisko", "glass": "#c59b81", "sign_at": 0.80, "sign_h": 0.68},
       "fronts": [
         {"face": "east", "s": [-165, -134], "lines": ["TAK MAKS"], "glass": "#b9dec6", "finish": "frost", "end_sign": "south"},
         {"face": "east", "s": [-120, -106], "door": 0.50, "lines": ["PRZYMIARKA"], "glass": "#c69d78"},
@@ -202,8 +202,8 @@
         {"face": "west", "run": [50.65, 58.65], "lines": ["POPIEL"], "band": "#7a1f12", "ink": "#ffd25a", "interior": "#ffbd83", "goods": true},
         {"face": "west", "run": [59.05, 76.0], "door": 0.45, "lines": ["FROGS XXL"], "band": "#4fae3b", "glass": "#bff2a8", "interior": "#c9df9f", "goods": true, "two_storey": true},
         {"face": "south", "run": [0.42, 6.90], "lines": ["FROGS"], "band": "#4fae3b", "glass": "#bff2a8", "interior": "#c9df9f", "goods": true, "two_storey": true},
-        {"face": "south", "run": [7.30, 16.10], "lines": ["POPIEL"], "band": "#7a1f12", "ink": "#ffd25a", "interior": "#ffbd83", "goods": true},
-        {"face": "south", "run": [16.50, 23.00], "lines": ["DOKŁADKA"], "band": "#434e84", "interior": "#e5c6ad", "goods": true}
+        {"face": "south", "run": [7.30, 16.10], "lines": ["POPIEL"], "band": "#7a1f12", "ink": "#ffd25a", "interior": "#ffbd83", "goods": true, "sign_at": 0.74, "sign_h": 0.62},
+        {"face": "south", "run": [16.50, 23.00], "lines": ["DOKŁADKA"], "band": "#333d68", "interior": "#e5c6ad", "goods": true, "sign_at": 0.60, "sign_h": 0.62}
       ],
       "props": [
         {
