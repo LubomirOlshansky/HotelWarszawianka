@@ -92,21 +92,9 @@ Does the street read as the same kind of street (shops or not, trees, cars at th
 Is a sign readable at 30 m? Does one colour or shape shout that is quiet in reality? Is anything half inside
 something else? Is it still low poly?
 
-## Facades: the loop, and what each batch taught
+## Facades: the views, and what each batch taught
 
-F, 2026-12-31: in batches, each one better than the last. Any thread can run the next one.
-
-1. **The same views every time**: the 16 below, behind the car, day and night, no HUD, High. Keep the last accepted set.
-2. **One cause a batch**, taken from the top of the last critique, fixed in the shared drawing (`building.gdshader` and its
-   copy for old Adrenos, `house_entrances.gd`), never on one house.
-3. **Look at two or three views first**, then shoot the full set.
-4. **A blind critic** (agent `critic`, new each time) gets old and new side by side with the sides mixed, scores six points
-   from 0 to 2 (pavement contact, opening depth, ground-floor unity, era, rhythm between neighbours, light) and ranks what
-   is left. Questions from others go in as questions.
-5. **Keep it** when the mean rises by 0.5 of 12 or more, at least half the views gain, nothing serious is new, and
-   `shaderbudget` passes. Otherwise take it back.
-6. After an accepted critique, 12 places nobody has looked at. Stop after two batches in a row that gain nothing.
-7. The phones before the merge: +0.07 ms (A56) and +0.25 ms (Nothing) at the 95th percentile is the room.
+The loop is section 4. Shared drawing: `building.gdshader` with its copy for old Adrenos, `house_entrances.gd`.
 
 Views as x, z, heading of the picture script: zabk 1523.9,-2292.9,-75; nowol -2602.5,-990.1,118; stal 912.5,-2746.5,117;
 wilcza -448.2,969.4,109; hoza -623.1,842.4,-71; kosz -868,1113,-88; filtr -1976.9,1658.7,87; marsz -617.9,1082.5,-160;
