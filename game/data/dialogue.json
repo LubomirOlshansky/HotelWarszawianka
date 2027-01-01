@@ -10711,7 +10711,7 @@
     ["Kup kebab u Kemala. Potem helikopter jest twój.", "Get a kebab at Kemal’s. Then it’s yours to fly.", {"only": "story_line"}],
     ["JADĘ DO KEMALA", "DRIVE TO KEMAL’S", {"only": "story_go"}],
     ["ZBIERZ DZIKI", "ROUND UP THE BOARS", {"only": "boars_title"}],
-    ["60 sekund: zbierz jak najwięcej i pobij swój wynik.", "60 seconds: grab all you can and beat your score.", {"only": "boars_line"}],
+    ["60 sekund: zbierz ile się da, pobij wynik.", "60 seconds: grab all you can, beat your score.", {"only": "boars_line"}],
     ["JADĘ", "LET’S DRIVE", {"only": "boars_go"}],
     ["do %d zł", "up to %d zł", {"only": "pay"}],
     ["Pojeżdżę sobie ✕", "Just drive ✕", {"only": "drive"}],
