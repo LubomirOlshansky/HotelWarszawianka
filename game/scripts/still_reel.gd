@@ -366,13 +366,13 @@ static func _tram_meshes(mesh: String) -> Array:
 static func _kind(mesh: String) -> String:
 	if mesh.begins_with("tram_"):
 		return "tram"
-	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon"]:
+	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon", "goer0", "goer1", "goer2", "goer3", "angel", "shepherd", "legion", "lung", "banner"]:
 		return "person"
 	if mesh in ["bus", "plough", "coach"]:
 		return "bus"
 	if mesh in ["bike", "roadie", "moto", "scooter", "sledge", "mounted"]:
 		return "bike"
-	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool", "camera_flash", "star_shades", "star_chain", "star_hat", "roof_slab", "roof_burst", "roof_heap", "snow_lump"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
+	if mesh in ["flake", "puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool", "camera_flash", "star_shades", "star_chain", "star_hat", "roof_slab", "roof_burst", "roof_heap", "snow_lump"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
 	return "car" if mesh in ["car", "taxi", "van", "police", "teslo", "teslo_fly", "city_sedan", "city_suv", "city_hatch", "city_van", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
