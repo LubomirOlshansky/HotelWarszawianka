@@ -25,27 +25,6 @@
       "note": "Older rendered frontage. Strip 1 shows a segmental arch clipped at the left and an optician’s glazed door and display on the right. The other strips put different bays against the same ticks. The left arch span is approximate."
     },
     {
-      "id": "targowa_02",
-      "a": [1024.0, -1956.0],
-      "b": [1032.3, -1948.8],
-      "len": 11.0,
-      "kit": "kamienica",
-      "seed": 2,
-      "base": "#c3b499",
-      "plinth": "#8b7f70",
-      "frame": "#d8cbb6",
-      "units": [
-        {"k": "window", "at": 2.95, "w": 1.2},
-        {"k": "door", "at": 6.0, "w": 1.45, "paint": "#635344"},
-        {"k": "window", "at": 9.1, "w": 1.2}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Map outline and height; no strip",
-      "sure": "low",
-      "note": "First part of one shallow, low building (02–05). Older masonry is a working assumption. The door and bays are inferred, and there are no mapped trades."
-    },
-    {
       "id": "targowa_03",
       "a": [1032.3, -1948.8],
       "b": [1039.3, -1942.6],
@@ -88,29 +67,6 @@
       "note": "Same building as 02–03. Three inferred window axes continue the frontage. There is no separate address or trade at this segment."
     },
     {
-      "id": "targowa_05",
-      "a": [1045.4, -1937.3],
-      "b": [1056.3, -1927.8],
-      "len": 14.5,
-      "kit": "kamienica",
-      "seed": 5,
-      "base": "#c3b499",
-      "plinth": "#8b7f70",
-      "frame": "#d8cbb6",
-      "units": [
-        {"k": "window", "at": 2.2, "w": 1.2},
-        {"k": "window", "at": 5.25, "w": 1.2},
-        {"k": "door", "at": 8.3, "w": 1.4, "paint": "#635344"},
-        {"k": "window", "at": 11.0, "w": 1.2},
-        {"k": "window", "at": 13.6, "w": 1.05}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Map outline and height; no strip",
-      "sure": "low",
-      "note": "Last segment of the low building. Assumed windows and a secondary door. The map puts no shop on this wall."
-    },
-    {
       "id": "targowa_06",
       "a": [1067.6, -1918.1],
       "b": [1078.1, -1908.7],
@@ -131,31 +87,6 @@
       "src": "Map outline, apartment use and address; no strip",
       "sure": "low",
       "note": "Older tenement is inferred from the footprint. The number is mapped near the left end. The position and square head of the passage are provisional."
-    },
-    {
-      "id": "targowa_07",
-      "a": [1119.0, -1871.9],
-      "b": [1134.3, -1858.4],
-      "len": 20.4,
-      "kit": "blok",
-      "seed": 7,
-      "base": "#a8ada9",
-      "plinth": "#656c6c",
-      "frame": "#c4c9c5",
-      "units": [
-        {"k": "window", "at": 2.0, "w": 2.4, "dark": true, "paint": "#465455"},
-        {"k": "window", "at": 6.15, "w": 2.55, "paint": "#596769"},
-        {"k": "door", "at": 10.4, "w": 2.65, "glazed": true, "paint": "#576468"},
-        {"k": "window", "at": 13.75, "w": 2.8, "paint": "#596769"},
-        {"k": "window", "at": 17.05, "w": 1.95, "dark": true, "paint": "#6f7a77"}
-      ],
-      "signs": [
-        {"over": [5.4, 13.6], "text": "BANK", "style": "white letters, lit"}
-      ],
-      "awnings": [],
-      "src": "Mapillary 2026-05, strips 1–3; map bank and two ATMs",
-      "sure": "medium",
-      "note": "Balcony slab block with a recessed bank below a broad pale canopy. Cars and a railing cut across the thresholds. Central glazing and right-hand machine bays are distinguishable, but their edges shift between strips. The two ATMs belong to the bank frontage."
     },
     {
       "id": "targowa_08",
@@ -468,27 +399,6 @@
       "note": "The strip shows a vehicle interior. Block, stair and low windows are inferred from the height and repeated apartment frontage nearby. The pharmacy is pinned near 7.9 m. Colours are provisional."
     },
     {
-      "id": "targowa_21",
-      "a": [1072.0, -1837.1],
-      "b": [1066.2, -1842.3],
-      "len": 7.8,
-      "kit": "blok",
-      "seed": 21,
-      "base": "#bab5a5",
-      "plinth": "#878177",
-      "frame": "#ccc9bd",
-      "units": [
-        {"k": "window", "at": 1.5, "w": 1.55},
-        {"k": "door", "at": 3.9, "w": 1.35, "paint": "#51564e"},
-        {"k": "window", "at": 6.3, "w": 1.55}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-11, strip 1 unusable; map apartment footprint",
-      "sure": "low",
-      "note": "The strip shows a vehicle interior. The staggered outline and height suggest a slab block. One stair door and low windows are provisional for this part of the shared 21–22 footprint."
-    },
-    {
       "id": "targowa_22",
       "a": [1094.2, -1817.5],
       "b": [1088.0, -1823.0],
@@ -550,27 +460,6 @@
       "src": "Mapillary 2026-11, strips 1–2 unusable; map apartment footprint",
       "sure": "low",
       "note": "The vehicle interior hides the wall. This is one of three short sections of the 33 footprint. Low windows are provisional, with the stair entrance placed on 25."
-    },
-    {
-      "id": "targowa_25",
-      "a": [1140.2, -1777.1],
-      "b": [1134.0, -1782.6],
-      "len": 8.3,
-      "kit": "blok",
-      "seed": 25,
-      "base": "#b6b8ad",
-      "plinth": "#818880",
-      "frame": "#cbd0c5",
-      "units": [
-        {"k": "window", "at": 1.4, "w": 1.6},
-        {"k": "window", "at": 4.15, "w": 1.65},
-        {"k": "door", "at": 7.35, "w": 1.35, "number": "33", "paint": "#51635c"}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-11, strip 1 unusable; map address",
-      "sure": "low",
-      "note": "The vehicle interior hides the wall. The mapped number on this section of the shared 24–26 footprint puts an inferred stair entrance near the right edge."
     },
     {
       "id": "targowa_26",
@@ -665,6 +554,11 @@
     }
   ],
   "skipped": [
+    {"id": "targowa_02", "why": "the city draws no wall here"},
+    {"id": "targowa_05", "why": "the city draws no wall here"},
+    {"id": "targowa_07", "why": "the city draws no wall here"},
+    {"id": "targowa_21", "why": "the city draws no wall here"},
+    {"id": "targowa_25", "why": "the city draws no wall here"},
     {"id": "targowa_30", "why": "Fenced wing at the courtyard edge of the 29–30 footprint. The November 2025 strips show fencing, scaffold mesh and site panels. No public ground-floor opening can be placed on this short wall."}
   ]
 }

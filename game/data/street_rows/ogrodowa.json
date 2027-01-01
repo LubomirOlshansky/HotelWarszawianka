@@ -312,28 +312,6 @@
       "note": "Probable post-war apartment frontage. The map puts a restaurant toward the right. The extent of its glazing and the residential door near the address projection are estimates."
     },
     {
-      "id": "ogrodowa_15",
-      "a": [-2458.2, -490.0],
-      "b": [-2470.2, -484.1],
-      "len": 13.4,
-      "kit": "blok",
-      "seed": 15,
-      "base": "#baad93",
-      "plinth": "#7f7d77",
-      "frame": "#c6c4b6",
-      "units": [
-        {"k": "window", "at": 1.7, "w": 1.6, "dark": true},
-        {"k": "window", "at": 4.6, "w": 1.65},
-        {"k": "door", "at": 8.9, "w": 1.5, "glazed": true},
-        {"k": "window", "at": 11.65, "w": 1.5}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2021-04, strip 1; walls.json and footprint",
-      "sure": "low",
-      "note": "Tall apartment corner at Żelazna. The strip shows buff cladding, a grille and glazing past the signs, but the tree and the crop leave their alignment to this wall uncertain. A short residential row stands in for the obscured frontage."
-    },
-    {
       "id": "ogrodowa_16",
       "a": [-2325.7, -580.8],
       "b": [-2304.6, -591.5],
@@ -454,6 +432,7 @@
     }
   ],
   "skipped": [
+    {"id": "ogrodowa_15", "why": "the city draws no wall here"},
     {"id": "ogrodowa_10", "why": "Mapillary 2021-04 strip 1 shows a separate blue perimeter fence and the school end with a solid base and high-silled windows. The windows are above the pavement-level row. No doorway is visible on this segment."},
     {"id": "ogrodowa_21", "why": "Mapillary 2026-06 and 2026-07, strips 1–3. The bank fascia and tall bays run along the avenue side around the corner. The visible foot of the short Ogrodowa return is plain. The bank map point is near the join and does not locate an opening on this segment."}
   ]

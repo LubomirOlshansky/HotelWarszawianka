@@ -28,20 +28,6 @@
      ], "signs": [], "awnings": [],
      "src": "Map footprint and address point, no strip", "sure": "low",
      "note": "No. 99. The door is estimated from the address projection on the street face. Tenement spacing and finish are provisional. The nearby food point projects beyond this segment."},
-    {"id": "panska_07", "a": [-2401.8, 373.0], "b": [-2350.5, 355.7], "len": 54.1, "kit": "biuro", "seed": 1807, "base": "#b7b8b7", "plinth": "#868988", "frame": "#505854",
-     "units": [
-       {"k": "window", "at": 3.05, "w": 4.45, "dark": true},
-       {"k": "window", "at": 8.0, "w": 3.6, "dark": true},
-       {"k": "door", "at": 16.95, "w": 3.0, "glazed": true, "number": "98"},
-       {"k": "window", "at": 21.2, "w": 4.55, "dark": true},
-       {"k": "window", "at": 26.75, "w": 3.4, "dark": true},
-       {"k": "window", "at": 34.55, "w": 3.8, "dark": true},
-       {"k": "window", "at": 39.35, "w": 3.5, "dark": true},
-       {"k": "window", "at": 46.0, "w": 5.55, "dark": true},
-       {"k": "window", "at": 51.95, "w": 3.3, "dark": true}
-     ], "signs": [], "awnings": [],
-     "src": "Mapillary 2021-06, strips 1–2 and map footprint", "sure": "medium",
-     "note": "Modern clad No. 98 with deep glazing between grey piers. Strip 1 shows a glazed entrance beneath the foundation board, around 15–19 m on its scale. The strips disagree on the positions of green headers in the right-hand bays. The first 9 m lack a usable view and the dark glazing there is inferred. The foundation entrance is retained and the green bays have no assigned trade."},
     {"id": "panska_08", "a": [-2324.6, 345.0], "b": [-2276.0, 328.6], "len": 51.3, "kit": "biuro", "seed": 1808, "base": "#c5c5bd", "plinth": "#93938e", "frame": "#51555a",
      "units": [
        {"k": "window", "at": 3.45, "w": 4.1, "dark": true},
@@ -143,17 +129,11 @@
        {"k": "window", "at": 8.55, "w": 1.6}
      ], "signs": [], "awnings": [],
      "src": "Map footprint and building colour, no strip", "sure": "low",
-     "note": "Short street-facing end of a slab footprint. The map colour is sandy. The broad setbacks either side leave no clear front entrance here. The low windows are provisional."},
-    {"id": "panska_20", "a": [-2350.5, 355.7], "b": [-2354.7, 343.2], "len": 13.2, "kit": "biuro", "seed": 1820, "base": "#b7b8b7", "plinth": "#868988", "frame": "#505854",
-     "units": [
-       {"k": "window", "at": 2.45, "w": 3.5, "dark": true},
-       {"k": "window", "at": 6.65, "w": 3.55, "dark": true},
-       {"k": "window", "at": 10.95, "w": 3.3, "dark": true}
-     ], "signs": [], "awnings": [],
-     "src": "Map footprint and finish from Pańska 98 street strips, no strip for this return", "sure": "low",
-     "note": "Exposed Miedziana return of No. 98. The finish is carried around the corner from the street face. Dark bays are provisional on this return and the observed entrance is on the longer face."}
+     "note": "Short street-facing end of a slab footprint. The map colour is sandy. The broad setbacks either side leave no clear front entrance here. The low windows are provisional."}
   ],
   "skipped": [
+    {"id": "panska_07", "why": "the city draws no wall here"},
+    {"id": "panska_20", "why": "the city draws no wall here"},
     {"id": "panska_01", "why": "The outline shares the full edge with No. 100. The oblique strip looks past the party wall and shows other exposed faces."},
     {"id": "panska_02", "why": "Short, recessed flank of the No. 5 slab beside the space between blocks. The map supplies no ground-floor opening on this return."},
     {"id": "panska_03", "why": "Flank of the No. 3 street-end section along the service lane. No street entrance or visible opening is documented on this short return."},

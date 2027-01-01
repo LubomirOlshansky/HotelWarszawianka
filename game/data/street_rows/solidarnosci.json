@@ -2,49 +2,6 @@
   "street": "Aleja Solidarności",
   "walls": [
     {
-      "id": "solidarnosci_01",
-      "a": [-1304.8, -1332.4],
-      "b": [-1301.1, -1323.9],
-      "len": 9.3,
-      "kit": "blok",
-      "seed": 1,
-      "base": "#ada492",
-      "plinth": "#777467",
-      "frame": "#706b60",
-      "src": "Mapillary 2024-09 strip 3 and restaurant map point",
-      "sure": "medium",
-      "note": "Post-war slab with a low restaurant frontage. The strip shows glazing behind hedges and green parasols. The restaurant bay is centred on the mapped point and its width is approximate. The winter views mostly show parked vehicles.",
-      "units": [
-        {"k": "shop", "at": 4.25, "w": 6.6, "trade": "restauracja", "glazed": true, "paint": "#4f5742"}
-      ],
-      "signs": [
-        {"over": [1.1, 7.4], "text": "OBIADY", "style": "dark green painted, cream letters"}
-      ],
-      "awnings": []
-    },
-    {
-      "id": "solidarnosci_02",
-      "a": [-1422.7, -1181.9],
-      "b": [-1418.1, -1173.3],
-      "len": 9.8,
-      "kit": "kamienica",
-      "seed": 2,
-      "base": "#b2a89a",
-      "plinth": "#80786d",
-      "frame": "#8b8780",
-      "courses": 0.38,
-      "src": "Mapillary 2022-12 strips 1 and 3, 2022-06 strip 2",
-      "sure": "medium",
-      "note": "Rusticated historic public wing at the inner bend. Three tall lower openings repeat under the balcony. The smaller openings beyond the corner continue on an adjoining wall.",
-      "units": [
-        {"k": "window", "at": 2.35, "w": 1.05},
-        {"k": "window", "at": 5.0, "w": 1.12},
-        {"k": "window", "at": 7.65, "w": 1.06}
-      ],
-      "signs": [],
-      "awnings": []
-    },
-    {
       "id": "solidarnosci_05",
       "a": [-2463.5, -643.4],
       "b": [-2493.3, -627.4],
@@ -339,70 +296,6 @@
       "awnings": []
     },
     {
-      "id": "solidarnosci_19",
-      "a": [-1301.1, -1323.9],
-      "b": [-1292.9, -1327.3],
-      "len": 8.9,
-      "kit": "blok",
-      "seed": 19,
-      "base": "#ada492",
-      "plinth": "#777467",
-      "frame": "#706b60",
-      "src": "Mapillary 2026-08 strips 1 to 3 and restaurant map point",
-      "sure": "low",
-      "note": "Return of the same post-war slab and mapped restaurant as wall 01. Trees and cars hide the threshold and the photos show only a parasol edge. A single inferred glazed bay carries the restaurant around the corner.",
-      "units": [
-        {"k": "shop", "at": 2.45, "w": 3.8, "trade": "restauracja", "glazed": true, "paint": "#4f5742"}
-      ],
-      "signs": [],
-      "awnings": []
-    },
-    {
-      "id": "solidarnosci_20",
-      "a": [-1291.2, -1328.0],
-      "b": [-1283.0, -1331.6],
-      "len": 9.0,
-      "kit": "blok",
-      "seed": 20,
-      "base": "#ada492",
-      "plinth": "#777467",
-      "frame": "#706b60",
-      "src": "Mapillary 2024-09 strip 3, 2025-07 strip 1, 2026-08 strip 2",
-      "sure": "medium",
-      "note": "Post-war slab. The 2024 view shows the broad glazing and a glazed leaf at right behind a planter. The later views show glazing too, though reflections, parked cars and the camera obscure the bottom.",
-      "units": [
-        {"k": "window", "at": 2.0, "w": 2.45},
-        {"k": "window", "at": 5.1, "w": 2.4},
-        {"k": "door", "at": 7.85, "w": 1.35, "glazed": true, "paint": "#a6a49a"}
-      ],
-      "signs": [],
-      "awnings": []
-    },
-    {
-      "id": "solidarnosci_21",
-      "a": [-1439.0, -1163.0],
-      "b": [-1458.5, -1153.3],
-      "len": 21.8,
-      "kit": "kamienica",
-      "seed": 21,
-      "base": "#a9aaa0",
-      "plinth": "#7b7e74",
-      "frame": "#c0c1b7",
-      "src": "Mapillary 2022-12 strips 1 and 2",
-      "sure": "medium",
-      "note": "Historic plastered wing on the forecourt. A left-hand timber door and three low divided windows are visible. The last two windows continue that spacing into the cropped right end.",
-      "units": [
-        {"k": "door", "at": 2.2, "w": 1.6, "paint": "#51463d"},
-        {"k": "window", "at": 6.0, "w": 1.35},
-        {"k": "window", "at": 9.0, "w": 1.4},
-        {"k": "window", "at": 12.0, "w": 1.38},
-        {"k": "window", "at": 15.0, "w": 1.35},
-        {"k": "window", "at": 18.0, "w": 1.35}
-      ],
-      "signs": [],
-      "awnings": []
-    },
-    {
       "id": "solidarnosci_22",
       "a": [-1415.7, -1185.1],
       "b": [-1422.7, -1181.9],
@@ -479,26 +372,6 @@
       "awnings": []
     },
     {
-      "id": "solidarnosci_25",
-      "a": [-1381.0, -1197.4],
-      "b": [-1388.1, -1198.9],
-      "len": 7.3,
-      "kit": "kamienica",
-      "seed": 25,
-      "base": "#ccb8a2",
-      "plinth": "#8d8075",
-      "frame": "#d5cdc0",
-      "courses": 0.35,
-      "src": "Mapillary 2024-09 strips 1 and 2",
-      "sure": "medium",
-      "note": "Short return of No. 75. One wide grilled opening is visible to the right of the masonry corner. The window beyond the corner belongs to the darker neighbouring building.",
-      "units": [
-        {"k": "window", "at": 5.25, "w": 2.75, "dark": true}
-      ],
-      "signs": [],
-      "awnings": []
-    },
-    {
       "id": "solidarnosci_26",
       "a": [-1145.3, -1348.2],
       "b": [-1123.9, -1362.7],
@@ -569,6 +442,12 @@
     }
   ],
   "skipped": [
+    {"id": "solidarnosci_01", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_02", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_19", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_20", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_21", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_25", "why": "the city draws no wall here"},
     {"id": "solidarnosci_03", "why": "All three 2022-12 strips show the W–Z tunnel. This is the tunnel-side wall of No. 85. The surface shop is represented on wall 28."},
     {"id": "solidarnosci_04", "why": "All three 2022-12 strips show the W–Z tunnel. This is the tunnel-side wall of No. 83. The surface cafe is represented on wall 29."},
     {"id": "solidarnosci_09", "why": "Mapped ruin. The 2024-11 strip shows a long boarded base beneath a protective canopy, with traces of upper openings. No active ground-floor frontage is visible."},

@@ -44,18 +44,6 @@
       "note": "Pink rendered tenement at No. 20. The strip shows a glazed clinic entrance and five low-set rectangular bays. Parked cars partly cover the base of the glazing. The dental lettering identifies a clinic."
     },
     {
-      "id": "emilii_04", "a": [-1134.6, 971.5], "b": [-1132.2, 978.4], "len": 7.3, "kit": "kamienica", "seed": 3104,
-      "base": "#c4b9a8", "plinth": "#8c8477", "frame": "#d9d0c2", "courses": 0,
-      "units": [
-        {"k": "window", "at": 3.85, "w": 2.15, "sill": 1.5, "arch": true, "dark": true}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-07, strips 04_1–2; 2026-04, strip 04_3",
-      "sure": "medium",
-      "note": "Short historic frontage with a raised barred arch over a smaller basement grille. The arch shifts between views and the apparent doorway at the extreme right of strip 3 is only a sliver."
-    },
-    {
       "id": "emilii_05", "a": [-1047.0, 1217.5], "b": [-1041.4, 1233.2], "len": 16.7, "kit": "kamienica", "seed": 3105,
       "base": "#c4b6a4", "plinth": "#898073", "frame": "#999186", "courses": 0.42,
       "units": [
@@ -142,6 +130,7 @@
     }
   ],
   "skipped": [
+    {"id": "emilii_04", "why": "the city draws no wall here"},
     {"id": "emilii_06", "why": "No evidence for a separate row on this return. The restaurant point also projects onto emilii_11, where the restaurant frontage is visible."},
     {"id": "emilii_07", "why": "Party wall shared for its full length with emilii_08. The photographed openings belong to the street faces."},
     {"id": "emilii_08", "why": "Party wall shared for its full length with emilii_07. The photographed openings belong to the street faces."},

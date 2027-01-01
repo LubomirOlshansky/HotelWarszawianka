@@ -2,63 +2,6 @@
   "street": "Stefana Okrzei",
   "walls": [
     {
-      "id": "okrzei_01", "a": [608.3, -1772.5], "b": [572.0, -1746.1], "len": 44.9,
-      "kit": "kamienica", "seed": 2501, "base": "#d9d6cd", "plinth": "#a4a29d", "frame": "#e0dcd1",
-      "courses": 0.42,
-      "units": [
-        {"k": "window", "at": 1.2, "w": 1.05, "sill": 0.95},
-        {"k": "window", "at": 3.18, "w": 1.0, "sill": 0.95},
-        {"k": "window", "at": 5.62, "w": 1.05, "sill": 0.95},
-        {"k": "window", "at": 8.08, "w": 1.05, "sill": 0.95},
-        {"k": "window", "at": 10.55, "w": 1.05, "sill": 1.0},
-        {"k": "window", "at": 13.15, "w": 1.0, "sill": 1.0},
-        {"k": "window", "at": 16.17, "w": 1.25, "sill": 1.12},
-        {"k": "window", "at": 19.48, "w": 1.3, "sill": 1.15},
-        {"k": "window", "at": 23.02, "w": 1.4, "sill": 1.12},
-        {"k": "door", "at": 26.6, "w": 1.35, "glazed": true, "arch": true, "paint": "#626761"},
-        {"k": "window", "at": 30.34, "w": 1.37, "sill": 1.14},
-        {"k": "window", "at": 34.28, "w": 1.35, "sill": 1.12},
-        {"k": "window", "at": 38.2, "w": 1.3, "sill": 1.15},
-        {"k": "window", "at": 42.49, "w": 1.45, "sill": 0.65, "arch": true}
-      ],
-      "signs": [], "awnings": [],
-      "src": "Mapillary 2026-05, strips 01_1–3; map footprint",
-      "sure": "medium",
-      "note": "Historic pale scored frontage behind roadworks, with narrow bays at the left and wider spacing on the right. The modern frontage at the left belongs next door. The white frontage shifts against the ticks across the strips, so the visible sequence is fitted to the map wall and the spans are estimates. Fencing hides the threshold of the first tall arched opening, interpreted as a glazed door."
-    },
-    {
-      "id": "okrzei_02", "a": [717.2, -1851.7], "b": [698.9, -1838.3], "len": 22.7,
-      "kit": "kamienica", "seed": 2502, "base": "#866451", "plinth": "#66564c", "frame": "#ab9986",
-      "courses": 0,
-      "units": [
-        {"k": "window", "at": 2.1, "w": 1.2, "sill": 1.2, "dark": true},
-        {"k": "window", "at": 5.1, "w": 1.2, "sill": 1.2, "dark": true},
-        {"k": "door", "at": 8.2, "w": 1.4, "paint": "#51443b", "number": "14"},
-        {"k": "window", "at": 11.35, "w": 1.15, "sill": 1.2, "dark": true},
-        {"k": "window", "at": 14.45, "w": 1.2, "sill": 1.2, "dark": true},
-        {"k": "window", "at": 17.54, "w": 1.3, "sill": 1.2, "dark": true},
-        {"k": "window", "at": 20.5, "w": 1.2, "sill": 1.15, "dark": true}
-      ],
-      "signs": [], "awnings": [],
-      "src": "Mapillary 2026-05, strip 02_1; map address Wrzesińska 14",
-      "sure": "low",
-      "note": "The oblique strip catches the weathered brick corner and fragments of its window rhythm above parked vehicles. The far buildings are across the opening. The corner anchors the right-hand rhythm approximately. The left end and the stair door are inferred, and the sill line is an estimate."
-    },
-    {
-      "id": "okrzei_05", "a": [754.5, -1878.7], "b": [735.9, -1865.3], "len": 22.9,
-      "kit": "biuro", "seed": 2505, "base": "#bcb6ad", "plinth": "#8b756a", "frame": "#6c5145",
-      "courses": 0,
-      "units": [
-        {"k": "door", "at": 2.35, "w": 1.85, "glazed": true, "paint": "#736155", "number": "24"},
-        {"k": "shop", "at": 8.9, "w": 5.25, "trade": "restauracja", "glazed": true, "paint": "#624c43", "blade": "disc"}
-      ],
-      "signs": [{"over": [6.2, 11.6], "text": "MAŁY OBIAD", "style": "cream letters, lit"}],
-      "awnings": [],
-      "src": "Mapillary 2026-05, strip 05_1; map restaurant and address",
-      "sure": "low",
-      "note": "A very close crop gives dark glazing, a brown surround and smooth pale wall, with no readable shop sign or complete doorway. The map locates the restaurant. The aperture width, apartment entrance and modern kit are estimates."
-    },
-    {
       "id": "okrzei_06", "a": [782.8, -1899.5], "b": [754.5, -1878.7], "len": 35.1,
       "kit": "kamienica", "seed": 2506, "base": "#baaa97", "plinth": "#8e8176", "frame": "#d4c7b1",
       "courses": 0.42,
@@ -96,30 +39,6 @@
       "note": "The facts sheet describes a 1990s block with cream tiles, a grey-brown ground floor and small finance bays along Targowa. It informs the palette here. The cash-machine bay and glazed door on this short return are placed from the two map points."
     },
     {
-      "id": "okrzei_10", "a": [454.1, -1683.1], "b": [478.6, -1701.5], "len": 30.6,
-      "kit": "blok", "seed": 2510, "base": "#777570", "plinth": "#595c5c", "frame": "#565e60",
-      "courses": 0,
-      "units": [
-        {"k": "shop", "at": 2.92, "w": 5.1, "trade": "kawa", "glazed": true, "paint": "#6f7776", "blade": "cup"},
-        {"k": "window", "at": 7.32, "w": 2.6, "sill": 0.4},
-        {"k": "window", "at": 10.08, "w": 2.55, "sill": 0.4},
-        {"k": "door", "at": 12.93, "w": 2.6, "glazed": true, "paint": "#414948", "blade": "cube"},
-        {"k": "window", "at": 15.75, "w": 2.55, "sill": 0.4},
-        {"k": "window", "at": 18.57, "w": 2.7, "sill": 0.4},
-        {"k": "window", "at": 21.37, "w": 2.55, "sill": 0.4},
-        {"k": "window", "at": 24.05, "w": 2.45, "sill": 0.4},
-        {"k": "window", "at": 26.76, "w": 2.5, "sill": 0.4}
-      ],
-      "signs": [
-        {"over": [0.45, 5.35], "text": "KAWA Z PIANKĄ", "style": "black box, white letters"},
-        {"over": [9.0, 17.0], "text": "KOLOR MAT", "style": "white letters, lit"}
-      ],
-      "awnings": [],
-      "src": "Mapillary 2026-05, strip 10_1; map café point and address",
-      "sure": "medium",
-      "note": "No. 7. The strip shows the paint-mixing counter, its glazed entrance at about 13 m and a run of dark metal display frames. The café point overlaps this photographed shop. The café is assigned to the separate, unidentified glazed bay at the left as an estimate. Paint sales use plain display windows because there is no paint trade in the kit."
-    },
-    {
       "id": "okrzei_15", "a": [560.3, -1758.3], "b": [581.8, -1773.8], "len": 26.5,
       "kit": "biuro", "seed": 2515, "base": "#bdb7a8", "plinth": "#5c5449", "frame": "#414744",
       "courses": 0.48,
@@ -133,6 +52,10 @@
     }
   ],
   "skipped": [
+    {"id": "okrzei_01", "why": "the city draws no wall here"},
+    {"id": "okrzei_02", "why": "the city draws no wall here"},
+    {"id": "okrzei_05", "why": "the city draws no wall here"},
+    {"id": "okrzei_10", "why": "the city draws no wall here"},
     {"id": "okrzei_03", "why": "no evidence"},
     {"id": "okrzei_04", "why": "no evidence"},
     {"id": "okrzei_07", "why": "no evidence"},

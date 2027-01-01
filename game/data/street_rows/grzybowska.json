@@ -124,14 +124,6 @@
      ], "signs": [], "awnings": [],
      "src": "Mapillary 2021-05, strips 12_1, 12_2 and 12_3", "sure": "medium",
      "note": "Same podium as 11. Strip 1 shows the apartment lobby left of centre and plants in front of the right-hand glazing. Strip 2 shows a beauty salon and a mobile-phone shop. Strip 3 shows directory signs and foliage. Positions on the right are approximate because the bays shift between views. The phone shop has no trade in the kit; its display and glazed entry record the openings."},
-    {"id": "grzybowska_13", "a": [-1532.2, -338.1], "b": [-1547.2, -334.5], "len": 15.4,
-     "kit": "blok", "seed": 413, "base": "#c4c2b7", "plinth": "#88877e", "frame": "#55564e",
-     "units": [
-       {"k": "window", "at": 2.65, "w": 1.5, "dark": true},
-       {"k": "shop", "at": 7.7, "w": 4.75, "trade": "restauracja", "paint": "#534c44", "band": ["#4c5360", "POSIŁKI"]}
-     ], "signs": [], "awnings": [],
-     "src": "walls.json, restaurant map point; blank_walls.json, upper end wall", "sure": "low",
-     "note": "Post-war slab gable recorded as blank above the lower storeys. The restaurant point lies 2.5 m behind this face. The convenience point is 12.5 m back and its mapped access is to the side. The restaurant frontage and one low window are provisional."},
     {"id": "grzybowska_14", "a": [-1500.7, -343.5], "b": [-1512.5, -342.4], "len": 11.9,
      "kit": "biuro", "seed": 414, "base": "#9a9992", "plinth": "#656563", "frame": "#41464a",
      "units": [
@@ -161,6 +153,7 @@
      "note": "Same podium as 14 and 15. Ground-floor glazing is visible below the left grid; a pale solid panel occupies roughly 5.6 to 9 m. The doorway on its right is inferred from the dark recess partly screened by the sapling. The ATM point lies nearly 12 m inside the footprint."}
   ],
   "skipped": [
+    {"id": "grzybowska_13", "why": "the city draws no wall here"},
     {"id": "grzybowska_07", "why": "The street-ad inventory identifies this short face as the gable of building 10540. The mapped address and restaurant are both about 14 m behind the face. No strip or map point supports an opening at its foot."}
   ]
 }

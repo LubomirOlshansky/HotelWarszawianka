@@ -148,12 +148,6 @@
        {"k": "window", "at": 11.55, "w": 1.9, "paint": "#424e65", "dark": true}
      ], "signs": [], "awnings": [],
      "src": "Mapillary 2021-08, strip 15_1 and same office on strip 13_1", "sure": "medium", "note": "The right half shows dark office glazing above blue lower panels below the overhang. The crop ends at about 6 m on the left, so the two left bays continue the rhythm. The entrance is represented on 13."},
-    {"id": "piekna_16", "a": [-257.6, 1134.4], "b": [-249.4, 1133.7], "len": 8.2,
-     "kit": "biuro", "seed": 616, "base": "#b6a8a2", "plinth": "#8b817e", "frame": "#4b4947",
-     "units": [
-       {"k": "shop", "at": 5.0, "w": 5.6, "trade": "antyki", "glazed": true, "paint": "#4c4846", "band": ["#a89aa9", "DROBIAZGI"], "blade": "clock"}
-     ], "signs": [], "awnings": [],
-     "src": "Mapillary 2026-06, strips 16_1–2; address point in walls.json", "sure": "high", "note": "Both strips show one glazed shop behind a heavy stone lintel and a muted lilac panel at its left. The first strip gives the clearer width. The display holds small objects, represented by the antiques kit as an approximation for the shop's wares."},
     {"id": "piekna_20", "a": [-131.9, 1141.0], "b": [-140.6, 1142.0], "len": 8.8,
      "kit": "kamienica", "seed": 620, "base": "#a69180", "plinth": "#776b61", "frame": "#c6bcac",
      "units": [
@@ -225,6 +219,7 @@
      "src": "walls.json, cafe point; apartment palette from strips 08_1–2", "sure": "low", "note": "Short corner return of the No. 19 building, with no strip of its own. The cafe is represented once at the mapped projection onto the return. Its location within the building is known only from that point and its frontage width is estimated."}
   ],
   "skipped": [
+    {"id": "piekna_16", "why": "the city draws no wall here"},
     {"id": "piekna_17", "why": "The 2021-08 strip shows a solid dark perimeter screen below the government wing's balcony. The street sees the enclosure along this stretch and the building's ground floor is hidden."},
     {"id": "piekna_18", "why": "The 2021-08 strip shows the same government enclosure with a planter, tree and an upper balcony. The screen hides the building's ground floor."},
     {"id": "piekna_19", "why": "A solid perimeter screen spans the 2021-08 strip. The visible window and railings are above it, with no street-level opening visible."},

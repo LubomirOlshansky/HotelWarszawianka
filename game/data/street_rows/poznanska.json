@@ -29,22 +29,6 @@
       "note": "Same tenement as 01. The first two strips show a long run of coursed wall and a tall arch near 14–16 m. Its use as an entrance is inferred. The smaller arch and right glazing shift or disappear behind traffic. The corner bakery seen again here belongs to 01."
     },
     {
-      "id": "poznanska_03", "a": [-823.3, 962.2], "b": [-815.1, 987.5], "len": 26.6,
-      "kit": "kamienica", "seed": 203, "base": "#c4b8b0", "plinth": "#837b76", "frame": "#d7cec3",
-      "units": [
-        {"k": "window", "at": 2.3, "w": 1.5, "paint": "#536468"},
-        {"k": "shop", "at": 7.8, "w": 3.7, "trade": "restauracja", "paint": "#51443b"},
-        {"k": "door", "at": 11.0, "w": 1.4, "glazed": true, "paint": "#51443b"},
-        {"k": "gate", "at": 17.3, "w": 3.2, "arch": false, "closed": "#3e3c3b"},
-        {"k": "window", "at": 23.1, "w": 1.7, "paint": "#5c5d57"}
-      ],
-      "signs": [{"over": [5.75, 11.75], "text": "DOKŁADKA", "style": "gold letters, lit"}],
-      "awnings": [],
-      "src": "Mapillary 2022-08, strips 03_1–3; map restaurant point",
-      "sure": "medium",
-      "note": "Coursed pink-grey tenement. The dining terrace and amber-lit frontage support the mapped restaurant. Cars obscure the sills and shift the apparent dark bay on the right. The flat gate, threshold and smaller openings are estimates."
-    },
-    {
       "id": "poznanska_04", "a": [-815.1, 987.5], "b": [-806.7, 1013.4], "len": 27.2,
       "kit": "kamienica", "seed": 204, "base": "#bdbcc0", "plinth": "#787983", "frame": "#d1cdd0",
       "units": [
@@ -331,6 +315,7 @@
     }
   ],
   "skipped": [
+    {"id": "poznanska_03", "why": "the city draws no wall here"},
     {"id": "poznanska_10", "why": "Overlaps 09 within 0.1 m and repeats the same strips. One street-facing row for the post office."},
     {"id": "poznanska_12", "why": "Overlaps 11 within 0.2 m and repeats the same strips. Use the low frontage on 11."},
     {"id": "poznanska_14", "why": "Overlaps 13 within 0.2 m and repeats its photos and map restaurant point. Use the low frontage on 13."},

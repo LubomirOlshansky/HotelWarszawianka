@@ -17,22 +17,6 @@
      ], "signs": [], "awnings": [],
      "src": "Mapillary 2022-09, 2022-10 and 2025-11, strips 03_1–3; walls.json", "sure": "low",
      "note": "Short contemporary-looking footprint. The strips catch construction screening, a distant brown and glass facade and a close view of reflective panes. They give no consistent bay positions for the target. Two dark glazing bays and a modest entry are provisional."},
-    {"id": "prosta_04", "a": [-2362.7, 319.8], "b": [-2419.5, 339.5], "len": 60.1,
-     "kit": "biuro", "seed": 1504, "base": "#afb0b4", "plinth": "#80858b", "frame": "#525962",
-     "units": [
-       {"k": "window", "at": 3.45, "w": 2.6, "dark": true},
-       {"k": "door", "at": 8.3, "w": 3.0, "glazed": true, "paint": "#67666a"},
-       {"k": "window", "at": 13.4, "w": 5.7, "dark": true},
-       {"k": "window", "at": 22.25, "w": 5.9},
-       {"k": "window", "at": 28.95, "w": 6.0, "dark": true},
-       {"k": "door", "at": 35.1, "w": 2.65, "glazed": true, "paint": "#616970"},
-       {"k": "window", "at": 38.95, "w": 4.25},
-       {"k": "window", "at": 43.25, "w": 3.25, "dark": true},
-       {"k": "shop", "at": 50.15, "w": 9.1, "trade": "spozywczy", "glazed": true, "paint": "#97523d", "blade": "apple"},
-       {"k": "window", "at": 57.3, "w": 4.5, "dark": true}
-     ], "signs": [{"over": [46.0, 54.3], "text": "SPIŻARKA", "style": "dark red box, white letters"}], "awnings": [],
-     "src": "Mapillary 2025-11 and 2026-05, strips 04_1–3; supermarket, bank and ATM points in walls.json", "sure": "medium",
-     "note": "Pańska 98 block, with a silver-clad retail base. The strips show deep glazed bays, a clinic sign, a separate furnishings sign and broad orange grocery panels. Their spans shift between views and a car hides the glass in 04_3. Use the supermarket point to place the right-hand shop. Generic glazing keeps the observed service frontage, and one inferred glass door covers the bank and ATM cluster around 33–35 m."},
     {"id": "prosta_05", "a": [-2285.1, 293.1], "b": [-2336.3, 310.7], "len": 54.1,
      "kit": "biuro", "seed": 1505, "base": "#b7b8ba", "plinth": "#868682", "frame": "#5e635f",
      "units": [
@@ -49,6 +33,7 @@
      "note": "Pańska 96 block. One strip shows a nail salon door at the left and broad grey glazing farther right. Another shows shelves and green grocery panels below the visible street number. The cafe comes from the map and is placed in the nearest glazed bay. The January strip shows a graffitied ruin and supplies no bay positions here."}
   ],
   "skipped": [
+    {"id": "prosta_04", "why": "the city draws no wall here"},
     {"id": "prosta_02", "why": "Mapped ruin adjoining 01. No dedicated strip or map point locates an opening on this segment, so the surveyed row stops at the sealed arch on 01."},
     {"id": "prosta_06", "why": "Blank side wall under a billboard in the 2025 and 2021 strips. The glazed bays visible at the edge of 06_2 and in 06_3 turn the corner onto 05."}
   ]

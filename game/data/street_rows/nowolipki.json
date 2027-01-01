@@ -69,22 +69,10 @@
       "src": "Mapillary 2022-05, strips 07_1–3; No. 10 address",
       "sure": "low",
       "note": "No. 10. The pale early post-war elevation shows closely spaced low window tops over a continuous hedge. Cars and the hedge hide the foot of the wall, and the wall end shifts markedly against the ruler between views. The photo supplies the window rhythm and colour; positions and the unseen stretch are estimated, with no evidenced street entrance."
-    },
-    {
-      "id": "nowolipki_08", "a": [-2194.7, -1188.3], "b": [-2201.7, -1184.6], "len": 7.9, "kit": "pawilon", "seed": 3308,
-      "base": "#b9b7af", "plinth": "#777670", "frame": "#514e49", "courses": 0,
-      "units": [
-        {"k": "window", "at": 1.65, "w": 1.85},
-        {"k": "shop", "at": 5.45, "w": 3.15, "trade": "restauracja", "glazed": true, "paint": "#65474a", "blade": "cutlery"}
-      ],
-      "signs": [{"over": [3.55, 7.45], "text": "CZAS ZJEŚĆ", "style": "red box, white letters"}],
-      "awnings": [],
-      "src": "walls.json, restaurant map point; S13 b1419, other frontage",
-      "sure": "low",
-      "note": "Short Nowolipki return of the pavilion described in S13. The restaurant point is inside the footprint near the right end. S13 describes the low dark-and-white pavilion and red signs on the avenue face. The shop width and glazing on this return are inferred."
     }
   ],
   "skipped": [
+    {"id": "nowolipki_08", "why": "the city draws no wall here"},
     {"id": "nowolipki_01", "why": "no evidence"},
     {"id": "nowolipki_04", "why": "no evidence"},
     {"id": "nowolipki_05", "why": "no evidence"},

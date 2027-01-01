@@ -260,28 +260,6 @@
       "note": "The plain pale coursed elevation at No. 55 has broad recessed rectangles and a glazed entrance, clearest in strip 2. Trees and cars hide the left-hand feet and the scale shifts across views. The ornate arched shopfronts to the right sit beyond the building join."
     },
     {
-      "id": "mokotowska_25", "a": [-245.6, 1131.1], "b": [-231.8, 1100.1], "len": 33.9, "kit": "biuro", "seed": 625,
-      "base": "#ada79f", "plinth": "#787671", "frame": "#555d5c",
-      "units": [
-        {"k": "window", "at": 4.55, "w": 4.45, "paint": "#4e5350"},
-        {"k": "door", "at": 7.9, "w": 1.55, "glazed": true, "paint": "#565554"},
-        {"k": "shop", "at": 11.35, "w": 4.25, "trade": "moda", "paint": "#69635d", "glazed": true, "blade": "dress"},
-        {"k": "door", "at": 14.95, "w": 1.45, "glazed": true, "paint": "#575d5a"},
-        {"k": "window", "at": 18.7, "w": 4.3, "dark": true, "paint": "#624f49"},
-        {"k": "door", "at": 22.1, "w": 1.5, "glazed": true, "paint": "#4e5756"},
-        {"k": "shop", "at": 26.1, "w": 4.95, "trade": "moda", "paint": "#626359", "glazed": true, "blade": "dress"},
-        {"k": "window", "at": 31.1, "w": 4.4, "paint": "#526562"}
-      ],
-      "signs": [
-        {"over": [9.15, 13.55], "text": "ZASZEWKA", "style": "bronze letters"},
-        {"over": [23.55, 28.65], "text": "ROZMIARY", "style": "cream letters"}
-      ],
-      "awnings": [],
-      "src": "Mapillary 2026-06, strips 25_1–3; map podium outline",
-      "sure": "high",
-      "note": "Modern podium with pale stone columns, dark mullions and full-height glass under the overhang. Strips 1 and 2 agree on the alternating broad displays and narrow glazed entries; strip 3 catches the signal in front. Clothing is visible in two broad bays. The other glass is left unlabelled."
-    },
-    {
       "id": "mokotowska_26", "a": [-275.5, 1210.9], "b": [-271.2, 1200.0], "len": 11.7, "kit": "kamienica", "seed": 626,
       "base": "#c2bdba", "plinth": "#8d8983", "frame": "#ddd5cd", "courses": 0.49,
       "units": [
@@ -360,6 +338,7 @@
     }
   ],
   "skipped": [
+    {"id": "mokotowska_25", "why": "the city draws no wall here"},
     {"id": "mokotowska_14", "why": "Shared edge with the mapped office block for the full length. The gate and No. 62 plate in strip 2 cannot be placed on this party wall."},
     {"id": "mokotowska_15", "why": "Party wall against the adjoining apartment footprint. Strip 1 looks along the street past the No. 63 entrance, away from this edge of No. 65."},
     {"id": "mokotowska_16", "why": "Shared edge at No. 58. The cosmetics display and part of the arched doorway are seen along the exposed frontage, beyond this join."},

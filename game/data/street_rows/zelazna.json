@@ -162,17 +162,6 @@
        {"span": [10.0, 12.4], "color": "#383b36"}
      ],
      "src": "survey S19, 2026-09", "sure": "high", "note": "survey S19: One convenience shop across three windows and a raised entrance. The two left windows are filmed green; the third shows the shelves. A black-railed access ramp and steps lead to the door."},
-    {"id": "zelazna_11", "a": [-2477.2, -588.4], "b": [-2471.0, -591.8], "len": 7.1, "kit": "blok", "seed": 1911,
-     "base": "#6e5252", "plinth": "#554645", "frame": "#8d7773",
-     "units": [
-       {"k": "shop", "at": 1.65, "w": 1.9, "trade": "spozywczy", "glazed": true, "paint": "#4e4949"},
-       {"k": "window", "at": 4.95, "w": 1.9, "paint": "#6f605b", "poster": "#d7d3ca"}
-     ],
-     "signs": [
-       {"over": [0.45, 6.7], "text": "RYŻ I MAKARON", "style": "blue box, white letters"}
-     ],
-     "awnings": [],
-     "src": "survey S19, 2026-05", "sure": "medium", "note": "survey S19: Oblique corner view; survey positions are scaled from 8.8 m onto the 7.1 m map face. Goods are visible at the first window; the second position is dominated by two poster boards. The Asian grocery entrance is beyond b."},
     {"id": "zelazna_12", "a": [-2548.0, -670.2], "b": [-2557.8, -693.9], "len": 25.6, "kit": "blok", "seed": 1912,
      "base": "#b9b7b2", "plinth": "#6a6a6c", "frame": "#a9a7a1",
      "units": [
@@ -187,21 +176,6 @@
      ],
      "awnings": [],
      "src": "survey S19, 2026-04", "sure": "high", "note": "survey S19: Apartment block with a milk bar in the first bay and one eatery across the next two bays. The July strips partially show the milk-bar lettering and glazing; the tent, billboard and greenery obscure the positions, which follow S19. The slanted piers and the door beyond b sit outside the openings."},
-    {"id": "zelazna_13", "a": [-2470.1, -525.1], "b": [-2478.5, -542.1], "len": 19.0, "kit": "biuro", "seed": 1913,
-     "base": "#c9c4b6", "plinth": "#8a4a3a", "frame": "#786b5f",
-     "units": [
-       {"k": "shop", "at": 2.79, "w": 5.02, "trade": "restauracja", "glazed": true, "paint": "#5a493d", "blade": "cutlery"},
-       {"k": "door", "at": 9.65, "w": 6.7, "glazed": true, "paint": "#493d34", "number": "87"},
-       {"k": "shop", "at": 16.345, "w": 4.69, "trade": "cukiernia", "glazed": true, "paint": "#766961", "blade": "cone"}
-     ],
-     "signs": [
-       {"over": [0.35, 5.2], "text": "NA TALERZU", "style": "white box, bronze letters"},
-       {"over": [14.02, 18.7], "text": "PĄCZKI", "style": "white box, dark red letters"}
-     ],
-     "awnings": [
-       {"span": [14.0, 18.69], "color": "#ba7a85"}
-     ],
-     "src": "survey S19, 2026-05", "sure": "medium", "note": "survey S19: Concrete-banded office with a low brick restaurant base, a recessed central glazed entry and a doughnut shop. Both trades agree with the map. The pink-and-white striped awning is represented by one muted rose cloth."},
     {"id": "zelazna_14", "a": [-2434.8, -442.4], "b": [-2458.2, -490.0], "len": 53.0, "kit": "blok", "seed": 1914,
      "base": "#8a6e70", "plinth": "#555467", "frame": "#a08486",
      "units": [
@@ -347,5 +321,7 @@
      "awnings": [],
      "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Derelict brick tenement on the west side. The first two 2021 strips show its timber protective canopy, posts and dark or barred openings; the third mostly shows the adjacent light building. Use the survey positions for the boarded bays and three doors. The canopy posts stand at roughly 3.5 m intervals near the kerb."}
   ],
-  "skipped": []
+  "skipped": [
+    {"id": "zelazna_11", "why": "the city draws no wall here"},
+    {"id": "zelazna_13", "why": "the city draws no wall here"}]
 }

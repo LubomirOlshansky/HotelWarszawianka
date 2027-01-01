@@ -1,23 +1,8 @@
 {
   "street": "Tamka",
   "walls": [
-    {
-      "id": "tamka_01", "a": [-199.4, -257.6], "b": [-235.3, -251.3], "len": 36.4, "kit": "pawilon", "seed": 2301,
-      "base": "#29272a", "plinth": "#575550", "frame": "#373334",
-      "units": [
-        {"k": "window", "at": 3.15, "w": 5.75},
-        {"k": "door", "at": 7.2, "w": 1.55, "glazed": true, "paint": "#343033"},
-        {"k": "window", "at": 9.85, "w": 3.05},
-        {"k": "window", "at": 18.15, "w": 5.35},
-        {"k": "shop", "at": 29.1, "w": 4.65, "trade": "moda", "glazed": true, "paint": "#743c40", "number": "49"},
-        {"k": "window", "at": 35.45, "w": 1.3}
-      ],
-      "signs": [{"over": [14.5, 33.4], "text": "W PLENER", "style": "black box, cream letters"}],
-      "awnings": [],
-      "src": "S14 b294, open 360 2025-11; Mapillary 2025-11, strips 01_1–3",
-      "sure": "medium",
-      "note": "No. 49. The slab tower has a separate single-storey retail base facing the roundabout. Strip 1 shows the long dark fascia, glazing and the muted red entrance surround. A retaining wall screens strip 2. The pink masonry and scalloped awning in strip 3 belong to a different frontage. The red-framed bay uses clothing displays as a stand-in for outdoor gear."
-    }
+    
   ],
-  "skipped": []
+  "skipped": [
+    {"id": "tamka_01", "why": "the city draws no wall here"}]
 }
