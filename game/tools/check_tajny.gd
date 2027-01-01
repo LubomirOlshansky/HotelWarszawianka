@@ -1518,6 +1518,7 @@ func _dare_contacts() -> void:
 		car._report_contacts(1, Vector3.RIGHT * 8.0, 8.0, false, 1.0 / 60.0)
 		_expect(t._dare_m == 0.0 and t._dare_knocks == 1, "a hard contact during the light hit cooldown resets the streak")
 
+	game.flags.m = game
 	game.flags.parse_with(PackedStringArray(["--soft"]))
 	game._build_soft_things(world)
 	game.soft_things.set_physics_process(false)

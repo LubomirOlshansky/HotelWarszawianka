@@ -96,9 +96,9 @@ class SlotRecordingSoftThings extends SoftThings:
 		super(mm, slot, xf)
 
 
-class RampMap extends MapBuilder:
-	func terrain_height(_x: float, z: float) -> float:
-		return (z - 100.0) * 0.2
+## A ground that climbs to the south, for a parked car on a slope.
+static func _ramp_height(_x: float, z: float) -> float:
+	return (z - 100.0) * 0.2
 
 
 var problems: Array[String] = []
@@ -1160,9 +1160,8 @@ func _p7_settings() -> void:
 	var sec := Node3D.new()
 	sec.name = "s_0_0"
 	sec.set_meta(&"soft_cars", _cars(list))
-	var ramp := RampMap.new()
 	var bay := Transform3D(Basis.IDENTITY, Vector3(100.0, 0.0, 100.0))
-	var draw_pose := MapBuilder.parked_draw_pose(bay, ramp.terrain_height)
+	var draw_pose := MapBuilder.parked_draw_pose(bay, _ramp_height)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
 	mmi.multimesh = MultiMesh.new()
@@ -1185,7 +1184,7 @@ func _p7_settings() -> void:
 	sec.add_child(solid)
 	root.add_child(sec)
 	_setup({}, Vector3(106.0, 0, 100.0), PI * 0.5)
-	_soft.ground_at = ramp.terrain_height
+	_soft.ground_at = _ramp_height
 	_soft.no_soft = true
 	_soft.add_sector(sec)
 	var w := _keys(want)
@@ -1207,7 +1206,6 @@ func _p7_settings() -> void:
 	_soft = null
 	_car.free()
 	_car = null
-	ramp.free()
 
 
 ## A street kept clear for a rally (`keep_clear`): the cars it names are neither drawn nor hit, with the fences soft and hard,

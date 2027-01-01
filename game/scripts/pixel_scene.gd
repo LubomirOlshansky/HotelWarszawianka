@@ -51,6 +51,7 @@ var _t := 0.0
 var _age := 0.0
 var _over := false
 var _reported_shown := false
+var _reported_end := false
 var _reel: PixelReel
 var _says: Array = []
 var _hold := 1.0
@@ -163,6 +164,7 @@ func _next() -> void:
 func _start(name: String, reel: PixelReel, mine: Dictionary) -> void:
 	id = name
 	_reported_shown = false
+	_reported_end = false
 	_reel = reel
 	_says = mine.get("says", [])
 	_hold = float(mine.get("hold", 1.0))
@@ -292,6 +294,9 @@ func _tell(shown: String) -> void:
 
 ## Pair the current reel's ending with its own opening, even when it was dropped in the same frame.
 func _report_end(how: String) -> void:
+	if _reported_end:
+		return
+	_reported_end = true
 	_tell(id)
 	if report.is_valid():
 		report.call(id, how, roundi(_t * 1000.0))
@@ -365,7 +370,6 @@ func _end() -> void:
 	if _over:
 		return
 	_over = true
-	if skipped and not id.is_empty():
-		_report_end("skipped")
+	_report_end("skipped" if skipped else "done")
 	finished.emit()
 	queue_free()
