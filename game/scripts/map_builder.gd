@@ -14185,9 +14185,9 @@ func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float, level
 		for part in _rail_beside_lanes(run):
 			_prop_room.line(part, "fence")
 			if level.is_valid():
-				barriers.railing_along(st, part, 1.1, 0.0, fence, fence, collide, &"platform", 2.0, NAN, NAN, level, top)
+				barriers.stop_rail_along(st, part, 1.12, fence, collide, &"platform", level, top)
 			else:
-				barriers.railing_along(st, part, 1.1, 0.0, fence, fence, collide, &"platform", 2.0, top)
+				barriers.stop_rail_along(st, part, 1.12, fence, collide, &"platform", Callable(), 0.0, top)
 			if collide:
 				_rail_taper(part[0], part[1].direction_to(part[0]), poly, top, level)
 				_rail_taper(part[-1], part[-2].direction_to(part[-1]), poly, top, level)
@@ -18291,14 +18291,7 @@ func _make_shared() -> void:
 	prop_metal.shader = fixture.shader
 	_shared["prop_metal"] = prop_metal
 	cut_materials.append(prop_metal)
-	var bench := SurfaceTool.new()
-	bench.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var wood := Color("#8b6a48")
-	_box(bench, Vector3(0, 0.45, 0), Vector3(1.7, 0.08, 0.5), wood)
-	_box(bench, Vector3(0, 0.78, 0.22), Vector3(1.7, 0.36, 0.07), wood)
-	for x in [-0.7, 0.7]:
-		_box(bench, Vector3(x, 0.22, 0), Vector3(0.08, 0.44, 0.45), Color("#2e3033"))
-	_shared["bench"] = bench.commit()
+	_shared["bench"] = FurnitureModels.street_bench()
 	# The Chopin bench: black granite, a plain seat and a low back, the steel button on the arm.
 	var chopin := SurfaceTool.new()
 	chopin.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -18315,83 +18308,8 @@ func _make_shared() -> void:
 		for x in [-0.33, 0.33]:
 			_box(rack, Vector3(x, 0.22, z), Vector3(0.06, 0.45, 0.06), Color("#8c9096"))
 	_shared["rack"] = rack.commit()
-	# Advertising column: green foot and cap, a poster band tinted per column.
-	var column := SurfaceTool.new()
-	column.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var green := Color("#2f5a46")
-	_cylinder(column, Vector3.ZERO, 0.66, 0.5, 10, green)
-	_cylinder(column, Vector3(0, 0.5, 0), 0.6, 2.4, 10, Color.WHITE)
-	_cylinder(column, Vector3(0, 2.9, 0), 0.7, 0.18, 10, green)
-	_cylinder(column, Vector3(0, 3.08, 0), 0.45, 0.35, 8, green)
-	_cylinder(column, Vector3(0, 3.43, 0), 0.12, 0.3, 6, Color("#c9a24a"))
-	_shared["column"] = column.commit()
-	# Bus and tram shelter: Warsaw's standard glass shelter, as street photos at our own stops
-	# show it (Mapillary 2021-2026, the buses thread, 2026-11-07; first built 2026-10-30, red frame
-	# from the Rondo photos 2026-10-31). A flat pale glass roof on thin silver posts with a red
-	# edge all round it; at each end a red loop (front post, roof edge, back post) round the end
-	# panel: glass at the -x end, a lit two-sided poster panel (SHELTER_POSTER, glowing at night,
-	# fixture.gdshader) at the +x end; a glass back with a bench before it; the stop's name plate
-	# hanging under the roof's front edge. The stop's pole stands at the kerb before the -x end:
-	# red, the blue D-15 sign on top, the timetable case below. The road is on its -z side. The
-	# footprint (4.3 x 1.95 m round the origin) is unchanged: snap_props.py and the collider use it.
-	var shelter := SurfaceTool.new()
-	shelter.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var glass := Color("#b8d3df")
-	var silver := Color("#a9aeb4")
-	var red := Color("#c8282a")
-	# The roof: a glass plate and the red edge round it (thicker along the front).
-	_box(shelter, Vector3(0, 2.52, 0.08), Vector3(4.24, 0.05, 1.89), Color("#bccdd5"))
-	_box(shelter, Vector3(0, 2.5, -0.88), Vector3(4.3, 0.14, 0.05), red)
-	_box(shelter, Vector3(0, 2.52, 1.04), Vector3(4.3, 0.08, 0.05), red)
-	for x: float in [-2.13, 2.13]:
-		_box(shelter, Vector3(x, 2.52, 0.08), Vector3(0.05, 0.08, 1.95), red)
-		# The end's red loop: a front and a back post, a sill, and a bevel at the top corners
-		# (the real frame is rounded there).
-		_box(shelter, Vector3(x, 1.2, -0.78), Vector3(0.06, 2.3, 0.06), red)
-		_box(shelter, Vector3(x, 1.2, 0.94), Vector3(0.06, 2.3, 0.06), red)
-		_box(shelter, Vector3(x, 0.06, 0.08), Vector3(0.06, 0.06, 1.72), red)
-		_box(shelter, Vector3(x, 2.38, -0.72), Vector3(0.06, 0.12, 0.14), red)
-		_box(shelter, Vector3(x, 2.38, 0.88), Vector3(0.06, 0.12, 0.14), red)
-	# The back and the -x end are clear glass (31 Dec 2026): from behind the car a pale pane was a
-	# white box by the road. What is seen of real glass is its frame and the frosted bands across it,
-	# so only those are drawn and the street shows through.
-	_box(shelter, Vector3(0, 0.15, 0.92), Vector3(4.2, 0.06, 0.06), silver)
-	_box(shelter, Vector3(0, 2.3, 0.92), Vector3(4.2, 0.05, 0.05), silver)
-	for y: float in [0.62, 1.42]:
-		_box(shelter, Vector3(0, y, 0.92), Vector3(4.2, 0.07, 0.02), glass)
-		_box(shelter, Vector3(-2.13, y, 0.08), Vector3(0.02, 0.07, 1.66), glass)
-	for x: float in [-0.7, 0.7]:
-		_box(shelter, Vector3(x, 1.26, 0.95), Vector3(0.07, 2.5, 0.07), silver)
-	# The network map in the back's middle bay, and the lit case at the +x end with a poster on each
-	# face (one box through the case, seen on both sides): a dark frame, a sun over a two-tone ground.
-	var case := Color("#2b2f34")
-	_box(shelter, Vector3(1.36, 1.3, 0.93), Vector3(0.86, 1.24, 0.05), case)
-	_box(shelter, Vector3(1.36, 1.3, 0.93), Vector3(0.76, 1.12, 0.12), Color("#e7e4d6"))
-	_box(shelter, Vector3(1.36, 1.42, 0.93), Vector3(0.5, 0.05, 0.19), Color("#3f74b5"))
-	_box(shelter, Vector3(1.3, 1.36, 0.93), Vector3(0.05, 0.62, 0.19), red)
-	_box(shelter, Vector3(2.08, 1.22, 0.1), Vector3(0.14, 1.9, 1.32), case)
-	_box(shelter, Vector3(2.08, 1.3, 0.1), Vector3(0.21, 1.6, 1.14), SHELTER_POSTER[0])
-	_box(shelter, Vector3(2.08, 0.74, 0.1), Vector3(0.28, 0.44, 1.07), SHELTER_POSTER[2])
-	_box(shelter, Vector3(2.08, 1.56, 0.1), Vector3(0.28, 0.52, 0.52), SHELTER_POSTER[1])
-	_box(shelter, Vector3(2.08, 0.72, 0.1), Vector3(0.35, 0.1, 0.8), SHELTER_POSTER[1])
-	# The bench before the back glass.
-	_box(shelter, Vector3(-0.3, 0.46, 0.62), Vector3(2.4, 0.06, 0.38), Color("#5c6168"))
-	for x: float in [-1.3, 0.7]:
-		_box(shelter, Vector3(x, 0.22, 0.62), Vector3(0.06, 0.44, 0.3), silver)
-	# The stop's name plate under the roof's front edge: pale, a dark line of lettering.
-	_box(shelter, Vector3(-1.0, 2.3, -0.84), Vector3(1.4, 0.24, 0.04), Color("#eeeeea"))
-	_box(shelter, Vector3(-1.05, 2.3, -0.84), Vector3(1.0, 0.07, 0.06), Color("#2b2e33"))
-	_box(shelter, Vector3(-0.42, 2.3, -0.84), Vector3(0.14, 0.12, 0.06), Color("#2b2e33"))
-	# The stop's pole at the kerb before the -x end: red, the blue D-15 square with a white bus on
-	# top, the timetable case (a pale frame round the white sheets) at eye height.
-	_box(shelter, Vector3(-2.55, 1.4, -0.72), Vector3(0.08, 2.8, 0.08), red)
-	_box(shelter, Vector3(-2.55, 2.55, -0.72), Vector3(0.58, 0.58, 0.05), Color("#1f5fae"))
-	_box(shelter, Vector3(-2.55, 2.57, -0.72), Vector3(0.34, 0.2, 0.08), Color("#f2f2ee"))
-	_box(shelter, Vector3(-2.55, 2.44, -0.72), Vector3(0.3, 0.05, 0.08), Color("#f2f2ee"))
-	_box(shelter, Vector3(-2.55, 1.55, -0.72), Vector3(0.5, 0.72, 0.07), Color("#d2d4d6"))
-	_box(shelter, Vector3(-2.55, 1.55, -0.72), Vector3(0.42, 0.62, 0.09), Color("#f6f4ec"))
-	_box(shelter, Vector3(-2.55, 1.8, -0.72), Vector3(0.42, 0.06, 0.092), Color("#f2c12e"))
-	_shared["shelter"] = FurnitureModels.mark_glow(shelter.commit(), SHELTER_POSTER)
+	_shared["column"] = FurnitureModels.ad_column()
+	_shared["shelter"] = FurnitureModels.shelter(SHELTER_POSTER)
 
 
 ## W4 of the walls look (docs/design/walls-true-to-life.md 6.4): the panels' one mesh, a unit box
