@@ -2041,7 +2041,10 @@ func _spots(c: Control, s: Vector2) -> Array:
 			high = top
 		return [[bottom, UP], [beside_low, UP]] if _card_bottom else [[high, DOWN], [beside, DOWN]]
 	if c == _challenge:
-		return [[bottom, UP], [beside_low, UP]]
+		# Behind the car and inside it the bottom centre is the player's own car and the road before it: the
+		# invitation stands where every other question does, on the right under the job's row.
+		var low := [[bottom, UP], [beside_low, UP]]
+		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y + _status.size.y + GAP * pt), DOWN]] + low if _street_speech else low
 	if c == _banner:
 		var mid := Vector2(cx - s.x * 0.5, _screen.y * 0.5 - s.y - 50.0 * pt)
 		return [[mid, UP], [mid, DOWN]]

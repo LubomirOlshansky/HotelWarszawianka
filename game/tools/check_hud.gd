@@ -4286,6 +4286,14 @@ func _check_street_speech() -> void:
 					if Bubbles.street_road_hit(answer[2], hud.street_road()) or (answer[2] as Rect2).intersects(hud.street_car_clear()):
 						problems.append(driver + ": the answer covers the road or the car")
 			bubbles.clear()
+			# A rival's invitation lay over the player's own car and the next one in the lane (2027-01-01).
+			hud.show_challenge("WYŚCIG · SŁOIK Z RADOMIA •• · KL. D", Color.GOLD, "RACE · SŁOIK Z RADOMIA •• · CL. D", "Dotknij albo L: mrugnij światłami", "Tap or L: flash your lights")
+			hud._layout()
+			var plate := hud._challenge.get_rect()
+			if not hud._challenge.visible or plate.intersects(hud.street_car_clear()) or plate.end.y > hud._safe.get_center().y:
+				problems.append("%s Inside %s: a race's invitation covers the car or the road before it, %s" % [phone, inside, plate])
+			hud.hide_challenge()
+			hud._layout()
 			if not inside:
 				var car_box := hud.street_car_clear()
 				var slot := hud.line_slot()
