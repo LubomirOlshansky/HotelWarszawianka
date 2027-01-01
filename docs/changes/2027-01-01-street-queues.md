@@ -12,3 +12,4 @@
 - found: two blank boxes with blue spikes stand on and by the Targowa pavement near (781, -2176)
 - found: the "Discovered" note covers the back of the player's car in the view behind the car
 - found: two people stand in each other on the tram platform at Plac Zbawiciela
+- found: a pole stands by the zebra seen from Marszałkowska near (-577, 1102), and the radio caption covers the player's car from behind
