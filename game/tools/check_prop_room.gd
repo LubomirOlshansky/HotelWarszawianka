@@ -1,6 +1,6 @@
 extends SceneTree
 ## Street furniture stands in nothing (F 2026-12-31: "провірь де ще таке може бути і поправ"): in the built city no
-## bench, bike rack or bin overlaps another one, a trunk, a lamp, a mast or a bollard, or a fence, a wall, a stop or a
+## bench, bike rack, bin or lit ad case overlaps another one, a trunk, a lamp, a mast or a bollard, or a fence, a wall, a stop or a
 ## parked car, and no bollard stands in a trunk, a pole or a lane. The rule is prop_room.gd; what is measured here is
 ## what the prebuilt sectors draw, so a source that goes round the rule is found too.
 ##   godot --headless --path game --script res://tools/check_prop_room.gd -- --nosave [--sector=0_-1,1_0] [--all]
@@ -9,6 +9,7 @@ extends SceneTree
 const Map := preload("res://scripts/map_builder.gd")
 const PropRoom := preload("res://scripts/prop_room.gd")
 const RoadPosts := preload("res://scripts/road_posts.gd")
+const StreetAds := preload("res://scripts/street_ads.gd")
 const KINDS := {&"ordinary_benches": &"bench", &"bike_racks": &"rack", &"bins": &"bin"}
 ## The solid classes a piece must not stand in: the walls of houses are left to the shop fronts' own checks.
 const SOLIDS := ["fence", "hedge", "wall", "struct_wall", "shelter", "parked"]
@@ -118,6 +119,21 @@ func _sector(built: Node3D, data: Dictionary) -> int:
 	var box := BoxShape3D.new()
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = box
+	for node in built.find_children("StreetAds*", "MeshInstance3D", true, false):
+		var spots: PackedFloat32Array = node.get_meta(StreetAds.CASES_META, PackedFloat32Array())
+		for i in range(0, spots.size() - 2, 3):
+			var at := Vector2(spots[i], spots[i + 1])
+			var shape := PropRoom.corners(at, spots[i + 2], PropRoom.HALF[&"ad"])
+			count += 1
+			if room.taken(shape):
+				_add("ad", "a trunk, a pole or a bollard", at)
+			box.size = Vector3(PropRoom.HALF[&"ad"].x * 2.0, 200.0, PropRoom.HALF[&"ad"].y * 2.0)
+			query.transform = Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(at.x, 0.0, at.y))
+			for hit in space.intersect_shape(query, 8):
+				if str((hit["collider"] as Node).get_meta("solid", "")) in SOLIDS:
+					_add("ad", "a " + str((hit["collider"] as Node).get_meta("solid", "")), at)
+					break
+			seats._shape(shape)
 	for group: StringName in KINDS:
 		var kind: StringName = KINDS[group]
 		var half: Vector2 = PropRoom.HALF[kind] - Vector2.ONE * SLACK

@@ -269,6 +269,7 @@ var _lod2_footprints: Array = []
 var _tree_room := TreeRoom.new()
 ## This build's fences, posts, stops and parked cars, for the benches and bins that must keep out of them.
 var _prop_room := PropRoom.new()
+var _ad_cases: Array = []  # the street_ads.json cases that stand free here (street_ads.gd settle)
 ## Loop 3c: stored, so the prebuilt index (map/index.res) has the map's rectangle too.
 @export_storage var bounds: Rect2
 ## Map north (2026-10-31): the parts of `bounds` that are not map (centrum.json `outside`; today
@@ -19391,6 +19392,7 @@ func _build_street_posts(material: Material) -> void:
 	var slots := PackedInt32Array()
 	for r in range(0, _posts.rows.size(), RoadPosts.STRIDE):
 		_prop_room.post(Vector2(_posts.rows[r], _posts.rows[r + 2]), _posts.rows[r + 3])
+	_ad_cases = StreetAds.settle(self)
 	for at: Vector2 in RoadPosts.bollard_spots():
 		if not _owns(at) or _posts.on_road(at) \
 				or _prop_room.taken(PropRoom.corners(at, 0.0, Vector2.ONE * RoadPosts.BOLLARD_RADIUS)):

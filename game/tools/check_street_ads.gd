@@ -5,6 +5,7 @@ extends SceneTree
 ## a collider for every case. Run: godot --headless --path game --script res://tools/check_street_ads.gd
 
 const StreetAds := preload("res://scripts/street_ads.gd")
+const PropRoom := preload("res://scripts/prop_room.gd")
 const CASE_APART := 60.0
 const CASES_MOST := 260
 const SHEET_APART := 40.0
@@ -16,6 +17,8 @@ class FakeMap extends Node3D:
 	var _sector := Vector2i.ZERO
 	var _shared := {"street_ads": StandardMaterial3D.new()}
 	var _out: Node3D = self
+	var _prop_room := PropRoom.new()
+	var _ad_cases: Array = []
 	var solids := 0
 
 	func terrain_height(_x: float, _z: float) -> float:
@@ -63,6 +66,12 @@ func _initialize() -> void:
 			"the atlas is not %d wide" % int(StreetAds.ATLAS_SIZE))
 	_words()
 	var map := FakeMap.new()
+	map._prop_room.post(Vector2(cases[0][0], cases[0][1]), 0.2)
+	_expect(StreetAds.settle(map).size() == cases.size() - 1, "a case in a trunk is left out, the others stand")
+	map._prop_room = PropRoom.new()
+	map._ad_cases = StreetAds.settle(map)
+	_expect(map._prop_room.taken(PropRoom.corners(Vector2(cases[0][0], cases[0][1]), 0.0, PropRoom.HALF[&"bin"])),
+			"a case holds its place against a bin")
 	StreetAds.build(map, [10.0, 20.0, 0.7, -900.0, 30.0, -2.0])
 	var keys := {}
 	var triangles := 0

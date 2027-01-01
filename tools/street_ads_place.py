@@ -4,7 +4,7 @@
     python3 -I tools/street_ads_place.py
 
 A case stands by the kerb of a main street with its two faces up and down the road, at most one every
-SPACING m, clear of carriageways, tram tracks, houses, junctions, crossings' kerb drops, cycle paths,
+SPACING m, clear of lanes, carriageways, trees, tram tracks, houses, junctions, crossings' kerb drops, cycle paths,
 lamps, benches, columns and shelters (their own end panel carries the posters). Not on the Royal Route or
 in the Old Town, where Warsaw has none. The "sheets" in the same file are chosen by hand and are kept.
 The same map gives the same rows.
@@ -12,8 +12,12 @@ The same map gives the same rows.
 import json
 import math
 import os
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import bake_street_seats as seats  # noqa: E402
+
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 DATA = os.path.join(ROOT, "game", "data", "street_ads.json")
 STREETS = {"primary": 0, "secondary": 1, "tertiary": 2}
@@ -21,6 +25,7 @@ NO_ADS = {"Krakowskie Przedmieście", "Senatorska", "Miodowa", "Podwale", "Kozia
 REACH_X, REACH_Z = 2600.0, 2300.0  # the driven centre
 SPACING, FROM_SHELTER, FROM_JUNCTION = 70.0, 30.0, 16.0
 BACK = 1.4  # from the kerb to the case's middle
+LANE = 2.3  # from the middle of a lane: half a bus, half the case, and a hand's width
 CAP = 220
 CELL = 32.0
 
@@ -94,7 +99,28 @@ def blockers(d):
         pts = points(b["p"])
         for a, c in zip(pts, pts[1:] + pts[:1]):
             grid.add(a, c, 1.3)
-    for key, reach in (("lamps", 1.8), ("signals", 2.0), ("columns", 2.5), ("benches", 2.0), ("furniture", 2.0),
+    lamps = d.get("lamps", [])
+    for i in range(0, len(lamps) - 1, 2):
+        grid.add((lamps[i], lamps[i + 1]), (lamps[i], lamps[i + 1]), 1.8)
+    lamps = seats.street_lamps()
+    for i in range(0, len(lamps) - 2, 3):
+        grid.add((lamps[i], lamps[i + 1]), (lamps[i], lamps[i + 1]), 1.8)
+    trees = d.get("trees3d", [])
+    for i in range(0, len(trees) - 5, 6):
+        grid.add((trees[i], trees[i + 1]), (trees[i], trees[i + 1]), 1.5)
+    # The lanes traffic drives in: a laid road is wider than its mapped line here and there, and three cases
+    # of the first list stood in a bus's way (check_drive.gd --prebuilt on map batch 4, 2027-01-01).
+    for e in d["graph"]["edges"]:
+        line = points(e["p"])
+        for lane in range(e["n"]):
+            at = [seats.along(line, min(k, e["s1"]), e["o"] + lane * e["lw"]) for k in range(0, int(e["s1"]) + 4, 2)]
+            # A bus is a straight 12 m over axles 6 m apart: it cuts the bends (the same boxes as bake_street_seats.py).
+            for a, b in zip(at, at[3:]):
+                n = math.dist(a, b)
+                if n > 0.01:
+                    x, z = (b[0] - a[0]) / n * 3.0, (b[1] - a[1]) / n * 3.0
+                    grid.add((a[0] - x, a[1] - z), (b[0] + x, b[1] + z), LANE)
+    for key, reach in (("signals", 2.0), ("columns", 2.5), ("benches", 2.0), ("furniture", 2.0),
                        ("bins", 1.5), ("bikes", 2.0), ("shelters", FROM_SHELTER)):
         flat = d.get(key, [])
         for i in range(0, len(flat) - 2, 3):

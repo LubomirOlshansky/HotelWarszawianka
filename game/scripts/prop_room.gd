@@ -20,7 +20,7 @@ const AIR := {&"bin": 0.55, &"bench": 0.3}
 const TOUCH := 0.03
 ## Half sizes as drawn (map_builder.gd `_make_shared`): x along the piece's own axis, y across.
 const HALF := {&"bench": Vector2(0.9, 0.27), &"rack": Vector2(0.36, 0.95), &"bin": Vector2(0.3, 0.23),
-		&"car": Vector2(0.9, 2.1), &"column": Vector2(0.66, 0.66), &"shelter": Vector2(2.15, 0.95)}
+		&"car": Vector2(0.9, 2.1), &"column": Vector2(0.66, 0.66), &"shelter": Vector2(2.15, 0.95), &"ad": Vector2(0.68, 0.11)}
 ## Half the thickness of what is drawn along a map line of this kind.
 const THICK := {"hedge": 0.56, "wall": 0.25, "citywall": 0.5}
 const THIN := 0.05

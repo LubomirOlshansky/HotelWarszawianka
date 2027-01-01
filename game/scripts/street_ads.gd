@@ -11,7 +11,9 @@ extends RefCounted
 ## map_builder.gd makes `material()` with its other shared resources (`street_ads_material`, also one of
 ## its `ghost_extras`) and calls `build(self, shelters)` at the end of `_build_props`, on both city paths.
 
+const PropRoom := preload("res://scripts/prop_room.gd")
 const DATA := "res://data/street_ads.json"
+const CASES_META := &"ad_cases"
 const ATLAS := "res://art/ads/posters.png"
 const SHADER := "res://shaders/street_ads.gdshader"
 ## The atlas's cells, in tools/ads_atlas.py's order: three across, two down, in a 1024 texture.
@@ -163,6 +165,25 @@ static func case_faces(xf: Transform3D) -> Array:
 	return out
 
 
+## The cases this build draws, and their places in the prop room, so that a parked car, a bollard, a bench or
+## a bin gives way. Called when the room holds the trunks, lamps, masts and fences: a case that would stand
+## in one of those is left out (map data moves under the list, tools/street_ads_place.py chose it once).
+static func settle(map) -> Array:
+	var out := []
+	for row: Array in rows().get("cases", []):
+		var at := Vector2(row[0], row[1])
+		if map._in_sector and not map._sector_rect.grow(6.0).has_point(at):
+			continue
+		var mine: bool = not map._in_sector or sector_of(at.x, at.y) == map._sector
+		if mine and map._prop_room.taken(PropRoom.corners(at, float(row[2]), PropRoom.HALF[&"ad"] + Vector2.ONE * 0.06)):
+			map._prop_room.dropped += 1
+			continue
+		map._prop_room.box(&"ad", at, float(row[2]))
+		if mine:
+			out.append(row)
+	return out
+
+
 static func material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(SHADER)
@@ -174,6 +195,7 @@ static func material() -> ShaderMaterial:
 ## `shelters` is the list `_build_props` draws, [x, z, yaw] in a row.
 static func build(map, shelters: Array) -> void:
 	var tiles := {}
+	var stand := {}  # sector -> its cases as x, z, yaw, for check_prop_room.gd
 	var data := rows()
 	var only: bool = map._in_sector
 	var key: Vector2i = map._sector
@@ -187,13 +209,14 @@ static func build(map, shelters: Array) -> void:
 		if not is_nan(top):
 			y = maxf(y, top)
 		shelter_pictures(_tile(tiles, sector_of(x, z)), Transform3D(Basis(Vector3.UP, float(shelters[i + 2])), Vector3(x, y, z)))
-	for row: Array in data.get("cases", []):
+	for row: Array in map._ad_cases:
 		var x := float(row[0])
 		var z := float(row[1])
-		if only and sector_of(x, z) != key:
-			continue
 		var xf := Transform3D(Basis(Vector3.UP, float(row[2])), Vector3(x, map.terrain_height(x, z), z))
 		case(_tile(tiles, sector_of(x, z)), xf, int(row[3]))
+		var spots: PackedFloat32Array = stand.get(sector_of(x, z), PackedFloat32Array())
+		spots.append_array([x, z, float(row[2])])
+		stand[sector_of(x, z)] = spots
 		for faces: Array in case_faces(xf):
 			map._solid(&"prop", faces)
 	for row: Dictionary in data.get("sheets", []):
@@ -210,6 +233,8 @@ static func build(map, shelters: Array) -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "StreetAds" if only else "StreetAds_%d_%d" % [k.x, k.y]
 		mi.mesh = (tiles[k] as Tile).mesh()
+		if stand.has(k):
+			mi.set_meta(CASES_META, stand[k])
 		mi.material_override = map._shared["street_ads"]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		map._out.add_child(mi)
