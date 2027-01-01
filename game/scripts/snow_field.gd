@@ -24,6 +24,10 @@ var _changes: PackedInt32Array
 var _queued: PackedByteArray
 var _spill_cells := PackedInt32Array()
 var _unplowed: PackedByteArray
+var _fresh_snow: PackedFloat64Array
+var _fresh_mask: PackedByteArray
+var _patches: Array[Vector2] = []
+var _patches_valid := false
 var _initial: int = 0
 var _remaining: int = 0
 var _capacity: float
@@ -76,7 +80,24 @@ static func make(area: PackedVector2Array, holes: Array = [], cell := 0.5, clear
 			field._unplowed[i] = FRESH
 			field._initial += 1
 	field._remaining = field._initial
+	field._fresh_snow = field._snow.duplicate()
+	field._fresh_mask = field._unplowed.duplicate()
 	return field
+
+
+## AGAIN copies the rasterized starting cells without rebuilding the area, holes or dump.
+func reset() -> void:
+	acknowledge_changes()
+	_snow = _fresh_snow.duplicate()
+	_unplowed = _fresh_mask.duplicate()
+	_remaining = _initial
+	_patches_valid = false
+	_carry = 0.0
+	load = 0.0
+	dumped = 0.0
+	fresh_cut = 0
+	dirty = true
+	lift()
 
 
 static func _in_polygons(point: Vector2, polygons: Array) -> bool:
@@ -124,6 +145,8 @@ func push(left: Vector2, right: Vector2) -> void:
 					_unplowed[i] = 0
 					_write(i, 0.0)
 	_remaining -= fresh_cut
+	if fresh_cut > 0:
+		_patches_valid = false
 	_carry += cut
 	if at_dump:
 		dumped += _carry
@@ -162,9 +185,24 @@ func snow_at(p: Vector2) -> float:
 
 ## Largest four-connected unplowed patches first. Side banks do not get a marker.
 func leftovers(max_n := 12) -> Array:
-	var points: Array[Vector2] = []
 	if max_n <= 0 or _remaining == 0:
-		return points
+		return []
+	_update_patches()
+	return _patches.slice(0, max_n)
+
+
+func top_patch() -> Vector2:
+	_update_patches()
+	return _patches[0] if not _patches.is_empty() else Vector2.INF
+
+
+func _update_patches() -> void:
+	if _patches_valid:
+		return
+	_patches_valid = true
+	_patches.clear()
+	if _remaining == 0:
+		return
 	var seen := PackedByteArray()
 	var queue := PackedInt32Array()
 	seen.resize(_snow.size())
@@ -200,9 +238,8 @@ func leftovers(max_n := 12) -> Array:
 				representative = candidate
 		patches.append(Vector3i(tail, i, representative))
 	patches.sort_custom(_larger_patch_first)
-	for i in mini(max_n, patches.size()):
-		points.append(cell_center(patches[i].z))
-	return points
+	for patch: Vector3i in patches:
+		_patches.append(cell_center(patch.z))
 
 
 ## The renderer reads OUTSIDE for inactive cells, including the padded gutter.

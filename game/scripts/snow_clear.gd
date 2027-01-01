@@ -59,6 +59,8 @@ var _surface: Node3D
 var _own_model := ""
 var _lent_winter := false
 var _last_blade := Vector2.INF
+var _last_edge := Vector4.ZERO
+var _last_y := INF
 var _poll := 0.0
 var _patch := Vector2.INF
 var _first_bite := true
@@ -122,6 +124,7 @@ func setup(world: Node3D) -> void:
 	super(world)
 	_world = world
 	hud.context_pressed.connect(_context_pressed)
+	_weather.season_changed.connect(func(_season: int) -> void: _refresh_mark())
 
 
 func joined(_ctx: GameCtx) -> void:
@@ -267,19 +270,23 @@ func _parked_in_worksite(at: Vector2) -> bool:
 	return _parked_bays.has(SoftThings.car_id(at.x, at.y))
 
 
-## AGAIN keeps the loans but replaces the field, including all spillage and highlighted patches.
+## AGAIN resets the snow in place, sharing the worksite mask, sampled heights and draw buffers.
 func _reset_try() -> void:
-	_clear_try()
 	_done = false
 	_told = {}
-	_field = field_script.make(_area, _holes, 0.5, CLEARANCE)
-	_field.set_dump(_dump)
-	_surface = surface_script.new()
-	_world.add_child(_surface)
-	_surface.setup(_field, _surface_height)
-	_dressing = load(DRESSING).new()
-	_world.add_child(_dressing)
-	_dressing.setup(_gags, _surface_height, _bounds.grow(4.0))
+	if _field == null:
+		_field = field_script.make(_area, _holes, 0.5, CLEARANCE)
+		_field.set_dump(_dump)
+		_surface = surface_script.new()
+		_world.add_child(_surface)
+		_surface.setup(_field, _surface_height)
+		_dressing = load(DRESSING).new()
+		_world.add_child(_dressing)
+		_dressing.setup(_gags, _surface_height, _bounds.grow(4.0))
+	else:
+		_field.reset()
+		_surface.reset()
+		_dressing.reset()
 	_put_car()
 	_first_bite = true
 	_scrape_wait = 0.0
@@ -310,9 +317,8 @@ func _run_tick(dt: float) -> void:
 	if end_of_passes:
 		_bot_cleanup()
 	if share >= PASS and not _field.needs_cut(_patch):
-		var remaining: Array = _field.leftovers(1)
-		if not remaining.is_empty():
-			_patch = remaining[0]
+		_patch = _field.top_patch()
+		if _patch.is_finite():
 			_surface.highlight([_patch])
 			set_target(_patch, false, _at(_dump_at), 2.3)
 	_progress(share)
@@ -321,13 +327,18 @@ func _run_tick(dt: float) -> void:
 
 func _sweep_blade(dt: float) -> void:
 	_scrape_wait -= dt
-	var blade: Array = car.blade_segment()
-	var at := _xz(car.global_position)
-	if blade.size() != 2 or car.global_position.y > _surface_height(at.x, at.y) + 1.1:
-		_lift_blade()
+	var edge: Vector4 = car.blade_edge()
+	var position: Vector3 = car.global_position
+	if edge == _last_edge and position.y == _last_y:
 		return
-	var left: Vector2 = blade[0]
-	var right: Vector2 = blade[1]
+	_last_edge = edge
+	_last_y = position.y
+	if edge == Vector4.ZERO or position.y > _surface_height(position.x, position.z) + 1.1:
+		if _last_blade.is_finite():
+			_lift_blade()
+		return
+	var left := Vector2(edge.x, edge.y)
+	var right := Vector2(edge.z, edge.w)
 	var mid := (left + right) * 0.5
 	if _last_blade.distance_squared_to(mid) > BLADE_JUMP * BLADE_JUMP:
 		_field.lift()
@@ -453,6 +464,7 @@ func _ended() -> void:
 		hud.hide_pill()
 	_clear_try()
 	_done = false
+	var pose: Transform3D = car.resume_pose()
 	car.set_model(_own_model)
 	_own_model = ""
 	if _lent_winter:
@@ -460,7 +472,7 @@ func _ended() -> void:
 		_lent_winter = false
 	if _soft != null:
 		_soft.pin_parked(Callable())
-	_put_car()
+	_place_car.call(pose.origin, pose.basis.get_euler().y)
 	_refresh_mark()
 
 
@@ -480,6 +492,8 @@ func _clear_try() -> void:
 func _put_car() -> void:
 	_place_car.call(Vector3(_start.x, _surface_height(_start.x, _start.y), _start.y), _heading)
 	_last_blade = Vector2.INF
+	_last_edge = Vector4.ZERO
+	_last_y = INF
 
 
 func grounded() -> Array:
@@ -560,9 +574,9 @@ func _sweep_route() -> PackedVector2Array:
 func _bot_cleanup() -> void:
 	_bot_route.clear()
 	_bot_next = 0
-	var remaining: Array = _field.leftovers(1)
-	if not remaining.is_empty():
-		_bot_leg(_xz(car.global_position), remaining[0])
+	var patch: Vector2 = _field.top_patch()
+	if patch.is_finite():
+		_bot_leg(_xz(car.global_position), patch)
 
 
 ## Along the aisle between targets, following its bends around the parked rows.

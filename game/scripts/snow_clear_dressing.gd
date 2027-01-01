@@ -42,6 +42,10 @@ func show_owner() -> void:
 	_owner.show()
 
 
+func reset() -> void:
+	_owner.hide()
+
+
 ## One combined vertex-colour mesh for the two props, with the person hidden until heard.
 func _mesh(mesh: ArrayMesh) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()

@@ -73,18 +73,27 @@ func setup(field: SnowField, ground: Callable) -> void:
 	_batch.custom_aabb = AABB(Vector3(origin.x, low - 0.03, origin.y),
 		Vector3(float(_size.x) * _cell, high - low + 0.8, float(_size.y) * _cell))
 	_face_slot.resize(count * FACES_PER_CELL)
-	_face_slot.fill(-1)
 	_slot_face.resize(capacity)
+	reset()
+	set_process(true)
+
+
+## Upload a fresh field into the same slots and keep its sampled ground.
+func reset() -> void:
+	_heap.hide()
+	highlight([])
+	if not _cover.visible:
+		return
+	_face_slot.fill(-1)
 	_visible_faces = 0
 	for z in range(_size.y - 1):
 		for x in range(_size.x - 1):
 			var i := z * _size.x + x
-			if field.cell_amount(i) >= 0.0:
+			if _field.cell_amount(i) >= 0.0:
 				_update_top(i)
 			_update_edge(i, EAST)
 			_update_edge(i, SOUTH)
 	_finish_update()
-	set_process(true)
 
 
 ## Update only the edited tops and their adjacent faces. Empty or flat edges
@@ -272,10 +281,8 @@ func _build_nodes() -> void:
 	_markers.name = "SnowPatches"
 	_markers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_markers.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	var gold := StandardMaterial3D.new()
-	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gold.cull_mode = BaseMaterial3D.CULL_DISABLED
-	gold.albedo_color = Color(1.0, 0.73, 0.15)
+	var gold := _snow_material()
+	gold.set_shader_parameter(&"patch_marker", true)
 	_markers.material_override = gold
 	_markers.multimesh = MultiMesh.new()
 	_markers.multimesh.transform_format = MultiMesh.TRANSFORM_3D

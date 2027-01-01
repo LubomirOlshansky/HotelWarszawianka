@@ -196,6 +196,7 @@ var steer_gain := 1.0
 ## All 1.0 / off by default, so a car nobody has tuned drives exactly as before.
 var model := "hatch"
 var _tractor: Script
+var _tractor_return_pose: Transform3D
 var dashboard_boar := false
 ## F 2026-11-24 (bought at Mirek's, upgrades.gd LOOKS): the GT wing on the body (models.gd
 ## player_meshes `wing`, the same one mesh) and the underglow (one additive pad under the car,
@@ -2330,6 +2331,8 @@ func set_tune(t: Dictionary) -> void:
 ## G13: the model on the road: the three body meshes are made again once (a swap, no new node).
 func set_model(id: String) -> void:
 	var was_tractor := model == "tractor"
+	if id == "tractor" and not was_tractor:
+		_tractor_return_pose = global_transform if is_inside_tree() else transform
 	model = id if id in Models.PLAYER_BODIES or id in BORROWED else "hatch"
 	if was_tractor != (model == "tractor"):
 		_tractor = load("res://scripts/tractor.gd") if model == "tractor" else null
@@ -2352,14 +2355,25 @@ func set_model(id: String) -> void:
 		_neon_pad.visible = neon and not borrowed()  # no underglow under the ROWERILO bike
 
 
-## The plough's cutting edge, left to right in travel direction and projected onto world X/Z.
-func blade_segment() -> Array:
+## While the plough is on loan, the save still describes the parked, owned car.
+func resume_pose() -> Transform3D:
+	return _tractor_return_pose if model == "tractor" else global_transform
+
+
+## The two X/Z ends of the cutting edge in a value type for the plow's hot path.
+func blade_edge() -> Vector4:
 	if model != "tractor":
-		return []
+		return Vector4.ZERO
 	var pose := global_transform if is_inside_tree() else transform
 	var left: Vector3 = pose * _tractor.BLADE_LEFT
 	var right: Vector3 = pose * _tractor.BLADE_RIGHT
-	return [Vector2(left.x, left.z), Vector2(right.x, right.z)]
+	return Vector4(left.x, left.z, right.x, right.z)
+
+
+## The cutting edge in world X/Z, left to right in travel direction.
+func blade_segment() -> Array:
+	var edge := blade_edge()
+	return [] if edge == Vector4.ZERO else [Vector2(edge.x, edge.y), Vector2(edge.z, edge.w)]
 
 
 ## Videos only (--film-car): film_car.gd's close-up Bolonez over the game's own body, which stays

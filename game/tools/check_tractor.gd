@@ -95,10 +95,13 @@ func _check_blade(car: Car) -> void:
 	parent.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(13.0, 2.0, -7.0))
 	car.transform = Transform3D(Basis.IDENTITY, Vector3(2.0, 0.0, 4.0))
 	var edge := car.blade_segment()
+	var packed := car.blade_edge()
 	var centre := Vector2(17.0, -9.0)
 	var expected := centre + Vector2(-car.half.y, 0.0)
 	_expect(edge.size() == 2 and edge[0].is_equal_approx(expected + Vector2(0, 1.5))
 			and edge[1].is_equal_approx(expected - Vector2(0, 1.5)), "blade reports both ends, left first, on the world X/Z plane")
+	_expect(Vector2(packed.x, packed.y) == edge[0] and Vector2(packed.z, packed.w) == edge[1],
+			"the allocation-free blade edge agrees with the array interface")
 	parent.transform = Transform3D.IDENTITY
 	car.relocate(Transform3D.IDENTITY)
 

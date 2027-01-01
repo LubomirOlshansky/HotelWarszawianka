@@ -6,6 +6,7 @@ const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Car := preload("res://scripts/car.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const FullMap := preload("res://scripts/full_map.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -21,8 +22,28 @@ const OWN := "tt"
 class Tractor extends Car:
 	var blade_up := false
 
-	func blade_segment() -> Array:
-		return [] if blade_up else super()
+	func blade_edge() -> Vector4:
+		return Vector4.ZERO if blade_up else super()
+
+
+class SnowHud extends Fakes.Hud:
+	var full_map: FullMap
+	var arrows_layout := false
+
+
+class SnowMap extends Fakes.FlatMap:
+	func in_water(_x: float, _z: float, _y: float) -> bool:
+		return false
+
+	func drive_height(_x: float, _z: float, _near_y: float) -> float:
+		return 0.0
+
+
+class Game extends "res://scripts/main.gd":
+	var map_entries: Array
+
+	func _fill_map_list(entries: Array) -> void:
+		map_entries = entries
 
 
 class Sounds extends Fakes.Sfx:
@@ -48,8 +69,15 @@ class Field extends RefCounted:
 		var field := Field.new()
 		field.area = polygon
 		field.holes = masked
-		field.patches = [polygon[2], polygon[3]]
+		field.reset()
 		return field
+
+	func reset() -> void:
+		share = 0.0
+		load = 0.0
+		dumped = 0.0
+		fresh_cut = 0
+		patches = [area[2], area[3]]
 
 	func set_dump(value: PackedVector2Array) -> void:
 		zone = value
@@ -72,8 +100,8 @@ class Field extends RefCounted:
 	func needs_cut(at: Vector2) -> bool:
 		return patches.has(at)
 
-	func leftovers(max_n := 12) -> Array:
-		return patches.slice(0, max_n)
+	func top_patch() -> Vector2:
+		return patches[0] if not patches.is_empty() else Vector2.INF
 
 
 class Surface extends Node3D:
@@ -84,6 +112,10 @@ class Surface extends Node3D:
 	func setup(_field: RefCounted, ground: Callable) -> void:
 		floor_y = ground.call(0.0, 0.0)
 
+	func reset() -> void:
+		patches.clear()
+		wall = 0.0
+
 	func highlight(points: Array) -> void:
 		patches = points
 
@@ -93,7 +125,7 @@ class Surface extends Node3D:
 
 var _bad: Array[String] = []
 var _world: Node3D
-var _hud: Fakes.Hud
+var _hud: SnowHud
 var _wallet: Wallet
 var _weather: Weather
 var _settings: Settings
@@ -102,6 +134,7 @@ var _sfx: Fakes.Sfx
 var _tractor: Tractor
 var _director: Activities
 var _q: SnowClear
+var _game: Game
 var _air := false
 var _free := true
 
@@ -122,6 +155,8 @@ func _check() -> void:
 	_payout()
 	await _bot()
 	_weather_choice()
+	_game.tod.free()
+	_game.free()
 	_world.free()
 	if _bad.is_empty():
 		print("check_snow_clear: OK")
@@ -135,14 +170,16 @@ func _check() -> void:
 func _open() -> void:
 	_world = Node3D.new()
 	root.add_child(_world)
-	_hud = Fakes.Hud.new()
+	_hud = SnowHud.new()
+	_hud.full_map = FullMap.new()
+	_hud.add_child(_hud.full_map)
 	_wallet = Wallet.new()
 	_weather = Weather.new()
 	_settings = Settings.new()
 	_tractor = Tractor.new()
 	_soft = SoftThings.new()
 	_sfx = Sounds.new()
-	var map := Fakes.FlatMap.new()
+	var map := SnowMap.new()
 	for n: Node in [_hud, _wallet, _weather, _tractor, _soft, _sfx, map]:
 		_world.add_child(n)
 	_tractor.set_physics_process(false)
@@ -183,6 +220,16 @@ func _open() -> void:
 	_q.set_process(false)
 	_director.add(_q)
 	_q.joined(ctx)
+	_game = Game.new()
+	_game.hud = _hud
+	_game.map = map
+	_game.wallet = _wallet
+	_game.car = _tractor
+	_game.weather = _weather
+	_game.settings = _settings
+	_game.tod = Game.TimeOfDay.new()
+	_game.activities = _director
+	_game._wire_full_map()
 
 
 func _admission() -> void:
@@ -194,7 +241,10 @@ func _admission() -> void:
 		_q._date = date
 		_expect(_q.quest_entries().size() == 1, "calendar admits %d" % date)
 	_q._date = 20270701
-	_weather.set_season(Weather.SEASON_WINTER)
+	_hud.full_map._choose_season()
+	var mark_id := "%s:%s" % [SnowClear.KEEP, SnowClear.KEEP]
+	_expect(_game.map_entries.size() == 1 and _hud.markers.has(mark_id),
+			"the winter map toggle updates QUESTS and the pin synchronously")
 	var rows := _q.quest_entries()
 	var jobs := QuestBook._jobs(rows, _q._start, "", _wallet.jobs)
 	_expect(jobs.size() == 1 and jobs[0]["id"] == "job_snow_clear", "winter opens the side job all year")
@@ -202,7 +252,9 @@ func _admission() -> void:
 	_expect(pins.size() == 1 and pins[0] == _q._start and rows[0]["at"] == _q._start, "QUESTS and the map lead to the same circle")
 	_expect(not QuestLines.pin_reached(MapTrack.start_pin(rows[0]), _q._start + Vector2(16.0, 0.0)),
 			"the route stays pinned until the game reaches the actual start circle")
-	_weather.set_season(Weather.SEASON_SUMMER)
+	_hud.full_map._choose_season()
+	_expect(_game.map_entries.is_empty() and not _hud.markers.has(mark_id),
+			"the summer map toggle removes the out-of-season job and pin synchronously")
 	_q._date = 20270101
 	_q._put_car()
 	_air = true
@@ -230,21 +282,27 @@ func _plow() -> void:
 	_weather.xmas = false
 	var before := _weather_state()
 	var balance := _wallet.zl
-	var save_before := _wallet._save_config().encode_to_text()
+	var owned_pose := Transform3D(Basis(Vector3.UP, 0.7), _tractor.position + Vector3(0.6, 0, 0.2))
+	_tractor.relocate(owned_pose)
 	var car_in_bay := SoftThings.Parked.new()
 	# The first west-row bay in road_objects.json's mdm_carpark point fixes.
 	car_in_bay.bay.origin = Vector3(-540.81, 0.0, 1306.45)
 	car_in_bay.id = SoftThings.car_id(car_in_bay.bay.origin.x, car_in_bay.bay.origin.z)
 	car_in_bay.xf.origin = car_in_bay.bay.origin + Vector3.RIGHT * 3.0
 	car_in_bay.state = SoftThings.MOVED
+	var moved_pose := car_in_bay.xf
 	_soft._car_of[car_in_bay.id] = car_in_bay
 	_soft._off_bay.append(car_in_bay)
+	var tow_id := SoftThings.car_id(-540.75, 1303.53)
+	var towed_pose := Transform3D(Basis(Vector3.UP, 0.3), Vector3(-544.0, 0.0, 1302.5))
+	_soft._car_rest[tow_id] = [towed_pose, true]
 	_q.starts.aim(_q._start, _q.tag)
 	_q._idle_tick(1.0)
 	_expect(_q.phase == Activity.Phase.RUN and _tractor.model == SnowClear.MODEL and not _q.grounded().is_empty(),
 			"a chosen start begins with the tractor and holds the helicopter")
 	_expect(_weather.season == Weather.SEASON_WINTER and _weather.wet == 0.0 and _settings.season == Weather.SEASON_SUMMER,
 			"the weather loan changes the road and leaves Settings alone")
+	_expect(_game._settings_state()["season"] == Weather.SEASON_SUMMER, "Settings shows the saved summer during the winter loan")
 	_expect(not _weather.xmas, "borrowed snow does not change the Christmas calendar")
 	var field := _q._field as Field
 	var surface := _q._surface as Surface
@@ -253,9 +311,11 @@ func _plow() -> void:
 	_expect(_soft._pinned_bays.is_valid() and car_in_bay.xf == car_in_bay.bay
 			and not _soft._start_slide(car_in_bay, Vector2.RIGHT, 4.0, 0.0),
 			"cars pushed before the run return to their authored bays and cannot slide again during the job")
+	_expect(not _soft._car_rest.has(tow_id), "a towed car's sector can load into its original bay during the loan")
 	_weather._frame(5.0)
 	field.next_load = 0.78
 	field.fresh_cut = 1
+	_tractor.position += Vector3.FORWARD * 0.15
 	_q._run_tick(1.0)
 	var blade := _tractor.blade_segment()
 	_expect(field.pushes == 2 and field.mid.is_equal_approx((blade[0] + blade[1]) * 0.5)
@@ -266,9 +326,13 @@ func _plow() -> void:
 	_q._run_tick(0.1)
 	_expect(_sfx.played.size() == sounds, "the blade doesn't play the scrape every frame")
 	_q._run_tick(0.65)
+	_expect(field.pushes == 2 and _sfx.played.size() == sounds, "an unchanged blade does no sweep or sound work")
+	_tractor.position += Vector3.FORWARD * 0.15
+	_q._run_tick(0.1)
 	_expect(_sfx.played.size() == sounds + 1, "continuous fresh cutting repeats the quiet scrape")
 	field.fresh_cut = 0
 	field.next_load = 0.0
+	_tractor.position += Vector3.FORWARD * 0.15
 	_q._run_tick(0.3)
 	_expect(surface.wall == 0.0 and _hud.toasts_en.back().contains("Snow dumped") and _sfx.played.back()[0] == "lift_ding",
 			"unloading at the dump gives words and a sound as the heap empties")
@@ -285,13 +349,26 @@ func _plow() -> void:
 	_tractor.global_position.x += 15.0
 	_q._run_tick(0.3)
 	_expect(field.lifts > lifts, "a relocation lifts before it can clear a line across the car park")
-	_expect(_wallet._save_config().encode_to_text() == save_before, "a save in mid-run contains no borrowed vehicle or job progress")
+	_game._remember_on = true
+	_game._started = true
+	_game._remember_frame(6.0)
+	_game._remember_frame(0.0, true)
+	var saved := _wallet.resume_spot()
+	_expect(saved.size() == 3 and (saved[0] as Vector3).distance_to(owned_pose.origin) < 0.01
+			and is_equal_approx(float(saved[1]), 0.7) and _wallet.car == OWN and not _wallet.keep.has(SnowClear.KEEP),
+			"periodic and forced saves keep the owned car's position and heading during the loan")
+	_game._remember_on = false
+	_game._started = false
 	_director.abort()
 	_expect(_q.idle() and _tractor.model == OWN and _weather_state() == before and _wallet.zl == balance
 			and not _wallet.keep.has(SnowClear.KEEP) and not _soft._pinned_bays.is_valid(),
 			"the kit's abort returns the car, weather and floor with no payout")
 	_expect(not surface.visible and _q._field == null and not _q.has_target() and _hud.status.is_empty(),
 			"no wall, surface, status or target from the aborted run")
+	_expect(_tractor.global_transform.is_equal_approx(owned_pose) and car_in_bay.xf == moved_pose
+			and car_in_bay.state == SoftThings.MOVED and _soft._off_bay.has(car_in_bay),
+			"abort restores the owned car and the previously pushed car's poses")
+	_expect(_soft._car_rest.get(tow_id, []) == [towed_pose, true, true], "release restores the unloaded towed car and its visibility")
 	_director.abort()
 
 
@@ -329,7 +406,8 @@ func _payout() -> void:
 	_hud.press(0)
 	_hud.press(0)
 	var next := _q._field as Field
-	_expect(next != field and not surface.visible and next.share == 0.0 and _tractor.model == SnowClear.MODEL
+	_expect(next == field and _q._surface == surface and surface.visible and surface.patches.is_empty()
+			and next.share == 0.0 and _tractor.model == SnowClear.MODEL
 			and _weather.season == Weather.SEASON_WINTER and kept["runs"] == 1, "AGAIN starts fresh with the same loans")
 	next.share = 0.969
 	_q._run_tick(0.3)
@@ -417,7 +495,7 @@ func _bot() -> void:
 func _weather_choice() -> void:
 	_q._flag = "go"
 	_q._dev_start()
-	_weather.set_season(Weather.SEASON_WINTER)
+	_game._on_setting("season", Weather.SEASON_WINTER)
 	_director.abort()
 	_expect(_weather.season == Weather.SEASON_WINTER and _settings.season == Weather.SEASON_WINTER,
 			"a new season chosen during play wins over the loan")

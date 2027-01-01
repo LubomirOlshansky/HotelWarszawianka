@@ -11,7 +11,10 @@ var _failures: int = 0
 
 
 class SlopingMap extends Fakes.FlatMap:
+	var samples := 0
+
 	func ground_height(x: float, z: float) -> float:
+		samples += 1
 		return 0.03 * x - 0.02 * z
 
 
@@ -83,6 +86,14 @@ func _patch_centres() -> void:
 		[_rect(2.0, 0.0, 3.0, 3.0), _rect(5.0, 1.0, 8.0, 2.0)])
 	var points := field.leftovers()
 	_expect(points.size() == 2, "four-connected leftovers should make two patches")
+	_expect(field.top_patch() == points[0] and field._patches_valid, "the arrow shares the cached patch search")
+	field.push(Vector2(0.0, 9.0), Vector2(3.0, 9.0))
+	field.push(Vector2(0.0, 8.0), Vector2(3.0, 8.0))
+	_expect(field._patches_valid and field.leftovers() == points, "passing outside snow keeps the patch cache")
+	_pass(field, 3.0, 10.0, 0.0, 3.0)
+	_expect(not field._patches_valid and field.top_patch() == points[1], "a fresh cut invalidates the cached patches")
+	field.reset()
+	_expect(field.leftovers() == points and field.cleared_share() == 0.0, "reset restores the original scored mask")
 	if points.size() == 2:
 		var first: Vector2 = points[0]
 		var second: Vector2 = points[1]
@@ -160,6 +171,14 @@ func _surface() -> void:
 	var cover: MultiMeshInstance3D = surface.get_node("SnowCover")
 	var heap: MeshInstance3D = surface.get_node("BladeHeap")
 	var marks: MultiMeshInstance3D = surface.get_node("SnowPatches")
+	var depth: Shader = (cover.material_override as ShaderMaterial).shader
+	_expect(depth.code.contains("view.z += ground_bias * (1.0 - lens)")
+		and depth.code.contains("POSITION = PROJECTION_MATRIX * view")
+		and depth.code.contains("uniform float ground_bias = 0.32")
+		and (marks.material_override as ShaderMaterial).shader == depth,
+		"the cover and marker use the same orthographic depth ordering above the road's 0.30 bias")
+	var samples := map.samples
+	var batch := cover.multimesh
 	_expect(cover.multimesh.mesh.get_surface_count() == 1 and heap.mesh.get_surface_count() == 1
 		and marks.multimesh.mesh.get_surface_count() == 1, "each draw batch needs one surface")
 	_expect(cover.multimesh.visible_instance_count == 21480, "fresh 130 x 40 m field draws only tops and its outer faces")
@@ -185,6 +204,15 @@ func _surface() -> void:
 	surface._process(0.05)
 	_expect(not field.dirty and cover.multimesh.visible_instance_count > 21480, "the cut did not open bank faces")
 	_expect(marks.multimesh.visible_instance_count == 0, "cleared patch kept its marker")
+	var cell := field._index_at(p)
+	var slot: int = surface._face_slot[cell * SnowSurface.FACES_PER_CELL]
+	_expect(slot >= 0 and is_zero_approx(batch.get_instance_custom_data(slot).b),
+		"cleared cell keeps an asphalt top in the biased batch")
+	field.reset()
+	surface.reset()
+	_expect(cover.multimesh == batch and map.samples == samples + 1 and field.snow_at(p) == 1.0
+		and is_zero_approx(field.load) and batch.visible_instance_count == 21480,
+		"reset restores fresh snow with the existing batch and cached heights")
 	map.free()
 
 
