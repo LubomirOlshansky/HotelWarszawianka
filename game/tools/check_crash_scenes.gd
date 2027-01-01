@@ -1204,8 +1204,8 @@ func _check_arguments(map: Node3D, digest: PackedStringArray) -> void:
 	var children := people.get_children()
 	var own := cs.get_child_count()  # the skits' one shared stage
 	var scene_batch := people._scene_mmi
-	if scene_batch.visible or scene_batch.multimesh != null:
-		problems.append("the scene batch should be hidden and unbuilt before the first scene")
+	if scene_batch.visible or scene_batch.multimesh == null:
+		problems.append("the scene batch should be built in the load and hidden before the first scene")
 	var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	for kind: String in ["minor_crash", "crash"]:
 		cs.test_flag("%s,500,3.2" % kind, Vector2(460.0, 1.6), Vector2.RIGHT)
