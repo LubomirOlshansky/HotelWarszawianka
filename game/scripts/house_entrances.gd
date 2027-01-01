@@ -33,14 +33,15 @@ static func axis_seed(style: float) -> float:
 
 
 ## Whether house_facade() paints a stairwell door on axis `bay`.
-static func is_door(bay: float, seed: float, row: Array) -> bool:
+static func is_door(bay: float, seed: float, row: Array, margin := EDGE) -> bool:
 	var postwar := absf(float(row[15]) - 1.0) < 0.5
 	if float(row[9]) > 0.5 or float(row[8]) + float(row[18]) + float(postwar) < 0.001:
 		return false
 	var run_n := 6.0 if postwar else 4.0
 	var run_i := floorf(bay / run_n)
 	var pick := _axis_pick(run_i, seed * 53.0) * run_n
-	return absf(pick - roundf(pick)) > EDGE * run_n and is_equal_approx(bay - run_i * run_n, floorf(pick))
+	return (margin == 0.0 or absf(pick - roundf(pick)) > margin * run_n) \
+			and is_equal_approx(bay - run_i * run_n, floorf(pick))
 
 
 ## The parts of one flat stretch of wall: from `a` along `dir` for `length` m, facing `n`, its floors counted from
@@ -70,14 +71,14 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 			continue  # the wall stands in a slope here: no way in
 		if is_door(bay, seed, row):
 			_door(out, at, dir, n, level, y, old, postwar)
-		elif _is_shop(bay, seed, row):
+		elif is_shop(bay, seed, row):
 			var pair := floorf(bay * 0.5)
 			if _axis_pick(pair + 21.7, seed * 77.0) > (AWNING_SHARE_POSTWAR if postwar else AWNING_SHARE):
 				continue
 			# Two axes are one shop: one awning over both, from its first axis.
 			var second := fposmod(bay, 2.0) > 0.5
-			var both := k + 1 < bays and not second and _is_shop(bay + 1.0, seed, row) and not is_door(bay + 1.0, seed, row)
-			if second and k > 0 and _is_shop(bay - 1.0, seed, row) and not is_door(bay - 1.0, seed, row):
+			var both := k + 1 < bays and not second and is_shop(bay + 1.0, seed, row) and not is_door(bay + 1.0, seed, row)
+			if second and k > 0 and is_shop(bay - 1.0, seed, row) and not is_door(bay - 1.0, seed, row):
 				continue
 			var half := pitch * (0.96 if both else 0.46)
 			var mid := at + dir * (pitch * 0.5 if both else 0.0)
@@ -94,7 +95,8 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 	return out
 
 
-static func _is_shop(bay: float, seed: float, row: Array) -> bool:
+## Whether the shader's shop pick is safely inside its threshold. Stair doors take precedence.
+static func is_shop(bay: float, seed: float, row: Array) -> bool:
 	return _axis_pick(bay, seed * 77.0) <= float(row[8]) - EDGE
 
 

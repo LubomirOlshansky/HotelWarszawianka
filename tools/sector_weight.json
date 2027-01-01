@@ -522,14 +522,14 @@
 			"bytes": 2667529
 		},
 		"s_3_-5": {
-			"nodes": 73,
-			"pieces": 58,
-			"bytes": 2044157
+			"nodes": 70,
+			"pieces": 55,
+			"bytes": 2299679
 		},
 		"s_3_-6": {
 			"nodes": 52,
 			"pieces": 39,
-			"bytes": 945948
+			"bytes": 1041915
 		},
 		"s_3_0": {
 			"nodes": 64,

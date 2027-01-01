@@ -4,7 +4,7 @@ extends SceneTree
 ## so the survey plays it: the car visits every venue and the answers go to data/venue_signs.json.
 ## Run after a venue, its address or a wall moved, on a prebuilt city (about two minutes):
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/survey_venue_signs.gd -- --nosave --prebuilt --notitle --free --no-traffic
-## Rows: [x, z, outward x, outward z, width, top over the sea], all in metres.
+## Rows: [x, z, outward x, outward z, width, top over the sea, its words], all in metres.
 
 const OUT := "res://data/venue_signs.json"
 const WAIT := 900   ## frames a venue may take to get its wall
@@ -58,7 +58,7 @@ func _note(v: Dictionary) -> void:
 	var n: Vector3 = v["n"]
 	var wall: Vector2 = v["wall"]
 	_rows[str(v["id"])] = [snappedf(wall.x, 0.01), snappedf(wall.y, 0.01), snappedf(n.x, 0.0001), snappedf(n.z, 0.0001),
-			snappedf(width, 0.01), snappedf(top, 0.01)]
+			snappedf(width, 0.01), snappedf(top, 0.01), Array(v["lines"])]
 
 
 func _write() -> void:
