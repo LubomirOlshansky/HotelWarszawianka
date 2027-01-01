@@ -1318,7 +1318,16 @@ func _tq_park(g: float) -> void:
 	var play := _w(97.0, 277.0)
 	var yp: float = map.terrain_height(play.x, play.y) + 0.27
 	_tq_bush(101.0, 281.5, yp, 2.4, 1.5, Color("#e8b26a"))
-	_tq_box(93.0, 95.0, 281.0, 283.0, yp, yp + 2.2, Color("#d75f52"), Color("#e8a23c"))
+	# The slide's tower: four posts, a deck with rails, a ladder and a roof.
+	for q: Vector2 in [Vector2(93.1, 281.1), Vector2(94.9, 281.1), Vector2(93.1, 282.9), Vector2(94.9, 282.9)]:
+		_tq_box(q.x - 0.09, q.x + 0.09, q.y - 0.09, q.y + 0.09, yp - 0.3, yp + 3.5, Color("#4f7fb8"))
+	_tq_box(93.0, 95.0, 281.0, 283.0, yp + 1.95, yp + 2.1, Color("#e8a23c"))
+	_tq_box(93.0, 93.08, 281.1, 282.9, yp + 2.1, yp + 2.75, Color("#d75f52"))
+	_tq_box(94.92, 95.0, 281.1, 282.9, yp + 2.1, yp + 2.75, Color("#d75f52"))
+	_tq_box(92.8, 95.2, 280.8, 283.2, yp + 3.45, yp + 3.6, Color("#d75f52"))
+	_tq_box(93.4, 94.6, 281.4, 282.6, yp + 3.6, yp + 3.9, Color("#d75f52").darkened(0.12))
+	for k in 5:
+		_tq_box(93.5, 94.5, 282.96, 283.04, yp + 0.3 + k * 0.36, yp + 0.38 + k * 0.36, Color("#e8c94a"))
 	_collide(_circle(_w(101.0, 281.5), 2.4, 5))
 	_collide(_tq_ring([93.0, 95.0, 276.6, 283.0]))
 	_tq_axes()
