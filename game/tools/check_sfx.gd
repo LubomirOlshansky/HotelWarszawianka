@@ -144,6 +144,8 @@ func _impact_voice() -> Array[String]:
 	var out: Array[String] = []
 	var sfx := Sfx.new()
 	root.add_child(sfx)
+	var car := preload("res://scripts/car.gd").new()
+	sfx.car = car
 	sfx.setup({})
 	sfx._silent = false
 	var sounds: Array[String] = ["thump_soft", "thump_hard", "crash", "crash"]
@@ -167,6 +169,14 @@ func _impact_voice() -> Array[String]:
 		last_db = want_db
 		if sfx.voices() != 1:
 			out.append("impact tier %d left %d voices playing" % [tier, sfx.voices()])
+	# The nitro's whoosh is wired by setup() itself, off the car's own signal (not by main.gd).
+	sfx.focus = Vector3.ZERO
+	root.add_child(car)
+	car.nitro_started.emit()
+	if not sfx._pool3.any(func(p: AudioStreamPlayer3D) -> bool: return p.playing and p.stream in sfx._takes["nitro_whoosh"]):
+		out.append("the car's nitro lit and no whoosh was played (Sfx.setup wires it)")
+	root.remove_child(car)
+	car.free()
 	# QuietQuit drains the dummy audio mixer at tree exit.
 	return out
 
