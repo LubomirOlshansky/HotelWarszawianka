@@ -101,6 +101,8 @@ const WORKS_UNSEEN := 190.0
 const WORKS_REACH := 330.0
 ## Works out of the picture for this long end, wherever the player went (s).
 const WORKS_FORGOTTEN := 60.0
+## Unless the player is this near their middle: then he may just be looking back (m).
+const WORKS_BESIDE := 30.0
 ## After this many searches without room the beat goes to another kind of big scene: a kind that had no room for
 ## minutes on end (a taxi check behind the car, works in the Old Town) kept all the others waiting.
 const MAJOR_TRIES := 6
@@ -734,10 +736,10 @@ func step(dt: float) -> void:
 
 
 ## The player turned off and drives on near by: works nobody has seen for a minute end too, or the lane stays
-## closed and no other big scene gets its turn. Sight is asked for once a second.
+## closed and no other big scene gets its turn, also where only a house stands between. Sight is asked for once a second.
 func _works_forgotten(dt: float, dist: float) -> bool:
 	var unseen: float = scene.get("unseen", 0.0)
-	if dist <= PASSED_DISTANCE or (floorf(unseen + dt) > floorf(unseen) and seen()):
+	if dist <= WORKS_BESIDE or (floorf(unseen + dt) > floorf(unseen) and seen()):
 		unseen = -dt
 	scene["unseen"] = unseen + dt
 	return unseen + dt >= WORKS_FORGOTTEN

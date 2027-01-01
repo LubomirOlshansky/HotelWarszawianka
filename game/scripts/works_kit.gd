@@ -88,6 +88,10 @@ var length := 0.0
 ## The crew: where each one stands, his way to look, his vest (the caller draws the figures; 0 has the jackhammer).
 var crew: Array[Vector3] = []
 var crew_yaw := PackedFloat32Array()
+## Each man's turn and hop as last drawn.
+var _posed := PackedVector2Array()
+var _steps := 0
+var _rested := false
 
 var _sets: Array[MultiMeshInstance3D] = []
 var _bufs: Array[PackedFloat32Array] = []
@@ -196,6 +200,7 @@ func _finish_build() -> void:
 		_boxes.append(shape)
 	crew.resize(CREW)
 	crew_yaw.resize(CREW)
+	_posed.resize(CREW)
 	_draw_crew.resize(CREW)
 
 
@@ -223,6 +228,9 @@ func place(kerb: PackedVector2Array, long: float, seed_value: int, height: Calla
 	_paint = DIGGERS[pick % DIGGERS.size()]
 	_t = 0.0
 	_burst = -1
+	_steps = 0
+	_rested = false
+	_posed.fill(Vector2.INF)
 	_todo = [_row.bind(pick), _marks, _fences, _yard.bind(pick), _people.bind(pick)]
 	if not staged:
 		_todo.append(show_site)
@@ -237,8 +245,11 @@ func prepared() -> bool:
 
 ## Bodies and meshes appear together with the lane closure.
 func show_site() -> void:
+	# The site stays where it is, so its bounds are set once.
+	var box := AABB(spot(Vector2.ZERO), Vector3.ZERO).expand(spot(Vector2(length, 0.0))).expand(spot(Vector2(length * 0.5, 0.0)))
 	for f in 3:
 		_send(f)
+		_sets[f].multimesh.custom_aabb = box.grow(20.0 if f != YARD else 8.0)
 	for i in _solids:
 		_boxes[i].disabled = false
 	visible = true
@@ -280,8 +291,13 @@ func step(dt: float, player: Vector3, figure: Callable) -> void:
 		if away < EARSHOT:
 			hammered.emit(crew[0])
 	var shake := 0.035 * sin(_t * 90.0) if works else 0.0
-	_put_at(FLOW, _hammer, HAMMER, crew[0] + _look(crew_yaw[0]) * 0.42 + Vector3.UP * absf(shake),
-			Basis(Vector3.UP, crew_yaw[0]), RED)
+	# Only what moved is written and sent: the hammer while it runs, the men's slow turning ten times a second.
+	var moved := works or not _rested
+	_rested = not works
+	_steps += 1
+	if moved:
+		_put_at(FLOW, _hammer, HAMMER, crew[0] + _look(crew_yaw[0]) * 0.42 + Vector3.UP * absf(shake),
+				Basis(Vector3.UP, crew_yaw[0]), RED)
 	var to := player - crew[0]
 	for i in CREW:
 		if not _draw_crew[i]:
@@ -290,11 +306,19 @@ func step(dt: float, player: Vector3, figure: Callable) -> void:
 		var yaw := atan2(-to.x, -to.z) if stared else crew_yaw[i]
 		var hop := absf(shake) if i == 0 else 0.0
 		if i > 0 and not stared:
+			if _steps % 3 != 0 and _posed[i].is_finite():
+				continue
 			yaw += 0.18 * sin(_t * 0.7 + i * 2.1)
+		var pose := Vector2(yaw, hop)
+		if pose.is_equal_approx(_posed[i]):
+			continue
+		_posed[i] = pose
+		moved = true
 		if figure.is_valid():
 			figure.call(i, crew[i], yaw, hop, Pedestrians.POSE_STILL, VESTS[i])
 		_put_at(FLOW, _hats + i, HELMET, crew[i] + Vector3.UP * hop, Basis(Vector3.UP, yaw), HATS[i])
-	_send(FLOW)
+	if moved:
+		_send(FLOW)
 	if _has_digger:
 		_dig(fposmod(_t / ROUND_TIME, 1.0))
 		_send(YARD)
@@ -544,8 +568,6 @@ func _send(f: int) -> void:
 	var mm := _sets[f].multimesh
 	InstanceBuffers.send(mm.get_rid(), _bufs[f])
 	mm.visible_instance_count = _used[f]
-	var box := AABB(spot(Vector2.ZERO), Vector3.ZERO).expand(spot(Vector2(length, 0.0))).expand(spot(Vector2(length * 0.5, 0.0)))
-	mm.custom_aabb = box.grow(20.0 if f != YARD else 8.0)
 
 
 func _solid(a: Vector3, b: Vector3, size: Vector3) -> void:
