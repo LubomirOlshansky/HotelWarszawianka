@@ -468,7 +468,6 @@ warsaw_towers.md
 wcc.md
 wcf.md
 wedel.md
-wiecha_swieta.md
 wiejska_row.md
 wilenska_north_inzynierska.md
 wilenska_north_konopacka.md

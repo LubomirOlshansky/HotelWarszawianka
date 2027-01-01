@@ -2274,7 +2274,7 @@ for s in $want; do
 				continue
 			fi
 			local -a packed=()
-			[[ -f $GAME/map/index.res ]] && packed=(--prebuilt)
+			[[ -f $GAME/map/index.res ]] && packed=(--prebuilt --all)
 			check streetrows '^check_street_rows:' --script res://tools/check_street_rows.gd --quit-after 1200 -- --nosave "${packed[@]}"
 			;;
 		# Petrol stations (2026-12-22): every modelled station's layout, its built colliders and its car routes.

@@ -33,6 +33,8 @@ const M140_OUTLINE: Array[Vector2] = [
 const M140_WEST_CORNERS: Array[int] = [0, 1, 2, 3, 4, 5, 6, 12, 13, 14, 15, 21, 22, 23, 24, 25, 26, 27]
 const M140_RUNS: Array[Vector3i] = [Vector3i(4, 5, 10), Vector3i(13, 14, 13), Vector3i(22, 23, 9)]
 const M140_PORTICOS: Array[Vector2i] = [Vector2i(2, 3), Vector2i(6, 12), Vector2i(15, 21), Vector2i(24, 25)]
+## Ground-floor axes from the former b11592 and b11593 photo fronts, by outline edge.
+const M140_YARD_BAYS := {30: 4, 32: 6, 42: 4, 46: 4}
 const M140_STONE := Color("#cdbf9f")
 const M140_GRANITE := Color("#77736c")
 const M140_RENDER := Color("#e9e6da")
@@ -500,6 +502,8 @@ func _m140_returns(ring: PackedVector2Array, body: PackedVector2Array, top: Pack
 		var w := kit_front_out(a, b, _out(ring, a, b))
 		if i == 27 or i == ring.size() - 1:
 			_m140_end(w, i == 27)
+		elif M140_YARD_BAYS.has(i):
+			_m140_yard_foot(w, M140_YARD_BAYS[i])
 		else:
 			_m140_plain_foot(w)
 		if i < 63 or i > 65:
@@ -523,6 +527,24 @@ func _m140_plain_foot(w: float) -> void:
 	var segments := ceili(w / 4.0)
 	for k: int in segments:
 		_m140_pier(w * float(k) / segments, w * float(k + 1) / segments, false)
+
+
+## Paint the old yard bays directly into the stone plane.
+func _m140_yard_foot(w: float, bays: int) -> void:
+	var pitch := w / bays
+	var previous := 0.0
+	for k in bays:
+		var left := pitch * (k + 0.20)
+		var right := pitch * (k + 0.80)
+		var pavement := Vector2(_street_pavement(left), _street_pavement(right))
+		var sill := maxf(pavement.x, pavement.y) + 0.60
+		var head := sill + 3.4
+		_m140_pier(previous, left, false)
+		kit_wall_profile(left, right, pavement - Vector2.ONE * 0.55, Vector2.ONE * sill, M140_GRANITE)
+		_kquad(left, right, sill, head, 0.0, PAL_GLASS_DARK)
+		kit_wall(left, right, head, _g + M140_BASE, M140_STONE, 0.0)
+		previous = right
+	_m140_pier(previous, w, false)
 
 
 func _m140_yard_flats(w: float) -> void:

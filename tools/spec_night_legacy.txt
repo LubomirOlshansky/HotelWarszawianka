@@ -165,7 +165,6 @@ v_tower.md
 vitkac.md
 wcf.md
 wedel.md
-wiecha_swieta.md
 wiejska_row.md
 wizytki.md
 wola_center.md

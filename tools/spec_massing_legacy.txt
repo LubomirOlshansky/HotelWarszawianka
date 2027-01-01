@@ -139,7 +139,6 @@ uw_kampus.md
 vitkac.md
 wcf.md
 wedel.md
-wiecha_swieta.md
 wizytki.md
 wschodnia.md
 zachodni_brzezek.md

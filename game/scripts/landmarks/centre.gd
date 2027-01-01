@@ -9618,6 +9618,8 @@ func _wiecha_unit(span: Vector2, g: float, kind: String, word: String, stone: Co
 		var a := _w(span.x + 0.3, 1.05)
 		var b := _w(span.y - 0.3, 1.05)
 		_pow_festoon(Vector3(a.x, g + 3.68, a.y), Vector3(b.x, g + 3.68, b.y), 0.32, 10)
+	elif kind in ["loft", "blue", "jars", "pierogi"] or word == "KISIEL SUSHI":
+		_wiecha_festoon(span, g)
 	if not word.is_empty() and not WIECHA_LEASES.has(kind):
 		if kind in ["coffee", "chicken", "pizza"]:
 			_wiecha_board(span, g, word, frame)
@@ -9669,6 +9671,10 @@ func _wiecha_hatch(span: Vector2, mid: float, top: float, g: float, kind: String
 			WIECHA_FRAME, [], DTC_WARM_GLASS, 0.10, 0.1, true)
 	_kbox(at - width * 0.5 - 0.07, at + width * 0.5 + 0.07, -0.16, 0.35, sill - 0.12, sill, Color("#9d9385"))
 	kit_face(0.0)
+	if kind == "kebab":
+		var canopy_grade := _centre_grade(at - width * 0.5, at + width * 0.5, 1.1)
+		kit_shop_awning(at, maxf(canopy_grade.x, canopy_grade.y) + 3.15, width * 0.5, Color("#b0281f"))
+		_wiecha_festoon(Vector2(at - width * 0.5 - 0.2, at + width * 0.5 + 0.2), g)
 	# The north half of the kebab lease is a long solid wall beside the hatch.
 	var blank := Vector2(span.x, at - width * 0.5)
 	if kind == "kebab" and blank.y - blank.x > 5.0:
@@ -9679,6 +9685,13 @@ func _wiecha_hatch(span: Vector2, mid: float, top: float, g: float, kind: String
 		kit_face(0.10)
 		kit_display_shelves(u, window_sill, 1.62, Color("#574239"), Color("#ca9e69"))
 		kit_face(0.0)
+
+
+## The strings hang just ahead of the awning lip and share the pavilion's bright surface.
+func _wiecha_festoon(span: Vector2, g: float) -> void:
+	var a := _w(span.x + 0.25, 1.23)
+	var b := _w(span.y - 0.25, 1.23)
+	_pow_festoon(Vector3(a.x, g + 3.68, a.y), Vector3(b.x, g + 3.68, b.y), 0.30, 5)
 
 
 ## A tall iron rail only at the loft. The other upper windows keep their low continuous line.
@@ -9748,11 +9761,31 @@ func _wiecha_lease_signs(span: Vector2, g: float, kind: String) -> void:
 	var colour: Color = lease[1]
 	_wiecha_board(span, g, str(lease[0]), colour)
 	var u := span.x + minf(0.55, (span.y - span.x) * 0.24)
+	if kind == "kebab":
+		var hatch := _wiecha_span(WIECHA_KEBAB_S, WIECHA_KEBAB_S, span.y)
+		var at := clampf(hatch.x, span.x + 1.35, span.y - 1.35)
+		u = at - 1.65 if at > span.x + 1.70 else at + 1.65
 	var wall := -0.38 if kind == "grill" else 0.0
 	var grade := _centre_grade(u, u, 0.50)
 	var y := maxf(grade.x, grade.y) + 2.67
 	_kbox(u - 0.028, u + 0.028, wall - 0.08, 0.59, y + 0.75, y + 0.86, WIECHA_FRAME)
 	_kbox(u - 0.045, u + 0.045, 0.16, 0.96, y, y + 0.80, colour)
+	if kind == "kebab":
+		var origin := _o
+		var along := _a
+		var out := _b
+		_o = _w(u, 0.56)
+		for side: float in [-1.0, 1.0]:
+			_b = along * side
+			_a = Vector2(_b.y, -_b.x)
+			kit_face(0.02)
+			kit_letters("KEBAB", 0.0, y + 0.43, 0.17, Color("#ffe8c8"), M_LAMP)
+			kit_letters("24H", 0.0, y + 0.18, 0.18, Color("#ffe8c8"), M_LAMP)
+		_o = origin
+		_a = along
+		_b = out
+		kit_face(0.0)
+		return
 	var emblem := PackedVector2Array(WIECHA_EMBLEMS[lease[2]])
 	var triangles := Geometry2D.triangulate_polygon(emblem)
 	var keep := _mode

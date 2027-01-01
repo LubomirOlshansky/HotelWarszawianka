@@ -2962,7 +2962,7 @@ func _build_srodmiescie(site: Dictionary) -> void:
 			_lbox(0.0, side * (half.y - 8.1), 0.67, 2.0, base + SRD_ROOF + 0.36,
 					base + SRD_ROOF + 0.49, PAL_ROOF_DARK, M_STONE, PAL_ROOF_DARK)
 		_srd_fronts(ring, _a, _b, (hall[0] as Vector2).x > LUSSI_AT.x)
-		_collide(ring)
+		_collide_span(ring, base - 0.6, base + SRD_PLINTH)
 	_build_srd_plaza()
 
 
@@ -2991,7 +2991,10 @@ func _srd_cheeks(width: float, left: float, right: float, recess: float, clad: b
 		kit_slab_cladding(right, width, foot, head, 0.9, 3.6, SRD_SLABS)
 	for u: float in [left, right]:
 		var normal := _a if u == left else -_a
-		_wall(_w(u, recess), _w(u, 0.0), foot, head, normal, SRD_LIMESTONE.darkened(0.22))
+		_wall(_w(u, recess - 0.05), _w(u, 0.0), foot, head, normal, SRD_LIMESTONE.darkened(0.22))
+	var path := PackedVector2Array([_w(0.0, 0.0), _w(left, 0.0), _w(left, recess),
+			_w(right, recess), _w(right, 0.0), _w(width, 0.0)])
+	_collide_span(path, foot, head, false)
 
 
 ## Four square piers stop short of the window wall, keeping the side reveals open.
@@ -3001,7 +3004,7 @@ func _srd_arcade(width: float, lane_side: bool) -> void:
 	var pitch := (right - left + SRD_PIER) / 5.0
 	var foot := _g + SRD_PLINTH
 	var head := _g + SRD_HEAD
-	_srd_cheeks(width, left, right, SRD_RECESS - 0.05, lane_side)
+	_srd_cheeks(width, left, right, SRD_RECESS, lane_side)
 	var frame := SRD_EAST_FRAME if lane_side else SRD_IRON
 	var glass := SRD_EAST_GLASS if lane_side else SRD_GLASS
 	_kquad(left, right, foot, head, SRD_RECESS - 0.05, frame)
@@ -3011,6 +3014,7 @@ func _srd_arcade(width: float, lane_side: bool) -> void:
 		if bay < 4:
 			var pier := _rect(u1 + SRD_PIER * 0.5, -SRD_PIER * 0.5, SRD_PIER * 0.5, SRD_PIER * 0.5)
 			_prism(pier, foot, head, SRD_LIMESTONE, Color.TRANSPARENT, M_STONE)
+			_collide_span(pier, foot, head)
 			if lane_side:
 				kit_slab_cladding(u1, u1 + SRD_PIER, foot, head, 0.9, 3.1, SRD_SLABS)
 		var mid := (u0 + u1) * 0.5
@@ -3082,7 +3086,7 @@ func _srd_portal(width: float, aleje: bool, shop: bool) -> void:
 	var foot := _g + (0.46 if aleje else SRD_PLINTH)
 	var head := _g + SRD_HEAD
 	var recess := -0.66
-	_srd_cheeks(width, left, right, recess - 0.05, aleje)
+	_srd_cheeks(width, left, right, recess, aleje)
 	_kquad(left, right, foot, head, recess - 0.05, SRD_IRON)
 	if aleje:
 		var stone: Color = SRD_SLABS[1]

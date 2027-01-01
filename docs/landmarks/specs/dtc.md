@@ -123,11 +123,10 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
   supplies the names and colours of HEJ BEJBE, SZAFISKO and ROSOMAK.
 - **Fascia (5.5-6.3 m)**: a plain light aluminium band all round (#c9cdcf), the slab's edge; the
   soffit under the cantilever the same aluminium.
-- **Middle (6.3-16.6 m)**: pale green-grey glass between the campaign posters and the banners.
-  Campaign posters from street_ads.json (3.6 m wide) hang there from 6.5 to 11.9 m. The west ground-floor leases keep their existing layout.
+- **Middle (6.3-16.6 m)**: pale green-grey glass between the banners. The west ground-floor leases keep their existing layout.
 - **Banners**: Junior's cream UNIKAT / NOWA SERIA panel and Wars's PIERÓG SPORT
   and PSTRYK emblems sit below 12 m, with solid printed strokes and gaps of at least 0.12 m.
-  The Wars corner keeps its LED screen and the loop it plays.
+  LODY and PROMOCJA face Marszałkowska on Wars above them, clear of the LED screen.
 - **Shops and ads**: `game/data/eastern_wall_shops.json` places the banners, shops and furniture.
   The `interior` swatch sets the daylight display colour and `goods` selects shelves for small shops.
   The recessed fronts follow the mapped shop wall. The fascia stands 0.20 m proud of the glazing
@@ -325,7 +324,7 @@ surface adds one draw. The Christmas fringe can occupy up to two 128 m Christmas
 | fascia | prism of the outline | 0.8 m tall | y 5.5..6.3 | M_STONE #c9cdcf | 2 floating box |
 | soffit | downward cap of the outline | per store | y 5.5 | M_STONE #c9cdcf | 2 floating box |
 | wall | prism of the outline | 10.7 m tall | y 6.3..17.0 | M_SKIN S_EASTWALL #56656e | 1 glass box, 3 curtain wall |
-| banners | a poster and its top edge, a word | to 10 m wide, 9.9 m tall | 0.2 m proud, south end and east face | M_STONE colours, neon atlas | 3 curtain wall |
+| banners | a poster and its top edge, a word | to 10 m wide, 9.9 m tall | 0.2 m proud, south end and curtain walls | M_STONE colours, neon atlas | SAMSONG on Sawa and LODY and PROMOCJA on Wars face the west carriageway at 12.5–16.1 m above ground |
 | cornice | prism of the outline, roof | 0.5 m tall | y 17.0..17.5 | M_STONE #c9cdcf, roof #4f5559 | 1 glass box |
 | top | prism of the outline drawn in 3 m, 8 m off the ends | 3 m tall | y 17.5..20.5 | M_SKIN S_DARK #dfe1dc, roof #5d6468 | 1 glass box |
 | lights | square skylights, pairs and 2 x 2 clusters | 2.2 x 2.2 x 0.45 m, every 12 m | the top's middle line | M_STONE sides, M_GLASS_ROOF #cfd8dc | 4 roof |

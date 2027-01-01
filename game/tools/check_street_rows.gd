@@ -1,6 +1,7 @@
 extends SceneTree
 ## Build only the sectors that meet surveyed rows. Verify the actual wall mesh triangles
-## and their PackedScene round-trip, or the written sector scenes with --prebuilt. Two sectors, or every one with --all.
+## and their PackedScene round-trip, or the written sector scenes with --prebuilt.
+## Sample busy sectors and both sides of one real crossing, or check every sector with --all.
 ## godot --headless --path game --script res://tools/check_street_rows.gd --quit-after 1200 -- --nosave
 ## `--in-memory` runs the fixtures and fitted catalogue without a split map.
 
@@ -9,6 +10,7 @@ const StreetRows := preload("res://scripts/street_rows.gd")
 const GroundKit := preload("res://scripts/ground_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
+const StreetRowMeta := preload("res://scripts/street_row_meta.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const INDEX := "res://map/index.json"
 ## Each sector takes 10 to 30 s to build, so a run looks at a few; `--all` looks at every one (after a bake).
@@ -53,9 +55,17 @@ func _run() -> void:
 		quit(1)
 		return
 	var sectors: Dictionary[Vector2i, Array] = {}
+	var crossing: Array[Vector2i] = []
+	var crossing_id := ""
+	# Choose a crossing the survey actually owns. Grzybowska 11, for example,
+	# crosses the seam on paper but a fitted chain owns its frontage.
+	rows.begin(Rect2(), map._chain_stores, map._marks.sites)
 	for row in rows.rows:
 		var a := MapBuilder.sector_of(row.a.x, row.a.y)
 		var b := MapBuilder.sector_of(row.b.x, row.b.y)
+		if crossing_id.is_empty() and a != b and row.status.is_empty():
+			crossing.assign([a, b])
+			crossing_id = row.spec.id
 		for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
 			for z in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
 				sectors.get_or_add(Vector2i(x, z), [])
@@ -66,12 +76,19 @@ func _run() -> void:
 		keys = keys.filter(func(key: Vector2i) -> bool: return (sectors[key] as Array).size() >= 3)
 		keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return [(sectors[a] as Array).size(), a] < [(sectors[b] as Array).size(), b])
 		keys.resize(mini(SAMPLE, keys.size()))
+		for key in crossing:
+			if not keys.has(key):
+				keys.append(key)
+	if crossing.is_empty():
+		_problems.append("the survey has no unreserved row crossing a sector seam")
+	else:
+		print("survey crossing %s: %s and %s" % [crossing_id, crossing[0], crossing[1]])
 	for key: Vector2i in keys:
-		_sector(map, key, sectors[key], prebuilt)
+		_sector(map, key, sectors[key], prebuilt, crossing_id if key in crossing else "")
 	map.free()
 	for issue in _problems:
 		print("FAIL: ", issue)
-	print("ordinary shops left out for a row: %d, %d of them reach past it" % [_dropped, _bare_drops])
+	print("ordinary shops left out for a row: %d, %d with more than 1 m of bare frontage" % [_dropped, _bare_drops])
 	print("check_street_rows: %s (%d rows, %d sectors, %s)" % [
 			"OK" if _problems.is_empty() else "FAIL", rows.rows.size(), keys.size(),
 			"prebuilt scenes" if prebuilt else "PackedScene round-trip"])
@@ -105,11 +122,45 @@ func _fixture() -> void:
 	var spans := registry.replaced_spans(Vector2(12.0, -0.9), Vector2.LEFT, 12.0, Vector2.DOWN)
 	if spans.size() != 1 or spans[0].distance_to(Vector2(0.9, 10.0)) > EPS:
 		_problems.append("fixture did not clear old trim on a recessed wall with reversed axes")
+	_shop_fixture(registry)
 	registry.begin(Rect2(), [{"a": [5.0, 0.0], "b": [7.0, 0.0]}], [])
 	registry.offer(Vector2(2, 0), Vector2.RIGHT, Vector2.DOWN, 9.1, 4.8, 0.0, "chain wall")
 	if row.host != null or row.status.is_empty():
 		_problems.append("fixture dressed a wall owned by a chain")
+	var paints := [[0.0, 2.4, Color.WHITE, 0.0], [2.4, 12.0, Color.WHITE, 0.55]]
+	if StreetRows._rise(paints, Vector2(2.0, 12.0)) != 0.0:
+		_problems.append("a row over 0.4 m of a lower section exceeds its first-floor line")
 	_seam_fixture(registry, row)
+
+
+## On the fitted fixture wall, a blade straddles metre 2 while its own piers
+## are clear. A second opening crosses metre 2 and has 2 m left to paint.
+func _shop_fixture(registry: StreetRows) -> void:
+	var map := MapBuilder.new()
+	map._street_rows = registry
+	map._shop_dress = preload("res://scripts/ordinary_shop_dress.gd")
+	map.street_row_audit = {&"enabled": true}
+	var front := MapBuilder.FacadeFront.new()
+	var shop := {"mid": Vector2(1.0, 0.0), "dir": Vector2.RIGHT, "normal": Vector2.DOWN,
+			"piers": Vector2(-1.0, 1.0), "front": front, "section": null, "wall_at": 1.0,
+			"storey": 3.4, "level": 0.0, "plaster": Color.WHEAT}
+	var cut := shop.duplicate()
+	cut.mid = Vector2(2.0, 0.0)
+	cut.piers = Vector2(-2.0, 2.0)
+	cut.wall_at = 2.0
+	map._sign_lines.assign([shop, cut])
+	var walls := Chunked.new()
+	for p: Vector3 in [Vector3.ZERO, Vector3.UP * 5.0, Vector3.RIGHT * 12.0]:
+		walls.add_vertex(p)
+	map._resolve_row_shops(walls, Rect2i())
+	if map._sign_lines != [shop] or not map._row_blocks_blade(shop, Vector2(1.0, 3.0)):
+		_problems.append("fixture dropped an opening whose blade alone overlaps the row")
+	if map.street_row_audit.get(&"dropped", []).size() != 1:
+		_problems.append("fixture kept an opening crossing the row")
+	_ordinary_shops(map, Vector2i.ZERO)
+	_dropped = 0
+	_bare_drops = 0
+	map.free()
 
 
 ## Check the whole catalogue even on a checkout without the split map. Use a shorter
@@ -252,7 +303,9 @@ func _venue_fixture(registry: StreetRows) -> void:
 		packed.pack(sector)
 		sector.free()
 		var copy := packed.instantiate()
-		var signs: Dictionary = copy.get_meta(StreetRows.VENUE_SIGNS, {})
+		var signs: Dictionary = copy.get_meta(StreetRowMeta.VENUE_SIGNS, {})
+		if copy.has_meta(&"street_rows"):
+			_problems.append("a sector packed without row audit has audit counts")
 		copy.free()
 		if not signs.has("shisha_chmurka"):
 			_problems.append("wilcza_34 lost the fitted CHMURKA sign position")
@@ -276,7 +329,7 @@ func _venue_fixture(registry: StreetRows) -> void:
 
 ## Metadata describes placement. Count by finding the emitted triangles themselves in
 ## the indexed wall mesh. This also detects a second copy in either sector at a seam.
-func _sector(map: MapBuilder, key: Vector2i, owned: Array, prebuilt: bool) -> void:
+func _sector(map: MapBuilder, key: Vector2i, owned: Array, prebuilt: bool, crossing: String) -> void:
 	map.street_row_audit = {&"enabled": true}
 	var sector := map.build_sector(key, false, false)
 	var records: Dictionary = sector.get_meta(&"street_rows", {})
@@ -307,7 +360,8 @@ func _sector(map: MapBuilder, key: Vector2i, owned: Array, prebuilt: bool) -> vo
 		if not owned.any(func(row: StreetRows.Row) -> bool: return row.spec.id == id):
 			_problems.append("%s drawn in a second sector %s" % [id, key])
 	_entrances(map, key)
-	_ordinary_shops(map, key)
+	var blank_faces := _ordinary_shops(map, key)
+	expected.merge(blank_faces)
 	var foreign := {}
 	for id: String in map.street_row_audit.get(&"foreign", {}):
 		var fit: Dictionary = map.street_row_audit[&"foreign"][id]
@@ -316,6 +370,8 @@ func _sector(map: MapBuilder, key: Vector2i, owned: Array, prebuilt: bool) -> vo
 			var tri := [vertices[i], vertices[i + 1], vertices[i + 2]]
 			foreign[tri] = id
 			expected[tri] = 0
+	if not crossing.is_empty() and not by_row.has(crossing) and crossing not in foreign.values():
+		_problems.append("%s was not fitted in crossing sector %s" % [crossing, key])
 	var runtime := _count(sector, map.building_material, expected)
 	var packed: PackedScene
 	if prebuilt:
@@ -342,8 +398,14 @@ func _sector(map: MapBuilder, key: Vector2i, owned: Array, prebuilt: bool) -> vo
 		if runtime.has(tri) or saved.has(tri):
 			_problems.append("%s found in a neighbouring wall mesh in %s" % [foreign[tri], key])
 			break
-	if copy.get_meta(&"street_rows", {}) != records:
-		_problems.append("%s has different packed row metadata" % key)
+	if prebuilt and copy.has_meta(&"street_rows"):
+		_problems.append("%s stores audit-only counts in a baked sector" % key)
+	if copy.get_meta(StreetRowMeta.VENUE_SIGNS, {}) != sector.get_meta(StreetRowMeta.VENUE_SIGNS, {}):
+		_problems.append("%s has different packed venue sign transforms" % key)
+	for tri: Array in blank_faces:
+		if runtime.get(tri, 0) != 1 or saved.get(tri, 0) != 1:
+			_problems.append("%s lacks a plain wall beside a surveyed row" % key)
+			break
 	for id: String in by_row:
 		var total := 0
 		for tri: Array in by_row[id]:
@@ -438,27 +500,72 @@ func _entrances(map: MapBuilder, sector: Vector2i) -> void:
 				return
 
 
-## The collected shops feed boards, blades, glazing and neon. Their whole footprint must clear the rows.
-func _ordinary_shops(map: MapBuilder, sector: Vector2i) -> void:
+## Retained openings and drawn blades must each clear the rows. A partial drop
+## must cover its bare stretch with opaque wall triangles up to the first floor.
+func _ordinary_shops(map: MapBuilder, sector: Vector2i) -> Dictionary:
 	var rows := map._street_rows as StreetRows
 	var blade_half: float = map._shop_dress.BLADE_WIDTH * 0.5
 	for shop: Dictionary in map.street_row_audit.get(&"shops", []):
 		var mid: Vector2 = shop.mid
 		var dir: Vector2 = shop.dir
 		var piers: Vector2 = shop.piers
-		var start := mid + dir * (piers.x - blade_half)
-		var length := piers.y - piers.x + 2.0 * blade_half
+		var start := mid + dir * piers.x
+		var length := piers.y - piers.x
 		if not rows.replaced_spans(start, dir, length, shop.normal).is_empty():
 			_problems.append("%s retained an ordinary shop overlapping a street row at %s" % [sector, mid])
-			return
-	# A dropped shop loses its board and glass dress. Name those that reach out past the row: plain wall may show there.
+		if shop.has("drawn_blade"):
+			var blade := mid + dir * (float(shop.drawn_blade) - blade_half)
+			if not rows.replaced_spans(blade, dir, blade_half * 2.0, shop.normal).is_empty():
+				_problems.append("%s retained a blade overlapping a street row at %s" % [sector, mid])
+	var faces := {}
 	for shop: Dictionary in map.street_row_audit.get(&"dropped", []):
 		_dropped += 1
 		var mid: Vector2 = shop.mid
-		var half: float = shop.half
-		var bare := half * 2.0
-		for span: Vector2 in rows.replaced_spans(mid - (shop.dir as Vector2) * half, shop.dir, half * 2.0, shop.normal):
-			bare -= minf(span.y, half * 2.0) - maxf(span.x, 0.0)
+		var dir: Vector2 = shop.dir
+		var piers: Vector2 = shop.piers
+		var start := mid + dir * piers.x
+		var width := piers.y - piers.x
+		var covered := rows.replaced_spans(start, dir, width, shop.normal)
+		if covered.is_empty():
+			_problems.append("%s dropped a row-clear ordinary opening at %s" % [sector, mid])
+		covered.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		covered.append(Vector2(width, width))
+		var gaps: Array[Vector2] = []
+		var bare := 0.0
+		var at := 0.0
+		for span in covered:
+			if span.x - at > EPS:
+				gaps.append(Vector2(at, span.x))
+				bare += span.x - at
+			at = maxf(at, span.y)
 		if bare > 1.0:
 			_bare_drops += 1
-			print("dropped shop at %.1f, %.1f keeps %.1f of %.1f m beside a row" % [mid.x, mid.y, bare, half * 2.0])
+			var high: float = map._shop_dress.wall_height(shop, shop.storey)
+			var low: float = shop.level
+			var arrays: Array = shop.get("blank_wall", [])
+			var vertices := PackedVector3Array() if arrays.is_empty() else arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+			var panels: Array[PackedVector2Array] = []
+			for i in range(0, vertices.size(), 3):
+				if arrays[Mesh.ARRAY_TEX_UV2][i].x != MapBuilder.Landmarks.M_STONE:
+					continue
+				var tri := [vertices[i], vertices[i + 1], vertices[i + 2]]
+				var projected := PackedVector2Array()
+				for p: Vector3 in tri:
+					projected.append(Vector2((Vector2(p.x, p.z) - start).dot(dir), p.y))
+				panels.append(projected)
+				faces[tri] = 1
+			for gap in gaps:
+				if not _blank_panel_covers(gap, low, high, panels):
+					_problems.append("%s left a cut painted opening at %s across %.1f bare metres" % [sector, mid, bare])
+					break
+	return faces
+
+
+func _blank_panel_covers(gap: Vector2, low: float, high: float, panels: Array[PackedVector2Array]) -> bool:
+	var cols := maxi(1, ceili((gap.y - gap.x) / 0.25))
+	for i in cols:
+		var x := lerpf(gap.x, gap.y, (i + 0.5) / cols)
+		for y: float in [low, lerpf(low, high, 0.25), lerpf(low, high, 0.75), high - EPS]:
+			if not panels.any(func(tri: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(Vector2(x, y), tri)):
+				return false
+	return true

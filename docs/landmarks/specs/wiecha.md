@@ -53,10 +53,12 @@ views. A single charcoal fascia 0.40 m high meets the lower concrete band flush.
 AUREOLA TEA shares the glazed WEGE FUD frontage and has its own coloured board and
 blade. The seven leases have 0.70 m boards with warm lit lettering 0.45–0.5 m high.
 The boards and letters stand within 0.12 m of the fascia. Each lease has a
-double-sided square 0.8 m blade above 2.6 m, with a cup, jar, pieróg or kebab emblem
+double-sided square 0.8 m blade above 2.6 m, with a cup, jar, pieróg or KEBAB 24H lettering
 facing along the passage. BLISKI ZACHÓD, SŁOICZEK and PIEROŻKARNIA have short awnings
 in their fascia colours with their front edges 2.5 m above the pavement.
-BLISKI ZACHÓD also has cream parasols and a short festoon. The dark wall at the
+The kebab hatch has a short red canopy. Warm festoons hang over STRYCH, WEGE FUD,
+BLISKI ZACHÓD, SŁOICZEK, PIEROŻKARNIA, KISIEL SUSHI and the hatch. Three cream
+café sets at Złota 11 sit outside the six-metre lane. The dark wall at the
 north mouth is Scena Relax's west foyer. Two lit KADR displays and a service
 door sit near the approach, with a wall-mounted cinema poster case farther
 along the café stretch. All of the additions sit below 4 m. Junior's MANGUSTA
@@ -108,8 +110,9 @@ By day and in rain: west sun catches the pale roof edges while the dark roofs ke
 
 ## 8. Detail level and budget
 
-L3, triangle budget 7500. Round 5 measures 6,685 of 7,500 budgeted triangles for the four pavilions.
-Round 4 measured 7,161. Round 3 measured 7,256. Round 2 measured 6,570.
+L3, triangle budget 7500. The four pavilions measure 7,375 triangles with the festoons,
+red canopy and blade lettering. Round 5 measured 6,685, round 4 measured 7,161,
+round 3 measured 7,256 and round 2 measured 6,570.
 The shopfronts, signs, ribbon and roof share the existing building surface.
 
 ## 9. Parts table
@@ -123,6 +126,6 @@ The shopfronts, signs, ribbon and roof share the existing building surface.
 | ducts | Footed L runs and box equipment | 0.65–1.18 m tall | Widok 26 | M_STONE | Mechanical yard |
 | roof-edge | `kit_roof_parapet_ring` | 0.35 m high | Roof perimeters | M_STONE | Inner edge and coping |
 | displays | Glazed quads and bulb strings | At shop-bay scale | Pavilion fronts | M_PAVILION and M_LAMP | Night activity |
-| signs | Box fascias and perpendicular blades with emblems | 0.7 m fascias, 0.8 × 0.8 m blades | Seven Złota 11 leases | M_STONE and M_LAMP | Names and emblems from the driving view |
-| awnings | `kit_shop_awning` | 1.1 m projection, 2.5 m at the outer lip | Three Złota 11 leases | M_STONE | Coloured shelter over the displays |
+| signs | Box fascias and perpendicular blades | 0.7 m fascias, 0.8 × 0.8 m blades | Seven Złota 11 leases | M_STONE and M_LAMP | Names and emblems from the driving view |
+| awnings | `kit_shop_awning` | 1.1 m projection, 2.5 m at the outer lip | Four Złota 11 leases | M_STONE | Coloured shelter over the displays and the hatch |
 | clinker | Brick piers, sills and course lines | 0.25 m course height | Widok 26 corner and returns | M_STONE | Dark fired brick framing two display openings and the café door |
