@@ -43,7 +43,7 @@ const DOOR_WIDTH := 0.068
 const SWING := 16.0
 const HOOK := Vector3(0, -0.026, 0.004)
 
-## --interiors=plain (a phone's speed comparison, dev_flags.gd): glasshouse, wheel and boar only, without the car's own dash.
+## --interiors=plain (a phone's speed comparison, dev_flags.gd): glasshouse, a bare dash, wheel and boar only.
 static var plain := false
 
 var eye := Vector3.ZERO
@@ -183,7 +183,10 @@ func fit(model: String, paint: Color, stripe: Color, toy := false, fine := detai
 	var shell := Models.Shape.new()
 	_glasshouse(shell, model, paint)
 	print("cabin: %s %s" % [model, "plain" if plain else "own"])
-	if not plain:
+	if plain:
+		# A bare dash hides the same road, so the comparison measures the interior and not the street behind it.
+		shell.box(eye + Vector3(0.40, SHELF.x - 0.40, -0.87), Vector3(2.4, 0.80, 0.29), finish(look.pad))
+	else:
 		_car.build(self, shell, paint, stripe)
 	var wheel := Models.Shape.new()
 	_car.wheel(self, wheel)
