@@ -19,6 +19,9 @@ const FRAME_S := Vector2(-0.34917, -0.93706)
 const FRAME_T := Vector2(0.93706, -0.34917)
 ## The passage side of the department stores, shared with the Christmas curtains.
 const WIECHA_BACK_GLASS := 60.1
+const WIECHA_GARDEN_T := 64.1
+## Half the oblong planter's depth across the passage.
+const WIECHA_GARDEN_HALF_DEPTH := 0.365
 ## [kind, s, t, extra]: extra is a colour for planters, parasols and the column. Each faces the
 ## street's middle (t 8, the tram tracks). Only where the first frame sees them: the stores'
 ## own fronts hide behind their 17 m boxes from the game's camera, so the first frame's furniture
@@ -71,6 +74,13 @@ const ITEMS := [
 	["plates", -60.4, 73.5, "SKWER BROWNE'A"],
 	["stone", -63.2, 74.1, ""],
 	# Pasaż Wiecha. Keep the café tables against the walls, outside the middle six metres.
+	# The eleven low planted boxes share this surface so building cut-away leaves them solid.
+	["garden", -160.0, WIECHA_GARDEN_T, "#d87f88"], ["garden", -155.4, WIECHA_GARDEN_T, "#e8b858"],
+	["garden", -146.0, WIECHA_GARDEN_T, "#e6d9ca"], ["garden", -139.4, WIECHA_GARDEN_T, "#d87f88"],
+	["garden", -130.4, WIECHA_GARDEN_T, "#e8b858"], ["garden", -24.0, WIECHA_GARDEN_T, "#e6d9ca"],
+	["garden", -21.0, WIECHA_GARDEN_T, "#d87f88"], ["garden", -14.0, WIECHA_GARDEN_T, "#e8b858"],
+	["garden", -9.5, WIECHA_GARDEN_T, "#e6d9ca"], ["garden", -5.5, WIECHA_GARDEN_T, "#d87f88"],
+	["garden", 5.0, WIECHA_GARDEN_T, "#e8b858"],
 	["planter", 80.5, 74.1, "#e8a6b8"],
 	["cafe", 84.0, 74.0, "#f4f2ec"], ["cafe", 90.0, 74.0, "#f4f2ec"], ["cafe", 96.0, 74.0, "#f4f2ec"],
 	["planter", 101.0, 74.1, "#ffd23f"],
@@ -150,6 +160,13 @@ func build() -> void:
 				Props.add_cafe_set(st, xf, Color(item[3]))
 			"planter":
 				Props.add_planter(st, xf, Color(item[3]))
+			"garden":
+				Props.add_planter(st, xf, Color("#516e38"), true)
+				var flower := Color(item[3])
+				for u: float in [-0.46, 0.05, 0.47]:
+					var top := 0.73 + 0.03 * absf(u)
+					Props.obox(st, xf * Vector3(u, top, 0.06 * signf(u)), xf.basis,
+							Vector3(0.17, 0.16, 0.18), flower)
 			"column":
 				Props.add_ad_column(st, xf, Color(item[3]))
 			"plates":

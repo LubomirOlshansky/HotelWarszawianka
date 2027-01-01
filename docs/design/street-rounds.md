@@ -126,3 +126,21 @@ The contact sheet rasterizes the same four paint levels onto a flat orthographic
 stays in the reserved wall rectangle, with its bottom at least 2.5 m over the pavement. The site
 survey keeps murals at least 120 m apart and screens known heritage and sacred outlines, hand
 exclusions and baked sign geometry.
+
+
+### Pasaż Wiecha and Marszałkowska, Round 2
+
+The eight Behind views in `refs/round2/` show where continuous blue glass, small
+words and the corner wall hid the ground-floor leases. The shops follow the
+mapped recessed wall. Signs fit the ink, including Polish accents, inside their
+boards. The clinker corner has a display on each face. Low planting uses the
+first-scene mesh so the building fade leaves it solid. The building-wall check
+covers the six-metre passage and the Sawa–Junior crossing.
+
+Compare the same approaches in Behind by day and night. At 20 m, read
+SŁOICZEK, PIEROŻKARNIA and BLISKI ZACHÓD and check that their blades face the
+approach. From the south, check that the Wars return sits square, the two
+coffee windows read on the corner and the planters stay opaque as the car
+passes. On Marszałkowska, check the west run in both directions and the shop
+ends at the crossings. Repeat the views with the prebuilt sectors after the
+city bake.
