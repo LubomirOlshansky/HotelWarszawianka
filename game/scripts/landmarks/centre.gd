@@ -4426,7 +4426,7 @@ func _m2_lift(ring: PackedVector2Array, col: Color, hub: Vector2) -> void:
 		if score > best:
 			best = score
 			front = i
-	var faces: Array = map.SmallBuildings.lift_faces(ring, front, _ground_under(ring), TOP, col)
+	var faces: Array = SmallBuildings.lift_faces(ring, front, _ground_under(ring), TOP, col)
 	var at: PackedVector3Array = faces[0]
 	var keep := _mode
 	_mode = M_STONE
@@ -5148,6 +5148,8 @@ const DTC_RECESS := 4.5      # the shop floor's set-back under the cantilever (p
 ## so the stores' south ends face it.
 const DTC_SOUTH := Vector2(0.349, 0.937)
 const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
+## By name, not through the builder: the checks hand in a stand-in map that has no such constant.
+const SmallBuildings := preload("res://scripts/small_buildings.gd")
 const DTC_JOINERY := Color("#303638")  ## dark aluminium under the white cantilever
 const DTC_SHOP := Color("#6e7f84")      # the dark shop windows deep under the cantilever, lit warm at night
 const DTC_PIER := Color("#cfc9c0")
