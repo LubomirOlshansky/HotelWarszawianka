@@ -2688,7 +2688,9 @@ func _draw_piece(st, piece: PackedVector2Array, style: Array, look: Dictionary, 
 			k["base"] = h - minf(float(band["h"]), h * 0.30)
 		_kit_draw(st, piece, k)
 	if look.is_empty():
-		var run := piece if solid or style != FenceAnswers.kerb_style() else _on_ground(piece)
+		# A kerb, and a bus stop's slab the car climbs: one straight 25 m slab stood up to the bonnet over a dip.
+		var low := not solid and (cls == &"platform" or style == FenceAnswers.kerb_style())
+		var run := _on_ground(piece) if low else piece
 		wall_along(st, run, float(style[1]), float(style[2]), Color(style[0]), solid, cls)
 	elif look.has("panel"):
 		panel_along(st, piece, look, solid, cls)
