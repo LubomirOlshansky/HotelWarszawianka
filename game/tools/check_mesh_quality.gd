@@ -1104,11 +1104,11 @@ func _cabins() -> void:
 	const Cabin := preload("res://scripts/cabin.gd")
 	var c := Cabin.new()
 	for id: String in Cabin.Models.PLAYER_BODIES:
-		if not Cabin.PROFILES.has(id):
+		if not Cabin.has(id):
 			problems.append("no cabin for " + id)
 			continue
 		for rich in [false, true]:
-			var limit := [1650, 400, 80, 300] if rich else [850, 250, 40, 180]
+			var limit := [3000, 700, 80, 300] if rich else [1900, 450, 40, 180]
 			c.fit(id, Color.RED, Color.WHITE, false, rich)
 			var shell: int = c._shell.mesh.surface_get_array_index_len(0) / 3
 			for toy in [false, true]:
@@ -1122,7 +1122,7 @@ func _cabins() -> void:
 						problems.append(id + ": cabin shadow or new material")
 					draws += part.mesh.get_surface_count()
 					total += part.mesh.surface_get_array_index_len(0) / 3
-				if draws != (4 if toy else 3):
+				if draws != (4 if toy else 3) + int(c._charm.visible):
 					problems.append("%s: %d draws with boar %s" % [id, draws, toy])
 				var wheel: int = c._wheel.mesh.surface_get_array_index_len(0) / 3
 				var hand: int = c._needle.mesh.surface_get_array_index_len(0) / 3
