@@ -211,7 +211,7 @@ static func _delivery(m: Node, jobs: Jobs, air: bool) -> Dictionary:
 					time += ch
 		now["heat"] = heat
 		now["metric"] = _pick(QuestBook.fmt("pause_" + band, [roundi(heat * 100.0)]))
-		now["consequence"] = _pick(QuestBook.fmt("pause_" + band + "_tip", [time])) if time != "" else _pick(QuestBook.words("pause_no_tip"))
+		now["consequence"] = _pick(jobs.heat_hint()) if jobs.keeps_hot() else _pick(QuestBook.fmt("pause_" + band + "_tip", [time])) if time != "" else _pick(QuestBook.words("pause_no_tip"))
 	else:
 		now["metric"] = _pick(QuestBook.fmt("pause_intact", [jobs._jars, Jobs.JARS]))
 	return now

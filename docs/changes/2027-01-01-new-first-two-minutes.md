@@ -10,6 +10,8 @@
 - fixed: a made-up pavilion off Świętokrzyska said MUZEUM 340 m from the real one; it is a GALERIA now
 - fixed: after the boars your car was put into the traffic's lane whoever stood there; it gets the nearest free place (check_boar_rush)
 - fixed: a street scene asked for by Kebabulo's chapter and not seen was owed to the next drive (check_tajny)
+- fixed: Pause said "No tip" on the first kebab, which stays hot and is tipped (check_pause)
+- fixed: a lost player whom Borys had walked to meet could still be told "straight on to the museum" (check_job_play)
 - found: the museum's walls are almost white at night, and a lamp burns out its corner (not from this change)
 - found: the near advertising column by metro Świętokrzyska is blank by day and black at night (not from this change)
 

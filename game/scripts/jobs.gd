@@ -2332,7 +2332,7 @@ func _come_closer() -> bool:
 	var ring: Vector2 = spot["ring"]
 	var street := String(graph.e_name[edge])
 	_order.merge({"ring": Vector3(ring.x, _road_y(ring, edge), ring.y), "door": ring, "edge": edge, "s": spot["s"],
-			"reached": true, "finish": graph.e_b[edge]}, true)
+			"reached": true, "finish": graph.e_b[edge], "turn_spoken": true}, true)  # the first door's words are for its own road
 	if street != "":
 		_order["name"] = street
 	_comes += 1

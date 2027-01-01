@@ -4809,6 +4809,7 @@ func _s_o_films() -> void:
 	_deliver()
 	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_hung" and r.hud.card == "", "G: at the door the second scene comes before the receipt")
 	_ok(r.wallet.payments.size() == 1 and owed == [1], "G: an app closed during the scene keeps the pay and the owed call (%d payments, %s)" % [r.wallet.payments.size(), owed])
+	_ok(int(r.wallet.keep.get(Jobs.EXHIBIT_KEY, 0)) >= 1, "G: the museum's kebab and its time are kept with the pay (%s)" % r.wallet.keep)
 	_skip_film(q)
 	_ok(_stage() == 3 and r.wallet.payments.size() == 1 and owed == [1] and r.hud.card != "", "G: then the receipt, with nothing paid twice")
 	client = q._first_client
@@ -5153,6 +5154,7 @@ func _first_helps() -> void:
 		var now := Vector3(q._order["ring"])
 		_ok(said.slice(0, 2) == ["way", "closer"] and now != was and q._beacon.position.distance_to(now) < 1.0 and q.first_on(),
 				"H(%s): the customer came closer (%s)" % [how, said])
+		_ok(bool(q._order.get("turn_spoken", false)), "H(%s): the museum's own road is no longer spoken of once he stands elsewhere" % how)
 		if client != null:
 			var spot := client.global_position
 			var lane := _graph.direction(q._order["edge"], q._order["s"])
