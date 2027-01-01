@@ -65,6 +65,7 @@ const WSPOLNA_FRONT_PARTS := [
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"marsz138": 6500,
+		"marsz140": 9000,  # Full 158 m shopfront, four porticos and setback.
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
 		"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 		"bulwar_kopernik": 7000, "statki_powisle": 7000,
@@ -362,8 +363,10 @@ func _initialize() -> void:
 	_check_nowogrodzka_offices(marks, map, data, streamed)
 	_check_marszalkowska_sites(marks, map, data)
 	_check_marsz138_ownership(marks)
+	_check_marsz140_ownership(marks, data)
 	if streamed != null:
 		_check_marsz138_ownership(streamed)
+		_check_marsz140_ownership(streamed, data)
 	_check_aleje_pick_join(marks, map)
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
@@ -2916,7 +2919,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	match key:
 		"wolf_marszalkowska", "pko_marszalkowska", "dom_schichta":
 			marks.build(rec, Rect2(), key)
-		"marszalkowska_87", "marszalkowska_85", "wspolna_47", "marsz138":
+		"marszalkowska_87", "marszalkowska_85", "wspolna_47", "marsz138", "marsz140":
 			marks.build(rec, Rect2(), key)
 		"grzybowska63", "platinum_a", "platinum_b", "jm":
 			marks.build(rec, Rect2(), key)
@@ -3343,7 +3346,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		if wrong_id:
 			problems.append("desa_unicum: quiet site adds a landmark card")
 		return
-	if key == "marsz138":
+	if key in ["marsz138", "marsz140"]:
 		_expect_ok(s.has("quiet") and not wrong_id and cells == 0, "%s stays off the picking grid" % key)
 		return
 	if key in NOWOGRODZKA_OFFICES:
@@ -3648,6 +3651,23 @@ func _check_marsz138_ownership(marks: Landmarks) -> void:
 			"marsz138 leaves the neighbouring portico to marsz136")
 	_expect_ok(_host_at(marks, Vector2(-1032.54, -256.53), {}).get("key") != "marsz138",
 			"marsz138 leaves the north-east yard building")
+
+
+## The house replaces the five mapped outlines and the LoD2 runs, without taking
+## the yard between it and the three separate blocks to the east.
+func _check_marsz140_ownership(marks: Landmarks, data: Dictionary) -> void:
+	for i: int in [11574, 11591, 11592, 11593, 11594]:
+		var centre := _centre(data["buildings"][i]["p"])
+		_expect_ok(marks.replaces(centre) and _host_at(marks, centre, {}).get("key") == "marsz140",
+				"marsz140 owns mapped part %d at %s" % [i, centre])
+	for at: Vector2 in [Vector2(-1072.83, -295.15), Vector2(-1087.16, -321.84),
+			Vector2(-1107.13, -373.73), Vector2(-1091.07, -350.36), Vector2(-1113.38, -406.05)]:
+		_expect_ok(marks.replaces(at) and _host_at(marks, at, {}).get("key") == "marsz140",
+				"marsz140 owns the LoD2 run at %s" % at)
+	for at: Vector2 in [Vector2(-1080.0, -352.0), Vector2(-1043.22, -307.4),
+			Vector2(-1062.86, -363.38), Vector2(-1063.14, -419.51)]:
+		_expect_ok(_host_at(marks, at, {}).get("key") != "marsz140",
+				"marsz140 leaves the yard and neighbouring buildings at %s" % at)
 
 
 ## Two mapped houses that start at one point (Kłopotowskiego 36 and 38, at their shared wall): a site that
