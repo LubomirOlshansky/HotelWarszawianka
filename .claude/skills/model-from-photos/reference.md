@@ -4,13 +4,6 @@ The full text of every step, once, under the same numbers as SKILL.md. **Read on
 step you are on** (`grep -n "^## " reference.md`, then that range), not the whole file: photos are 1,
 the spec 2 and 3, the checks 4 and 5, who does what 6, texts to paste into a brief 6a, 6d and 6e.
 
-## 0. Background
-
-The user, 2026-10-31: "I want more detailed models", compared against real photos, the way a
-good isometric city game builds each landmark as a small program from photos and maps, tested
-for defects, with a person making the final pick. Until then specs came from the OSM outline,
-GUGiK LoD2 heights and what the model remembered; nobody put a photo beside the shot.
-
 ## 1. Reference photos (detail)
 
 **The order (Ufficio Primo pilot, F 2026-11-26).** Each source answers different questions; take
@@ -19,7 +12,7 @@ them in this order and write no spec line before steps 2 and 3 are back.
 | Step | Source and command | Answers | Cost |
 | --- | --- | --- | --- |
 | 1 | Facts: Wikipedia, the owner's or architect's site (a `web-fetch` or Haiku `Explore` run) | storeys, year, architect, materials, what stands on the roof | 1 min, ~50k tokens in a subagent |
-| 2 | Google 3D Tiles: `node tools/tiles3d/render.mjs --building="NAME" --slug=KEY --angles=8 --pitch=-25` (start it first, in the background; 8 views at -25 match the turntable's low ring for `refs_compare.py`; the tool's default 6 at -28 pairs only 6 sides; with `--building` it adds 4 square-on face views at pitch -10 that show the whole height down to the ground, `--no-faces` skips them) | massing, true height, **the roof** (the game's main view), hidden and back faces, the neighbours | 5-7 min, 1 billable run |
+| 2 | Google 3D Tiles: `node tools/tiles3d/render.mjs --building="NAME" --slug=KEY --angles=8 --pitch=-25` (start it first, in the background; 8 views at -25 match the turntable's low ring for `refs_compare.py`; the tool's default 6 at -28 pairs only 6 sides; with `--building` it adds 4 square-on face views at pitch -10 that show the whole height down to the ground, `--no-faces` skips them) | massing, true height, **the roof**, hidden and back faces, the neighbours | 5-7 min, 1 billable run |
 | 3 | Street View: `python3 -I tools/streetview_fetch.py --building="NAME" --slug=KEY --fov=100` | bays and storeys per face, ground floor, doors, colour | 10 s, ≤ 16 images |
 | 4 | Mapillary / Panoramax / Commons / F's photos (below) | only what 2-3 lack: older or newer state, a detail | as needed |
 | 4b | **Night photo** (below, "Night photos"): search "NAME nocą", "NAME w nocy", "NAME night"; the owner's, architect's or lighting maker's page; F's photo packs | what lights up, its colour and place, how the windows read at night (the spec's "Night and hours") | one per L3 site and per tower |
@@ -39,18 +32,11 @@ them in this order and write no spec line before steps 2 and 3 are back.
   middle and both ends), sets the pitch from the height, skips user photospheres and sides it sees
   more than 45° off square. **A building set back in a garden or a yard** (a church behind trees,
   a palace in a park) gets nothing useful from Street View: its faces come from 3D Tiles.
-- **Google images stay local** (Street View, 3D Tiles, and any sheet that holds them such as
-  `refs/KEY/KEY_vs_refs.png`): in `refs/` only, never in a PR, an artifact, a post or a message's
-  attachment (show F the turntable and city shots instead), and not pushed to the shared store
-  (`refs_store.py push` skips `streetview/` and `3dtiles/`). Delete them when the model is
-  accepted (`rm -r refs/KEY/streetview refs/KEY/3dtiles`): what the spec measured from them is
-  in the spec. Google's terms limit storing and deriving from its content; this is reference by
-  eye only (F decides on anything more).
-- **The shared folder holds our own pictures only**: `/mnt/project-files` (and any page or reply)
-  gets the turntable, city shots and other renders of the game, never a Street View image, a 3D
-  Tiles render or a compare sheet that shows one. To hand Google references to another thread,
-  give it the command that renders them; it renders its own into its working copy's `refs/`.
-- **The pack a builder gets, at least**: one `--area=R` 3D Tiles orbit round the whole group (a
+- **Google images stay local and are for Claude's eyes only** (docs/design/street-rounds.md section 5): Street View, 3D Tiles and any
+  sheet that holds them (`refs/KEY/KEY_vs_refs.png`) stay in `refs/`; `refs_store.py push` skips them. Delete them when the model is accepted
+  (`rm -r refs/KEY/streetview refs/KEY/3dtiles`): what was measured from them is in the spec.
+- To hand Google references to another thread, give it the command that renders them.
+- **The pack a spec is written from, at least**: one `--area=R` 3D Tiles orbit round the whole group (a
   per-house `--radius` render under a bridge deck or an arcade puts the camera inside it); Street View
   aimed at each building with `tools/streetview_fetch.py X Z --heading-to=LAT,LON` from three
   standpoints (one per street that sees it); F's photos. Two frames of one face is not a pack.
@@ -81,8 +67,7 @@ them in this order and write no spec line before steps 2 and 3 are back.
   page URL, author, licence, and one line on what it shows (angle, which face). The slug is the site key in
   `landmarks.gd` when there is one; `tools/refs_slugs.tsv` ties slugs to inventory rows.
 - **What**: 3-4 photos a building: one street-level front, one elevated or aerial view that
-  shows the whole silhouette and roof (the game is seen from above), one detail (base,
-  entrance, crown), in daylight; and **one night photo for every L3 site and every tower**
+  shows the whole silhouette and roof, one of the ground floor (the player drives past it), in daylight; and **one night photo for every L3 site and every tower**
   (below), for an L2 site when one is found.
 - **Night photos (night build plan, 2026-11-29)**: Mapillary, Panoramax and Street View are
   daylight almost always, and 3D Tiles has no night. Search "NAME nocą", "NAME w nocy", "NAME
@@ -100,7 +85,7 @@ them in this order and write no spec line before steps 2 and 3 are back.
   (`commons.wikimedia.org/w/api.php`, `generator=search`, `gsrnamespace=6`,
   `prop=imageinfo`, `iiprop=url|extmetadata`, `iiurlwidth=1600`), the 1600 px thumb, a
   descriptive User-Agent. Free downloads are pre-approved (CLAUDE.md "Hard rules").
-- **Google Street View (F, 2026-11-26)**: `python3 -I tools/streetview_fetch.py --building="NAME" --slug=<slug>` (above), or one spot: `X Z --slug=<slug> [--headings=0,90,180,270 | --heading-to=LAT,LON]` (`--list` first; metadata is free); 640 px views into `refs/<slug>/streetview/` with SOURCES.md lines. Needs `GOOGLE_STREETVIEW_KEY` in the environment (setup: docs/design/streetview-setup.md). Often the best-dated and sharpest street view in Warsaw; use it next to Mapillary, Panoramax and fotopolska. Reference only: never committed, shipped or traced. Fetch few headings (images are the billable call).
+- **Google Street View**: one spot is `X Z --slug=<slug> [--headings=0,90,180,270 | --heading-to=LAT,LON]` (`--list` first; metadata is free). Needs `GOOGLE_STREETVIEW_KEY` (docs/design/streetview-setup.md). Fetch few headings: images are the billable call, 300 a day for the project.
 - **Also from street level (F, 2026-11-04)**: Mapillary and Panoramax, both CC BY-SA 4.0 (Panoramax
   also etalab-2.0, per photo): `python3 -I tools/street_photos.py X Z --r=40 --slug=<slug>` saves the
   newest photos whose camera faces the point into `refs/<slug>/street/` with their SOURCES.md lines
@@ -111,8 +96,7 @@ them in this order and write no spec line before steps 2 and 3 are back.
   street furniture, recent changes (Commons photos are often years old; Mapillary is often 2024-26).
   Take several headings round the building (run it from 2-4 points on its streets). Car-mounted
   photos are low and wide-angle: verticals lean, so read storeys and bays, not proportions, from
-  them. Faces and plates are blurred by the services; never crop a person into a reference. Google
-  Street View only through `tools/streetview_fetch.py` (above).
+  them. Faces and plates are blurred by the services; never crop a person into a reference.
 - **Who**: Commons and the orthophoto from the Mac (or a Remote Control session on it); street-level
   photos from anywhere. Cloud containers get 403 from
   Wikimedia: a cloud thread fetches from other web sources itself, the Mac, or the photos the user drops in chat.
@@ -121,8 +105,8 @@ them in this order and write no spec line before steps 2 and 3 are back.
 - **The view from above: `refs/<slug>/ortho.jpg`**, a crop of GUGiK's orthophoto (geoportal.gov.pl,
   free open data since 2020; the official WMS, `PZGIK/ORTO/WMS/HighResolution`, else
   `StandardResolution`): the footprint plus 30 m (at least 120 m square, ~250 m for the Palace
-  and the stadium), about 2048 px wide, with the WMS, layer, bbox and CRS in SOURCES.md. The
-  game is seen from above, so this is the photo that shows what the player sees most: the roof
+  and the stadium), about 2048 px wide, with the WMS, layer, bbox and CRS in SOURCES.md. It
+  shows the roof
   (shape, skylights, plant, courtyards), the footprint against the OSM outline, what stands
   round it. Game x/z to lat/lon: the map's `origin` and `project` in `tools/bake_osm.py`.
   What worked (2026-10-31): `https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution`,
@@ -133,18 +117,14 @@ them in this order and write no spec line before steps 2 and 3 are back.
   (Dom bez Kantów, parts round the Presidential Palace).
   Apple's 3D views may be looked at, never downloaded or copied (their terms); Google's only through
   `tools/tiles3d/render.mjs` (below), which keeps to Google's terms.
-- **Google 3D renders: `refs/<slug>/3dtiles/`** (F, 2026-11-26). `node tools/tiles3d/render.mjs
-  --building="NAME IN centrum.json" --slug=NAME` (or `--lat= --lon=`, or game `X Z`) renders the building live from Google Photorealistic
-  3D Tiles: 6 orbit views and a top-down, Google's attribution on each image, in the cloud or on the
-  Mac (docs/design/tiles3d-setup.md). Best for roof shapes, heights, back and courtyard faces. The saved screenshots are local-only references that
-  never leave `refs/`: not in the repo, posts, PRs or artifacts. Look,
-  measure by eye and write values into the spec; never export, cache, trace or import the mesh
-  (Google's terms). One run is one billable root request: one run per building, not per view.
+- **Google 3D renders: `refs/<slug>/3dtiles/`**: `render.mjs` also takes `--lat= --lon=` or game `X Z` (docs/design/tiles3d-setup.md).
+  Look and measure by eye; never export, cache, trace or import the mesh (Google's terms). `--frame=` views are true to scale, so the map's outlines
+  and heights can be checked on them; in the straight-down view a tall roof leans away from its foot.
 
 ## 2. The spec (detail)
 
-The spec is self-contained text: the Sonnet builder may have no photos, so everything the
-photos say goes into the spec as values. Sections, every value filled:
+The spec is self-contained text: the builder may not see Google's pictures, so everything they
+show goes into the spec as values. Sections, every value filled:
 
 1. **Identity**: the 3-5 features that make a passer-by say its name (Palace: the stepped
    tiers, the spire, the corner pinnacles, the attic parapets). These are judged first.
@@ -386,9 +366,9 @@ pass, what was fixed, what still differs from the photos. The next thread reads 
 | Facts | `web-fetch` or `Explore` | Haiku | 1 min |
 | 3D Tiles + Street View (section 1 steps 2-3), the sheets | the lane session runs the tools | (no model work) | 7 min in the background |
 | Write the spec from the sheets | the lane session | Opus | 15 min |
-| Build to the spec, mesh check per site, turntable | `object-modeler` | Sonnet | 55 min (most of it waiting on the whole mesh check, now `--site`) |
+| Build to the spec, mesh check per site | Codex (skill `codex`), or `object-modeler`, which also runs the turntable | Sol, Astra; Sonnet | 55 min (most of it waiting on the whole mesh check, now `--site`) |
 | Fix rounds from `refs_compare.py` | the lane session, small edits itself; a large one back to the builder | Opus | 10 min a round |
-| Street photo of every side into refs/KEY/photos/ (section 1, rule S7), before the brief | the lane session (a builder's sandbox may block downloads) | Haiku `Explore` for the search | 5 min |
+| Street photo of every side into refs/KEY/photos/ (section 1, rule S7), before the brief | the lane session (a builder's sandbox blocks downloads) | Haiku `Explore` for the search | 5 min |
 | Per-side review (section 6c): `refs_compare.py KEY --sides`, "what does the photo have that ours does not?" | not the builder: `art-director` or a fresh run | Opus | 5 min |
 | Score against the photos (section 5) | `art-director`, every L2 and L3 site: one read of the compare sheet and the turntable, photo first, at most ~300 words, after the lane's first fix round (the pilot's author-made fix moved the dome's colour the wrong way) | Opus | 5 min |
 | City shots (before and after, both paths) | the lane session, once at the end | | 14 min a shot in the cloud (software Vulkan): two in parallel |
@@ -405,8 +385,8 @@ SHAPE FIRST paragraph:
 > of its light elements table that the kit can make today in the named colour and place
 > (`M_LAMP` strips, `M_PAVILION` lobby glass, the stone floodlight of `FLOODLIT_SITES`, neon
 > signs); a row whose kit call does not exist yet is left for Part B and named in the report.
-> Write the `Profile:` beside the site's `kit_flat` call as a comment. Run `tools/closeups.sh
-> KEY` (rows day, dusk, night, dead of night) and `tools/turntable.sh KEY` (its night row) and answer questions
+> Write the `Profile:` beside the site's `kit_flat` call as a comment. With a renderer, run
+> `tools/closeups.sh KEY` (rows day, dusk, night, dead of night) and `tools/turntable.sh KEY` (its night row), else leave them to the lane session, and answer questions
 > 5 to 7 of docs/design/facade-kit.md section 9 in the report: from the night tile alone, could
 > you name the building; does every light element show; is the ladder kept (lamps and letters,
 > then windows, then floodlit wall, then ground).
@@ -426,7 +406,7 @@ everywhere from a whole-building sheet while a hero side had none of its columns
 turntable and `tools/closeups.sh KEY`, the lane session runs `python3 -I tools/refs_compare.py KEY
 --sides` (row 1 each side's street photo, row 2 our model from that side's view) and gives only that
 sheet and the spec's sides table to a reviewer that did not build the model (`art-director`, or a
-fresh Codex or subagent run with no build context). The question, per side: **"What does the photo
+fresh Claude run with no build context). The question, per side: **"What does the photo
 have that ours does not?"**, as a list (orders, column groups, bays, openings, roof line, colour).
 A defining feature missing on a hero side is a FAIL that goes back to the builder with that list;
 on a side that is not a hero it is a note. The sheet holds the photos: it stays in `refs/`.
@@ -435,10 +415,10 @@ on a side that is not a hero it is a note. The sheet holds the photos: it stays 
 
 Every brief to a builder carries this beside SHAPE FIRST and NIGHT:
 
-> SOURCES, NOT MEMORY: this brief names the sources (the 3D Tiles folder, the photos in
-> refs/KEY/photos/, the addresses) and the hero sides; it does not describe how a facade looks.
-> Your first output, before any code, is a side-by-side inventory written from the photos: for each
-> row of the spec's sides table, what that side's photo shows (orders, column groups and their
+> SOURCES, NOT MEMORY: this brief names the open photos (refs/KEY/photos/), the addresses and the hero
+> sides. What it says about a facade was read from a named, dated picture. Pictures from Google go to
+> Claude builders only; for the others their measures stand in the spec. Your first output, before any code, is an inventory: for each
+> row of the spec's sides table, what that side's photo (or the spec's measures) shows (orders, column groups and their
 > count, bays, openings, roof line). If anything in this brief or the spec disagrees with a photo,
 > write the conflict at the top of your report and follow the photo. A side with no photo is not
 > invented: say so and stop on it.
@@ -447,7 +427,8 @@ Every brief to a builder carries this beside SHAPE FIRST and NIGHT:
 
 Taken from the brief that got the Kruczkowskiego viaduct houses accepted on the first try
 (2026-12-11, after two inline passes were rejected). Fill every heading; the builder may never have
-seen the place. The lane session writes "What the photos show" itself, face by face, from the photos. Google images stay in `refs/` (the brief names folders, never attaches them).
+seen the place. The lane session writes "What the photos show" itself, face by face, from the photos. For Codex and Gemini copy only open photos into the
+build's worktree, never `refs/KEY/3dtiles` or `refs/KEY/streetview`.
 
 ```markdown
 # Brief: <build or rebuild> <name> (site `KEY`) from photos
@@ -465,17 +446,15 @@ File, functions and constants to replace; what to keep (finder, outlines, zone, 
 calls). Spec path to update (shape table, sides table, night, parts) and the check_spec command.
 
 ## References (local, gitignored)
-- 3D view: refs/KEY/3dtiles/ (an --area orbit round the whole group + top; heading in the name).
-  SHAPE FIRST from these: <one line per building: rises from where to where, what stands on what>.
-- Street View: refs/KEY/streetview/ (file name says which building and face).
+- SHAPE FIRST (measured on the 3D view, which you don't get): <one line per building: rises from
+  where to where, what stands on what, heights in metres>.
 - F's photos and others: refs/KEY/photos/ (one line per file: what it shows, from where).
 
 ## What the photos show (check it yourself against them)
 Per building or pair, base to crown: plinth; window groups (count, shape, glazing pattern, reveals,
 sills, heads); plaques, doors, shop windows; bands and cornices; the stage over (count of openings,
 pilasters, columns); parapet (posts, balls, scrolls), gables, lamps; colours. Differences between
-the buildings of the group. Then: "Compare every face with the 3D views: heights, setbacks, where
-it meets its neighbours."
+the buildings of the group. Where each one meets its neighbours.
 
 ## Rules
 Kit only (check_facade_kit.py); a missing window, lattice or parapet style is added to the kit, not
@@ -483,20 +462,11 @@ approximated. One surface, no new materials or draw calls. Budget (BUDGET entry)
 SHAPE FIRST, NIGHT AND HOURS and SOURCES, NOT MEMORY paragraphs (sections 6a, 6d) pasted here.
 
 ## Verify (iterate)
-turntable.sh KEY and closeups.sh KEY; put each building's tiles beside its photos and iterate until
-every face matches; mesh check --site=KEY; check_facade_kit, check_spec, check_architecture.
+Mesh check --site=KEY; check_facade_kit, check_spec, check_architecture. With a renderer (not in Codex's
+sandbox: the lane session runs them and sends corrections): turntable.sh KEY and closeups.sh KEY, each tile
+beside its photo until every face matches.
 
 ## Report
 Per building and face: what was built and the photo it was matched against. Triangle count, check
 output lines. Side-by-side sheets in build/KEY/sheet_*.png (model next to photo, per building).
 ```
-
-## 7. Evals (detail)
-
-To learn whether this skill beats a plain brief: build the **Palace**, the **Rotunda** and the
-**Muzeum Sztuki Nowoczesnej** twice each, once with the skill (photos, a spec that passes
-`check_spec.py`, the checks of section 4) and once with a one-paragraph brief and the same
-Sonnet builder. Score both with `art-director` by section 5 (photo first, same anchors, the
-pairwise order-swap rule), using `tools/shots.sh --set=first` for the solo flat and silhouette
-shots. Record scores and triangle counts per landmark in `docs/landmarks/<slug>.md`. Needs the
-reference photos in `refs/` and a Mac or GPU run, so it waits for the first hero thread that has them.
