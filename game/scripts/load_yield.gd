@@ -45,14 +45,16 @@ const LOOK_AFTER := "build7"
 static var _first := false
 
 
-## The activities' own scripts, in the order main.gd's build loads them. They are not among its preloads, since
+## The activities' and places' scripts, in the order main.gd's prebuilt city loads them. They are not among its preloads, since
 ## all of those are held in memory at once as the game's scene loads (check_load_memory.gd), and read one by
 ## one on the main thread they stopped the title 20 times on every launch: 3.4 s in the cloud, about 6 s on the
 ## Nothing Phone (2026-12-31). So from the title on they are read on a worker, LATE_AT_ONCE at a time; a
 ## `load` that comes before its script is in waits for it as it always did. A script missing here is only slower.
-const LATE: Array[String] = ["tajny_klient", "landmarks/jarmark", "shisha", "ev_tow", "striker_lift", "cow_lift", "speaker_lift", "drift_event",
-		"chair_race", "river_race", "vipkac_shop", "vipkac_drop", "closed_race", "rally", "wedding", "bus_tour", "boar_rush", "toilet_run", "taken_way",
-		"bar_crawl", "eggs", "packs", "fans", "event_day", "wellness", "crash_scenes"]
+const LATE: Array[String] = ["missions", "promo_mode", "rivals", "rides", "eggs", "plac_zamkowy_life",
+		"napkin", "tape", "landmarks/jarmark", "trend_job", "tajny_klient", "old_tram", "campus_cart", "street_meet", "boat_race",
+		"shisha", "ev_tow", "striker_lift", "cow_lift", "speaker_lift", "drift_event", "chair_race", "river_race",
+		"vipkac_shop", "vipkac_drop", "closed_race", "rally", "wedding", "bus_tour", "boar_rush", "toilet_run", "taken_way",
+		"story_quests", "bar_crawl", "roundup_job", "packs", "fans", "event_day", "wellness", "crash_scenes", "road_life"]
 ## Two, so that the next is under way when the title's frame comes that asks for more; not all, as each
 ## would hold a worker while it waits for the one the engine compiles.
 const LATE_AT_ONCE := 2
@@ -514,10 +516,17 @@ static func finish() -> void:
 	print("loading bar: %d frames let through, %d ms in them" % [frames, waited_ms])
 
 
-## A frame for the title, if the last one was GAP_MS or more ago. `what` names the work just done.
-static func tick(what: String = "") -> void:
+## A frame for the title, if the last one was GAP_MS or more ago. `what` names the work just done. With `scripts`, as
+## many as it takes until LATE is read up to that one: the build asks for the next ones with `load`, which holds the
+## title still for as long as the worker is behind (1.7 s in the cloud with nine more in the list, 2027-01-01).
+static func tick(what: String = "", scripts: String = "") -> void:
 	if not on:
 		return
+	var names := LATE.slice(0, LATE.find(scripts) + 1)
+	while names.any(func(late: String) -> bool: return late in _late_left or "res://scripts/%s.gd" % late in _late_coming):
+		if DisplayServer.get_name() == "headless":
+			OS.delay_msec(8)  # nothing paces its frames (boot.gd `wait_frame`)
+		await _frame(Engine.get_main_loop() as SceneTree, what, Time.get_ticks_msec() - _warm_at_ms >= WARM_EVERY_MS)
 	var now := Time.get_ticks_msec()
 	if now - _last_ms < _gap_ms:
 		return

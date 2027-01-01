@@ -24,6 +24,7 @@ const Title := preload("res://scripts/title.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Main := preload("res://scripts/main.gd")
+const Missions := preload("res://scripts/missions.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
 ## The A/B switches that live on the DEV page only (the Fable critique's list).
@@ -71,7 +72,7 @@ func _offer_refusal() -> void:
 	game.wallet = Wallet.new()
 	game.wallet.persistent = false
 	game.car = Main.Car.new()
-	game.missions = Main.Missions.new()
+	game.missions = Missions.new()
 	var t: Node = load("res://scripts/tajny_klient.gd").new()
 	game.tajny = t
 	t.wallet = game.wallet
@@ -105,7 +106,7 @@ func _camera_migration() -> void:
 	game.wallet = Wallet.new()
 	game.wallet.persistent = false
 	game.wallet.path = "user://check_hints_camera_wallet.cfg"
-	game.missions = Main.Missions.new()
+	game.missions = Missions.new()
 	game.tod = Main.TimeOfDay.new()
 	game.weather = Main.Weather.new()
 	game._started = true
