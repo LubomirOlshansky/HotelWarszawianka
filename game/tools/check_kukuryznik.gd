@@ -42,6 +42,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const PeopleModels := preload("res://scripts/people_models.gd")
+const KerbModels := preload("res://scripts/kerb_models.gd")
 const RiderGlide := preload("res://scripts/rider_glide.gd")
 
 ## The rider situations and the radio's tags, each with at least this many lines.
@@ -706,32 +707,68 @@ func _check_day_gang(life: CityLife, graph: LaneGraph) -> void:
 			most_acc, most_turn, rounds, day_us[int(day_us.size() * 0.95)] if not day_us.is_empty() else 0.0]
 
 
-## A car left at the kerb is ridden round, never through (seen on the first film, 2027-01-01).
+## A car left at the kerb, one that crawls just under the speed that knocks them over, and the
+## town's own cars are ridden round, never through (films and code read, 2027-01-01).
 func _check_standing_car(life: CityLife, graph: LaneGraph, e: int, s: float) -> void:
 	var was_kmh := life._car_kmh
 	var was_level := life._car_level
-	life._car_kmh = 0.0
+	var was_v := life._car_v
+	var town := CityLife.Traffic.Driver.new()
 	for toward: bool in [false, true]:
-		life._mob.clear()
-		if not life._birth_gang(e, s, 5, 4.9, toward, true):
-			_expect(false, "no gang for the standing car")
-			continue
-		var lead := life._mob[0]
-		var side := Vector2(-lead.udir.y, lead.udir.x)
-		var car := lead.p2 - side * lead.off + lead.udir * 20.0 + side * signf(lead.gang_ride.lane) * 1.1
-		life._car_level = lead.p3.y
-		var inside := 0
-		for m in life._mob:
-			m.gang_ride.circle_wait = INF
+		for km_h: float in [0.0, 11.9, -40.0, -50.0]:  # below 0: a town car
+			life._mob.clear()
+			if not life._birth_gang(e, s, 5, 4.9, toward, true):
+				_expect(false, "no gang for the car at the kerb")
+				continue
+			var lead := life._mob[0]
+			var side := Vector2(-lead.udir.y, lead.udir.x)
+			var along := lead.udir * (-1.0 if toward else 1.0)
+			var v := along * absf(km_h) / 3.6
+			var gap := 20.0 if km_h == 0.0 else (40.0 if toward else -30.0)
+			var car := lead.p2 - side * lead.off + lead.udir * gap + side * signf(lead.gang_ride.lane) * (1.1 if km_h >= 0.0 else 1.2)
+			var half := life._car_half
+			life._gang_cars.clear()
+			life._car_kmh = maxf(km_h, 0.0)
+			life._car_v = v
+			life._car_level = lead.p3.y
+			if km_h < 0.0:
+				town.size = Vector3(1.8, 1.5, 4.3)
+				town.length = 4.3
+				town.v = v.length()
+				town.yaw = atan2(-along.x, -along.y)
+				life._gang_cars.append(town)
+				half = Vector2(0.9, 2.15)
+			for m in life._mob:
+				m.gang_ride.circle_wait = INF
+			var inside := 0
 			for k in int(9.0 / CityLife.MOVE_TICK):
-				life._gang_ride_step(m, CityLife.MOVE_TICK, car)
-				var rel := m.b2 - car
-				if absf(rel.dot(m.udir)) < life._car_half.y and absf(rel.dot(side)) < life._car_half.x:
-					inside += 1
-		_expect(inside == 0, "the gang rode through a standing car for %d steps (toward %s)" % [inside, toward])
+				car += v * CityLife.MOVE_TICK
+				town.pos = Vector3(car.x, lead.p3.y, car.y)
+				for m in life._mob:
+					life._gang_ride_step(m, CityLife.MOVE_TICK, car if km_h >= 0.0 else Vector2.INF)
+					var rel := m.b2 - car
+					if absf(rel.dot(m.udir)) < half.y and absf(rel.dot(side)) < half.x:
+						inside += 1
+			_expect(inside == 0, "the gang rode through a car at %.1f km/h for %d steps (toward %s)" % [km_h, inside, toward])
+	life._gang_cars.clear()
 	life._mob.clear()
 	life._car_kmh = was_kmh
 	life._car_level = was_level
+	life._car_v = was_v
+
+
+## The rider of a police scooter keeps his colours when he stops, and his phone.
+func _check_stopped_rider() -> void:
+	var shapes: Array = KerbModels.prop_shapes()
+	var riding: Models.Shape = shapes[0]
+	var stopped: Models.Shape = shapes[1]
+	_expect(riding.pos.size() == stopped.pos.size() and riding.col == stopped.col and riding.uv == stopped.uv,
+			"the stopped scooter rider's colours lie on other parts than the riding one's")
+	var own := PeopleModels._corn(3)
+	var drawn := 0
+	for solid in stopped.solid:
+		drawn += solid
+	_expect(drawn == own.pos.size() / 3, "the stopped rider shows %d of %d triangles" % [drawn, own.pos.size() / 3])
 
 
 func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
@@ -786,6 +823,7 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 				"at %.0f km/h the cast didn't shout and remount in 8 s" % kmh)
 		metrics.append("%.0f km/h: %.2f m high, %.2f m far, %.2f s recovery" % [kmh, c.height, span, recover])
 	_check_down(life)
+	_check_stopped_rider()
 	# A bubble that finds no room is tried again, and their hello doesn't use up the grumble after a hit.
 	var words := dlg.say_words
 	dlg.say_words = []
@@ -808,6 +846,19 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 	map.wall_x = 2.65
 	var clipped := life._corn_end(Vector3.ZERO, Vector2(9, 0), 0.64)
 	_expect(clipped.x < map.wall_x - 0.1 and clipped.x > 0.0, "the flight was not shortened before a wall")
+	# The car stands on his place and the pavement beside it is walled off: he sets off past its end.
+	var barred := _check_scooter(Vector2.ZERO, false)
+	barred.gang_ride = CityLife.GangRide.new()
+	barred.gang_ride.lane = -CityLife.GANG_IN
+	life._car_kmh = 0.0
+	life._car_way = Vector2.UP
+	var c := CityLife.CornCrash.new()
+	c.home_checked = true
+	c.bike = Vector3(0.4, 0, 4.0)
+	map.wall_x = 1.2
+	life._corn_clear_home(barred, c, Vector2(-0.2, 0.0))
+	_expect(c.home.x < map.wall_x and (absf(c.home.z) > life._car_half.y or not c.home_checked),
+			"he was sent home through a wall, to %s" % c.home)
 	map.wall_x = INF
 	life._scoots.clear()
 	for j in 5:
@@ -842,7 +893,7 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 
 
 ## Worst sustained step with a full cast and the legacy daytime cast on the same straight road.
-## Knocked down, they keep out of a car that stands on them (a brush of up to 0.2 s as they run passes), run round it, and fly again when it drives on.
+## Knocked down, they keep out of a car that stands on them (a brush of its edge, up to 0.1 m, or 0.2 s each as they run passes), run round it, and fly again when it drives on.
 func _check_down(life: CityLife) -> void:
 	for duo: bool in [false, true]:
 		for spot: Vector2 in [Vector2(0.2, 0.0), Vector2(1.2, 0.5), Vector2(2.6, 0.0)]:
@@ -853,7 +904,7 @@ func _check_down(life: CityLife) -> void:
 			var c := m.corn_crash
 			var placed := false
 			var car := Vector2.ZERO
-			var inside := 0
+			var steps := PackedInt32Array([0, 0])
 			var late := 0.0
 			for k in 200:
 				if not placed and c.e >= c.air + CityLife.CORN_SLIDE:
@@ -865,8 +916,10 @@ func _check_down(life: CityLife) -> void:
 				if m.corn_crash == null:
 					break
 				late += CityLife.MOVE_TICK if placed else 0.0
-				for at: Vector3 in ([c.speaker, c.passenger_at] if duo else [c.speaker]):
-					inside += int(late > 0.5 and absf(at.x - car.x) < life._car_half.x and absf(at.z - car.y) < life._car_half.y)
+				for who in (2 if duo else 1):
+					var at := c.passenger_at if who == 1 else c.speaker
+					steps[who] += int(late > 0.5 and absf(at.x - car.x) < life._car_half.x - 0.1 and absf(at.z - car.y) < life._car_half.y - 0.1)
+			var inside := maxi(steps[0], steps[1])
 			_expect(inside <= 3 and m.corn_crash == null, "knocked down by a standing car (%s, duo %s), they were inside it %d steps" % [spot, duo, inside])
 	var again := _check_scooter(Vector2.ZERO, true)
 	life._scoots.assign([again])

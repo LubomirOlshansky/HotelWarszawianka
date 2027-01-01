@@ -87,6 +87,9 @@ const SHUT_ROOM := 10.0
 const ACCEL := 2.2
 const DECEL := 3.5
 const HEADWAY := 1.1
+## A scooter rider in a car's way: half his width, and half his length with a little room.
+const RIDER_HALF := 0.35
+const RIDER_LONG := 1.0
 const MIN_GAP := 2.2
 const POSE_TURN_BLEND := 0.35
 ## Lateral speed of an ordinary committed lane change, in metres per second.
@@ -1167,6 +1170,9 @@ signal hop_refused(d: Driver)
 var walker_index := WalkerIndex.new()
 ## The boar crossing's directed edges and crossing metres. Empty while the road is free.
 var crossing_lines: Dictionary[int, float] = {}
+## Riders of the e-scooter gang in the street, where they are drawn, and how they move (city_life.gd).
+var street_riders := PackedVector3Array()
+var street_rider_v := PackedVector2Array()
 var _cut_refresh: Array[Callable] = []
 var _committed_cuts: Dictionary[Driver, bool] = {}
 var _cut_phase_seed := 0
@@ -3614,6 +3620,11 @@ func crossing_waiter(except: Driver = null, near := Vector3.INF) -> Driver:
 	return driver
 
 
+## The cars that are out now, for reading only.
+func cars_out() -> Array[Driver]:
+	return _active
+
+
 ## Whether `d` stands in the queue for a street crossing on its own road.
 func crossing_ahead(d: Driver) -> bool:
 	if crossing_lines.is_empty() or d.in_conn:
@@ -5535,6 +5546,21 @@ func _drive(d: Driver, dt: float) -> void:
 						binding_next = false
 						lead_v = maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(fwd))
 						controlled = false
+		if not street_riders.is_empty() and not d.craft:
+			var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
+			for k in street_riders.size():
+				var rel := Vector2(street_riders[k].x - d.pos.x, street_riders[k].z - d.pos.z)
+				var along := rel.dot(fwd)
+				if along <= 0.0 or along > 30.0 or absf(rel.cross(fwd)) > d.size.x * 0.5 + RIDER_HALF \
+						or absf(street_riders[k].y - d.pos.y) > 2.5:
+					continue
+				var g := along - d.length * 0.5 - RIDER_LONG
+				if g < gap:
+					gap = g
+					lead_v = maxf(0.0, street_rider_v[k].dot(fwd))
+					binding_lead = null
+					binding_next = false
+					controlled = true
 		recovery_cross = (cross and gap == d.cross_gap) or (out_gap > -INF and gap == out_gap)
 		if ladder:
 			var race_look := looked and cross and gap == d.cross_gap

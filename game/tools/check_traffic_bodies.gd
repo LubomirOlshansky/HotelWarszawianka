@@ -4596,6 +4596,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	_check_crossing_budget(traffic)
 	_check_manners_switch(traffic)
 	_check_skid_cooldown(traffic)
+	_check_street_riders(traffic)
 	_check_bump_recovery(traffic)
 	_check_junction_sweep(traffic)
 	_check_swerve_braking(traffic, car)
@@ -5221,6 +5222,30 @@ func _check_crossing_budget(traffic: Traffic) -> void:
 	traffic.brake_look_cursor = cursor
 	traffic.player_on_road = false
 	traffic.player_vel = Vector3.ZERO
+
+
+## A town car brakes for a scooter rider in its way, and passes one who keeps to the kerb.
+func _check_street_riders(traffic: Traffic) -> void:
+	var was_on := traffic.player_on_road
+	traffic.player_on_road = false
+	for beside: bool in [false, true]:
+		var d := _brake_driver(traffic, 60.0)
+		d.v = 10.0
+		var way := Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))
+		var rider := d.pos + way * 28.0
+		if beside:
+			rider += Vector3(-way.z, 0.0, way.x) * (d.size.x * 0.5 + 0.5)
+		traffic.street_riders.append(rider)
+		traffic.street_rider_v.append(Vector2.ZERO)
+		for i in 360:
+			_step_brake(traffic, d, 1.0 / 60.0)
+		var past := (d.pos - rider).dot(way) + d.length * 0.5
+		if beside != (past > 0.0):
+			problems.append("street riders: the car's nose came %.1f m past a rider %s" % [past, "at the kerb" if beside else "in its way"])
+		traffic.street_riders.clear()
+		traffic.street_rider_v.clear()
+		traffic.remove(d)
+	traffic.player_on_road = was_on
 
 
 func _check_skid_cooldown(traffic: Traffic) -> void:

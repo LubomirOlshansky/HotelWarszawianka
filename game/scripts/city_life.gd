@@ -113,6 +113,9 @@ const GANG_IN := 0.7
 ## Round a standing car: seen from so far (m), this clear of its side, at most this far over.
 const GANG_LOOK := 15.0
 const GANG_CLEAR := 0.75
+## Beside a town car: an elbow's room, so that they squeeze by along the kerb.
+const GANG_TOWN_CLEAR := 0.5
+const GANG_CARS_R := 60.0
 const GANG_LEAN_OUT := 4.0
 const GANG_CIRCLE_R := 1.16
 const GANG_CIRCLE_T := 9.6
@@ -853,6 +856,7 @@ var _kerbers: Array[Mover] = []
 ## F's scooter chaos: the Kukuryźnik riders, the mob (its slots after theirs), its way at each
 ## junction (edge -> the next edge the first one took), its start; the gang ([at, yaw, shirt]).
 var _scoots: Array[Mover] = []
+var _gang_cars: Array[Traffic.Driver] = []
 var _mob: Array[Mover] = []
 var _mob_next := {}
 var _mob_t := -MOB_EVERY
@@ -2457,6 +2461,7 @@ func tick(step: float) -> void:
 	_active = not _dogs.is_empty() or not _riders.is_empty() or not _runners.is_empty() or not _pedziks.is_empty() or near_fixed or kolka_near \
 			or not _kerbers.is_empty() or not _waiting.is_empty() or not _scoots.is_empty() or not _mob.is_empty() or not _gang.is_empty()
 	if was and not _active:
+		_publish_gang()
 		_hide_all()
 		if _walker_index != null:
 			_walker_index.clear(WalkerIndex.Layer.CITY_LIFE)
@@ -3423,7 +3428,9 @@ func _move(dt: float) -> void:
 	_step_list(_kerbers, PEDZIK_K, dt, eye, car2, ahead, full, _pedziks.size())
 	_publish_riders()
 	_step_list(_scoots, SCOOT_K, dt, eye, car2, ahead, corn_full)
+	_find_gang_cars()
 	_step_list(_mob, SCOOT_K, dt, eye, car2, ahead, corn_full, _scoots.size())
+	_publish_gang()
 	# Loop jobs-2: the chair goes where the man is.
 	if _shown_now & ARM_BIT and _arm_on and _chair != null:
 		var pose := armchair_pose()
@@ -5022,12 +5029,21 @@ func _birth_gang(edge: int, at_s: float, n: int, speed: float, toward: bool, for
 		m.b2 = m.p2
 		m.b3 = m.p3
 		m.byaw = atan2(-r.velocity.x, -r.velocity.y)
-		if (not forced and _seen(m)) or not _gang_space(m.p3):
+		if (not forced and _seen(m)) or not _gang_space(m.p3) or _in_town_car(m.b3):
 			_mob.clear()
 			return false
 		_mob.append(m)
 	_announce_mob(_mob[0])
 	return true
+
+
+func _in_town_car(at: Vector3) -> bool:
+	if not is_instance_valid(view) or view is not Traffic:
+		return false
+	for d in (view as Traffic).cars_out():
+		if d.pos.distance_to(at) < d.length * 0.5 + 1.5:
+			return true
+	return false
 
 
 ## Keep the car's kerb in both directions. Where the street bends sharply or ends, brake before it.
@@ -5149,22 +5165,70 @@ func _gang_ride_step(m: Mover, dt: float, car2 := Vector2.INF) -> bool:
 	return false
 
 
-## How far to lean out over the pavement (m) round a car that stands or crawls at the kerb. One that
-## drives is his own bad luck: that is a hit.
+## How far to lean out towards the pavement (m) round the town's cars, and round the player's while it
+## stands or crawls. One that drives is the rider's own bad luck: that is a hit.
 func _gang_round_car(m: Mover, car2: Vector2, was_off: float) -> float:
-	if car2 == Vector2.INF or _car_kmh >= BUMP_KMH or absf(m.p3.y - _car_level) > Pedestrians.DIVE_LEVEL:
-		return 0.0
-	var rel := car2 - m.b2
-	var ahead := absf(rel.dot(m.udir)) - _car_half.y
-	if ahead > GANG_LOOK:
-		return 0.0
 	# The pavement is on the other side of the kerb from his lane.
 	var out := -signf(m.gang_ride.lane)
+	var lean := 0.0
+	if car2 != Vector2.INF and _car_kmh < BUMP_KMH and absf(m.p3.y - _car_level) <= Pedestrians.DIVE_LEVEL:
+		lean = _gang_lean(m, car2, _car_v, _car_half, GANG_CLEAR, was_off, out)
+	for d in _gang_cars:
+		if absf(m.p3.y - d.pos.y) <= Pedestrians.DIVE_LEVEL:
+			var way := Vector2(-sin(d.yaw), -cos(d.yaw))
+			lean = maxf(lean, _gang_lean(m, Vector2(d.pos.x, d.pos.z), way * d.v, Vector2(d.size.x, d.length) * 0.5,
+					GANG_TOWN_CLEAR, was_off, out))
+	return out * lean
+
+
+## The lean for one car: it starts about two seconds before they meet and is whole before they do.
+func _gang_lean(m: Mover, at: Vector2, velocity: Vector2, half: Vector2, clear: float, was_off: float, out: float) -> float:
+	var along := (at - m.b2).dot(m.udir)
+	var ahead := absf(along) - half.y
+	var closing := maxf(0.0, (m.go - velocity.dot(m.udir)) * signf(along))
+	var look := maxf(GANG_LOOK, closing * 2.4)
+	if ahead > look:
+		return 0.0
 	var side := Vector2(-m.udir.y, m.udir.x)
-	var need := (car2 - m.p2 + side * was_off).dot(side) * out + _car_half.x + GANG_CLEAR - m.off * out
+	var need := (at - m.p2 + side * was_off).dot(side) * out + half.x + clear - m.off * out
 	if need <= 0.0 or need > GANG_LEAN_OUT:
 		return 0.0
-	return out * need * smoothstep(GANG_LOOK, 2.0, ahead) * clampf(2.0 - 2.0 * _car_kmh / BUMP_KMH, 0.0, 1.0)
+	return need * smoothstep(look, 2.0 + closing * 0.7, ahead)
+
+
+## The town's cars that can meet the gang in this step: those on its street, near it.
+func _find_gang_cars() -> void:
+	_gang_cars.clear()
+	if _mob.is_empty() or _mob[0].gang_ride == null or not is_instance_valid(view) or view is not Traffic:
+		return
+	var town: Traffic = view
+	var lead := _mob[0]
+	for d in town.cars_out():
+		var rel := Vector2(d.pos.x, d.pos.z) - lead.b2
+		if absf(rel.x) < GANG_CARS_R and absf(rel.y) < GANG_CARS_R and absf(rel.cross(lead.udir)) < 8.0 and not d.ghost:
+			_gang_cars.append(d)
+
+
+## Traffic brakes for a rider who is still in a car's way (one in his circle, one on the ground).
+func _publish_gang() -> void:
+	if not is_instance_valid(view) or view is not Traffic:
+		return
+	var town: Traffic = view
+	town.street_riders.clear()
+	town.street_rider_v.clear()
+	for m in _mob:
+		var c := m.corn_crash
+		if m.gang_ride == null:
+			continue
+		if c == null:
+			town.street_riders.append(m.b3)
+			town.street_rider_v.append(m.gang_ride.velocity)
+		elif c.e >= c.air:
+			for part in (3 if m.base == SC_DUO else 2):
+				if c.spots[part] != Vector2.ZERO:
+					var spot := c.spots[part] + c.aside[part]
+					town.street_riders.append(Vector3(spot.x, c.from.y, spot.y))
+					town.street_rider_v.append(Vector2.ZERO)
 
 
 ## Room inward from the kerb for the full circle, including the scooter's nose.
@@ -5865,11 +5929,22 @@ func _corn_clear_home(m: Mover, c: CornCrash, car2: Vector2) -> void:
 		return
 	var out := Vector2(-m.udir.y, m.udir.x) * -signf(m.gang_ride.lane)
 	var need := rel.dot(out) + _car_half.x + GANG_CLEAR
-	if need <= 0.0 or need > GANG_LEAN_OUT:
+	if need <= 0.0:
 		return
-	c.home += Vector3(out.x, 0.0, out.y) * need
-	c.come = c.bike.distance_to(c.home) / CORN_RUN_V
-	c.done_at = c.back_at + c.come
+	# Beside the car on the pavement, else past either end of it along the kerb.
+	var ends := _car_half.y + 1.3
+	for shift: Vector2 in [out * need, m.udir * (rel.dot(m.udir) + ends), m.udir * (rel.dot(m.udir) - ends)]:
+		var home := c.home + Vector3(shift.x, 0.0, shift.y)
+		if shift.length() <= GANG_LEAN_OUT + ends and _gang_space(home) and _corn_route_clear(c.home, home, 0.38) \
+				and _corn_route_clear(c.bike, home, 0.38):
+			c.home = home
+			c.come = c.bike.distance_to(home) / CORN_RUN_V
+			c.done_at = c.back_at + c.come
+			return
+	# Walled in by the car: he goes on shaking his fist and looks again.
+	c.back_at += 0.5
+	c.done_at += 0.5
+	c.home_checked = false
 
 
 ## The scooter keeps its normal slot. The one or two people are appended to the same buffer while separated.
