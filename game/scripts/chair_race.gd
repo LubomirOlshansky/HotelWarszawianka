@@ -1053,18 +1053,17 @@ func _on_started(again: bool) -> void:
 	var used := slots_used(wallet, day)
 	var facts := {"chair_day": day, "chair_paid": used + int(used < slots), "chair_rev": int(Table.table().get("rev", 1))}
 	var kept: Dictionary = wallet.get("keep")
-	var fee := _fund_price() if _floor_no == 38 else 0
-	if fee > 0:
+	if _floor_no == 38:
+		var fee := _fund_price()
 		var refusal: String = wallet.call("commit_shop", fee, func() -> void: kept.merge(facts, true))
 		if refusal != "":
 			floor3d.refuse_start()
 			return
+		_note_fund(fee)
 	else:
 		kept.merge(facts, true)
 		if wallet.has_method("save"):
 			wallet.call("save")
-	if _floor_no == 38:
-		_note_fund(fee)
 	_slot = used if used < slots else -1
 	_race_open = true
 	_log("go: %s, slot %s of the day's %d" % ["rematch" if again else "race", str(_slot + 1) if _slot >= 0 else "none (spent)", slots])

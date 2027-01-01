@@ -29,6 +29,7 @@ const Models := preload("res://scripts/models.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
 const Weather := preload("res://scripts/weather.gd")
+const PlayAsPlayer := preload("res://tools/play_as_player.gd")
 
 
 ## Hold the worker so the asynchronous request spans two jump-window frames.
@@ -1078,6 +1079,30 @@ func _steady_cuts(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks)
 	_expect(absf(cam.global_position.y - car.position.y - EyeView.UP) < 0.001, "Behind starts at the low lens height under a deck")
 	eyes.release(cam, sun)
 	town.top = INF
+	_playtest_gap(car, cam, sun, town)
+
+
+## The playtest's blocked clock and screenshot readbacks must not reset a camera mid-turn.
+func _playtest_gap(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks) -> void:
+	var continuous: Array[Transform3D] = []
+	for interrupted: bool in [false, true]:
+		var eyes := EyeView.new()
+		car.relocate(Transform3D(Basis.IDENTITY, Vector3(60, 0, 0)))
+		car.forward_speed = 7.0
+		for i in 8:
+			if interrupted and i == 4:
+				var overhead := int(EyeView.LENS_GAP * 1000000.0) + 1000
+				eyes._last_driver_us -= overhead  # Model time passing without a game frame.
+				PlayAsPlayer.discount_pause(eyes, overhead)
+			car.position += Vector3(0.03 * i, 0, -0.1)
+			eyes.release(cam, sun, true)
+			eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.08 * i, Tiers.LOW, 1.0 / 60.0, town)
+			if interrupted:
+				_expect(cam.global_transform.is_equal_approx(continuous[i]),
+						"paused playtest frame %d keeps the continuous chase pose" % i)
+			else:
+				continuous.append(cam.global_transform)
+		eyes.release(cam, sun)
 
 
 ## Exercise the live camera owner with the same saved preference through temporary pictures.
@@ -1241,6 +1266,7 @@ func _camera_handoffs() -> void:
 			"the saved Inside choice returns after Fotka")
 	_flights(game, town)
 	_upscale_vhs(game)
+	_flight_budget(game)
 	_landing(game, world)
 	_bus_stop_yaw(game, town)
 	game.free()
@@ -1271,6 +1297,34 @@ func _upscale_vhs(game: LookGame) -> void:
 	_expect(game.view.material == null and game.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
 			"Classic restores its nearest draw despite the lens override")
 	Main.Tiers.overrides = kept
+
+
+## The lens weather follows the projection on the very frame it changes (the image size follows
+## view_graphics.gd's own rule during a flight).
+func _flight_budget(game: LookGame) -> void:
+	var saved := Main.Access.calm
+	Main.Access.calm = false
+	game.quality = Tiers.LOW
+	game._set_view(FollowCamera.VIEW_RISING, false)
+	game._update_camera(0.016)
+	game._apply_style()
+	for target: int in [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_RISING]:
+		game._set_view(target, false, true, "hud")
+		var handed_off := false
+		var before := game.cam.projection
+		var saw_handoff := false
+		for i in 120:
+			game._update_camera(1.0 / 60.0)
+			if not saw_handoff and game.cam.projection != before:
+				saw_handoff = true
+				handed_off = game.fcam.switching
+				var street := game.cam.projection == Camera3D.PROJECTION_PERSPECTIVE
+				_expect(game.post_mat.get_shader_parameter("lens_weather") == street,
+						"Low updates lens weather on the first frame of the new projection")
+			if not game.fcam.switching:
+				break
+		_expect(handed_off, "the projection changed before the Low camera flight ended")
+	Main.Access.calm = saved
 
 
 ## A cinematic flight ends in the view from above. A street-level driver swings down from there on
@@ -1576,6 +1630,16 @@ func _cancel_look() -> void:
 	game._look_frame()
 	_expect(game.moments.moment == "opening" and not game.moments._skipped,
 			"held pad gas leaves the opening flyover playing past the skip grace")
+	game._opening_on = true
+	game.heli = Main.Heli.new()
+	game.add_child(game.heli)
+	game.car.lane_assist = false
+	game._read_input(1.0 / 60.0)
+	_expect(game.car.parked and game.car.throttle == 0.0,
+			"held pad gas leaves the car parked throughout the opening handoff")
+	game._opening_on = false
+	game._read_input(1.0 / 60.0)
+	_expect(not game.car.parked and game.car.throttle > 0.0, "the held trigger drives once the opening is over")
 	game.moments.stop()
 	game.moments.fly_in(Vector3.ZERO, Vector3.FORWARD, 0.0, -30.0, 100.0)
 	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)
@@ -2025,6 +2089,18 @@ func _clear_row() -> void:
 ## Backing up moves the high camera so that the road behind the car shows (F, 2026-12-31). A bounce off a wall does not,
 ## a stop halfway keeps the view, going forward ends it, and the lens never jumps on its way.
 func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car, world: Node) -> void:
+	var start := car.global_transform
+	car.braking = true
+	for i in 120:
+		car._physics_process(1.0 / 60.0)
+		eyes.release(cam, sun, true)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0 / 60.0)
+	_expect(car.forward_speed < -EyeView.REVERSE_FROM and not car.brakes_on,
+			"physics backed up with the pedal held and the brake lamps off")
+	_expect(eyes._reverse > 0.9, "holding the brake to reverse engages the Behind reversing view")
+	car.braking = false
+	car.relocate(start)
+	eyes.release(cam, sun)
 	var seen := func() -> float:  # metres of road from the car's middle to the picture's lower edge
 		var foot := Vector2(cam.get_viewport().get_visible_rect().size) * Vector2(0.5, 1.0)
 		var from := cam.project_ray_origin(foot)
@@ -2034,7 +2110,7 @@ func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 	var last := [Vector3.INF, Vector3.ZERO]
 	var drive := func(speed: float, braking: bool, time: float) -> void:
 		car.forward_speed = speed
-		car.brakes_on = braking
+		car.braking = braking
 		for i in roundi(time * 60.0):
 			eyes.release(cam, sun, true)  # as every frame of the game does
 			eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0 / 60.0)
@@ -2094,7 +2170,7 @@ func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 	world.remove_child(body)
 	body.free()
 	car.forward_speed = 0.0
-	car.brakes_on = false
+	car.braking = false
 	eyes.release(cam, sun)
 
 
@@ -2122,6 +2198,8 @@ func _thin_wires() -> void:
 	for file: String in ["res://shaders/building.gdshader", "res://shaders/old_adreno/building.gdshader", "res://shaders/blocks/building.gdshader"]:
 		var code := FileAccess.get_file_as_string(file)
 		_expect(code.count("VERTEX = thin_wire(VERTEX, UV,") == 1, "%s thins the wires near a street lens" % file)
+		var wire_guard := RegEx.create_from_string("void vertex\\(\\) \\{\\s*if \\(UV\\.y < -8000\\.0\\) \\{\\s*float away = distance[^;]+;\\s*VERTEX = thin_wire")
+		_expect(wire_guard.search(code) != null, "%s does wire distance and width work only for tagged vertices" % file)
 		_expect(code.count("clamp((away - THIN_NEAR.x)") == 1, "%s lets a wire fade out before the lens cuts it off in the air" % file)
 		_expect(code.count("max(1.0, THIN_PIXELS * pixel") == 1, "%s never draws a wire thinner than a pixel, a row of dashes" % file)
 

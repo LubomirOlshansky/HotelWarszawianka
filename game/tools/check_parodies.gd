@@ -145,6 +145,7 @@ func _run() -> void:
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
 	await _check_sector_steps(sf)
+	_check_sector_budget(sf)
 	await _check_signs_reader(sf)
 	if problems.is_empty():
 		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d, wedge %d triangles)" % [
@@ -673,17 +674,51 @@ func _check_sector_steps(sf: Storefronts) -> void:
 		if made.size() == 2:
 			sector.free()
 		var frames := 0
-		while not sf._steps.is_empty() and frames < 1000:
+		while (not sf._steps.is_empty() or not sf._urgent_steps.is_empty()) and frames < 1000:
 			sf._physics_process(1.0 / 60.0)
 			frames += 1
-		_expect(sf._steps.is_empty(), "sector steps: %d left after 1,000 frames" % sf._steps.size())
+		_expect(sf._steps.is_empty() and sf._urgent_steps.is_empty(), "sector steps: work remains after 1,000 frames")
 		_expect(not now or frames == 1, "sector steps: %d frames for a sector the game waits for" % frames)
 		if made.size() == 2:
-			return
+			break
 		var props := sector.get_node_or_null("StreetProps") as MeshInstance3D
 		made.append(props.mesh.get_aabb() if props != null else AABB())
 		sector.free()
 	_expect(most > 0 and made[0] == made[1] and (made[0] as AABB).size.length() > 1.0, "sector steps: other props in steps %s than at once %s" % made)
+
+
+## Force a second sector while ordinary work already exceeds a physics frame's budget.
+func _check_sector_budget(sf: Storefronts) -> void:
+	var keys: Array = sf._by_key.keys()
+	var ordinary := Node3D.new()
+	var forced := Node3D.new()
+	for sector: Node3D in [ordinary, forced]:
+		var key: Vector2i = keys.pop_back()
+		sector.name = "s_%d_%d" % [key.x, key.y]
+		root.add_child(sector)
+	sf.on_sector_ready(ordinary)
+	var regular: Callable = sf._steps[0][2]
+	sf._steps[0][2] = func() -> void:
+		var until := Time.get_ticks_usec() + Storefronts.STEPS_USEC
+		regular.call()
+		while Time.get_ticks_usec() < until:
+			pass
+	var deferred := [false]
+	sf._steps.append([Storefronts._root_key(ordinary), ordinary.get_instance_id(),
+			func() -> void: deferred[0] = true])
+	sf.on_sector_ready(forced, true)
+	sf._physics_process(1.0 / 60.0)
+	_expect(not deferred[0], "a forced sector leaves ordinary work over budget for the next physics frame")
+	_expect(sf._urgent_steps.is_empty() and sf._steps.all(func(step: Array) -> bool: return step[1] == ordinary.get_instance_id()),
+			"the forced sector finishes in the first physics frame")
+	for i in 1000:
+		if sf._steps.is_empty():
+			break
+		sf._physics_process(1.0 / 60.0)
+	_expect(deferred[0], "ordinary work resumes after the forced sector")
+	ordinary.free()
+	forced.free()
+	sf._physics_process(1.0 / 60.0)
 
 
 ## The answer with a sector's baked signs: it adds the new ones, and it may come after the sector has

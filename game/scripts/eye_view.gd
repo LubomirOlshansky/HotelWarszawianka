@@ -590,7 +590,7 @@ func _step_reverse(car: Car, dt: float, fresh: bool) -> void:
 	_onward = _onward + dt if car.forward_speed > 0.3 else 0.0
 	if fresh or _onward > REVERSE_END:
 		_backing = 0.0
-	elif car.forward_speed < -REVERSE_FROM and car.brakes_on:
+	elif car.forward_speed < -REVERSE_FROM and car.braking and car.backing():
 		_backing += dt
 	elif _backing < REVERSE_AFTER:
 		_backing = 0.0
