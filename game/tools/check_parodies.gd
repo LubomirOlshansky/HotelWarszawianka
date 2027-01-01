@@ -143,6 +143,7 @@ func _run() -> void:
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
 	await _check_sector_steps(sf)
+	await _check_signs_reader(sf)
 	if problems.is_empty():
 		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d, wedge %d triangles)" % [
 				sf.shops.size(), _triple_n, sf.venues.size(), sf.scooters.size(), sf.zones.size(), sf.metros.size(), sf.docks.size(), wall,
@@ -663,6 +664,26 @@ func _check_sector_steps(sf: Storefronts) -> void:
 		made.append(props.mesh.get_aabb() if props != null else AABB())
 		sector.free()
 	_expect(most > 0 and made[0] == made[1] and (made[0] as AABB).size.length() > 1.0, "sector steps: other props in steps %s than at once %s" % made)
+
+
+## The answer with a sector's baked signs: it adds the new ones, and it may come after the sector has
+## left (a script error then, which verify.sh counts as a failure; PR #2332 had one).
+func _check_signs_reader(sf: Storefronts) -> void:
+	var adds: Array[Array] = [[Transform3D.IDENTITY, Color.WHITE, Color.WHITE]]
+	var had := PackedFloat32Array()
+	had.resize(Storefronts.SIGN_FLOATS)
+	for leaves: bool in [false, true]:
+		var mmi := MultiMeshInstance3D.new()
+		mmi.material_override = ShaderMaterial.new()
+		sf._add_signs(mmi, PackedFloat32Array(), adds)
+		var read := sf._signs_reader(mmi, adds)
+		if leaves:
+			mmi.free()
+		read.call(had.to_byte_array())
+		await process_frame
+		if not leaves:
+			_expect(mmi.multimesh.instance_count == 2, "signs: %d after the read of one and one more (want 2)" % mmi.multimesh.instance_count)
+			mmi.free()
 
 
 # 5. ------------------------------------------------------------------------------------------

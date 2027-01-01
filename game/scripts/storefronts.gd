@@ -1581,9 +1581,15 @@ func _venue_neon(key: Vector2i, root: Node3D) -> void:
 	# (`MultiMesh.buffer`, `get_instance_*`) makes the game wait for every frame in flight, 10 ms and
 	# more on a phone; asked for ahead, they come two or three frames later (as panel_states.gd does).
 	var rid := RenderingServer.multimesh_get_buffer_rd_rid(old.get_rid()) if _rd != null else RID()
-	if not rid.is_valid() or _rd.buffer_get_data_async(rid, func(data: PackedByteArray) -> void:
-			_on_signs_read.call_deferred(data, mmi.get_instance_id(), adds)) != OK:
+	if not rid.is_valid() or _rd.buffer_get_data_async(rid, _signs_reader(mmi, adds)) != OK:
 		_add_signs(mmi, old.buffer, adds)
+
+
+## What takes the read signs of `mmi` and puts `adds` to them. It holds the node's id, not the node:
+## the sector can leave, and its nodes with it, before the answer comes.
+func _signs_reader(mmi: MultiMeshInstance3D, adds: Array[Array]) -> Callable:
+	var id := mmi.get_instance_id()
+	return func(data: PackedByteArray) -> void: _on_signs_read.call_deferred(data, id, adds)
 
 
 func _on_signs_read(data: PackedByteArray, id: int, adds: Array[Array]) -> void:
