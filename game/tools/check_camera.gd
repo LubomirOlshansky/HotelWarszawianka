@@ -892,10 +892,12 @@ func _handoff_clears(cam: Camera3D, sun: DirectionalLight3D) -> void:
 	_expect(steepest < 0.3, "no single frame drops more than a third of the houses' depth, %.2f" % steepest)
 	# On the way back up the window in a house is open from the first far frame, and stays shut in an open street.
 	var back := Basis(Vector3.RIGHT, -0.8)
-	f._open_at_once(Street.new(), back, Vector3(20.0, 0.0, -75.0))
+	var street := Street.new()
+	f._open_at_once(street, back, Vector3(20.0, 0.0, -75.0))
 	_expect(f.gate_shown() == 1.0, "a flight back up shows the car through the house at once")
-	f._open_at_once(Street.new(), back, Vector3(-80.0, 0.0, 0.0))
+	f._open_at_once(street, back, Vector3(-80.0, 0.0, 0.0))
 	_expect(f.gate_shown() == 0.0, "and opens no window in an open street")
+	street.free()
 	EyeView.new().release(cam, sun)
 	_expect(is_equal_approx(cam.near, 1.0), "back above, the near plane is home, %.1f" % cam.near)
 
