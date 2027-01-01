@@ -102,6 +102,7 @@ const CitySounds := preload("res://scripts/city_sounds.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 ## Loop MW-4: everyday life and trends, and the "Na czasie" job.
 const CityLife := preload("res://scripts/city_life.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 const Dziki := preload("res://scripts/dziki.gd")
 ## Loop MW-2: storefronts and parodies (Frogs, the venues' neon, Leżak, the metro entrances).
 const Storefronts := preload("res://scripts/storefronts.gd")
@@ -1823,6 +1824,8 @@ func _build_world() -> void:
 		await _build_police(data, world)
 	await _build_crowds(data, world)
 	await LoadYield.tick("_build_crowds")
+	var figures := FigureDetail.start_loading(world, Tiers.drawn(quality_choice, auto_quality), model_name,
+			flags.life_flag != 0 and notes != null and notes.ready_ok, jobs.courier._rider if jobs != null and not flags.film_riders else null)
 	await _build_city_life(data, world)
 	dziki = await Dziki.build(self, data, world)
 	await _load_mark(0.85)
@@ -1937,6 +1940,7 @@ func _build_world() -> void:
 	_build_play_stats()
 	await _load_mark(0.99)
 	_set_quality(quality_choice)
+	await figures.finish_loading()
 	get_tree().root.size_changed.connect(_apply_style)
 	_apply_style()
 	_show_night_nodes(false)

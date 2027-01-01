@@ -151,9 +151,9 @@ func _clubs() -> void:
 		for j in int(c["n"]):
 			var at: Vector3 = c["pos"][j]
 			if bounces:
-				# The light runner's bounce (packs.gd _place_club): this one's stride has its own.
+				# Remove the box runner's bounce before drawing the reel's stride.
 				at.y -= absf(sin(packs.t * 9.0 + j * 1.7)) * 0.06
-			_put("runner" if run else "roadie", at, c["yaw"][j], c["shirt"][j], float(c["looks"][j]) + float(c["tr"][j]))
+			_put("runner" if run else "roadie", at, c["yaw"][j], c["shirt"][j], c["looks"][j])
 
 
 ## The bikes, scooters and lone runners of city_life.gd.
