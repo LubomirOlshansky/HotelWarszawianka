@@ -585,16 +585,21 @@ static func billboard_frame(w: float, h: float, y0: float) -> ArrayMesh:
 	return st.commit()
 
 
-## A flat quad w × h facing -Z with UV 0..1 (u right, v down), for a poster texture.
-static func poster_quad(w: float, h: float, y0: float) -> ArrayMesh:
+## A poster w × h facing -Z with UV 0..1 (u right, v down). With `back` it is printed on both
+## sides, the second one `back` metres behind: from behind the car a board's bare steel back was
+## the first thing seen at Marszałkowska and Świętokrzyska.
+static func poster_quad(w: float, h: float, y0: float, back := 0.0) -> ArrayMesh:
 	var st := _begin()
-	var corners := [Vector3(w * 0.5, y0 + h, 0), Vector3(-w * 0.5, y0 + h, 0), Vector3(-w * 0.5, y0, 0), Vector3(w * 0.5, y0, 0)]
 	var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
-	for k in [0, 1, 2, 0, 2, 3]:
-		st.set_normal(Vector3.FORWARD)
-		st.set_uv(uvs[k])
-		st.set_color(Color.WHITE)
-		st.add_vertex(corners[k])
+	for side: float in ([1.0, -1.0] if back > 0.0 else [1.0]):
+		var z := 0.0 if side > 0.0 else back
+		var r := w * 0.5 * side
+		var corners := [Vector3(r, y0 + h, z), Vector3(-r, y0 + h, z), Vector3(-r, y0, z), Vector3(r, y0, z)]
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(Vector3.FORWARD * side)
+			st.set_uv(uvs[k])
+			st.set_color(Color.WHITE)
+			st.add_vertex(corners[k])
 	return st.commit()
 
 

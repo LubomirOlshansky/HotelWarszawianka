@@ -10,6 +10,7 @@ const PropRoom := preload("res://scripts/prop_room.gd")
 const CASE_APART := 60.0
 const CASES_MOST := 260
 const SHEET_APART := 40.0
+const SHEET_WIDEST := 12.0
 const TRIANGLES_MOST := 20000
 
 
@@ -50,18 +51,23 @@ func _initialize() -> void:
 			var d := Vector2(c[0], c[1]).distance_to(Vector2(cases[j][0], cases[j][1]))
 			_expect(d >= CASE_APART, "cases at %s,%s and %s,%s are %.0f m apart" % [c[0], c[1], cases[j][0], cases[j][1], d])
 	var mids: Array[Vector2] = []
+	var wheres: Array[String] = []
 	for s: Dictionary in sheets:
 		var a := Vector2(s["a"][0], s["a"][1])
 		var b := Vector2(s["b"][0], s["b"][1])
 		var w := a.distance_to(b)
-		_expect(w >= 5.0 and w <= 9.5, "sheet %s: %.1f m wide" % [s.get("where", "?"), w])
+		_expect(w >= 5.0 and w <= SHEET_WIDEST, "sheet %s: %.1f m wide" % [s.get("where", "?"), w])
 		_expect(float(s["y0"]) >= 3.5, "sheet %s: its foot %.1f m hides the ground floor" % [s.get("where", "?"), s["y0"]])
 		_expect(int(s["ad"]) >= 0 and int(s["ad"]) < StreetAds.POSTERS, "sheet %s: poster %s" % [s.get("where", "?"), s["ad"]])
-		for m in mids:
-			_expect(m.distance_to((a + b) * 0.5) >= SHEET_APART, "sheet %s stands by another" % s.get("where", "?"))
+		for k in mids.size():
+			# A tower's blank podium carries a row of them, as in Warsaw: neighbours on one wall with other ads.
+			var row: bool = wheres[k] == str(s.get("where", "?")) and mids[k].distance_to((a + b) * 0.5) > w \
+					and int(sheets[k]["ad"]) != int(s["ad"])
+			_expect(row or mids[k].distance_to((a + b) * 0.5) >= SHEET_APART, "sheet %s stands by another" % s.get("where", "?"))
 		mids.append((a + b) * 0.5)
-	_expect((load(StreetAds.ATLAS) as Texture2D).get_width() == int(StreetAds.ATLAS_SIZE),
-			"the atlas is not %d wide" % int(StreetAds.ATLAS_SIZE))
+		wheres.append(str(s.get("where", "?")))
+	_expect((load(StreetAds.ATLAS) as Texture2D).get_size() == StreetAds.ATLAS_SIZE,
+			"the atlas is not %s" % StreetAds.ATLAS_SIZE)
 	_words()
 	var map := AdsMap.new()
 	map._prop_room.post(Vector2(cases[0][0], cases[0][1]), 0.2)

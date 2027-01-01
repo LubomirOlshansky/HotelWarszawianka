@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The street ads' one texture (game/art/ads/posters.png): six parody posters for wall sheets and lit cases.
+"""The street ads' one texture (game/art/ads/posters.png): twelve parody posters for wall sheets and lit cases.
 
     python3 -I tools/ads_atlas.py --src=DIR [--out=game/art/ads/posters.png]
 
-The pictures are Codex image generation, one per poster, with no lettering (palma, syrenka, dzik, sloik,
-metraz .png in DIR; the project's files, aw-72h/ads/source, with the prompt beside them). The words are set here
+The pictures are Codex image generation, one per poster, with no lettering (one NAME.png in DIR for each row
+of POSTERS but the red one; the project's files, aw-72h/ads/source, with the prompt beside them). The words are set here
 so the Polish letters are exact, low on the poster: from behind the car the foot of a wall sheet is what shows.
-The red sheet is type alone. 1024x1024: cells of 336x504 (2:3), three across and two down. The order is street_ads.gd's POSTERS. Needs Pillow.
+The red sheet is type alone. 2048x1024: cells of 336x504 (2:3), two blocks of three across and two down. The order is street_ads.gd's POSTERS. Needs Pillow.
 """
 import os
 import sys
@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = os.path.join(ROOT, "game", "fonts", "ui")
-W, H, SIZE = 336, 504, 1024
+W, H, SIZE = 336, 504, (2048, 1024)
 SS = 3  # drawn this many times larger, then scaled down
 
 # name, headline lines, small lines, headline ink, small ink
@@ -26,6 +26,13 @@ POSTERS = [
     ("sloik", ["BIGOS", "OD MAMY"], ["Abonament. Dowóz w niedzielę."], "#ffd56a", "#ffffff"),
     ("metraz", ["9 M² Z WIDOKIEM", "NA PAŁAC"], ["METRAŻ · jak się wychylisz"], "#ffffff", "#0d3a52"),
     ("palma", ["PALMA LECI", "NA URLOP"], ["A ty? Dalej na rondzie."], "#ffffff", "#3a1400"),
+    # the kinds of ads that hang along Marszałkowska (F, 2027-01-01: like the local ones, as parodies)
+    ("skup", ["SKUP AUT"], ["Każdy stan. Także", "po Marszałkowskiej."], "#15130c", "#15130c"),
+    ("mecenas", ["KOREK?", "ODSZKODOWANIE!"], ["Mecenas od straconych minut"], "#ffd166", "#ffffff"),
+    ("kredyt", ["KREDYT", "NA PARKING"], ["30 lat i miejsce Twoje. Do 18:00."], "#ffffff", "#fff3b0"),
+    ("tramwaj", ["OSTATNI", "TRAMWAJ"], ["Musical. Zaczyna się, jak przyjedzie."], "#ffd166", "#ffffff"),
+    ("kefir", ["KEFIR 1,99"], ["Drugi gratis.", "Kolejka też."], "#ffffff", "#ffe08a"),
+    ("golab", ["GOŁĄB 5G"], ["Zasięg na każdym", "parapecie"], "#ffffff", "#ffe3f2"),
 ]
 
 
@@ -73,10 +80,11 @@ def picture_sheet(spec, src):
     ImageDraw.Draw(mask).rectangle((edge, edge, part.width - edge, part.height - edge), fill=255)
     im.paste(part, ((W * SS - part.width) // 2, (box_h - part.height) // 2 + 6 * SS), mask.filter(ImageFilter.GaussianBlur(edge / 2)))
     d = ImageDraw.Draw(im)
-    f, px = fit(d, head, "IBMPlexSans-SemiBold.ttf", 52 * SS, W * SS * 0.90)
+    f, px = fit(d, head, "IBMPlexSans-SemiBold.ttf", (52 if len(head) > 1 else 72) * SS, W * SS * 0.90)
     y = centred(d, head, f, H * SS * 0.655, int(px * 1.08), ink, stroke=SS)
     f2, _ = fit(d, small, "IBMPlexSans-SemiBold.ttf", 25 * SS, W * SS * 0.90)
-    centred(d, small, f2, min(y + 16 * SS, H * SS * 0.915), 0, ink2)
+    step = f2.size * 1.12
+    centred(d, small, f2, min(y + 16 * SS, H * SS * 0.955 - step * len(small)), step, ink2)
     if name == "dzik":  # the learner plate on the roof
         d.text((176 * SS, 93 * SS), "L", font=font("IBMPlexSans-SemiBold.ttf", 44 * SS), fill="#d5232a", anchor="mm",
                stroke_width=SS, stroke_fill="#d5232a")
@@ -88,10 +96,10 @@ def main():
     if "src" not in args:
         sys.exit(__doc__)
     out = args.get("out", os.path.join(ROOT, "game", "art", "ads", "posters.png"))
-    atlas = Image.new("RGB", (SIZE, SIZE), "#2b2e33")
+    atlas = Image.new("RGB", SIZE, "#2b2e33")
     for i, spec in enumerate(POSTERS):
         im = red_sheet(spec) if spec[0] == "korek" else picture_sheet(spec, args["src"])
-        atlas.paste(im.resize((W, H), Image.LANCZOS), ((i % 3) * W, (i // 3) * H))
+        atlas.paste(im.resize((W, H), Image.LANCZOS), ((i // 6 * 3 + i % 3) * W, (i % 6 // 3) * H))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     atlas.save(out, optimize=True)
     print("ads_atlas: %d posters -> %s" % (len(POSTERS), os.path.relpath(out, ROOT)))

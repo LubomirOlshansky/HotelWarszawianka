@@ -170,11 +170,21 @@ func offer(a: Vector2, dir: Vector2, out: Vector2, width: float, top: float, ins
 			host.kind = kind
 			host.paints = paints
 			if reversed:
-				host.paints = paints.map(func(p: Array) -> Array: return [width - p[1], width - p[0], p[2]])
+				host.paints = paints.map(func(p: Array) -> Array: return [width - p[1], width - p[0], p[2], p[3] if p.size() > 3 else 0.0])
 				host.paints.reverse()
+			host.top += _rise(host.paints, span)
 			row.host = host
 			row.span = span
 			row.score = score
+
+
+## How much higher than the front's lowest the first floor starts over all of this stretch.
+static func _rise(paints: Array, span: Vector2) -> float:
+	var rise := INF
+	for p: Array in paints:
+		if p.size() > 3 and minf(float(p[1]), span.y) - maxf(float(p[0]), span.x) > 0.5:
+			rise = minf(rise, float(p[3]))
+	return rise if rise < INF else 0.0
 
 
 ## Keep the row in the sector of its survey midpoint. Attach it only once, to a wall batch.
@@ -279,6 +289,20 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 	kit._gf_shelf(0.0, width, -PROUD - host.inset - 0.01, 0.0, host.top, 0.0, paint.lightened(0.14))
 	for x: float in [0.0, width]:
 		kit._gf_side(x, -PROUD - host.inset - 0.01, 0.0, foot, host.top, -1.0 if x == 0.0 else 1.0, paint)
+	# A longer row can lie under houses with taller ground floors: plain wall closes up to each one's own first floor.
+	var closed := host.top
+	for p: Array in host.paints:
+		var from := maxf(float(p[0]) - row.span.x, 0.0)
+		var to := minf(float(p[1]) - row.span.x, width)
+		var over := (float(p[3]) if p.size() > 3 else 0.0) - _rise(host.paints, row.span)
+		if to - from < 0.05 or over < 0.04:
+			continue
+		var wall := _under(paint, p[2])
+		kit._kquad(from, to, host.top, host.top + over, -0.02, wall)
+		kit._gf_shelf(from, to, -PROUD - host.inset - 0.01, -0.02, host.top + over, 0.0, wall.lightened(0.14))
+		for x: float in [from, to]:
+			kit._gf_side(x, -PROUD - host.inset - 0.01, -0.02, host.top, host.top + over, -1.0 if x == from else 1.0, wall)
+		closed = maxf(closed, host.top + over)
 	var raw := st.commit_to_arrays()
 	var vertices: PackedVector3Array = raw[Mesh.ARRAY_VERTEX]
 	for i in range(0, vertices.size(), 3):
@@ -292,7 +316,7 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 			var p := start + host.axis * v.x + host.out * (PROUD + z)
 			tri.append(Sections.WallVertex.new(Vector3(p.x, v.y, p.y), raw[Mesh.ARRAY_NORMAL][k],
 					raw[Mesh.ARRAY_TEX_UV][k], raw[Mesh.ARRAY_TEX_UV2][k], raw[Mesh.ARRAY_COLOR][k], v.x))
-		_trim(tri, pavement, dx, high, host.top, width, parts)
+		_trim(tri, pavement, dx, high, closed if i >= kit_vertices else host.top, width, parts)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(parts[0])
 	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(parts[1])
 	arrays[Mesh.ARRAY_COLOR] = PackedColorArray(parts[2])

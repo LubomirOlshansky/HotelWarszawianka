@@ -1,5 +1,5 @@
 extends RefCounted
-## The city's parody ads (F 2026-12-31: "the ads we see"): two kinds Warsaw has, drawn with six posters
+## The city's parody ads (F 2026-12-31: "the ads we see"): two kinds Warsaw has, drawn with twelve posters
 ## of one texture (art/ads/posters.png, tools/ads_atlas.py).
 ##   sheets: a printed cloth over a house's end wall, with a dark frame and lamps on arms;
 ##   cases: a lit two-sided case on a foot by the kerb, and the same posters on the poster end of
@@ -16,10 +16,10 @@ const DATA := "res://data/street_ads.json"
 const CASES_META := &"ad_cases"
 const ATLAS := "res://art/ads/posters.png"
 const SHADER := "res://shaders/street_ads.gdshader"
-## The atlas's cells, in tools/ads_atlas.py's order: three across, two down, in a 1024 texture.
-const POSTERS := 6
+## The atlas's cells, in tools/ads_atlas.py's order: blocks of three across and two down, side by side.
+const POSTERS := 12
 const CELL := Vector2(336.0, 504.0)
-const ATLAS_SIZE := 1024.0
+const ATLAS_SIZE := Vector2(2048.0, 1024.0)
 ## A sheet is this much taller than it is wide (the cells' shape), and stands this far off its wall.
 const SHEET_SHAPE := 1.5
 const SHEET_PROUD := 0.14
@@ -99,7 +99,7 @@ static func rows() -> Dictionary:
 ## Poster `i`'s place in the atlas, a texel and a half in from its edges (the mipmaps).
 static func cell(i: int) -> Rect2:
 	var k := posmod(i, POSTERS)
-	var at := Vector2(k % 3, k / 3) * CELL
+	var at := Vector2(k / 6 * 3 + k % 3, k % 6 / 3) * CELL
 	return Rect2((at + Vector2(1.5, 1.5)) / ATLAS_SIZE, (CELL - Vector2(3.0, 3.0)) / ATLAS_SIZE)
 
 

@@ -1349,23 +1349,26 @@ func offer_street_wall(a: Vector2, dir: Vector2, n: Vector2, length: float, leve
 		_street_rows.offer(a, dir, n, length, level + first, inset, kind, covers, paints)
 
 
-## A section's new palette can also change its painted storey height. Clear the lowest
-## first-floor line where one level row lies in front of several painted sections.
+## The lowest first-floor line along a front. A wall cut into houses draws only its sections, each with its own
+## storey height, so the front's own line counts only where it is still drawn (no sections, or under a shop band).
 static func _row_first_floor(f: FacadeFront) -> float:
-	var line := HouseTypes.facade_grid(HouseTypes.typed_style(f.style)).x
-	if f.shop_band > 0.0:
-		return line
+	if f.shop_band > 0.0 or f.sections.is_empty():
+		return HouseTypes.facade_grid(HouseTypes.typed_style(f.style)).x
+	var line := INF
 	for section in f.sections:
 		line = minf(line, HouseTypes.facade_grid(HouseTypes.typed_style(section.style)).x)
 	return line
 
 
-## The wall colours over a row, left to right along the front: [from, to, colour].
+## The wall over a row, left to right along the front: [from, to, colour, how much higher its first floor starts
+## than the front's lowest].
 static func _row_paints(f: FacadeFront) -> Array:
 	var out: Array = []
+	var lowest := _row_first_floor(f)
 	for section in f.sections:
-		out.append([section.span.x, section.span.y, section.paint])
-	return out if not out.is_empty() else [[0.0, f.length, f.paint]]
+		var line := lowest if f.shop_band > 0.0 else HouseTypes.facade_grid(HouseTypes.typed_style(section.style)).x
+		out.append([section.span.x, section.span.y, section.paint, line - lowest])
+	return out if not out.is_empty() else [[0.0, f.length, f.paint, 0.0]]
 
 
 var _facade_outlines := {}
