@@ -8,7 +8,9 @@ extends Node3D
 const CityLife := preload("res://scripts/city_life.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const KerbModels := preload("res://scripts/kerb_models.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/models.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const DigModels := preload("res://scripts/dig_models.gd")
 
 ## The shapes: the rider on his scooter, the rider beside it with the phone at his ear, the clamp (its plate
@@ -59,6 +61,10 @@ func _init() -> void:
 		mmi.multimesh = mm
 		mmi.material_override = Models.material()
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		# Their shadows follow the quality level with the lamps' and signs' (main.gd _apply_extras).
+		mmi.add_to_group(MapBuilder.SMALL_CASTERS)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(Tiers.value(Tiers.level, "small_shadows", false)) \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.visible = false
 		add_child(mmi)
 		_drawn.append(mmi)

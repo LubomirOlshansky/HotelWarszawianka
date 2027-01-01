@@ -711,6 +711,11 @@ func _draw_scene() -> void:
 		return
 	InstanceBuffers.send(mm.get_rid(), drawn)
 	mm.visible_instance_count = _scene_order.size()
+	# Only as wide as the cast, so a scene behind the camera is not drawn.
+	var box := AABB(Vector3(drawn[3], drawn[7], drawn[11]), Vector3.ZERO)
+	for i in range(1, _scene_order.size()):
+		box = box.expand(Vector3(drawn[i * 16 + 3], drawn[i * 16 + 7], drawn[i * 16 + 11]))
+	mm.custom_aabb = box.grow(2.5)
 
 
 signal person_disturbed
@@ -841,11 +846,12 @@ static func dive_sample(e: float, kind: int) -> Array:
 
 
 ## Where a diving figure stands over his ground point (feet at the origin): dive_sample's `look`
-## lifted, pitched about his pelvis and facing `yaw`, never through the ground.
-static func dive_place(look: Array, yaw: float) -> Transform3D:
+## lifted, pitched about his pelvis and facing `yaw`, never through the ground. `scene`: a street scene's figure.
+static func dive_place(look: Array, yaw: float, scene := false) -> Transform3D:
 	var bas := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -float(look[2]))
 	var at := Vector3(0.0, float(look[1]), 0.0) + PELVIS - bas * PELVIS
-	at.y = maxf(at.y, pose_low(look[0], bas))
+	at.y = maxf(at.y, ScenePeople.low(ScenePeople.POSES[ScenePeople.Family.PLACE][maxi(0, look[0])], bas)
+			if scene and look[0] >= POSE_LEAP else pose_low(look[0], bas))
 	return Transform3D(bas, at)
 
 
