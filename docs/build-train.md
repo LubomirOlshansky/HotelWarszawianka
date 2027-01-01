@@ -136,8 +136,9 @@ has both ends:
 
 1. `python3 -I tools/phone_app.py start --commit=FULL_SHA --suffix=perfNAME` from anywhere with GitHub access
    prints `run=ID`. For a pair on one phone start two builds with two suffixes. A change that only a
-   measurement needs goes on a branch of its own, and that commit is built.
-2. On the Mac, `python3 -I tools/phone_app.py fetch --run=ID --commit=FULL_SHA --dir=DIR --keystore=JKS --alias=NAME`
+   measurement needs goes on a branch of its own, and that commit is built; a commit on no branch of this
+   repository is refused, because the build runs its code.
+2. On the Mac, `python3 -I tools/phone_app.py fetch --run=ID --commit=FULL_SHA --suffix=perfNAME --dir=DIR --keystore=JKS --alias=NAME`
    waits, downloads, decrypts and signs the app with the Mac's test key, and refuses one under the Play id.
    It installs nothing.
 

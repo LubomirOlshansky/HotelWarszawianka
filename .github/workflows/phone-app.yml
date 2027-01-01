@@ -37,47 +37,57 @@ jobs:
     name: Android test app
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash  # named, so that a refusal in front of a pipe stops the job (pipefail)
+        working-directory: app
     steps:
-      - name: The commit's full name
-        run: '[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "give the full 40-letter sha"; exit 1; }'
+      # The tools of the workflow's own version, so an older commit can be built too.
+      - uses: actions/checkout@v4
+        with:
+          path: kit
+          sparse-checkout: tools
+          persist-credentials: false
+
+      # Before any code of the commit is here: a fork's pull request is served under the same address, and
+      # what runs in this job could write main's caches, which other workflows restore.
+      - name: Is the commit on a branch of this repository?
+        working-directory: .
+        run: |
+          git init -q --bare "$RUNNER_TEMP/branches"
+          git -C "$RUNNER_TEMP/branches" fetch -q --no-tags --filter=tree:0 "https://github.com/$GITHUB_REPOSITORY" '+refs/heads/*:refs/heads/*'
+          python3 -I kit/tools/phone_app.py reachable --repo="$RUNNER_TEMP/branches" --commit="$COMMIT"
 
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.COMMIT }}
-          persist-credentials: false
-
-      # The tools of the workflow's own version, so an older commit can be built too.
-      - uses: actions/checkout@v4
-        with:
-          path: .kit
-          sparse-checkout: tools
+          path: app
           persist-credentials: false
 
       - name: Watch memory and disk
-        run: nohup python3 -I .kit/tools/runner_usage.py watch "$RUNNER_TEMP/usage.txt" > /dev/null 2>&1 &
+        run: nohup python3 -I ../kit/tools/runner_usage.py watch "$RUNNER_TEMP/usage.txt" > /dev/null 2>&1 &
 
       - name: The test app's package id and its flags from a file
         run: |
           test "$(git rev-parse HEAD)" = "$COMMIT"
-          touch .kit/.gdignore
-          python3 -I .kit/tools/phone_app.py prepare --app=. --suffix="$SUFFIX" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I ../kit/tools/phone_app.py prepare --app=. --suffix="$SUFFIX" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: zsh, Godot, its Android template and the map pack
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q zsh xvfb mesa-vulkan-drivers
-          sums="$GITHUB_WORKSPACE/.kit/tools/godot_checksums.txt"
+          sums="$GITHUB_WORKSPACE/kit/tools/godot_checksums.txt"
           mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
           f="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           curl -sSfL --retry 4 -o "$f" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$f"
           grep "  $f\$" "$sums" | sha256sum -c -
           unzip -q "$f" && rm "$f" && mv Godot_v* godot && chmod +x godot
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch
+          cd "$GITHUB_WORKSPACE/app" && python3 -I tools/map_pack.py fetch
           templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           for m in android_source.zip android_release.apk android_debug.apk; do
-            python3 -I .kit/tools/release_template.py --version "$GODOT_VERSION" --member "$m" --dest "$templates"
+            python3 -I ../kit/tools/release_template.py --version "$GODOT_VERSION" --member "$m" --dest "$templates"
             (cd "$templates" && grep "  $m\$" "$sums" | sha256sum -c -)
           done
           mkdir -p ~/.config/godot
@@ -119,11 +129,12 @@ jobs:
       - name: Is it the test app?
         run: |
           apk=build/android/nocnawarszawa-release-test.apk
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/[0-9]* | grep -v -- - | sort -V | tail -1)
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | grep -v -- - | sort -V | tail -1)"
           name=$("$tools/aapt2" dump packagename "$apk")
           test "$name" = "com.olshanskysoft.nocnawarszawa.$SUFFIX" || { echo "wrong package: $name"; exit 1; }
           "$tools/apksigner" verify "$apk"
-          if unzip -l "$apk" | grep -q stats_key; then echo "the statistics key is in the app"; exit 1; fi
+          unzip -l "$apk" > "$RUNNER_TEMP/files.txt"
+          if grep stats_key "$RUNNER_TEMP/files.txt"; then echo "the statistics key is in the app"; exit 1; fi
           mv "$apk" "$RUNNER_TEMP/aw-${COMMIT:0:9}-$SUFFIX.apk"
 
       - name: Encrypt the app for the Mac
@@ -132,7 +143,7 @@ jobs:
         run: |
           test -n "$PUBLIC_KEY" || { echo "no RELEASE_PUBLIC_KEY variable: run release_github.py setup on the Mac"; exit 1; }
           printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/public.pem"
-          python3 -I .kit/tools/phone_app.py pack --public-key="$RUNNER_TEMP/public.pem" --out="$RUNNER_TEMP/phone" \
+          python3 -I ../kit/tools/phone_app.py pack --public-key="$RUNNER_TEMP/public.pem" --out="$RUNNER_TEMP/phone" \
             --commit="$COMMIT" "$RUNNER_TEMP/aw-${COMMIT:0:9}-$SUFFIX.apk"
 
       - uses: actions/upload-artifact@v4
@@ -148,4 +159,4 @@ jobs:
 
       - name: Peak memory and disk
         if: always()
-        run: python3 -I .kit/tools/runner_usage.py report "$RUNNER_TEMP/usage.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 -I ../kit/tools/runner_usage.py report "$RUNNER_TEMP/usage.txt" | tee -a "$GITHUB_STEP_SUMMARY"

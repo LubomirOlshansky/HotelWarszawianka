@@ -3,9 +3,11 @@
 Usage (from the repository root):
     python3 -I tools/phone_app.py start --commit=FULL_SHA --suffix=perfNAME [--workflow-ref=main]
         anywhere with GitHub access: starts a build of that commit, prints "run=ID"
-    python3 -I tools/phone_app.py fetch --run=ID --commit=FULL_SHA --dir=DIR --keystore=JKS --alias=NAME
+    python3 -I tools/phone_app.py fetch --run=ID --commit=FULL_SHA --suffix=perfNAME --dir=DIR --keystore=JKS --alias=NAME
         on the Mac: waits for the run, downloads, opens and re-signs the app with the Mac's own test key
         (password in AW_TEST_KEYSTORE_PASSWORD), prints "apk=PATH" and "package=ID". It installs nothing.
+    python3 -I tools/phone_app.py reachable --repo=GIT_DIR --commit=FULL_SHA
+        in the workflow only, before any of the commit's code is there: refuses a commit on no branch of ours
     python3 -I tools/phone_app.py prepare --app=CHECKOUT --suffix=perfNAME
         in the workflow only: turns a checkout of any commit into the test app's source (package id, flags from a file)
     python3 -I tools/phone_app.py pack --public-key=PEM --out=DIR --commit=SHA FILE
@@ -24,6 +26,7 @@ Exit codes: 0 done, 1 refused or failed, 2 usage.
 """
 import argparse
 import glob
+import json
 import os
 import re
 import secrets
@@ -105,15 +108,25 @@ def prepare(app: str, suffix: str) -> None:
     export.write_text(script, encoding="utf-8")
     for name, pattern, new in (("release.gd", READER, ARGS), ("dev_harness.gd", REPORT, RESULT)):
         path = Path(app, "game", "scripts", name)
-        if name == "dev_harness.gd" and not (path.exists() and REPORT.search(path.read_text(encoding="utf-8"))):
-            print("no fixed bench in this commit: no result.json")
-            continue
         path.write_text(once(pattern, new % files, path.read_text(encoding="utf-8"), name), encoding="utf-8")
     log = once("@FILES@", files, FRAME_LOG.read_text(encoding="utf-8").replace("fills in @FILES@", "fills in the folder"), "the frame log")
     Path(app, "game", "scripts", "zz_framelog.gd").write_text(log, encoding="utf-8")
     if Path(app, "game", "data", "stats_key.json").exists():
         raise rg.Refused("a statistics key is in the checkout: a test app must send nothing")
     print("package: %s\nflags: %sargs.txt" % (package, files))
+
+
+def reachable(repo: str, commit: str) -> None:
+    """Refuses a commit that is on no branch of this repository. GitHub serves a fork's pull request commit
+    under the same address, and the build runs the commit's code."""
+    got = rg.run(["git", "-C", repo, "cat-file", "--batch-check"], input=full_sha(commit) + "\n",
+                 env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+    if " commit " not in got:
+        raise rg.Refused("%s is on no branch of this repository: push it to one" % commit)
+    branches = rg.run(["git", "-C", repo, "for-each-ref", "--contains=" + commit, "--format=%(refname)", "refs/heads"]).split()
+    if not branches:
+        raise rg.Refused("%s is on no branch of this repository: push it to one" % commit)
+    print("on %d branch(es), %s one of them" % (len(branches), branches[0]))
 
 
 def start(commit: str, suffix: str, ref: str) -> int:
@@ -132,11 +145,18 @@ def start(commit: str, suffix: str, ref: str) -> int:
     raise rg.Refused("GitHub shows no run after the start: look at the Actions tab")
 
 
-def wait(run_id: int, minutes: int = 120) -> None:
+def right_run(r: dict, commit: str, suffix: str, ref: str) -> None:
+    """Refuses a run that is not this workflow, started by hand on `ref`, for this commit and suffix."""
+    if (r["path"].split("@")[0] != ".github/workflows/" + WORKFLOW or r["event"] != "workflow_dispatch"
+            or r["head_branch"] != ref or r["display_title"].split()[:4] != ["phone", "app", commit, suffix]):
+        raise rg.Refused("run %d is not a build of %s %s started from %s: %s, %s, %s, %r" % (
+            r["id"], commit[:9], suffix, ref, r["path"], r["event"], r["head_branch"], r["display_title"]))
+
+
+def wait(run_id: int, commit: str, suffix: str, ref: str, minutes: int = 120) -> None:
     for i in range(minutes):
         r = rg.gh_json("repos/%s/actions/runs/%d" % (rg.REPO, run_id))
-        if r["path"].split("@")[0] != ".github/workflows/" + WORKFLOW:
-            raise rg.Refused("run %d is not a run of %s" % (run_id, WORKFLOW))
+        right_run(r, commit, suffix, ref)
         if r["status"] == "completed":
             if r["conclusion"] != "success":
                 raise rg.Refused("run %d ended %s: %s" % (run_id, r["conclusion"], r["html_url"]))
@@ -145,6 +165,20 @@ def wait(run_id: int, minutes: int = 120) -> None:
             print("  waiting for %s (%d min)" % (r["html_url"], i), file=sys.stderr, flush=True)
         time.sleep(60)
     raise rg.Refused("run %d is not done after %d min" % (run_id, minutes))
+
+
+def file_name(commit: str, suffix: str) -> str:
+    return "aw-%s-%s.apk" % (commit[:9], suffix)
+
+
+def unpack(private: str, src: str, out: str, commit: str, suffix: str) -> str:
+    """The app in the bundle `src`; refuses a bundle with any other file or file name before opening it."""
+    if sorted(os.listdir(src)) != ["key.enc", "manifest.json", "payload.enc"]:
+        raise rg.Refused("unexpected files in the download: %s" % sorted(os.listdir(src)))
+    name = json.loads(Path(src, "manifest.json").read_text(encoding="utf-8")).get("file")
+    if name != file_name(commit, suffix):
+        raise rg.Refused("the bundle holds %r, not %s" % (name, file_name(commit, suffix)))
+    return rg.unpack(private, src, out, commit)["path"]
 
 
 def build_tool(name: str) -> str:
@@ -165,25 +199,24 @@ def resign(apk: str, keystore: str, alias: str) -> None:
     rg.run([signer, "verify", apk])
 
 
-def check_package(apk: str) -> str:
-    """The package id inside the app itself; refuses the Play one, whatever the run said."""
-    said = rg.run([build_tool("aapt2"), "dump", "packagename", apk]).strip()
-    if not said.startswith(PLAY_PACKAGE + ".perf"):
-        raise rg.Refused("%s is %r, no test app: don't install it" % (apk, said))
-    return said
+def check_package(said: str, suffix: str) -> None:
+    """Refuses an app whose own package id is not the asked test one, whatever the run said."""
+    if said != package_of(suffix):
+        raise rg.Refused("the app is %r, not %s: don't install it" % (said, package_of(suffix)))
 
 
 def fetch(a) -> None:
     if not os.path.exists(rg.PRIVATE_KEY):
         raise rg.Refused("no %s: run `release_github.py setup` on this Mac first" % rg.PRIVATE_KEY)
-    wait(a.run)
+    package = package_of(a.suffix)
+    wait(a.run, full_sha(a.commit), a.suffix, a.workflow_ref)
     os.makedirs(a.dir, exist_ok=True)
     src = os.path.join(a.dir, "download-%d" % a.run)
     safe_rmtree(src, a.dir)  # an earlier try's download
     rg.run(["gh", "run", "download", str(a.run), "--repo", rg.REPO, "--name", ARTIFACT, "--dir", src], timeout=1800)
-    apk = rg.unpack(rg.PRIVATE_KEY, src, a.dir, full_sha(a.commit))["path"]
+    apk = unpack(rg.PRIVATE_KEY, src, a.dir, a.commit, a.suffix)
     safe_rmtree(src, a.dir)
-    package = check_package(apk)
+    check_package(rg.run([build_tool("aapt2"), "dump", "packagename", apk]).strip(), a.suffix)
     resign(apk, a.keystore, a.alias)
     print("apk=%s\npackage=%s\nflags=%sargs.txt" % (apk, package, FILES % package))
 
@@ -208,6 +241,41 @@ def selftest() -> None:
         got = Path(tmp, "game/scripts/release.gd").read_text()
         assert FILES % (PLAY_PACKAGE + ".perfa") + "args.txt" in got and 'OS.get_name() != "Android"' in got and "static func pick(" in got
         assert refused(lambda: prepare(tmp, "play.x"))
+        # An anchor that is gone stops the build: an app that ignores its flags would measure something else.
+        for name, anchor in (("tools/export_android.sh", "DEV_PACKAGE="), ("tools/export_android.sh", "Around Warsaw DEV"),
+                             ("game/scripts/release.gd", "func game_args"), ("game/scripts/dev_harness.gd", '"view result "')):
+            for each in ("tools/export_android.sh", "game/scripts/release.gd", "game/scripts/dev_harness.gd"):
+                text = (root / each).read_text(encoding="utf-8")
+                Path(tmp, each).write_text(text.replace(anchor, "gone") if each == name else text, encoding="utf-8")
+            assert refused(lambda: prepare(tmp, "perfa")), anchor
+    # The Mac's side: another run, other files, another name, another package.
+    sha = "a" * 40
+    good = {"id": 1, "path": ".github/workflows/" + WORKFLOW, "event": "workflow_dispatch", "head_branch": "main",
+            "display_title": "phone app %s perfa 12ab" % sha}
+    right_run(good, sha, "perfa", "main")
+    for change in ({"path": ".github/workflows/verify.yml"}, {"event": "push"}, {"head_branch": "other"},
+                   {"display_title": "phone app %s perfa 12ab" % ("b" * 40)}, {"display_title": "phone app %s perfb" % sha}):
+        assert refused(lambda: right_run({**good, **change}, sha, "perfa", "main")), change
+    check_package(PLAY_PACKAGE + ".perfa", "perfa")
+    for bad in (PLAY_PACKAGE, PLAY_PACKAGE + ".perfb", PLAY_PACKAGE + ".dev", ""):
+        assert refused(lambda: check_package(bad, "perfa")), bad
+    with tempfile.TemporaryDirectory() as tmp:
+        p = lambda *n: os.path.join(tmp, *n)
+        Path(p("pub.pem")).write_text(rg.make_keys(p("mac.pem")))
+        for name, ok in ((file_name(sha, "perfa"), True), ("other.apk", False)):
+            Path(p(name)).write_bytes(b"app")
+            rg.pack(p("pub.pem"), p("bundle-" + name), sha, "", "", p(name))
+            assert refused(lambda: unpack(p("mac.pem"), p("bundle-" + name), p("out"), sha, "perfa")) != ok, name
+        Path(p("bundle-" + file_name(sha, "perfa"), "more")).write_text("x")
+        assert refused(lambda: unpack(p("mac.pem"), p("bundle-" + file_name(sha, "perfa")), p("out"), sha, "perfa"))
+        # A commit on no branch (a fork's pull request), present in the repository or not.
+        git = lambda *n: rg.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t", *n]).strip()
+        git("init", "-q")
+        git("commit", "-q", "--allow-empty", "-m", "on a branch")
+        ours = git("rev-parse", "HEAD")
+        stray = git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "on none")
+        reachable(tmp, ours)
+        assert refused(lambda: reachable(tmp, stray)) and refused(lambda: reachable(tmp, sha))
     # A player's build reads no file of flags: the change lives in the test app's copy alone.
     assert "args.txt" not in (root / "game/scripts/release.gd").read_text()
     print("phone_app: OK")
@@ -222,18 +290,21 @@ def main(argv: list) -> int:
     s = sub.add_parser("start")
     s.add_argument("--workflow-ref", default="main")
     f = sub.add_parser("fetch")
+    f.add_argument("--workflow-ref", default="main")
     f.add_argument("--run", type=int, required=True)
     for name in ("--dir", "--keystore", "--alias"):
         f.add_argument(name, required=True)
     p = sub.add_parser("prepare")
     p.add_argument("--app", required=True)
+    c = sub.add_parser("reachable")
+    c.add_argument("--repo", required=True)
     k = sub.add_parser("pack")
     k.add_argument("--public-key", required=True)
     k.add_argument("--out", required=True)
     k.add_argument("file")
-    for x in (s, f, k):
+    for x in (s, f, c, k):
         x.add_argument("--commit", required=True)
-    for x in (s, p):
+    for x in (s, f, p):
         x.add_argument("--suffix", required=True)
     a = ap.parse_args(argv)
     try:
@@ -243,6 +314,8 @@ def main(argv: list) -> int:
             fetch(a)
         elif a.command == "prepare":
             prepare(a.app, a.suffix)
+        elif a.command == "reachable":
+            reachable(a.repo, a.commit)
         else:
             rg.pack(a.public_key, a.out, full_sha(a.commit), "", "", a.file)
     except (rg.Refused, OSError, subprocess.TimeoutExpired) as why:
