@@ -288,7 +288,9 @@ func _walk_lanes(map: MapBuilder, graph: LaneGraph) -> void:
 				var drawn := INF
 				if level_zero:
 					ground = surface
-					drawn = map._drawn_height(p.x, p.y)
+					# A street's plate over a railway cutting (map_builder.gd `_build_surfaces`) is what
+					# is drawn there; the ground mesh under it is the cutting's.
+					drawn = map._plate_level(p, map._drawn_height(p.x, p.y))
 				if compare_paths:
 					_compare_paths(p, name, drive, raw, lane, surface, ground, drawn)
 				_sample_count += 1
