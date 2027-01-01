@@ -1384,7 +1384,6 @@ func _event_take() -> void:
 
 
 func _on_opening_ended(_what: String) -> void:
-	_opening_on = false
 	print("opening: ended (%s)" % _what)
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
@@ -1392,6 +1391,7 @@ func _on_opening_ended(_what: String) -> void:
 		await get_tree().process_frame
 		while fcam.travelling():
 			await get_tree().process_frame
+	_opening_on = false
 	hud.visible = not flags.hide_hud
 	if first10 != null: first10.begin()
 	play_stats.opening_ended()
@@ -6257,7 +6257,7 @@ func _show_target() -> void:
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
 		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), act.nav_source(), not act.target_by_road(), ap.y, false, act.target_by_road())
-		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow(), ma)
+		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > act.target_arrow_min_distance() and act.target_arrow(), ma)
 		_new_target(act.target_source(), ap)
 		return
 	if activities.focus(_quest_running(), missions):
@@ -6385,7 +6385,7 @@ func _read_input(dt: float) -> void:
 	# just braking: a held brake at a standstill reverses (car.gd), and the car backed into the
 	# buildings behind it for as long as Fotka was open (F, 2026-11-01).
 	var taking_photo := fotka != null and fotka.is_open()
-	if taking_photo or (promo != null and promo.holds_car()) or (first10 != null and first10.holds_car()):  # first minute v3: under the controls card
+	if _opening_on or taking_photo or (promo != null and promo.holds_car()) or (first10 != null and first10.holds_car()):
 		car.target_dir = Vector3.ZERO
 		car.steer = 0.0
 		car.throttle = 0.0

@@ -406,9 +406,13 @@ func _layout() -> void:
 	_palm.queue_redraw()
 
 
-## Puts up the current tip's picture, if it has one that is not up.
+## Switch between a photo caption and the centred tip over the sunset.
 func _want_picture() -> void:
-	if _pictures != null and not tips.is_empty() and _pictures.put_up(str((tips[_tip_i % tips.size()] as Dictionary).get("img", ""))):
+	var img := "" if tips.is_empty() else str((tips[_tip_i % tips.size()] as Dictionary).get("img", ""))
+	if _pictures != null and _pictures.put_up(img):
+		if picture.is_empty():
+			_backdrop.show()
+			_palm.show()
 		_layout()
 
 
