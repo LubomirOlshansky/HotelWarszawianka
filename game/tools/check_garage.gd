@@ -77,16 +77,16 @@ const STOCK_TRIANGLES := {
 
 
 ## A car that only stands and is put somewhere (garage.gd `turn_out`).
+class TurnCar extends CharacterBody3D:
+	func relocate(to: Transform3D) -> void:
+		global_transform = to
+
+
 ## The rivals as garage.gd `car_races` asks them.
 class RacingRival extends Node:
 	var on := true
 	func racing() -> bool:
 		return on
-
-
-class TurnCar extends CharacterBody3D:
-	func relocate(to: Transform3D) -> void:
-		global_transform = to
 
 
 ## Another activity whose run just ended, as mirek_call.gd reads it.
