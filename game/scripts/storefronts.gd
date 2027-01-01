@@ -1834,6 +1834,8 @@ func _load_metros(pois: Array) -> void:
 		metros.append({"at": Vector3(x, map.ground_height(x, z), z), "yaw": float(p["yaw"]), "station": station,
 				"ref": ref, "key": key_of(at), "form": form, "size": size, "colour": colour,
 				"lift": form not in ["butterfly", "lift"] and not open_stairs and (int(absf(x * 7.0 + z * 13.0)) % 5) < 3})
+		if form in ["butterfly", "lift"]:
+			metros[-1]["xf"] = _laid_on_ground(metros[-1]["at"], float(p["yaw"]), Props.METRO_LIFT if size == Vector3.ZERO else size)
 
 
 ## The street wedges at Dworzec Gdański. Refs 2 and 3 follow the covered
@@ -2079,7 +2081,26 @@ func _metro_solids(indices: Array, root: Node3D) -> void:
 
 
 static func _stand_xf(site: Dictionary) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, float(site["yaw"])), site["at"])
+	return site.get("xf", Transform3D(Basis(Vector3.UP, float(site["yaw"])), site["at"]))
+
+
+## A street canopy or a lift lies on the pavement's own fall: its drawn stairs are level with the
+## paving, so on the crossing's 2 % they sank under it. The plane through the ground at nine points.
+func _laid_on_ground(at: Vector3, yaw: float, size: Vector3) -> Transform3D:
+	var turn := Basis(Vector3.UP, yaw)
+	var mean := 0.0
+	var across := 0.0
+	var along := 0.0
+	for i in 3:
+		for k in 3:
+			var p := at + turn * Vector3((k - 1) * size.x * 0.5, 0, i * size.y * 0.5)
+			var h: float = map.ground_height(p.x, p.z)
+			mean += h / 9.0
+			across += h * (k - 1) / (3.0 * size.x)
+			along += h * (i - 1) / (3.0 * size.y)
+	var x := Vector3(1, across, 0).normalized()
+	var up := Vector3(-across, 1, -along).normalized()
+	return Transform3D(turn * Basis(x, up, x.cross(up)), Vector3(at.x, mean - along * size.y * 0.5, at.z))
 
 
 # --- kebab boards and billboards ------------------------------------------------------------------

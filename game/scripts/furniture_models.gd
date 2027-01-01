@@ -505,8 +505,8 @@ static func ad_column() -> ArrayMesh:
 
 
 ## Warsaw's silver stop shelter. Keep the road at -z and the +x poster socket at its original
-## dimensions so street placement, the collider and the overlaid art keep their anchors.
-static func shelter(poster: Array) -> ArrayMesh:
+## dimensions so street placement, the collider and the overlaid art keep their anchors. `flag`: with the stop's pole.
+static func shelter(poster: Array, flag := true) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var silver := Color("#b9bdbf")
@@ -538,9 +538,10 @@ static func shelter(poster: Array) -> ArrayMesh:
 		_box(st, Vector3(-1.84, y, 0.923), Vector3(0.46, 0.055, 0.04), frosted)
 		_box(st, Vector3(0.63, y, 0.923), Vector3(2.89, 0.055, 0.04), frosted)
 
+	# The network map's case, unlit: one lit case a stop, as in the street.
 	_box(st, Vector3(-1.23, 1.15, 0.925), Vector3(0.82, 1.90, 0.11), dark)
-	_box(st, Vector3(-1.23, 1.23, 0.925), Vector3(0.70, 1.62, 0.16), poster[2])
-	_box(st, Vector3(-1.23, 1.55, 0.925), Vector3(0.49, 0.43, 0.21), poster[1])
+	_box(st, Vector3(-1.23, 1.23, 0.925), Vector3(0.70, 1.62, 0.16), Color("#dfe2dc"))
+	_box(st, Vector3(-1.23, 1.90, 0.925), Vector3(0.70, 0.20, 0.21), Color("#2f5f8a"))
 	_box(st, Vector3(2.08, 0.16, 0.1), Vector3(0.09, 0.32, 1.14), silver)
 	_box(st, Vector3(2.08, 1.22, 0.1), Vector3(0.14, 1.9, 1.32), dark)
 	_box(st, Vector3(2.08, 1.3, 0.1), Vector3(0.21, 1.6, 1.14), poster[0])
@@ -556,7 +557,8 @@ static func shelter(poster: Array) -> ArrayMesh:
 	_box(st, Vector3(-1.0, 2.41, -0.62), Vector3(1.36, 0.15, 0.05), white)
 	_box(st, Vector3(-1.03, 2.41, -0.62), Vector3(0.87, 0.043, 0.10), dark)
 	_box(st, Vector3(-1.56, 2.41, -0.62), Vector3(0.09, 0.08, 0.10), dark)
-	_shelter_stop_flag(st, dark, white)
+	if flag:
+		_shelter_stop_flag(st, dark, white)
 	return mark_glow(st.commit(), poster)
 
 

@@ -6,6 +6,7 @@ extends RefCounted
 ## Mermaid with her sword and shield, a billboard frame, and people standing about.
 ## Fronts face -Z, like the vehicles.
 
+const FurnitureModels := preload("res://scripts/furniture_models.gd")
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const FineParts := preload("res://scripts/fine_parts.gd")
@@ -1205,11 +1206,11 @@ static func _metro_stairwell(st: SurfaceTool, xf: Transform3D, hw: float, length
 		var depth := run * (1.0 - 0.45 * t)
 		var mid := z + depth * 0.62
 		for strip: Array in [[z, mid, Color("#9a9c98").lerp(black, t)], [mid, z + depth, Color("#3c4042").lerp(black, t)]]:
-			_metro_quad(st, xf, Vector3(-w, 0.03, strip[0]), Vector3(w, 0.03, strip[0]),
-					Vector3(w, 0.03, strip[1]), Vector3(-w, 0.03, strip[1]), Vector3.UP, strip[2])
+			_metro_quad(st, xf, Vector3(-w, 0.05, strip[0]), Vector3(w, 0.05, strip[0]),
+					Vector3(w, 0.05, strip[1]), Vector3(-w, 0.05, strip[1]), Vector3.UP, strip[2])
 		z += depth
-	_metro_quad(st, xf, Vector3(-w, 0.03, z), Vector3(w, 0.03, z),
-			Vector3(w, 0.03, far_z), Vector3(-w, 0.03, far_z), Vector3.UP, black)
+	_metro_quad(st, xf, Vector3(-w, 0.05, z), Vector3(w, 0.05, z),
+			Vector3(w, 0.05, far_z), Vector3(-w, 0.05, far_z), Vector3.UP, black)
 	# The foot of the wedge behind it is the dark mouth of the passage.
 	_metro_quad(st, xf, Vector3(-w, 0.03, far_z), Vector3(w, 0.03, far_z),
 			Vector3(w, 1.26, far_z), Vector3(-w, 1.26, far_z), Vector3.FORWARD, black)
@@ -1218,7 +1219,7 @@ static func _metro_stairwell(st: SurfaceTool, xf: Transform3D, hw: float, length
 		for at: float in [0.40, 0.86]:
 			var x := side * hw * at
 			_metro_panel(st, xf, [Vector3(x, 0.03, 0.10), Vector3(x, 0.86, 0.34),
-					Vector3(x, 0.86, 0.70), Vector3(x, 0.04, rail_end)], Vector3(side * 0.12, 0, 0), Color("#23272b"))
+					Vector3(x, 0.86, 0.70), Vector3(x, 0.04, rail_end)], Vector3(side * 0.12, 0, 0), Color("#70787c"))
 
 
 ## Warsaw's glass street lift over any mapped outline: `centre` is the outline's middle on the ground,
@@ -1238,6 +1239,7 @@ static func _metro_lift(st: SurfaceTool, xf: Transform3D, size: Vector3, glass: 
 	var w := size.x
 	var z := size.y
 	var h := size.z
+	var part := Models.HERO if lit else FIXED
 	var door := minf(0.575, w * 0.5 - 0.45)  # half the doorway
 	var metal := Color("#3e4544")
 	_xbox(st, xf, Vector3(0, 0.125, z * 0.5), Vector3(w - 0.15, 0.25, z - 0.10), Color("#898683"))
@@ -1246,20 +1248,38 @@ static func _metro_lift(st: SurfaceTool, xf: Transform3D, size: Vector3, glass: 
 	for side: float in [-1.0, 1.0]:
 		var top := h if side > 0.0 else h - 0.09
 		var x := side * (w * 0.5 - 0.03)
-		# Two sheets with a dark joint, the lower one deeper in tone.
-		var tone := glass if side > 0.0 else glass.darkened(0.16)
-		var joint := top * 0.52
-		for sheet: Array in [[0.18, joint - 0.03, tone.darkened(0.14)], [joint + 0.03, top, tone]]:
-			_metro_panel(st, xf, [Vector3(x - side * 0.03, sheet[0], 0.125), Vector3(x - side * 0.03, sheet[0], z - 0.125),
-					Vector3(x - side * 0.03, sheet[1], z - 0.125), Vector3(x - side * 0.03, sheet[1], 0.125)],
-					Vector3(side * 0.06, 0, 0), sheet[2], Models.HERO if lit else FIXED)
+		# A bright sheet, and behind its middle the dark shaft, as the glass shows it in the street.
+		var tone := glass if side > 0.0 else glass.darkened(0.10)
+		_metro_panel(st, xf, [Vector3(x - side * 0.03, 0.18, 0.125), Vector3(x - side * 0.03, 0.18, z - 0.125),
+				Vector3(x - side * 0.03, top, z - 0.125), Vector3(x - side * 0.03, top, 0.125)],
+				Vector3(side * 0.06, 0, 0), tone, part)
+		_metro_shaft(st, xf, Vector3(x + side * 0.045, 0, z * 0.5), Vector3.BACK * (z * 0.5 - 0.50), h, Vector3(side, 0, 0), glass, part)
 		_xbox(st, xf, Vector3(side * (w * 0.5 - 0.18), (top + 0.32) * 0.5, 0.075),
 				Vector3(0.27, top - 0.32, 0.05), glass.darkened(0.10))
 		_xbox(st, xf, Vector3(side * (door + 0.065), (h - 0.02) * 0.5, 0.16), Vector3(0.14, h - 0.48, 0.13), metal)
 		_xbox(st, xf, Vector3(side * door * 0.52, 1.26, 0.067),
 				Vector3(door * 0.955, 2.08, 0.134), Color("#7c8180").darkened(0.07 if side > 0.0 else 0.0))
-	_xbox(st, xf, Vector3(0, (h + 0.28) * 0.5, z - 0.03), Vector3(w - 0.11, h - 0.48, 0.06), glass.darkened(0.12))
+	_metro_panel(st, xf, [Vector3(0.055 - w * 0.5, 0.18, z - 0.06), Vector3(w * 0.5 - 0.055, 0.18, z - 0.06),
+			Vector3(w * 0.5 - 0.055, h - 0.05, z - 0.06), Vector3(0.055 - w * 0.5, h - 0.05, z - 0.06)],
+			Vector3.BACK * 0.06, glass.darkened(0.05), part)
+	_metro_shaft(st, xf, Vector3(0, 0, z + 0.015), Vector3.RIGHT * (w * 0.5 - 0.35), h, Vector3.BACK, glass, part)
 	_xbox(st, xf, Vector3(0, 2.42, 0.095), Vector3(door * 2.07, 0.18, 0.16), Color("#e3e7d0"), LIT_WINDOW if lit else FIXED)
+
+
+## The lift's shaft through one sheet of glass: four dark panes, `half` either side of `at`, over a
+## steel plinth.
+static func _metro_shaft(st: SurfaceTool, xf: Transform3D, at: Vector3, half: Vector3, h: float, normal: Vector3,
+		glass: Color, part: float) -> void:
+	var gap := half.normalized() * 0.035
+	for row: Array in [[0.42, h * 0.5 - 0.035], [h * 0.5 + 0.035, h - 0.42]]:
+		for side: float in [-1.0, 1.0]:
+			var low := at + Vector3.UP * float(row[0])
+			var high := at + Vector3.UP * float(row[1])
+			_metro_quad(st, xf, low + gap * side, low + half * side, high + half * side, high + gap * side, normal,
+					glass.darkened(0.62 if side > 0.0 else 0.54), part)
+	var foot := at + Vector3.UP * 0.02
+	_metro_quad(st, xf, foot - half * 1.2, foot + half * 1.2, foot + half * 1.2 + Vector3.UP * 0.3, foot - half * 1.2 + Vector3.UP * 0.3,
+			normal, Color("#8c8e8a"))
 
 
 ## A closed metro panel takes its thickness along `depth`, including the faces seen from below.
@@ -2152,7 +2172,7 @@ static func add_square_cafe(st: SurfaceTool, xf: Transform3D, canvas: Color) -> 
 
 ## An unlettered, octagonal poster column with a metal skirt and cap.
 static func add_plain_ad_column(st: SurfaceTool, xf: Transform3D) -> void:
-	var green := Color("#355146")
+	var iron := Color("#2b2f33")
 	var rings := [Vector2(0.0, 0.69), Vector2(0.27, 0.69), Vector2(0.38, 0.56),
 		Vector2(2.48, 0.56), Vector2(2.58, 0.70), Vector2(2.73, 0.70), Vector2(3.02, 0.12),
 		Vector2(3.12, 0.03)]
@@ -2167,7 +2187,7 @@ static func add_plain_ad_column(st: SurfaceTool, xf: Transform3D) -> void:
 			var c := xf * Vector3(v.x * hi.y, hi.x, v.y * hi.y)
 			var d := xf * Vector3(u.x * hi.y, hi.x, u.y * hi.y)
 			var normal := (d - a).cross(b - a).normalized()
-			var col := Color("#a49d8c").lightened(0.04 * float(side % 3)) if i == 2 else green
+			var col := Color("#a49d8c").lightened(0.04 * float(side % 3)) if i == 2 else iron
 			tri(st, a, b, c, normal, col)
 			tri(st, a, c, d, normal, col)
 
@@ -2212,19 +2232,18 @@ static func add_flower_stall(st: SurfaceTool, xf: Transform3D) -> void:
 			Vector3.DOWN, px, Color("#c8282a"), LIT_SIGN)
 
 
-## An advertising column (a litfaza): a green foot, an eight-sided drum of posters in `poster`
-## with a pale band, and a dark green cap with a finial; 1.2 m across, 3.3 m tall. ~110 tris.
+## An advertising column (a litfaza): a graphite foot, an eight-sided drum of posters in `poster`
+## with a pale band, and a low graphite cap, as the city's own; 1.2 m across, 3.1 m tall. ~110 tris.
 static func add_ad_column(st: SurfaceTool, xf: Transform3D, poster: Color) -> void:
-	var green := Color("#28503c")
+	var iron := Color("#2b2f33")
 	var turn := (xf.basis * Basis(Vector3.UP, PI / 8.0)).orthonormalized()
 	var turn2 := (xf.basis * Basis(Vector3.UP, -PI / 8.0)).orthonormalized()
-	obox(st, xf * Vector3(0, 0.25, 0), turn, Vector3(1.3, 0.5, 1.3), green)
+	obox(st, xf * Vector3(0, 0.25, 0), turn, Vector3(1.3, 0.5, 1.3), iron)
 	obox(st, xf * Vector3(0, 1.55, 0), turn, Vector3(1.15, 2.1, 1.15), poster)
 	obox(st, xf * Vector3(0, 1.55, 0), turn2, Vector3(1.15, 2.1, 1.15), poster.lightened(0.15))
 	obox(st, xf * Vector3(0, 2.2, 0), turn, Vector3(1.18, 0.3, 1.18), Color("#f4f1de"))
-	obox(st, xf * Vector3(0, 2.75, 0), turn2, Vector3(1.4, 0.2, 1.4), green)
-	obox(st, xf * Vector3(0, 2.95, 0), turn, Vector3(1.0, 0.25, 1.0), green)
-	_xbox(st, xf, Vector3(0, 3.25, 0), Vector3(0.12, 0.35, 0.12), Color("#c9a44a"))
+	obox(st, xf * Vector3(0, 2.75, 0), turn2, Vector3(1.4, 0.2, 1.4), iron)
+	obox(st, xf * Vector3(0, 2.95, 0), turn, Vector3(1.0, 0.25, 1.0), iron)
 
 
 ## Pasaż Wiecha's lamp mast (the Mac photo report dt_pawilony, 2026-11-02): a single white pole
@@ -2453,37 +2472,17 @@ static func _dock_bike(st: SurfaceTool, xf: Transform3D, paint: Color, tyre: Col
 	_xbox(st, xf, Vector3(0.56, 0.92, 0), Vector3(0.07, 0.06, 0.38), tyre)
 
 
-## R7: Warsaw's glass tram shelter, as the map's shared shelter (map_builder.gd) but into a
-## street-prop mesh: a flat roof with a red edge, red posts, clear glass at the back and one end (only
-## its rails and frosted bands are drawn, so the street shows through), a bench and a lit poster
-## case. The tracks are on its -z side. ~280 triangles.
+## R7: the map's shared stop shelter (furniture_models.gd) in a street-prop mesh, without the stop's
+## pole, which these places draw themselves. The tracks are on its -z side. ~440 triangles.
 static func add_tram_shelter(st: SurfaceTool, xf: Transform3D) -> void:
-	var glass := Color("#b8d3df")
-	var graphite := Color("#33363b")
-	var silver := Color("#a9aeb4")
-	var red := Color("#c8282a")
-	_xbox(st, xf, Vector3(0, 2.5, 0.08), Vector3(4.3, 0.12, 1.95), graphite)
-	_xbox(st, xf, Vector3(0, 2.57, 0.08), Vector3(4.0, 0.03, 1.7), Color("#a7c2cf"))
-	_xbox(st, xf, Vector3(0, 2.42, -0.92), Vector3(4.38, 0.16, 0.06), red)
-	for y: float in [0.24, 2.28]:
-		_xbox(st, xf, Vector3(0, y, 0.75), Vector3(3.9, 0.06, 0.05), silver)
-	for y: float in [0.62, 1.42]:
-		_xbox(st, xf, Vector3(0, y, 0.75), Vector3(3.85, 0.07, 0.02), glass)
-		_xbox(st, xf, Vector3(-1.95, y, 0.17), Vector3(0.02, 0.07, 1.15), glass)
-	for x: float in [-1.95, 0.0, 1.95]:
-		_xbox(st, xf, Vector3(x, 1.25, 0.78), Vector3(0.09, 2.5, 0.09), red)
-	_xbox(st, xf, Vector3(-1.95, 1.25, -0.42), Vector3(0.07, 2.5, 0.07), red)
-	# The network map in the back, and the poster case at the end: a sun over a two-tone ground.
-	_xbox(st, xf, Vector3(0.95, 1.3, 0.79), Vector3(0.9, 1.24, 0.05), graphite)
-	_xbox(st, xf, Vector3(0.95, 1.3, 0.79), Vector3(0.8, 1.12, 0.13), Color("#e7e4d6"))
-	_xbox(st, xf, Vector3(0.95, 1.42, 0.79), Vector3(0.5, 0.05, 0.21), Color("#3f74b5"))
-	_xbox(st, xf, Vector3(1.95, 1.2, 0.12), Vector3(0.14, 1.95, 1.3), graphite)
-	_xbox(st, xf, Vector3(1.95, 1.28, 0.12), Vector3(0.22, 1.55, 1.13), Color("#e8603f"), LIT_WINDOW)
-	_xbox(st, xf, Vector3(1.95, 0.74, 0.12), Vector3(0.3, 0.42, 1.05), Color("#27566f"), LIT_WINDOW)
-	_xbox(st, xf, Vector3(1.95, 1.54, 0.12), Vector3(0.3, 0.5, 0.5), Color("#f1e7cf"), LIT_WINDOW)
-	_xbox(st, xf, Vector3(-0.2, 0.46, 0.5), Vector3(2.2, 0.06, 0.38), Color("#8a6a45"))
-	for x: float in [-1.1, 0.7]:
-		_xbox(st, xf, Vector3(x, 0.22, 0.5), Vector3(0.06, 0.44, 0.3), graphite)
+	var arrays := FurnitureModels.shelter([Color("#e8603f"), Color("#f1e7cf"), Color("#27566f")], false).surface_get_arrays(0)
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var lit: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for i in range(0, at.size(), 3):
+		tri(st, xf * at[i], xf * at[i + 1], xf * at[i + 2], (xf.basis * normals[i]).normalized(), colours[i],
+				LIT_WINDOW if lit[i].x > 0.5 else FIXED)
 
 
 const SIGN_FACE_SCALE := 1.20
