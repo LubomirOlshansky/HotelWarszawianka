@@ -747,6 +747,19 @@ func _check_near_parking(t: UploadTraffic, cam: Camera3D) -> void:
 	for batch in near.batches:
 		if batch.visible_instance_count != 0:
 			problems.append("parked row: a body survived its tile")
+	# The same street streamed in again lends its cars afresh, each drawn once.
+	var again := Node3D.new()
+	root.add_child(again)
+	_parking_tiles(spots, again, parking)
+	t._write()
+	var drawn := 0
+	for slot in spots.size():
+		var lent: bool = not parking.parked_tiles[0].masked.is_empty() and parking.parked_tiles[0].masked[slot] != 0
+		drawn += int(lent)
+		_parked_body(near, parking.parked_tiles[0], slot, lent, "loaded again")
+	if drawn != near._parked_size or drawn == 0:
+		problems.append("parked row: %d loans after the street came back, %d hidden far rows" % [near._parked_size, drawn])
+	again.free()
 	var aborted := Node3D.new()
 	_parking_tiles(spots, aborted, parking)
 	var queued := aborted.get_child(0)
