@@ -115,9 +115,8 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
   soffit under the cantilever the same aluminium.
 - **Middle (6.3-17 m)**: the curtain wall in dark blue-grey glass, M_SKIN S_EASTWALL (dark grey
   mullions every 1.5 m, a thin spandrel line every 3.8 m, no silver bands), lit windows at night.
-- **Banners**: printed ads the curtain wall's height (to 10 m wide, 0.2 m proud of the glass):
-  one on each south end, two on each east face (the faces the iso camera sees), each a colour
-  with its word in white: PROMOCJA, SAMSONG (parody), LODY, WYPRZEDAZ (R1 of docs/design/start-area-real.md, 2026-11-01, swaps them for the 2025/26 mix: DO WYNAJĘCIA, FROGS XXL, KAPCIE, WYPRZEDAŻ).
+- **Banners**: printed ads on the curtain wall, with a framed dog-and-bowl advert above
+  PÓŁ CENY on the passage face.
 - **Shops and ads**: `game/data/eastern_wall_shops.json` places the banners, shops and furniture.
   The `interior` swatch sets the daylight display colour and `goods` selects shelves for small shops.
   The recessed fronts follow the mapped shop wall. The fascia stands 0.20 m proud of the glazing
@@ -140,7 +139,45 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 | west | Marszałkowska | 270 | refs/s1_dtcn/street/map_1069142070384686.jpg, refs/s1_dtcn/street/map_1547114349346042.jpg, refs/s1_dtcn/street/map_1889845351502999.jpg, refs/s1_pkos/street/map_398608398935953.jpg, refs/s1_pkos/street/map_1182216236373221.jpg | yes | Frosted glass box over the shaded arcade. Six Junior shops, slim mullions and displays under the white slab. |
 | south | Chmielna and Złota | 0 | refs/first_route/day/000.jpg, refs/first_route/day/005.jpg | yes | the curtain wall's end, banners |
 | north | Sienkiewicza | 180 | refs/s1_pkos/street/map_392727975492100.jpg | yes | The recessed shopfront returns around the corner. Slim dark frames divide full-height glazing. |
-| east | Pasaż Wiecha | 90 | none (F's own photos of the arcade, kept on the Mac) | no | see the notes above |
+| east | Pasaż Wiecha | 90 | none (F's written ground-floor survey, 2027-01-01) | no | Ivy stair towers, a shallow arcade, tenant glazing and four-row blocks of colour |
+
+### Pasaż Wiecha
+
+The fronts use the surveyed `s` in `eastern_wall_shops.json`, measured north from
+`FirstScene.FRAME_O`. The glazing line is t 60.1. The black steel towers run from local
+grade to the existing parapet. Four concrete tubs flank each pale double door. The
+squares in the mesh are about 2.2 m and the twelve folded ivy patches are densest
+along the sides and uphill edge of each climb. Ivy reaches the parapet on the south
+Wars tower and the north Sawa tower.
+
+| Store face | Stair tower s range (m) | Width (m) |
+| --- | ---: | ---: |
+| Wars | −133.8 to −120.2 | 13.6 |
+| Wars | −105.8 to −92.2 | 13.6 |
+| Sawa | −60.9 to −49.9 | 11.0 |
+| Sawa | −26.8 to −13.2 | 13.6 |
+| Sawa | +12.6 to +25.4 | 12.8 |
+
+The west-to-east crossing between Sawa and Junior uses the mapped break around
+s 42–68. The toy and gift front at s 26–40 sits on Sawa's mapped slab. The shoe and
+clothes run crosses from the north end of Wars to the existing recessed Wars–Sawa
+link. The windows and entrances stay on their respective polygons.
+
+| s (m) | Ground floor | Upper detail |
+| --- | --- | --- |
+| −165 to −134 | TAK MAKS, frosted pale green | Magenta, violet and pink near the south tower |
+| −120 to −106 | Clear warm fashion displays | Magenta, violet and pink near the north tower |
+| −92 to −64 | BUCIK and SZAFISKO | Shop glazing continues on the recessed link |
+| −50 to −38 | MOJITKA, three figures on a low stage | Curtain wall |
+| −38 to −27 | Recessed TAK MAKS doors between vertical blades | Orange and white panes |
+| −13 to +12 | PÓŁ CENY, black glass, three posters and a red entrance | Orange and yellow panes and a framed advert |
+| +26 to +40 | LATAJĄCY KOT, white film, red heart and greeting | Curtain wall |
+| +72 to +112 | MANGUSTA, steel letters and white waves | Green panes |
+
+Two pale stone sculptures sit at s −133 and −18. Two runs of planters and flowers
+follow the shop side of the passage. The lane from t 65.5 to 71.5 stays clear of
+new solids. Christmas curtains and firs follow the shared glazing line in
+`wiecha_swieta.gd` with their spans fitted between entries and towers.
 
 ## 4. Roof
 
@@ -195,6 +232,7 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
+| lobby | four-row blocks above the passage shops | Own colour, softly lit | Dusk through dawn | Existing pavilion glass and diffuse glow modes |
 | lobby | the lower panes under the cantilever and their slatted ceiling | Warm glass behind fixed groups of panes | Dusk through dawn | `kit_curtain_grid`, `_dtc_ceiling` |
 | letters | shop names and the hanging cube under the cantilever | Bright tenant lettering | Dusk through dawn | `kit_letters`, M_LAMP |
 | letters | JUNIOREK, SAWKA, WARSIK over each south end | Warm white | All night | Neon atlas (`_dtc_sign`) |
@@ -204,8 +242,9 @@ white arcade ceiling and the wet pavement under the cantilever carry the shops' 
 
 ## 7. Detail level and budget
 
-L2, triangle budget 17000, an exception for three whole stores in one site.
-The refit measures 16,188 triangles; the budget is 16,258 since 2026-12-31 (14,900 before).
+L2, with a 21,718 triangle budget exception for three whole stores in one site. The passage refit measures
+20,776 triangles, up from 16,706 (flat-ground site check). The extra geometry goes into the
+five stair faces, low shopfronts, coloured panes and planted edges.
 
 ## 8. Parts table
 
