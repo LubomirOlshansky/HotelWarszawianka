@@ -92,7 +92,7 @@ touch git, game code, bakes or the map data.
    and how it will be verified (which check or shot).
 3. The object table: id, verdict, model id (library or wanted), evidence.
 4. Wanted models with a one-paragraph spec each, from the photos.
-5. Building fronts: the rung per building (landmark, photo kit, baseline) and what the kit reads.
+5. Building fronts: one word a house (leave, type, model) and the means, by `docs/design/street-rounds.md` sections 2 and 3.
 6. Open questions for F, each with the default you would build.
 
 ## Reference photos (F, 2026-11-08)
