@@ -75,6 +75,7 @@ const TUNNEL_EXIT_S := 0.35
 const PAST_SIDE := 3.0  ## _past_houses: how far beside the car (m) the picture is kept free
 const PAST_CAR := 4.0  ## and how near the car (m) it always draws
 const PAST_GAP := 1.0
+const PAST_FOV := 90.0  ## the widest lens (degrees) it may take to stand past the house
 const WALLS: Array[StringName] = [&"building", &"lod2", &"small_building", &"landmark", &"tunnel", &"portal", &"pier", &"struct_wall", &"pocket", &"garage_door"]
 ## The camera's gap to a wall and how fast it backs off again (m/s).
 const WALL_GAP := 0.4
@@ -911,7 +912,7 @@ func switch_view(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: C
 			f.cancel()
 	var blocked := _low or _back < 0.999 or dt > 0.1
 	# The scenery came in while the view stood still: the flight starts now, where it used to be skipped for a jump.
-	if ready and f.held and not blocked:
+	if ready and f.held and not blocked and not f.at_once:
 		f.cut = false
 	f.held = not ready and f.travel == f.stop_at(f.origin_view)
 	if blocked or not ready:
@@ -934,7 +935,7 @@ func switch_view(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: C
 		else:
 			_rear_entry(car)
 			inside = f.enter(cam, high, seat, _body_pose, _cabin.eye, _entry, fov, _high_near)
-		if _safe_frame(cam, car, map, at, stream, f.travel > f.BEHIND):
+		if _safe_frame(cam, car, map, at, stream, clampf(inverse_lerp(f.BEHIND, f.HANDOFF, f.travel), -1.0, 1.0)):
 			if inside:
 				_mode = FollowCamera.VIEW_CABIN
 				_reveal_seat(car, dt)
@@ -1017,7 +1018,8 @@ func _install_high(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, quality:
 
 
 ## Test the actual swept direction as well as the ordinary chase ray.
-func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: Node, entering: bool) -> bool:
+## `left`: how much of the lens's way down to Behind is still ahead (1 to 0), below 0 on the way into the cabin.
+func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: Node, left: float) -> bool:
 	if stream != null and not stream.resident(cam.get_frustum()):
 		return false
 	var reach := cam.global_position - (at + Vector3.UP * RAY_HEIGHT)
@@ -1029,10 +1031,10 @@ func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: N
 	# Above the handoff the far camera draws nothing nearer than FollowCamera.HANDOFF_CLEAR, so no house is in its way.
 	if on:
 		var room := _room(cam, car, at + Vector3.UP * RAY_HEIGHT, reach, back)
-		if room < 0.999 and entering:
+		if room < 0.999 and left < 0.0:
 			return false
-		if not entering:
-			_past_houses(cam, map, reach, reach.length() * (1.0 - room) if room < 0.999 else 0.0)
+		if left >= 0.0:
+			_past_houses(cam, map, reach, reach.length() * (1.0 - room) if room < 0.999 else 0.0, smoothstep(0.0, 0.4, left))
 	for k: float in [0.25, 0.5, 0.75, 1.0]:
 		var p := at + reach * k
 		if map.in_tunnel(p.x, p.z, at.y):
@@ -1046,7 +1048,7 @@ func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: N
 ## On a narrow street the lens comes down through a house: draw only what stands past that house, seen from the lens. Where
 ## the flight was cut instead, 16 of 100 street spots in the centre ended it with a jump (1 January 2027). The physics
 ## wall is lower than the house, so the roofs say where it ends; three lines, or a slanting wall hides half the car.
-func _past_houses(cam: Camera3D, map: Object, reach: Vector3, wall: float) -> void:
+func _past_houses(cam: Camera3D, map: Object, reach: Vector3, wall: float, share: float) -> void:
 	var far := reach.length()
 	var past := wall
 	if map.has_method(&"roof_height"):
@@ -1059,8 +1061,17 @@ func _past_houses(cam: Camera3D, map: Object, reach: Vector3, wall: float) -> vo
 					past = d
 					break
 				d -= 1.0
-	if past > 0.0:
-		cam.near = clampf(past + PAST_GAP, cam.near, maxf(far - PAST_CAR, cam.near))
+	if past <= 0.0:
+		return
+	# Step past the house and widen the lens, so that the car keeps its size: a near plane alone also cut the street
+	# under the picture, and a strip of sky showed there. What is left beyond the widest lens goes by the near plane.
+	# The roof cells are coarse and the last pose is a free one: hand over to it gently.
+	past = minf(past + PAST_GAP, far - PAST_CAR) * share
+	var half := far * tan(deg_to_rad(cam.fov) * 0.5)
+	var step := clampf(past, 0.0, maxf(far - half / tan(deg_to_rad(PAST_FOV) * 0.5), 0.0))
+	cam.global_position -= reach * (step / far)
+	cam.fov = rad_to_deg(2.0 * atan(half / (far - step)))
+	cam.near = maxf(minf(cam.near, 1.0), past - step)
 
 
 ## Resolve the same final shot, tilt and yaw for the button, lens and statistics.

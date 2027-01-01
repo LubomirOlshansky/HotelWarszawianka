@@ -858,13 +858,17 @@ func _narrow_street(cam: Camera3D) -> void:
 	var at := Vector3(0.0, 12.0, 18.0)
 	cam.set_perspective(60.0, 2.5, 200.0)
 	cam.look_at_from_position(at, Vector3.ZERO)
-	EyeView.new()._past_houses(cam, RoofRow.new(), at, 0.0)
+	EyeView.new()._past_houses(cam, RoofRow.new(), at, 0.0, 1.0)
 	var wall := at.length() * (at.z - 8.0) / at.z
-	_expect(cam.near > wall - 1.0 and cam.near <= at.length() - EyeView.PAST_CAR, "a house between the lens and the car is left out, near %.1f m of %.1f" % [cam.near, at.length()])
+	var drawn := at.length() - cam.global_position.length() + cam.near
+	_expect(drawn > wall - 1.0 and drawn <= at.length() - EyeView.PAST_CAR + 1.0, "a house between the lens and the car is left out, drawn from %.1f m of %.1f" % [drawn, at.length()])
+	var seen := tan(deg_to_rad(cam.fov * 0.5)) * cam.global_position.length()
+	_expect(is_equal_approx(seen, tan(deg_to_rad(30.0)) * at.length()) and cam.fov <= EyeView.PAST_FOV + 0.01, "the car keeps its size past the house (%.2f m, %.0f degrees)" % [seen, cam.fov])
+	cam.set_perspective(60.0, 2.5, 200.0)
 	cam.near = 2.5
 	cam.look_at_from_position(Vector3(0.0, 6.0, 7.0), Vector3.ZERO)
-	EyeView.new()._past_houses(cam, RoofRow.new(), Vector3(0.0, 6.0, 7.0), 0.0)
-	_expect(is_equal_approx(cam.near, 2.5), "an open street keeps its whole picture")
+	EyeView.new()._past_houses(cam, RoofRow.new(), Vector3(0.0, 6.0, 7.0), 0.0, 1.0)
+	_expect(is_equal_approx(cam.near, 2.5) and is_equal_approx(cam.fov, 60.0), "an open street keeps its whole picture")
 
 
 ## The flight's far camera looks past houses that the lens behind the car never sees. They leave over several frames: at
@@ -1386,6 +1390,20 @@ func _flights(game: LookGame, town: Decks) -> void:
 		game._update_camera(1.0 / 15.0)
 		stream.update(game.cam_focus, game.car.global_position, cam)
 	_expect(not f.switching and game.eyes.on and stream.forced == 0, "and the flight lands behind the car")
+	# Calm motion asked for no flight: late scenery must still cut.
+	var calm := Main.Access.calm
+	game._set_view(f.VIEW_NORMAL, false, true, "hud")
+	for i in 12:
+		game._update_camera(1.0 / 15.0)
+	Main.Access.calm = true
+	stream._state[key]["s"] = SectorStreamer.WANTED
+	game._set_view(f.VIEW_HIGH, false, true, "hud")
+	game._update_camera(1.0 / 15.0)
+	_expect(f.switching and f.held and not game.eyes.on, "a calm switch waits for late scenery too")
+	stream._state[key]["s"] = SectorStreamer.IN
+	game._update_camera(1.0 / 15.0)
+	_expect(not f.switching and game.eyes.on, "a calm switch cuts when late scenery is in, it does not fly")
+	Main.Access.calm = calm
 	# Turn through a junction at 15 FPS. A portal takes over during the next
 	# switch and neither event may synchronously load a sector.
 	game._set_view(f.VIEW_NORMAL, false, true, "hud")

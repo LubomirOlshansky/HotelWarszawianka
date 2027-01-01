@@ -652,6 +652,7 @@ const HANDOFF_CLEAR := 19.0  ## how near the car (m) the lens starts to draw at 
 ## flight without treating a proxy as a safe destination.
 const MAX_VIEW_WAIT := 3.0
 var wait_seconds := 0.0
+var at_once := false  ## the switch was asked for without a flight (calm motion)
 var held := false  ## a switch that waits for scenery before its flight has begun
 var switching := false
 var travel := 0.0
@@ -681,6 +682,7 @@ func cancel() -> void:
 func request(view: int, instant: bool, model: String) -> void:
 	wait_seconds = 0.0
 	held = false
+	at_once = instant
 	origin_model = model
 	if not switching:
 		_arc = INF
