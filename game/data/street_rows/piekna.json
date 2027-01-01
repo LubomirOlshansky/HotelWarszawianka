@@ -1,0 +1,233 @@
+{
+  "street": "Piękna",
+  "walls": [
+    {"id": "piekna_01", "a": [-933.3, 1210.7], "b": [-930.8, 1221.4], "len": 11.0,
+     "kit": "interwar", "seed": 601, "base": "#bdbab0", "plinth": "#857e75", "frame": "#53544f",
+     "units": [
+       {"k": "window", "at": 1.9, "w": 1.25, "dark": true},
+       {"k": "window", "at": 4.85, "w": 1.4, "dark": true},
+       {"k": "window", "at": 8.05, "w": 1.3, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2022-10, strips 01_1–3; walls.json", "sure": "low", "note": "The strips look along the pavement. Glazing at the near left is almost edge-on, and the glass block across the street is a different building. Pale piers and a darker foot guide the palette. Three plain window bays are inferred for the apartment return."},
+    {"id": "piekna_02", "a": [-882.2, 1204.3], "b": [-878.6, 1214.9], "len": 11.2,
+     "kit": "mdm", "seed": 602, "base": "#9e9d8d", "plinth": "#75756a", "frame": "#d3d1c2",
+     "units": [
+       {"k": "window", "at": 3.45, "w": 0.95, "dark": true},
+       {"k": "window", "at": 5.05, "w": 1.05, "dark": true},
+       {"k": "window", "at": 6.9, "w": 1.05, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2022-10, strips 02_1–3; school footprint", "sure": "high", "note": "Yellow-rendered school wing over a grey stone base. Three small barred windows show above the paving, with the fence cutting across the leftmost one in two views. The visible base below them is closed masonry."},
+    {"id": "piekna_03", "a": [-867.2, 1230.3], "b": [-887.2, 1232.8], "len": 20.2,
+     "kit": "interwar", "seed": 603, "base": "#a7a8a3", "plinth": "#6e706b", "frame": "#b8bbba",
+     "units": [
+       {"k": "window", "at": 2.1, "w": 1.25},
+       {"k": "window", "at": 4.95, "w": 1.45},
+       {"k": "window", "at": 7.95, "w": 1.55},
+       {"k": "window", "at": 10.95, "w": 1.35},
+       {"k": "door", "at": 13.8, "w": 1.3, "paint": "#474a49"},
+       {"k": "shop", "at": 17.7, "w": 2.8, "trade": "kantor", "glazed": true, "paint": "#635f51", "blade": "coin"}
+     ], "signs": [{"over": [16.15, 19.25], "text": "WYMIANA", "style": "black box, cream letters"}], "awnings": [],
+     "src": "Mapillary 2022-10, strips 03_1–3; exchange point in walls.json", "sure": "medium", "note": "Grazing views show deep rectangular windows high in large grey slab courses. Window spacing is estimated from that rhythm. The strips give no readable exchange sign or clear stair entry. The exchange sits on the mapped point at the right and the stair door is inferred."},
+    {"id": "piekna_04", "a": [-834.0, 1209.0], "b": [-806.7, 1205.6], "len": 27.5,
+     "kit": "kamienica", "seed": 604, "base": "#b6b6ae", "plinth": "#777b74", "frame": "#c6c6bb",
+     "units": [
+       {"k": "shop", "at": 3.6, "w": 5.8, "trade": "spozywczy", "glazed": true, "paint": "#46604d", "band": ["#384e40", "ZAPASY"]},
+       {"k": "door", "at": 9.3, "w": 1.45, "number": "56", "paint": "#4c463e"},
+       {"k": "shop", "at": 21.0, "w": 7.0, "trade": "restauracja", "glazed": true, "paint": "#53483d"}
+     ], "signs": [{"over": [17.55, 24.45], "text": "GARNEK", "style": "glass, cream"}], "awnings": [],
+     "src": "Mapillary 2022-10, strips 04_1–3; convenience, restaurant and address points in walls.json", "sure": "medium", "note": "Close crops show the green grocery band, pale coursed piers and a separate dark display with warm light and plants. They stretch the bays by different amounts. The map anchors the two businesses and the inferred house door at 56."},
+    {"id": "piekna_05", "a": [-806.7, 1205.6], "b": [-786.9, 1203.2], "len": 19.9,
+     "kit": "kamienica", "seed": 605, "base": "#ab968a", "plinth": "#717570", "frame": "#695b53",
+     "units": [
+       {"k": "shop", "at": 3.25, "w": 4.5, "trade": "restauracja", "glazed": true, "paint": "#3d4240"},
+       {"k": "gate", "at": 11.35, "w": 2.8, "number": "54", "arch": false, "paint": "#4e6269"},
+       {"k": "shop", "at": 15.3, "w": 4.5, "trade": "restauracja", "glazed": true, "paint": "#624f47"}
+     ], "signs": [
+       {"over": [1.0, 5.5], "text": "DO SYTA", "style": "cream letters"},
+       {"over": [13.05, 17.55], "text": "NA WIDELCU", "style": "painted dark red, cream letters"}
+     ], "awnings": [],
+     "src": "Mapillary 2022-10, strips 05_1–3; two restaurant points and address in walls.json", "sure": "medium", "note": "The close-ups show dark timber glazing and metal grilles, including a blue-grey pair of gate leaves. They do not establish the widths or the head of the gate. The two map points sit on either side of No. 54, which anchors the gate."},
+    {"id": "piekna_06", "a": [-825.3, 1224.8], "b": [-867.2, 1230.3], "len": 42.3,
+     "kit": "interwar", "seed": 606, "base": "#818481", "plinth": "#60625d", "frame": "#c0c4bd",
+     "units": [
+       {"k": "window", "at": 1.8, "w": 1.35},
+       {"k": "window", "at": 4.75, "w": 1.45},
+       {"k": "door", "at": 8.45, "w": 1.45, "paint": "#49687f"},
+       {"k": "window", "at": 10.9, "w": 1.75, "paint": "#52728a"},
+       {"k": "window", "at": 13.05, "w": 1.2, "paint": "#52728a"},
+       {"k": "window", "at": 15.2, "w": 1.95, "paint": "#52728a"},
+       {"k": "window", "at": 17.75, "w": 1.55, "paint": "#52728a"},
+       {"k": "window", "at": 20.3, "w": 1.8, "paint": "#52728a"},
+       {"k": "window", "at": 23.7, "w": 2.35, "dark": true},
+       {"k": "door", "at": 26.85, "w": 1.45, "paint": "#464b4a"},
+       {"k": "window", "at": 29.6, "w": 2.1, "dark": true},
+       {"k": "window", "at": 33.4, "w": 2.15},
+       {"k": "window", "at": 36.75, "w": 1.9, "dark": true},
+       {"k": "window", "at": 40.35, "w": 2.05, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2022-10, strips 06_1–3; walls.json", "sure": "medium", "note": "Parked cars hide the sills and thresholds in all three views. The long grey front has a run of blue-framed bays and much darker glazing toward the right. The narrow dark bays suggest entry positions. Repeated blue panels are visible, but distinct trades cannot be read, so the blue section is drawn as glazing without shop names."},
+    {"id": "piekna_07", "a": [-417.7, 1156.8], "b": [-408.1, 1155.4], "len": 9.7,
+     "kit": "biuro", "seed": 607, "base": "#77736e", "plinth": "#525451", "frame": "#363c3b",
+     "units": [
+       {"k": "window", "at": 1.7, "w": 2.65, "dark": true},
+       {"k": "window", "at": 4.8, "w": 1.45, "dark": true},
+       {"k": "window", "at": 7.65, "w": 3.2, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strip 07_1; walls.json", "sure": "medium", "note": "Dark mullions and broad glazing below the office canopy. Tree crowns and cars screen the lower glass. The narrow dark middle panel is represented as glazing, with the numbered lobby on the next segment."},
+    {"id": "piekna_08", "a": [-431.8, 1176.5], "b": [-455.5, 1179.3], "len": 23.9,
+     "kit": "interwar", "seed": 608, "base": "#ac9a88", "plinth": "#71665e", "frame": "#d0c9b8",
+     "units": [
+       {"k": "window", "at": 1.45, "w": 1.25},
+       {"k": "window", "at": 5.8, "w": 2.1},
+       {"k": "door", "at": 14.0, "w": 2.15, "number": "19", "paint": "#624d46"},
+       {"k": "window", "at": 19.65, "w": 1.75},
+       {"k": "window", "at": 22.5, "w": 1.15}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strips 08_1–2; address point in walls.json", "sure": "medium", "note": "The better strip shows deep-set pale sashes and a reddish rectangular entrance within a heavy stone surround. Cars obscure the foot of the wall and the far-right window is a continuation beyond the crop. The number is from the map. The other strip shows an office rental notice."},
+    {"id": "piekna_09", "a": [-408.1, 1155.4], "b": [-400.6, 1154.5], "len": 7.6,
+     "kit": "biuro", "seed": 609, "base": "#77736e", "plinth": "#525451", "frame": "#363c3b",
+     "units": [
+       {"k": "window", "at": 2.1, "w": 3.2, "dark": true},
+       {"k": "door", "at": 5.95, "w": 2.25, "glazed": true, "number": "24/26A", "paint": "#363c3b"}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strip 09_1 and adjacent strip 07_1; address point in walls.json", "sure": "low", "note": "Green cast, reflections and parked cars swallow the detail in this strip. The dark glazing continues the neighbouring office frontage. The glazed lobby is placed by the mapped address, with its width estimated."},
+    {"id": "piekna_10", "a": [-400.6, 1154.5], "b": [-392.7, 1153.5], "len": 8.0,
+     "kit": "biuro", "seed": 610, "base": "#77736e", "plinth": "#525451", "frame": "#363c3b",
+     "units": [
+       {"k": "window", "at": 1.7, "w": 2.6, "dark": true},
+       {"k": "shop", "at": 5.9, "w": 3.45, "trade": "kawa", "glazed": true, "paint": "#465c62", "blade": "cup"}
+     ], "signs": [{"over": [4.1, 7.7], "text": "FILIŻANKA", "style": "cream letters"}], "awnings": [],
+     "src": "Mapillary 2021-08, strip 10_1 and adjacent strip 07_1; cafe and ATM points in walls.json", "sure": "low", "note": "A car and a parking sign conceal the base. The strip is shared with the wall across the street and does not resolve a cafe opening. The cafe is placed from its map point and the glazing from the adjacent office segment. The ATM point is set back and there is no evidence of a separate opening for it."},
+    {"id": "piekna_11", "a": [-392.7, 1153.5], "b": [-378.8, 1151.6], "len": 14.0,
+     "kit": "biuro", "seed": 611, "base": "#77736e", "plinth": "#525451", "frame": "#363c3b",
+     "units": [
+       {"k": "window", "at": 2.45, "w": 3.7, "dark": true},
+       {"k": "window", "at": 6.8, "w": 3.75, "dark": true},
+       {"k": "window", "at": 11.25, "w": 3.7, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json; same office footprint as 07, 09 and 10", "sure": "low", "note": "No strip for this segment. Three glazed bays continue the office front from 07, with the lobby and cafe already accounted for on 09 and 10."},
+    {"id": "piekna_12", "a": [-395.5, 1179.3], "b": [-420.0, 1182.8], "len": 24.7,
+     "kit": "interwar", "seed": 612, "base": "#b3a391", "plinth": "#625752", "frame": "#827870",
+     "units": [
+       {"k": "window", "at": 2.55, "w": 1.55, "dark": true},
+       {"k": "window", "at": 7.6, "w": 2.0, "dark": true},
+       {"k": "window", "at": 12.85, "w": 2.1},
+       {"k": "window", "at": 16.15, "w": 1.8},
+       {"k": "door", "at": 19.75, "w": 2.0, "glazed": true, "number": "17", "paint": "#4b4441"},
+       {"k": "window", "at": 23.0, "w": 1.6}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strip 12_1; office and address point in walls.json", "sure": "low", "note": "Only the left half is in frame. A stone pier and dark base show between a post, flowers and a folded parasol. The parasol gives no reliable evidence for a shop on this wall. The restrained office bays are inferred and the glazed entry is placed at the address point."},
+    {"id": "piekna_13", "a": [-349.7, 1149.0], "b": [-332.5, 1146.9], "len": 17.3,
+     "kit": "biuro", "seed": 613, "base": "#85817d", "plinth": "#666463", "frame": "#464a50",
+     "units": [
+       {"k": "window", "at": 1.35, "w": 1.8, "dark": true},
+       {"k": "window", "at": 4.0, "w": 1.95, "paint": "#424e65", "dark": true},
+       {"k": "window", "at": 10.15, "w": 1.8, "dark": true},
+       {"k": "door", "at": 12.55, "w": 2.0, "glazed": true, "paint": "#494b4f"},
+       {"k": "window", "at": 15.55, "w": 2.4, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strip 13_1; walls.json", "sure": "medium", "note": "A dark stone and glass office with blue lower panels and a projecting glazed canopy. The panes and solid centre pier are visible above the parked cars. The position of the glazed entrance below the canopy is approximate."},
+    {"id": "piekna_14", "a": [-365.7, 1174.6], "b": [-388.3, 1177.8], "len": 22.8,
+     "kit": "kamienica", "seed": 614, "base": "#b3afa5", "plinth": "#77746f", "frame": "#ccc5b7",
+     "units": [
+       {"k": "door", "at": 2.4, "w": 1.45, "paint": "#59534d"},
+       {"k": "window", "at": 5.45, "w": 1.2},
+       {"k": "window", "at": 8.45, "w": 1.2},
+       {"k": "window", "at": 11.45, "w": 1.3},
+       {"k": "window", "at": 14.45, "w": 1.3},
+       {"k": "window", "at": 17.45, "w": 1.2},
+       {"k": "window", "at": 20.45, "w": 1.2}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strip 14_1; apartment footprint in walls.json", "sure": "low", "note": "The same image used for 10 shows a car, post, pale cladding and a dark recess. Its alignment with this apartment facade is uncertain. The masonry row, left stair door and window spacing are estimates."},
+    {"id": "piekna_15", "a": [-322.9, 1145.7], "b": [-310.2, 1144.1], "len": 12.8,
+     "kit": "biuro", "seed": 615, "base": "#85817d", "plinth": "#666463", "frame": "#464a50",
+     "units": [
+       {"k": "window", "at": 2.1, "w": 2.85, "dark": true},
+       {"k": "window", "at": 5.55, "w": 2.85, "dark": true},
+       {"k": "window", "at": 8.55, "w": 2.55, "paint": "#424e65", "dark": true},
+       {"k": "window", "at": 11.55, "w": 1.9, "paint": "#424e65", "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strip 15_1 and same office on strip 13_1", "sure": "medium", "note": "The right half shows dark office glazing above blue lower panels below the overhang. The crop ends at about 6 m on the left, so the two left bays continue the rhythm. The entrance is represented on 13."},
+    {"id": "piekna_16", "a": [-257.6, 1134.4], "b": [-249.4, 1133.7], "len": 8.2,
+     "kit": "biuro", "seed": 616, "base": "#b6a8a2", "plinth": "#8b817e", "frame": "#4b4947",
+     "units": [
+       {"k": "shop", "at": 5.0, "w": 5.6, "trade": "antyki", "glazed": true, "paint": "#4c4846", "band": ["#a89aa9", "DROBIAZGI"], "blade": "clock"}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2026-06, strips 16_1–2; address point in walls.json", "sure": "high", "note": "Both strips show one glazed shop behind a heavy stone lintel and a muted lilac panel at its left. The first strip gives the clearer width. The display holds small objects, represented by the antiques kit as an approximation for the shop's wares."},
+    {"id": "piekna_20", "a": [-131.9, 1141.0], "b": [-140.6, 1142.0], "len": 8.8,
+     "kit": "kamienica", "seed": 620, "base": "#a69180", "plinth": "#776b61", "frame": "#c6bcac",
+     "units": [
+       {"k": "window", "at": 1.65, "w": 1.15},
+       {"k": "window", "at": 4.35, "w": 1.2},
+       {"k": "window", "at": 7.15, "w": 1.15}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json; same footprint as 23", "sure": "low", "note": "No strip for this short step in the Piękna 3A facade. Three inferred sash bays carry the same warm masonry across the step, with the main entry on 23."},
+    {"id": "piekna_22", "a": [-139.8, 1150.8], "b": [-170.4, 1154.7], "len": 30.8,
+     "kit": "kamienica", "seed": 622, "base": "#afa99c", "plinth": "#7d786c", "frame": "#c4c0b3",
+     "units": [
+       {"k": "window", "at": 2.4, "w": 1.2},
+       {"k": "window", "at": 5.35, "w": 1.25},
+       {"k": "window", "at": 8.25, "w": 1.2},
+       {"k": "window", "at": 11.2, "w": 1.25},
+       {"k": "window", "at": 14.15, "w": 1.2},
+       {"k": "door", "at": 17.05, "w": 1.4, "paint": "#685f52"},
+       {"k": "window", "at": 20.1, "w": 1.2},
+       {"k": "window", "at": 23.05, "w": 1.15},
+       {"k": "window", "at": 26.05, "w": 1.2},
+       {"k": "window", "at": 29.05, "w": 1.15}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json, setback footprint", "sure": "low", "note": "No strip, address or use given for this separate building set back from Piękna. It faces the gap alongside 3A. The masonry palette, simple window rhythm and single door are all estimates."},
+    {"id": "piekna_23", "a": [-105.8, 1137.5], "b": [-131.9, 1140.6], "len": 26.3,
+     "kit": "kamienica", "seed": 623, "base": "#a69180", "plinth": "#776b61", "frame": "#c6bcac",
+     "units": [
+       {"k": "window", "at": 1.85, "w": 1.2},
+       {"k": "window", "at": 4.75, "w": 1.2},
+       {"k": "window", "at": 7.55, "w": 1.3},
+       {"k": "window", "at": 10.45, "w": 1.25},
+       {"k": "window", "at": 13.3, "w": 1.25},
+       {"k": "window", "at": 16.35, "w": 1.2},
+       {"k": "window", "at": 19.35, "w": 1.15},
+       {"k": "door", "at": 22.4, "w": 1.45, "number": "3A", "paint": "#594b41"},
+       {"k": "window", "at": 25.05, "w": 1.2}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strip 23_1; address point in walls.json", "sure": "low", "note": "Timber bracing, a green car and a tree conceal the usable ground-floor detail. The tenement bays are a fallback and the map places the door toward the right, beyond the photo crop."},
+    {"id": "piekna_24", "a": [-92.3, 1135.5], "b": [-105.8, 1137.5], "len": 13.6,
+     "kit": "kamienica", "seed": 624, "base": "#a29a8d", "plinth": "#777066", "frame": "#c7c1b3",
+     "units": [
+       {"k": "window", "at": 1.75, "w": 1.3},
+       {"k": "window", "at": 4.55, "w": 1.2},
+       {"k": "gate", "at": 8.05, "w": 2.5, "arch": false, "paint": "#59534a"},
+       {"k": "window", "at": 11.55, "w": 1.25}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strip 24_1; apartment footprint in walls.json", "sure": "low", "note": "The left crop shows a car, tree and timber bracing in front of masonry. The foot and right half are hidden. A simple passage is inferred for the deep tenement footprint. Its position and flat head are estimates."},
+    {"id": "piekna_25", "a": [-80.4, 1133.7], "b": [-92.3, 1135.5], "len": 12.0,
+     "kit": "kamienica", "seed": 625, "base": "#93887d", "plinth": "#a5a298", "frame": "#d0cec2",
+     "units": [
+       {"k": "window", "at": 3.6, "w": 1.65},
+       {"k": "window", "at": 7.55, "w": 1.75},
+       {"k": "door", "at": 10.55, "w": 1.4, "number": "1B", "paint": "#57504a"}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strip 25_1; address point in walls.json", "sure": "medium", "note": "Two pale tall sashes are clearly visible, with a small cellar vent below the right one. The address point falls between the sashes. The stair door is inferred off-frame to the right, and the number comes from the map."},
+    {"id": "piekna_26", "a": [-67.1, 1138.1], "b": [-76.1, 1139.3], "len": 9.1,
+     "kit": "kamienica", "seed": 626, "base": "#b0a497", "plinth": "#82796d", "frame": "#c9c3b6",
+     "units": [
+       {"k": "window", "at": 1.8, "w": 1.2},
+       {"k": "window", "at": 4.5, "w": 1.25},
+       {"k": "door", "at": 7.25, "w": 1.35, "paint": "#62574c"}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json, apartment footprint", "sure": "low", "note": "No strip or door pin. This is the set-back street-facing part of a separate apartment footprint. Two sashes and an off-centre stair door are inferred."},
+    {"id": "piekna_27", "a": [-425.2, 1184.9], "b": [-426.5, 1175.8], "len": 9.2,
+     "kit": "interwar", "seed": 627, "base": "#ac9a88", "plinth": "#71665e", "frame": "#d0c9b8",
+     "units": [
+       {"k": "window", "at": 2.25, "w": 1.55},
+       {"k": "shop", "at": 6.4, "w": 3.85, "trade": "kawa", "glazed": true, "paint": "#665849", "blade": "cup"}
+     ], "signs": [{"over": [4.4, 8.4], "text": "NA ŁYK", "style": "painted bronze, cream letters"}], "awnings": [],
+     "src": "walls.json, cafe point; apartment palette from strips 08_1–2", "sure": "low", "note": "Short corner return of the No. 19 building, with no strip of its own. The cafe is represented once at the mapped projection onto the return. Its location within the building is known only from that point and its frontage width is estimated."}
+  ],
+  "skipped": [
+    {"id": "piekna_17", "why": "The 2021-08 strip shows a solid dark perimeter screen below the government wing's balcony. The street sees the enclosure along this stretch and the building's ground floor is hidden."},
+    {"id": "piekna_18", "why": "The 2021-08 strip shows the same government enclosure with a planter, tree and an upper balcony. The screen hides the building's ground floor."},
+    {"id": "piekna_19", "why": "A solid perimeter screen spans the 2021-08 strip. The visible window and railings are above it, with no street-level opening visible."},
+    {"id": "piekna_21", "why": "No strip or street entry point. This short stretch continues the government wing behind the screen seen on wall 19, at the same setback."}
+  ]
+}
