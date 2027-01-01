@@ -11,3 +11,4 @@
 Static memory of the scene code and meshes, headless: about 3.5 MB more, all of it at the start, since every mesh is built in the load
 (1.5 MB scripts, 2 MB meshes). `check_load_memory` on this branch: 773 MB before and after; 721 MB with #2343.
 Building all the meshes takes as long as before: the old family packer was replaced by `prop_family.gd`.
+- After a code read: people of a scene who walk in light trousers no longer hold both arms up, a mover who falls or dives touches the ground (he hung about 20 cm over it), the manhole lid keeps to the worker's head, small shadows of the scenes follow the graphics level like the lamps' do, and a scene behind the camera is not drawn. Guarded in `check_place_scenes.gd`.

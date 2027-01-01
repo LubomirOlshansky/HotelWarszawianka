@@ -118,6 +118,25 @@ static func shape(pose: Pose) -> Models.Shape:
 	return _shapes[pose]
 
 
+static var _contact: Dictionary[Pose, PackedVector3Array] = {}
+
+
+## How far below his ground point this figure in `pose`, turned by `bas`, reaches (negative: he is above it).
+## Coats and hats don't count: they give way.
+static func low(pose: Pose, bas: Basis) -> float:
+	if not _contact.has(pose):
+		var built := shape(pose)
+		var points := PackedVector3Array()
+		for i in built.pos.size():
+			if built.uv[i].y < Models.LOOK:
+				points.append(built.pos[i])
+		_contact[pose] = points
+	var deepest := INF
+	for q in _contact[pose]:
+		deepest = minf(deepest, (bas * q).y)
+	return -deepest
+
+
 ## The fixed outfit marks also let the skit check test the silhouette that the shader draws.
 static func shows(mark: Vector2, look: int) -> bool:
 	if mark.x > Models.TROUSERS or mark.y < Models.LOOK:

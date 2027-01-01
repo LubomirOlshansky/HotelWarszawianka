@@ -18,7 +18,9 @@ extends Node3D
 ## around the forward axis if the member has "roll". A clip starts from
 ## wherever its member is, so a surprise can start at any moment.
 
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/models.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Props := preload("res://scripts/scene_props.gd")
 const ScenePeople := preload("res://scripts/scene_people.gd")
 const Walkers := preload("res://scripts/pedestrians.gd")
@@ -71,6 +73,8 @@ var _local_escape: Array[PackedVector2Array] = []
 var _stretch := PackedVector3Array()
 var _mount := PackedVector3Array()
 var _skit := false
+## Drawn by scene_people.gd's figures.
+var _remodel := false
 var _is_person := PackedByteArray()
 var _slot := PackedInt32Array()
 var _size := PackedFloat32Array()
@@ -110,7 +114,7 @@ func setup(entry: Dictionary, height := Callable()) -> void:
 	name = str(spec["id"]).to_pascal_case()
 	var cast: Array = spec["cast"]
 	var n := cast.size()
-	var remodel := _skit or (spec.has("surface") and _fits_people(cast))
+	_remodel = _skit or (spec.has("surface") and _fits_people(cast))
 	for i in n:
 		_ids[cast[i]["id"]] = i
 	for member: String in spec.get("follow", []):
@@ -160,14 +164,14 @@ func setup(entry: Dictionary, height := Callable()) -> void:
 	_leap_t.resize(n)
 	var walk := Models.material().duplicate() as ShaderMaterial
 	walk.set_shader_parameter("walk", 0.16)
-	_people = _mesh(Props.people(_skit, remodel) if people > 0 else null, people, walk)
+	_people = _mesh(Props.people(_skit, _remodel) if people > 0 else null, people, walk)
 	_things = _mesh(Props.things(spec["things"]), things, Models.material())
 	_people_buf.resize(people * 16)
 	_things_buf.resize(things * 16)
 	for i in n:
 		var row: Dictionary = cast[i]
 		var person := _is_person[i] == 1
-		var style := ScenePeople.role(str(row.get("role", row["id"]))) if person and remodel else []
+		var style := ScenePeople.role(str(row.get("role", row["id"]))) if person and _remodel else []
 		var paint := Color(str(row["paint"])) if row.has("paint") else (style[2] as Color if not style.is_empty() else Color.WHITE)
 		var trousers := float(row.get("trousers", -1.0))
 		var outfit := ScenePeople.outfit(style, trousers) if not style.is_empty() else float(row.get("trousers", 0.1))
@@ -183,6 +187,10 @@ func setup(entry: Dictionary, height := Callable()) -> void:
 			_people_buf = buf
 		else:
 			_things_buf = buf
+	if _remodel and not _skit:
+		# Here, in the load: a landing asks for them in a driving frame.
+		ScenePeople.low(ScenePeople.Pose.LEAP, Basis.IDENTITY)
+		ScenePeople.low(ScenePeople.Pose.CATCH, Basis.IDENTITY)
 	if spec.has("solid"):
 		_solid(spec["solid"])
 	visible = false
@@ -412,7 +420,7 @@ func _step_away(i: int, dt: float, home: Vector3, home_turn: float, home_pose: i
 			return
 		var kind := Walkers.DiveKind.ATHLETIC if _is_person[i] == 1 else Walkers.DiveKind.UNIMPRESSED
 		var sample := Walkers.dive_sample(e, kind)
-		var x := Walkers.dive_place(sample, turn)
+		var x := Walkers.dive_place(sample, turn, _remodel)
 		var shape: int = {Walkers.POSE_LEAP: Props.POSES["leap"], Walkers.POSE_CATCH: Props.POSES["down"]}.get(int(sample[0]), 0)
 		_pos[i] = spot
 		_turn[i] = turn
@@ -456,7 +464,7 @@ func _put(i: int, to: Vector3, turn: float, pose_now: int, up: float, lean: floa
 		bas = Basis.from_scale(Vector3.ZERO)
 	var foot := to + Vector3.UP * up
 	if not _skit and (pose_now == Props.POSES["leap"] or pose_now == Props.POSES["down"]):
-		foot.y += maxf(0.0, Walkers.pose_low(pose_now, bas))
+		foot.y += maxf(0.0, ScenePeople.low(ScenePeople.POSES[ScenePeople.Family.PLACE][pose_now], bas) if _remodel else Walkers.pose_low(pose_now, bas))
 	_write(i, Transform3D(bas * Basis.from_scale(_stretch[i] * _size[i]), foot), pose_now, walking)
 
 
@@ -560,6 +568,10 @@ func _mesh(mesh: ArrayMesh, count: int, material: Material) -> MultiMeshInstance
 	mmi.multimesh = mm
 	mmi.material_override = material
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# Their shadows follow the quality level with the lamps' and signs' (main.gd _apply_extras).
+	mmi.add_to_group(MapBuilder.SMALL_CASTERS)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(Tiers.value(Tiers.level, "small_shadows", false)) \
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 	return mmi
 
