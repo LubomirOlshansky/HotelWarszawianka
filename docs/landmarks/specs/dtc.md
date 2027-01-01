@@ -119,9 +119,8 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
   supplies the names and colours of HEJ BEJBE, SZAFISKO and ROSOMAK.
 - **Fascia (5.5-6.3 m)**: a plain light aluminium band all round (#c9cdcf), the slab's edge; the
   soffit under the cantilever the same aluminium.
-- **Middle (6.3-16.6 m)**: pale green-grey glass between the two display rows and the banners.
-  Round 3 gives each west front a run of dressed figures, coloured backs and thin posts
-  from 6.5 to 11.9 m. The west ground-floor leases keep their existing layout.
+- **Middle (6.3-16.6 m)**: pale green-grey glass between the campaign posters and the banners.
+  Campaign posters from street_ads.json (3.6 m wide) hang there from 6.5 to 11.9 m. The west ground-floor leases keep their existing layout.
 - **Banners**: from north to south, Junior's black shoe stack and pale green UNIKAT,
   Sawa's three red PÓŁ CENY panels and two DRUGIE PÓŁ TEŻ strips, then Wars's
   PIERÓG SPORT, blue PSTRYK emblem and the existing corner LED wall with a blue
@@ -249,7 +248,7 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 | --- | --- | --- | --- | --- |
 | lobby | four-row blocks above the passage shops | Own colour, softly lit | Dusk through dawn | Existing pavilion glass and diffuse glow modes |
 | lobby | the lower panes under the cantilever and their slatted ceiling | Warm glass behind fixed groups of panes | Dusk through dawn | `kit_curtain_grid`, `_dtc_ceiling` |
-| displays and boards | the two west rows, west banners and PÓŁ CENY's passage windows and dog board | Colour retained in backings, figures and prints | Dusk through dawn | M_MEMBRANE and neon atlas |
+| displays and boards | west banners and PÓŁ CENY's passage windows and dog board | Colour retained in backings, figures and prints | Dusk through dawn | M_MEMBRANE and neon atlas |
 | LED wall | Wars's corner facing Marszałkowska and Widok | Blue river, moon and bridge | Day and night | Existing `dtc_screen` |
 | letters | shop names and the hanging cube under the cantilever | Bright tenant lettering | Dusk through dawn | `kit_letters`, M_LAMP |
 | letters | JUNIOREK, SAWKA, WARSIK over each south end | Warm white | All night | Neon atlas (`_dtc_sign`) |
@@ -260,8 +259,7 @@ white arcade ceiling and the wet pavement under the cantilever carry the shops' 
 ## 7. Detail level and budget
 
 L2. Round 3 raises the flat-ground budget from 23,984 to 27,500 triangles
-for the two rows of figures and display backs on each store, the banner
-emblems and denser stair ivy. The mesh check measures 25,922 triangles.
+for the banner emblems and denser stair ivy. The mesh check measures 24,696 triangles.
 They share the existing building surface.
 The existing LED wall uses its one draw across both faces of the corner.
 

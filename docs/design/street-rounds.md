@@ -160,7 +160,7 @@ city bake.
 ### Pasaż Wiecha and Marszałkowska, Round 3
 
 The 16 Behind views in `refs/round3/` show flat upper glazing and blank posters
-from Marszałkowska. Two rows of lit figures, the shoe stack, pale green UNIKAT,
+from Marszałkowska. Two rows of lit figures (taken out again: from the car they read as a tile chart; 15 campaign posters hang there now), the shoe stack, pale green UNIKAT,
 red sale run, two emblems and the blue picture on Wars's existing LED wall
 give the three stores distinct upper fronts.
 

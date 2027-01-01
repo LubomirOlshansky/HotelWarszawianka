@@ -1,6 +1,6 @@
 - Lit shop windows line Marszałkowska, and Pasaż Wiecha has ivy-covered stairs, café awnings and clearer shop signs.
 - A coffee shop wraps the Widok 26 brick corner, and the planted boxes stay solid as the car passes.
-- Dressed figures and lit sale banners fill the upper windows on Marszałkowska. A blue river picture wraps Wars's LED wall.
+- Big campaign posters and lit sale banners hang over the shops on Marszałkowska. A blue river picture wraps Wars's LED wall.
 - Pasaż Wiecha gains fuller ivy, lit corner signs and two KADR displays at Scena Relax.
 
 ## Roadmap
