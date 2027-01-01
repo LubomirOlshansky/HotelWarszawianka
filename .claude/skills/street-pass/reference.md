@@ -138,8 +138,6 @@ a lane with its rule, verdict and **model**, and the history with the score per 
 - Mapillary detections (`tools/street_features.py --street=NAME`) count objects per stretch.
   Their positions are 10-20 m off, so use them as evidence, never as coordinates.
 
-Google Street View is allowed as reference (`tools/streetview_fetch.py`, F 2026-11-26). Nothing from a photo is traced or shipped.
-
 ### 3. Classify and match (the model step)
 
 Every object gets a verdict (KEEP, RETEXTURE, REPLACE, SOFTEN, REMOVE, CHECK, A/B) and a model id.
@@ -147,8 +145,7 @@ Every object gets a verdict (KEEP, RETEXTURE, REPLACE, SOFTEN, REMOVE, CHECK, A/
   exists, even with a new colour, before asking for a new one.
 - When nothing fits, the id is a **wanted** model (`WANTED` in tools/model_library.py, with
   the reason). The library lists how many objects on which streets ask for it, so the most-wanted
-  model is built first, once, for every street. Hand it to `object-modeler` (Sonnet) with a spec
-  from the photos, and Opus accepts it. When its code exists, remove it from WANTED.
+  model is built first, once, for every street. Hand it to the builder with a spec from the photos, and Opus accepts it. When its code exists, remove it from WANTED.
 - A hand call goes into the street's `decisions` in streets.json (id → verdict, model, evidence).
   Add a rule to `classify()` when you decide the same thing by hand twice.
 - F's object rule: signs, poles, junction boxes, cones and CCTV are logged, never placed. A/B
