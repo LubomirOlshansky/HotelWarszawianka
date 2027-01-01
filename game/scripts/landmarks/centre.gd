@@ -3890,8 +3890,11 @@ func _build_sunken(site: Dictionary) -> void:
 			_sunk_glass_canopy(sk)
 		elif str(sk.get("style", "")).begins_with("canopy"):
 			_sunk_canopy(sk)
+	var hub := Vector2.ZERO
 	for b: Array in M2_LIFTS.get(key, []):
-		_m2_lift(PackedVector2Array(b), M2_LIFT_GLASS[key])
+		hub += (b[0] as Vector2) / M2_LIFTS[key].size()
+	for b: Array in M2_LIFTS.get(key, []):
+		_m2_lift(PackedVector2Array(b), M2_LIFT_GLASS[key], hub)
 	if key == "mw_onz":
 		_onz_island()
 	if key == "tarasy_plaza":
@@ -4161,9 +4164,22 @@ func _onz_island() -> void:
 	_onz_paving(lawns, Geometry2D.convex_hull(all))
 	_onz_adverts()
 	_onz_chevrons(lawns)
-	# the vent: white panels, a dark grille let into the top
+	# the vent: white panels in courses, a band of louvres under the cap on every side, a steel door, a
+	# dark grille let into the top
 	var vent := PackedVector2Array(ONZ_VENT)
 	var g: float = map.terrain_height(ONZ_VENT[0].x, ONZ_VENT[0].y)
+	for y: float in [1.45, 2.55]:
+		for p in Geometry2D.offset_polygon(vent, 0.02, Geometry2D.JOIN_MITER):
+			_prism(p, g + y, g + y + 0.07, Color("#aeb0ad"), Color("#aeb0ad"), M_STONE, M_STONE)
+	for k in 6:
+		for p in Geometry2D.offset_polygon(vent, 0.05, Geometry2D.JOIN_MITER):
+			_prism(p, g + 2.8 + k * 0.18, g + 2.9 + k * 0.18, ONZ_LEAF.lightened(0.12), ONZ_LEAF, M_STONE, M_STONE)
+	var side0 := (vent[1] - vent[0]).normalized()
+	var out0 := _out(vent, vent[0], vent[1])
+	var d0 := (vent[0] + vent[1]) * 0.5 + out0 * 0.03
+	_quad(Vector3(d0.x - side0.x * 0.5, g + 0.35, d0.y - side0.y * 0.5), Vector3(d0.x + side0.x * 0.5, g + 0.35, d0.y + side0.y * 0.5),
+			Vector3(d0.x + side0.x * 0.5, g + 2.4, d0.y + side0.y * 0.5), Vector3(d0.x - side0.x * 0.5, g + 2.4, d0.y - side0.y * 0.5),
+			Vector3(out0.x, 0.0, out0.y), Color("#80868a"))
 	_prism(vent, g - 0.4, g + 4.2, Color("#dcdcd6"), Color("#e6e6e0"), M_STONE, M_STONE)
 	for p in Geometry2D.offset_polygon(vent, -0.55, Geometry2D.JOIN_MITER):
 		_prism(p, g + 4.2, g + 4.24, ONZ_LEAF, ONZ_LEAF, M_STONE, M_STONE)
@@ -4388,18 +4404,35 @@ func _ad_text(text: String, u: float, y: float, h: float, col: Color, lift: floa
 	_face = face
 
 
-## A lift's glass box on its mapped plan (M2_LIFTS), 3.6 m high.
-func _m2_lift(ring: PackedVector2Array, col: Color) -> void:
-	const TOP := 3.6
-	var g := _ground_under(ring)
-	_prism(ring, g - 0.3, g + 0.35, M2_GRANITE, M2_GRANITE, M_STONE, M_STONE)
-	# the coloured glass stands between steel rails, with the car's dark back seen through it
-	_prism(ring, g + 0.35, g + TOP, col.lerp(Color("#9fb0b6"), 0.35), Color("#9ca3a5"), M_GLASS, M_STONE)
+## A lift on its mapped plan (M2_LIFTS): the street lift every stop and station shares (props.gd), in
+## its station's glass, its door on the end that looks away from the junction's middle `hub`.
+func _m2_lift(ring: PackedVector2Array, col: Color, hub: Vector2) -> void:
+	const TOP := 4.0
+	var long := 0.0
 	for i in ring.size():
-		var p := ring[i]
-		var q := ring[(i + 1) % ring.size()]
-		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + TOP + 0.05, p.y), 0.14, M2_STEEL, false)
-		_beam(Vector3(p.x, g + TOP, p.y), Vector3(q.x, g + TOP, q.y), 0.14, M2_STEEL, false)
+		long = maxf(long, ring[i].distance_to(ring[(i + 1) % ring.size()]))
+	var mid := Vector2.ZERO
+	for p in ring:
+		mid += p / ring.size()
+	var front := 0
+	var best := -INF
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var side := (b - a).normalized()
+		if absf(side.dot((hub - mid).normalized())) > 0.95 or a.distance_to(b) < 0.9:
+			continue
+		var score := ((a + b) * 0.5 - mid).normalized().dot((mid - hub).normalized()) - a.distance_to(b) / long
+		if score > best:
+			best = score
+			front = i
+	var faces: Array = map.SmallBuildings.lift_faces(ring, front, _ground_under(ring), TOP, col)
+	var at: PackedVector3Array = faces[0]
+	var keep := _mode
+	_mode = M_STONE
+	for i in range(0, at.size(), 3):
+		_tri(at[i], at[i + 1], at[i + 2], faces[1][i], faces[2][i], Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	_mode = keep
 	_collide(ring)
 
 
