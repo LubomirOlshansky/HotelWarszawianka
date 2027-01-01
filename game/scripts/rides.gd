@@ -79,6 +79,8 @@ static var OFFER_GAP: Vector2 = Pacer.span("rides", "offer_gap")
 const OFFER_LIFE := 10.0
 ## A held request (`guide_hold`) comes at least this long after the hold lets go.
 static var HOLD_GAP: float = Pacer.num("rides", "hold_gap")
+## A request that found no passenger near the car asks again after this many seconds.
+static var TRY_AGAIN: float = Pacer.num("rides", "try_again")
 const CHAT_GAP := Vector2(25.0, 40.0)
 ## A crash the passenger comments on: its closing speed (m/s), and the gap between two comments (ride seconds).
 const CRASH_SPEED := 2.5
@@ -637,6 +639,9 @@ func _idle_tick(dt: float) -> void:
 	if _offer_in <= 0.0 and not quiet and not guide_hold and not _hushed() and not bool(outranked.call(-1)):
 		_offer_in = _rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
 		_offer_here()
+		if idle():  # nobody near this spot: the road asks again a little further on, not after a whole wait
+			_offer_in = TRY_AGAIN
+			_log("no passenger near %.0f, %.0f: again in %.0f s" % [car.global_position.x, car.global_position.z, TRY_AGAIN])
 
 
 ## G10: the context button reads START KURS while the passenger waits within START_REACH.

@@ -81,6 +81,17 @@ class TurnCar extends CharacterBody3D:
 		global_transform = to
 
 
+## A HUD whose last card may have been a moment ago (messages.gd `spaced`).
+class Rest:
+	var rested := false
+	func spaced() -> bool:
+		return rested
+
+
+class RestHud extends Fakes.Hud:
+	var messages := Rest.new()
+
+
 ## Another activity whose run just ended, as mirek_call.gd reads it.
 class Ended extends Node:
 	var tag := ""
@@ -542,6 +553,20 @@ func _check_invite() -> void:
 	_pass_time(m, m.card_life + 0.5)
 	_expect("invite: unread twice is the end, the gift stays", not m.pending() and m.garage.gift_waiting(), true)
 	_free_mirek(m)
+	w.free()
+	# A second after Kebabulo's call (1 Jan): he lets the other card rest first.
+	w = _saved_wallet(PATH)
+	var fresh := RestHud.new()
+	root.add_child(fresh)
+	m = _mirek(w, fresh, [""])
+	m.garage.earn_gift()
+	_pass_time(m, 10.0)
+	_expect("invite: not on the heels of another card", m.idle(), true)
+	fresh.messages.rested = true
+	_pass_time(m, MirekCall.SETTLE + 1.0)
+	_expect("invite: after its rest he comes", int(m.phase), int(m.Phase.OFFER))
+	_free_mirek(m)
+	fresh.free()
 	w.free()
 	# LATER: for good, also after a restart and after more missions.
 	w = _saved_wallet(PATH)

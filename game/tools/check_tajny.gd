@@ -1208,6 +1208,9 @@ func _delivery_choice() -> void:
 			continue
 		_choice_fits(screen)
 		_choice_waits(guide, screen, i)
+		t.story_ring_shown = func(_act: Node) -> void:  # story_quests.gd `_ring_shown`
+			StoryArc.present(w, StoryArc.TAJNY_KEY)
+			w.keep_set(RETRY_KEY, {"left": 90.0, "n": 0})
 		screen.buttons[i].pressed.emit()
 		screen.buttons[i].pressed.emit()
 		_expect(not held[0] and not hud.alone_now() and guide._delivery_screen == null and beats.size() == 2,
@@ -1243,8 +1246,12 @@ func _delivery_choice() -> void:
 				_expect(t.stage == Tajny.Stage.TO_SHOP and not hud.card_showing(),
 						"the follow-up invite starts Kemal's leg with no second card")
 			2:
-				_expect(i == ui.DISMISS and guide._delivery_pick() == pick.DRIVE and t.win_call_pending() and boars.idle(),
-						"just drive leaves the normal call pending")
+				_expect(i == ui.DISMISS and guide._delivery_pick() == pick.DRIVE and not t.win_call_pending() and not t.holds_opening() and boars.idle(),
+						"just drive: orders and rides wait for nobody")
+				_expect(w.keep.get(RETRY_KEY, {}) == {"left": 90.0, "n": 1},
+						"just drive: one call from him, a while later (%s)" % [w.keep.get(RETRY_KEY)])
+				_tick_tajny(t, 60.0)
+				_expect(t.idle(), "just drive: no call ten seconds after the choice")
 		guide._delivery_tick()
 		_expect(guide._delivery_screen == null, "the saved answer never opens the choice again")
 		guide.free()
@@ -1398,6 +1405,16 @@ class DareCar extends Node3D:
 	var last_hit_own := 0.0
 
 
+## Stands for crash_scenes.gd: what a mission asked of the street.
+class Street extends Node:
+	var asked := []
+	var seen := Callable()
+
+	func promise(kinds: Array, on_seen := Callable()) -> void:
+		asked.append(kinds)
+		seen = on_seen
+
+
 ## Kebabulo's dare on the way to Kemal's: the metres count from his line, the player's own knock starts them
 ## again, 300 m win a word and nothing else, and the mission goes on the same whatever comes of it.
 func _dare() -> void:
@@ -1424,6 +1441,9 @@ func _dare() -> void:
 	var hit := func(closing: float, own: float) -> void:
 		car.last_hit_own = own
 		t._on_impact(null, closing)
+	var street := Street.new()
+	root.add_child(street)
+	street.add_to_group("street_scenes")
 	t._dare_reset()
 	t._run_tick(1.0)
 	hit.call(9.0, 9.0)
@@ -1448,8 +1468,10 @@ func _dare() -> void:
 	hit.call(9.0, 9.0)
 	t._run_tick(0.1)
 	_expect(said.count("dare_knock") == 1, "he remarks on the first knock only")
-	for i in 19:
+	_expect(street.asked.is_empty(), "the street is asked for its scene only after the dare")
+	for i in 20:
 		t._run_tick(1.0)
+	_expect(street.asked == [Tajny.TREAT], "the dare won, the street is asked once for a sure scene: %s" % [street.asked])
 	_expect(not t._dare and said.count("dare_won") == 1 and hud.count.contains(" 300 m"),
 			"300 m clean: his word once and the full count (%s, %s)" % [said, hud.count])
 	hit.call(9.0, 9.0)
@@ -1461,6 +1483,17 @@ func _dare() -> void:
 			"the dare saves nothing, pays nothing, leaves the grade and the way to Kemal's alone")
 	for key: String in ["way_dare", "dare_knock", "dare_won"]:
 		_expect(str(t.w(key)[0]).length() <= 70 and str(t.w(key)[1]).length() <= 70, "the line %s is short" % key)
+	street.seen.call()
+	t._run_tick(0.1)
+	_expect(said.back() == "way_roof" and said.count("way_roof") == 1, "he remarks on the scene once the player has seen it")
+	# Never clean: the scene comes all the same.
+	street.asked.clear()
+	t._dare_reset()
+	for i in 60:
+		t._run_tick(1.0)
+		hit.call(9.0, 9.0)
+	_expect(t._dare and street.asked == [Tajny.TREAT], "a dare never won holds the scene back no longer than %d m: %s" % [Tajny.TREAT_AFTER, street.asked])
+	street.queue_free()
 	# Unfinished at the door: the stop counts as always. Too short a way: no dare.
 	t._dare_reset()
 	t._dare_due = false

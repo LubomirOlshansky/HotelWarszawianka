@@ -102,6 +102,10 @@ func _free_moment() -> bool:
 		return false
 	if _flying():
 		return false
+	# A breath after any other card: his came a second after Kebabulo's call (F's plan for minutes 2 to 15).
+	var words: Variant = hud.get("messages")
+	if words != null and not words.spaced():
+		return false
 	return not hud.has_method("ring_ok") or bool(hud.ring_ok())
 
 
