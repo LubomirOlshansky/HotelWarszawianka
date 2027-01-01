@@ -3,6 +3,8 @@
 ## Backlog
 - fixed: from behind the car the camera kept the slow turn of the view from above and hung 27 to 36 degrees back in every street corner
 - found: with GAS held all through a corner the starter car leaves it at 75 km/h and 32 m wide; "Gas eases" in DEV, Driving feel, tries an answer (off, for the session only)
+- found: backing up with the wheel at full lock turns the car 85 to 95 degrees a second at 25 km/h, which feels twitchy from behind the car
+- found: the DEV "Driving feel" row is locked during jobs and races but not during a food order from the phone (`feel_locked` in main.gd asks only the activities)
 
 ## Evidence
 A 90-degree corner on the real car script (Realnie), the camera's largest angle behind the car:
