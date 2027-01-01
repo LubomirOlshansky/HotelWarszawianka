@@ -1,7 +1,5 @@
-- Passers-by are no longer made of boxes on ordinary phones: shaped jackets, rounded heads, bent arms with hands and tapered legs.
-
-Same draw calls, 172 triangles a person (180 before), 31 KB a mesh (33 KB before). Ultra and Max keep their detailed walkers.
-`--box-people` brings the old figures back for a comparison on a phone.
+- Passers-by are no longer made of boxes on ordinary phones: shaped jackets and long coats, rounded heads, bent arms with hands and tapered legs.
+- found: a few walkers pass half inside the glass ground floor near (-640, 82), the same before this change.
 
 ## Roadmap
 
