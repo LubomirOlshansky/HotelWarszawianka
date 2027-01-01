@@ -72,6 +72,7 @@ static func floor38_flag(tier: String) -> int:
 ## `lens_cars`: the most traffic cars near the street lens with a detailed body (near_cars.gd, up to 12); 0 turns
 ## them off at that level. Missing means 12.
 ## `lens_parked_near` gives parked cars their own quota in those same cabin batches. Missing means 14.
+## `lens_fleet`: 1 gives taxis, vans, buses, services and two-wheelers their street bodies (lens_fleet.gd), 0 their plain ones. Missing means 1.
 ## `lens_trees`: how near (m) a tree batch gets the rich crowns through a street lens. 0: no batch, the street's own shading
 ## on the plain shape. Below 0: the crown of the view from above. A batch is 256 m wide, so the rich crowns reach some 400 trees
 ## at once: +1.5 ms on the Galaxy A56 at High and +2.6 ms on the Nothing Phone at Low (1 January 2027). The phones' own levels
@@ -159,7 +160,7 @@ static var blocks := false
 ## in step. No level of its own: `drawn` says LOW for it.
 const BLOCKS := 5
 const BLOCKS_NAME := "Blocks"
-const BLOCKS_ROW := {"lens_cars": 0, "lens_parked_near": 0, "lens_trees": -1.0, "lens_upscale": 0, "lens_outline": 0.7, "lens_birth": 120.0, "lens_benches": 25.0, "budget": 0.12, "rain": 0.25, "streaks": 0, "wheel_spray": 0, "traffic": 0.4, "people": 12, "street_props": 1,
+const BLOCKS_ROW := {"lens_cars": 0, "lens_fleet": 0, "lens_parked_near": 0, "lens_trees": -1.0, "lens_upscale": 0, "lens_outline": 0.7, "lens_birth": 120.0, "lens_benches": 25.0, "budget": 0.12, "rain": 0.25, "streaks": 0, "wheel_spray": 0, "traffic": 0.4, "people": 12, "street_props": 1,
 		"drift_smoke": 12, "drift_crowd": 200, "drift_flames": 2, "boars": 2}
 
 ## A check can stand in for another platform. The iOS export ships without the baked Blocks pieces.

@@ -55,6 +55,7 @@ const SirenWay := preload("res://scripts/siren_way.gd")
 const Lorries := preload("res://scripts/lorries.gd")
 const NearCars := preload("res://scripts/near_cars.gd")
 const LensFleet := preload("res://scripts/lens_fleet.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
 ## Direction from the driver's seat. Hazards request both sides on the same local beat.
@@ -1269,8 +1270,9 @@ var _beam_mm: Array[MultiMesh] = []
 var _beam_mmi: Array[MultiMeshInstance3D] = []
 var _buf: Array[PackedFloat32Array] = []
 var _near_cars := NearCars.new()
-## The other kinds wear lens_fleet.gd's bodies (the street lens, every level with `lens_cars` over 0).
+## The other kinds wear lens_fleet.gd's bodies (the street lens, unless the level says `lens_fleet` 0).
 var _fleet := false
+var _bike_mmi: MultiMeshInstance3D
 var _brake_visuals: Array[Driver] = []
 var _free_slots: Array[PackedInt32Array] = []
 var _scene_police_driver: Driver
@@ -1592,6 +1594,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		add_child(mmi)
 		_mm.append(mm)
 		_buf.append(buf)
+		if k == Kind.BIKE:
+			_bike_mmi = mmi
 		if k == Kind.CAR:
 			await _near_cars.setup(self, mmi, cars_box)
 			_near_cars.bind_parking(get_node_or_null(^"../SoftThings") as NearCars.SoftThings)
@@ -1689,13 +1693,15 @@ func _body_mesh(kind: int) -> ArrayMesh:
 ## Swap once per change of view or level; the buffers and the draws stay the same.
 func _sync_fleet() -> void:
 	var on := street_view and _lens and not Tiers.blocks and not NearCars.off \
-			and int(Tiers.value(Tiers.level, "lens_cars", NearCars.LIMIT)) > 0
+			and int(Tiers.value(Tiers.level, "lens_fleet", 1)) > 0
 	if on == _fleet or not _ready_done:
 		return
 	_fleet = on
 	for k: int in LensFleet.MAKERS:
 		if LensFleet.has(k):
 			_mm[k].mesh = _body_mesh(k)
+	if not on:
+		FigureDetail.look_again(_bike_mmi)
 
 
 static func _pilot_mesh(kind: int, rich: bool) -> ArrayMesh:
