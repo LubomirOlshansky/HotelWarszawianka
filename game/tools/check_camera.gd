@@ -117,6 +117,40 @@ func _drive(cam: FollowCamera, kmh: float, secs: float, top_down := false) -> fl
 	return zoom
 
 
+## The camera behind the car (`follow_street`) keeps the road after a street corner in the picture, stays calm in a
+## lane, and a hit that throws the car round doesn't whip it.
+func _street_turns() -> void:
+	var dt := 1.0 / 60.0
+	for spin: float in [40.0, 70.0, 110.0]:
+		var cam := FollowCamera.new()
+		var yaw := 0.0
+		var heading := 0.0
+		var late := 0.0
+		var past := 0.0
+		for i in 240:
+			var rate := spin if heading < 90.0 else 0.0
+			heading = minf(heading + rate * dt, 90.0)
+			yaw = cam.follow_street(yaw, heading, rate, dt)
+			late = maxf(late, heading - yaw)
+			past = maxf(past, yaw - 90.0)
+		_expect(late < 15.0, "behind the car: a corner at %.0f degrees/s leaves the camera %.1f degrees back" % [spin, late])
+		_expect(past < 3.0 and absf(yaw - 90.0) < 1.5, "behind the car: it stops behind the car, %.1f degrees past" % past)
+	var calm := FollowCamera.new()
+	var thrown := FollowCamera.new()
+	var old := FollowCamera.new()
+	var at := Vector3.ZERO
+	var most := Vector3.ZERO
+	for i in 180:
+		var phase := TAU * 1.2 * i * dt
+		var was := at
+		at.x = calm.follow_street(at.x, 2.5 * sin(phase), 2.5 * TAU * 1.2 * cos(phase), dt)
+		at.y = old.follow_yaw(at.y, 2.5 * sin(phase), 10.0, false, false, 0.0, 0.0, dt)
+		at.z = thrown.follow_street(at.z, 120.0, 0.0, dt)
+		most = most.max((at - was).abs() / dt)
+	_expect(most.x < most.y * 1.5, "behind the car: a thumb's small corrections turn the picture at %.1f degrees/s (%.1f from above)" % [most.x, most.y])
+	_expect(most.z <= FollowCamera.MAX_TURN + 0.1, "behind the car: a hit turns the picture at most %.0f degrees/s" % most.z)
+
+
 func _init() -> void:
 	Engine.physics_ticks_per_second = PHYSICS_FPS
 	if "--steady-only" in OS.get_cmdline_user_args() or "--mount-only" in OS.get_cmdline_user_args():
@@ -142,6 +176,8 @@ func _init() -> void:
 	_expect(is_equal_approx(cam.pitch_now(-40.0), -40.0), "classic keeps the player's angle")
 	var stopped_yaw := cam.follow_yaw(45.0, 90.0, 0.0, false, false, 0.0, FollowCamera.FULL_SPEED, 1.0 / 30.0)
 	_expect(is_equal_approx(stopped_yaw, 45.0), "switching to classic at a stop releases the old mode's turn")
+
+	_street_turns()
 
 	# The boats and the benches (`widens`) keep the old zoom: a quarter of the view at top speed, the
 	# share of it below. The plain drive's own small one is `_pull_back`.

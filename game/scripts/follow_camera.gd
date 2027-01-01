@@ -471,6 +471,33 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 	return turn_towards(yaw, heading, gain, share, dt)
 
 
+## The camera behind the car, low in the street (eye_view.gd; 2027-01-01). The view from above shows the side
+## street before the car turns, so its slow turn is calm there; from behind the same turn hung 27 to 36 degrees
+## back in a street corner, and the road after the corner was past the edge of the picture. This one goes with
+## the turn the driver steers (STREET_FOLLOW of `spin`, the car's yaw rate in degrees/s), looks STREET_LOOK s of
+## it into the bend (STREET_LOOK_MOST degrees at most), and pulls harder the further behind it is (STREET_PULL
+## per degree, up to STREET_GAIN_MOST). Turning slower than STREET_CALM degrees/s is a correction in the lane: that
+## part doesn't count, so the picture stays calm on a straight.
+## It turns faster than MAX_TURN only as far as the car itself steers: a hit that throws the car round doesn't whip it.
+const STREET_GAIN := 2.4
+const STREET_PULL := 0.05
+const STREET_GAIN_MOST := 6.0
+const STREET_FOLLOW := 0.25
+const STREET_LOOK := 0.1
+const STREET_CALM := 25.0
+const STREET_LOOK_MOST := 15.0
+const STREET_MAX_TURN := 130.0
+
+
+func follow_street(yaw: float, heading: float, spin: float, dt: float) -> float:
+	if look_to != INF and eyed():
+		return turn_towards(yaw, look_to, RACE_GAIN, 1.0, dt, 0.0, RACE_MAX_TURN)
+	var bend := signf(spin) * maxf(absf(spin) - STREET_CALM, 0.0)
+	var aim := heading + clampf(bend * STREET_LOOK, -STREET_LOOK_MOST, STREET_LOOK_MOST)
+	var gain := minf(STREET_GAIN * (1.0 + STREET_PULL * absf(wrapf(aim - yaw, -180.0, 180.0))), STREET_GAIN_MOST)
+	return turn_towards(yaw, aim, gain, 1.0, dt, bend * STREET_FOLLOW, clampf(absf(spin) * 1.25, MAX_TURN, STREET_MAX_TURN))
+
+
 ## Where a race's camera behind the car looks (degrees, as a heading), set by the race each frame; INF:
 ## the follow camera's own rule.
 var look_to := INF

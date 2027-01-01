@@ -34,6 +34,7 @@ const Upgrades := preload("res://scripts/upgrades.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const FeelTune := preload("res://scripts/feel_tune.gd")
+const Controls := preload("res://scripts/drive_controls.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Weather := preload("res://scripts/weather.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
@@ -100,6 +101,24 @@ func _run(car: Car) -> Dictionary:
 		if not out.has("p98") and v >= 0.98 * top:
 			out["p98"] = [t, d]
 	return out
+
+
+## Metres aside a 90-degree corner takes from `kmh` in the players' hatch (Realnie), the wheel and GAS held all through.
+func _corner(kmh: float) -> float:
+	var car := _car("hatch", 0)
+	car.set_handling(Car.Handling.GROUNDED)
+	var thumbs := Controls.new()
+	var dt := 1.0 / 60.0
+	var v := kmh / 3.6
+	var heading := 0.0
+	var aside := 0.0
+	while heading < PI / 2.0 and aside < 200.0:
+		thumbs.drive(car, Vector2.RIGHT, true, {}, true, false, 0.0, dt)
+		v = car._weighty_speed(v, car.top_speed() * car.throttle, car.throttle, false, dt)
+		heading += car.max_turn(v, car.throttle) * dt
+		aside += sin(heading) * v * dt
+	car.free()
+	return aside
 
 
 func _init() -> void:
@@ -268,10 +287,17 @@ func _tune_presets() -> void:
 	for i in FeelTune.TRIAL.size():
 		_expect(FeelTune.pick(player, "feel_trial", i, kit) and int(FeelTune.state(player)["feel_trial"]) == i
 				and FeelTune.trial.size() == (FeelTune.TRIAL[i][2] as Array).size(), "driving feel: step %d round trips" % i)
-	_expect(FeelTune.trial.has_all(["arrows", "ahead"]), "driving feel: Together is every change")
+	_expect(FeelTune.trial.has_all(["arrows", "ahead", "bend"]), "driving feel: Together is every change")
 	_expect(FeelTune.pick(player, "feel_speed", 2, kit) and FeelTune.trial_step == FeelTune.TRIAL.size() - 1
 			and int(FeelTune.state(player)["feel_speed"]) == 2, "driving feel: the 0-100 row and the trial keep each other")
 	_expect(FeelTune.trial_of(0).is_empty(), "driving feel: step 0 is the game exactly")
+	# "Gas eases": GAS held round a street corner at 40 km/h fits a narrow street; on a straight, and without the trial, the gas is whole.
+	var bends := [_corner(40.0), 0.0]
+	FeelTune.clear(null, player)
+	bends[1] = _corner(40.0)
+	_expect(bends[0] < 12.0 and bends[1] > bends[0] * 2.0, "gas eases: a corner with GAS held takes %.1f m aside (%.1f without)" % bends)
+	_expect(Controls.bend_gas(0.4, 30.0) == 1.0 and Controls.bend_gas(1.0, 5.0) == 1.0, "gas eases: whole gas near the middle and in a slow car")
+	FeelTune.pick(player, "feel_trial", FeelTune.TRIAL.size() - 1, kit)
 	kit.run_started.emit(null)
 	_expect(FeelTune.trial.is_empty() and FeelTune.trial_step == 0 and player.tune.is_empty(), "driving feel: a run that starts puts the game back")
 	kit.on = true

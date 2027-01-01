@@ -1,0 +1,22 @@
+- Behind the car, the camera now turns into a corner together with you, so you see the street you are turning into instead of the houses across it.
+
+## Backlog
+- fixed: from behind the car the camera kept the slow turn of the view from above and hung 27 to 36 degrees back in every street corner
+- found: with GAS held all through a corner the starter car leaves it at 75 km/h and 32 m wide; "Gas eases" in DEV, Driving feel, tries an answer (off, for the session only)
+
+## Evidence
+A 90-degree corner on the real car script (Realnie), the camera's largest angle behind the car:
+
+| Into the corner at | before | after |
+|---|---|---|
+| 25 km/h | 36 degrees | 10 |
+| 40 km/h | 27 degrees | 9 |
+| 60 km/h | 19 degrees | 9 |
+
+GAS held all through the corner, metres aside before the car points down the new street:
+
+| Into the corner at | game | with "Gas eases" |
+|---|---|---|
+| 30 km/h | 32 m | 9 m |
+| 40 km/h | 45 m | 8 m |
+| 50 km/h | 58 m | 9 m |
