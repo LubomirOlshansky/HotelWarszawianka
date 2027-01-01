@@ -34,29 +34,20 @@ const ASIDE := 0.2
 const STONE := Color("#a98f63")
 const STONE_DARK := Color("#7d6a50")
 
-## Stone by day. At night (`lights_on`) floodlights fade up each step of the tower and some of its windows are lit.
-## UV: metres over the step's foot, and which strip of windows (0 none).
-const LIT := """shader_type spatial;
-global uniform float lights_on;
-varying vec3 stone;
-void vertex() {
-	stone = COLOR.rgb;
-}
-void fragment() {
-	ALBEDO = stone;
-	ROUGHNESS = 1.0;
-	float flood = mix(1.0, 0.22, smoothstep(0.0, 46.0, UV.x));
-	float floor_no = floor(UV.x / 5.0);
-	float lit = step(0.5, UV.y) * step(0.58, fract(sin(floor_no * 12.99 + floor(UV.y + 0.5) * 78.23) * 437.58));
-	vec3 night = mix(vec3(0.62, 0.30, 0.09) * flood, vec3(1.0, 0.74, 0.36), lit);
-	EMISSION = mix(vec3(0.199, 0.086, 0.02), night, lights_on);
-}
-"""
+## The day's own light on the stone; at night it gives way to the picture of `_night`, as the street's lamps come up.
+const DAY_GLOW := Color("#c98a45")
+const DAY_ENERGY := 0.34
+## The night picture: a row for each FLOOR_M of a step's height, column 0 the stone, the others the strips of windows.
+const FLOOR_M := 5.0
+const ROWS := 26
+const COLUMNS := 32
 
 ## --far-palace=0 (a test run): the same road without it, for its cost.
 static var on := true
 
 var _stamp := -1
+var _day: StandardMaterial3D
+var _night: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -65,10 +56,41 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mesh = _make_mesh()
-	var m := ShaderMaterial.new()
-	m.shader = Shader.new()
-	m.shader.code = LIT
-	material_override = m
+	_day = _material()
+	_day.emission = DAY_GLOW
+	_day.emission_energy_multiplier = DAY_ENERGY
+	_night = _material()
+	_night.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	_night.emission = Color.WHITE
+	_night.emission_texture = _night_picture()
+	_night.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	material_override = _day
+
+
+static func _material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 1.0
+	m.emission_enabled = true
+	return m
+
+
+## Floodlights that fade up each step of the tower, and some of its windows lit.
+static func _night_picture() -> ImageTexture:
+	var img := Image.create_empty(COLUMNS, ROWS, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1955  # the year it opened
+	for y in ROWS:
+		var stone := Color(0.80, 0.58, 0.33) * lerpf(1.0, 0.5, smoothstep(0.0, 9.0, y))
+		for x in COLUMNS:
+			img.set_pixel(x, y, Color(1.0, 0.87, 0.63) if x > 0 and rng.randf() < 0.42 else stone)
+	return ImageTexture.create_from_image(img)
+
+
+## The street's lamps, 0 by day, 1 at night (time_of_day.gd `lights_on`).
+func lamps(on_share: float) -> void:
+	material_override = _night if on_share > 0.35 else _day
+	_night.emission_energy_multiplier = on_share
 
 
 ## Nobody placed it for the frame before: the view is another one.
@@ -148,9 +170,14 @@ static func _block(st: SurfaceTool, x: float, z: float, hx: float, hz: float, y0
 				Vector3(x + b.x * top, y1, z + b.y * top), Vector3(x + a.x * top, y1, z + a.y * top)]
 		for k: int in [0, 1, 2, 0, 2, 3]:
 			st.set_normal(n)
-			st.set_uv(Vector2(0.0 if k < 2 else y1 - y0, strip))
+			st.set_uv(_uv(0.0 if k < 2 else y1 - y0, strip))
 			st.add_vertex(q[k])
 	for k: int in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(y1 - y0, strip))
+		st.set_uv(_uv(y1 - y0, strip))
 		st.add_vertex(Vector3(x + c[k].x * top, y1, z + c[k].y * top))
+
+
+## Where a point `up` metres over its step's foot lies in the night picture.
+static func _uv(up: float, strip: float) -> Vector2:
+	return Vector2((strip + 0.5) / COLUMNS, minf(up / (FLOOR_M * ROWS), 0.999))

@@ -462,7 +462,7 @@ static func street_view(u: float, car: Vector3, behind: Transform3D, from_palace
 
 ## Moves the driver's own camera, just placed behind the car, along the opening's way there. `driving`: the
 ## view behind the car, at rest: the far Palace shows in no other.
-func street_frame(cam: Camera3D, car: Vector3, driving := true) -> void:
+func street_frame(cam: Camera3D, car: Vector3, driving := true, lamps := 0.0) -> void:
 	var u := 1.0
 	if state == OPEN and street:
 		u = open_share(_leg)
@@ -471,6 +471,7 @@ func street_frame(cam: Camera3D, car: Vector3, driving := true) -> void:
 		cam.near = STREET_NEAR
 		cam.global_transform = street_view(u, car, cam.global_transform, _from_palace)
 	if palace != null:
+		palace.lamps(lamps)
 		palace.follow(cam, FarPalace.share(Vector2(car.x, car.z), cam.far) if driving else 0.0, car.y, 1.0 - u)
 
 

@@ -1831,9 +1831,12 @@ func _show_delivery_choice() -> void:
 func _pick_delivery(index: int) -> void:
 	if _delivery_screen == null:
 		return
-	_delivery_screen.hide()
-	_delivery_screen.queue_free()
+	# Forgotten before it hides: hiding lets go of a button under a resting finger (the thumb on the slider), and that
+	# press came back in here as a pick of its own and won.
+	var screen := _delivery_screen
 	_delivery_screen = null
+	screen.hide()
+	screen.queue_free()
 	delivery_pause.call(false)
 	wallet.hold_save()
 	var pick := DeliveryPick.DRIVE

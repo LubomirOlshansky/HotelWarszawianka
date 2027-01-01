@@ -1211,6 +1211,8 @@ func _delivery_choice() -> void:
 		t.story_ring_shown = func(_act: Node) -> void:  # story_quests.gd `_ring_shown`
 			StoryArc.present(w, StoryArc.TAJNY_KEY)
 			w.keep_set(RETRY_KEY, {"left": 90.0, "n": 0})
+		# A finger resting on another button: the screen lets go of it as it hides, which is a press too.
+		screen.hidden.connect(func() -> void: screen.buttons[1 if i == 0 else 0].pressed.emit())
 		screen.buttons[i].pressed.emit()
 		screen.buttons[i].pressed.emit()
 		_expect(not held[0] and not hud.alone_now() and guide._delivery_screen == null and beats.size() == 2,
