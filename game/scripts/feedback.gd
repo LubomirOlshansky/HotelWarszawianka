@@ -30,6 +30,8 @@ const GAP := 20.0
 var where := ""
 var pt := 1.0
 var safe := Rect2()
+## check_feedback.gd stands a phone's keyboard in here (viewport units); 0 in the game.
+var fake_keyboard := 0.0
 
 var _http: HTTPRequest
 var _text: TextEdit
@@ -163,6 +165,8 @@ func _hide_keyboard() -> void:
 
 ## The keyboard's height in viewport units (0 on desktop and when it is down).
 func _keyboard_height() -> float:
+	if fake_keyboard > 0.0:
+		return fake_keyboard
 	# Desktop and headless have no on-screen keyboard (and warn when asked about one).
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		return 0.0
@@ -193,19 +197,16 @@ func _layout() -> void:
 		_card.add_theme_stylebox_override("panel", UiKit.card(pt, 6.0 if compact else 14.0))
 	_lead.visible = not compact
 	_note.visible = not compact
-	var show_status := _status.text != "" and not _status.visible
 	_status.visible = _status.text != ""
 	_text.custom_minimum_size.y = (52.0 if compact else 130.0) * pt
-	var header := _card.get_combined_minimum_size()
+	var header := _card.get_combined_minimum_size()  # the title row, the buttons and the answer
 	var height := minf(header.y + _form.get_combined_minimum_size().y, area.size.y - 12.0 * pt)
 	_card.size = Vector2(minf(440.0 * pt, area.size.x - 24.0 * pt), maxf(header.y, height))
 	var pos := area.get_center() - _card.size * 0.5
 	if compact:
 		pos.y = area.position.y + clampf(area.size.y - _card.size.y, 0.0, 6.0 * pt)
 	_card.position = pos
-	if show_status:
-		_form_scroll.ensure_control_visible.call_deferred(_status)
-	elif compact and not was_compact and (focused == _email or focused == _text):
+	if compact and not was_compact and (focused == _email or focused == _text):
 		_form_scroll.ensure_control_visible.call_deferred(focused)
 
 
@@ -255,6 +256,13 @@ func _build() -> void:
 	back.pressed.connect(close)
 	head.add_child(back)
 
+	# The answer to SEND sits under the buttons, outside the scrolled form: as the form's last line
+	# it was below the card's edge on a small screen and SEND seemed to do nothing (2027-01-01).
+	_status = _label("", UiKit.T_META, UiKit.GOLD)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.visible = false
+	col.add_child(_status)
+
 	_form_scroll = ScrollContainer.new()
 	_form_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_form_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -291,10 +299,6 @@ func _build() -> void:
 	_note = _label(w("note"), UiKit.T_META, UiKit.FAINT)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_form.add_child(_note)
-
-	_status = _label("", UiKit.T_META, UiKit.GOLD)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_form.add_child(_status)
 
 	_http = HTTPRequest.new()
 	_http.timeout = 15.0

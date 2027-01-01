@@ -4,7 +4,9 @@ extends SceneTree
 ##     and the email only when there is one; a message is cut at MESSAGE_MAX;
 ##   - a message under MESSAGE_MIN characters and a bad email are refused, an empty email is fine;
 ##   - the form url is the Formspree "In-game feedback" form over https;
-##   - every reason has words in both languages.
+##   - every reason has words in both languages;
+##   - every answer to SEND is on the screen, whole, on the small screens, with the keyboard
+##     down and up (2027-01-01: it was the form's last line, below the card's edge).
 ## Prints `check_feedback: OK` (exit 0) or the problems (exit 1). No map, no network.
 ##   godot --headless --path game --script res://tools/check_feedback.gd
 
@@ -12,6 +14,10 @@ const Feedback := preload("res://scripts/feedback.gd")
 const Lang := preload("res://scripts/lang.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
+## The SE (the fewest points), the two windows the fault was seen in, a small Android.
+const SCREENS := [Vector2i(1334, 750), Vector2i(1000, 563), Vector2i(1266, 585), Vector2i(1170, 540)]
+const KEYBOARD_PT := 200.0  # a phone's keyboard in landscape, about
 
 var problems: Array[String] = []
 
@@ -61,6 +67,7 @@ func _initialize() -> void:
 			if Feedback.reason_words(r) == "":
 				problems.append("no words for %s in %s" % [r, code])
 	_check_card()
+	await _check_answers()
 	if problems.is_empty():
 		print("check_feedback: OK")
 		quit(0)
@@ -117,3 +124,59 @@ func _check_card() -> void:
 	if card.visible:
 		problems.append("C20: closing Settings leaves its feedback card open")
 	panel.free()
+
+
+## Sends (never to the network) and reads where the answer landed.
+func _check_answers() -> void:
+	for screen: Vector2i in SCREENS:
+		var vp := SubViewport.new()
+		vp.size = screen
+		vp.disable_3d = true
+		root.add_child(vp)
+		var m := ScreenPoints.measure(Vector2(screen))
+		var card: Control = Feedback.new()
+		card.pt = m["pt"]
+		card.safe = m["safe"]
+		vp.add_child(card)
+		for code in [Lang.PL, Lang.EN]:
+			Lang.set_code(code)
+			for keyboard: float in [0.0, KEYBOARD_PT * float(m["pt"])]:
+				for answer: String in ["short", "email", "wait", "sending", "fail", "ok"]:
+					card.open()
+					card._http.set_https_proxy("127.0.0.1", 1)  # a loopback proxy: nothing is posted
+					card._last_send_ms = Time.get_ticks_msec() if answer == "wait" else -1000000
+					card._email.text = "abc" if answer == "email" else ""
+					card._text.text = "" if answer == "short" else "It does not turn"
+					card.fake_keyboard = keyboard
+					await _frames(3)
+					card.send()
+					card._http.cancel_request()  # before the dead proxy answers
+					if answer == "fail" or answer == "ok":
+						card._on_done(HTTPRequest.RESULT_SUCCESS if answer == "ok" else HTTPRequest.RESULT_CANT_CONNECT,
+								200 if answer == "ok" else 0, PackedStringArray(), PackedByteArray())
+					card.fake_keyboard = keyboard  # a good send puts the keyboard away; the player may tap back in
+					await _frames(4)
+					_check_answer(card, Feedback.reason_words(answer), Vector2(screen), keyboard,
+							"%s on %dx%d, %s, keyboard %s" % [answer, screen.x, screen.y, code, "up" if keyboard > 0.0 else "down"])
+		vp.free()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _check_answer(card: Control, words: String, screen: Vector2, keyboard: float, tag: String) -> void:
+	var status: Label = card._status
+	if status.text != words or not status.is_visible_in_tree():
+		problems.append("%s: the answer is not shown ('%s')" % [tag, status.text])
+		return
+	var r := status.get_global_rect()
+	var room: Rect2 = Rect2(Vector2.ZERO, Vector2(screen.x, screen.y - keyboard)).intersection(card._card.get_global_rect())
+	var p := status.get_parent() as Control
+	while p != card:
+		if p.clip_contents:
+			room = room.intersection(p.get_global_rect())
+		p = p.get_parent() as Control
+	if not room.grow(0.5).encloses(r) or status.get_visible_line_count() < status.get_line_count():
+		problems.append("%s: the answer %s is outside what is seen %s" % [tag, r, room])
