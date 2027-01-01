@@ -139,7 +139,7 @@ const KIND_RISE := [1.15, 0.55, 1.0, 0.35]
 ## The pelvis the leap pitches about (feet are the origin).
 const PELVIS := Vector3(0, 0.9, 0)
 ## Every vertex of each walker_family shape (the dive's ground contact: his lowest point as turned).
-static var _pose_points: Array = []
+static var _pose_points: Array[PackedVector3Array] = []
 var _dive_kind := PackedByteArray()
 var _dive_generations := {}
 ## A walker off his footway after a dive walks back onto it at this many m/s sideways.
@@ -862,8 +862,8 @@ static func dive_kind(slot: int, path: int, raining: bool) -> int:
 ## (negative: his lowest point is above them).
 static func pose_low(shape: int, bas: Basis) -> float:
 	if _pose_points.is_empty():
-		for pose: Dictionary in [{}, {}, Models.PERSON_LEAP, Models.PERSON_CATCH]:
-			_pose_points.append(Models.person_shape(pose).pos)
+		for points: Models.Shape in Models.walker_shapes():
+			_pose_points.append(points.pos)
 	var low := INF
 	for q: Vector3 in _pose_points[shape]:
 		low = minf(low, (bas * q).y)

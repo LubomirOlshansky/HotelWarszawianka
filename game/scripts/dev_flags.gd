@@ -283,6 +283,8 @@ var radio_log := false
 var unlock_flag := ""
 var radio_picked := false
 var crowd_flag := 1
+## Phone A/B runs use the original box meshes wherever the light figures draw.
+var box_people := false
 var night_log := false
 var night_hub_flag := false
 var bus_log := false
@@ -1370,6 +1372,8 @@ func parse_with(args: PackedStringArray) -> void:
 			notes_log = true
 		elif arg.begins_with("--crowd="):
 			crowd_flag = clampi(int(arg.trim_prefix("--crowd=")), 0, 2)
+		elif arg == "--box-people":
+			box_people = true
 		elif arg == "--night-log":
 			night_log = true
 		elif arg == "--night-hub":
