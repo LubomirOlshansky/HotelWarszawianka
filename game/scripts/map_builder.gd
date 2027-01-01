@@ -335,6 +335,8 @@ var _uv2 := Vector2.ZERO
 @export_storage var _fill_cells := {}
 ## Covered street fills (tools/rail_covers.py): a paved top over the preserved railway floor.
 @export_storage var _street_plates: Array[Dictionary] = []
+@export_storage var _plate_boxes: Array[Rect2] = []  # their outlines' boxes, in the same order
+var _no_aprons := PackedInt32Array()
 ## Loop 3b: the aprons (tools/bake_structures.py `aprons`: where a deck's or tunnel's end meets
 ## the ground, the ground blends from the end's flat height to the terrain): per apron x0, z0,
 ## the unit direction, the length, the end's height, left and right reach, the inside part's
@@ -1015,7 +1017,7 @@ func street_height(x: float, z: float) -> float:
 ## TD-31: the version of the saved height stores. A prebuilt index made before them (or with another
 ## set) is stale: hydrate_heights says so and makes them again, so a stale index on a dev machine
 ## still drives; the bake and check_map_data's stamps keep the shipped one current.
-const HEIGHTS_VERSION := 4
+const HEIGHTS_VERSION := 5
 @export_storage var heights_version := 0
 
 
@@ -1990,14 +1992,23 @@ func _set_floodlit(material: Material) -> void:
 
 # --- heights ------------------------------------------------------------------
 
+## Asked about 40 times a frame by people and traffic, so the covered streets' boxes are looked at here, without a
+## call (the plate lookup for every question was part of batch 3's +0.27 ms of scripts on the A56, 2027-01-01).
 func terrain_height(x: float, z: float) -> float:
-	return _plate_level(Vector2(x, z), _terrain_under_plate(x, z))
+	var h := _terrain_under_plate(x, z)
+	for box in _plate_boxes:
+		if box.has_point(Vector2(x, z)):
+			return _plate_level(Vector2(x, z), h)
+	return h
 
 
 ## The railway floor, banks and original approaches below a covered street.
 func _terrain_under_plate(x: float, z: float) -> float:
 	var h := _fill_height(x, z)
-	if _apron_cells.is_empty() or not is_nan(_slot_floor(x, z)):
+	# Most of the city has no apron near: the cell is asked first, before the cutting's dearer questions.
+	var list: PackedInt32Array = _apron_cells.get((floori(x / FILL_CELL) + 1024) * 4096 + floori(z / FILL_CELL) + 1024,
+			_no_aprons)
+	if list.is_empty() or not is_nan(_slot_floor(x, z)):
 		return h
 	# Nor over the tracks' own floor outside a tunnel (build 20: Plac Zawiszy's west mouth, where an
 	# apron's blend lifted the outer track 1.9 m; `_fill_height` the same for its corridor).
@@ -2006,8 +2017,6 @@ func _terrain_under_plate(x: float, z: float) -> float:
 	# Loop 3b: an apron where a structure's end meets the ground: under its last APRON_IN metres
 	# the ground is held under the end's height, then it blends from that height (flat across,
 	# as the deck or tunnel is) to the terrain.
-	var list: PackedInt32Array = _apron_cells.get((floori(x / FILL_CELL) + 1024) * 4096 + floori(z / FILL_CELL) + 1024,
-			PackedInt32Array())
 	for k in list:
 		var a: PackedFloat32Array = _aprons[k]
 		var along := (x - a[0]) * a[2] + (z - a[1]) * a[3]
@@ -4684,6 +4693,7 @@ func _load_fills() -> void:
 	_fills.clear()
 	_fill_cells.clear()
 	_street_plates.clear()
+	_plate_boxes.clear()
 	for piece in data.get("fills", []):
 		var pts := _pts(piece["p"])
 		if piece.has("plate"):
@@ -4693,6 +4703,7 @@ func _load_fills() -> void:
 			_street_plates.append({"ring": ring, "box": _poly_box(ring).grow(0.002),
 					"start": pts[0], "dir": axis.normalized(), "length": axis.length(),
 					"level": float(piece["h"][0]), "blend": Vector2(blend[0], blend[1])})
+			_plate_boxes.append(_street_plates[-1]["box"])
 			continue
 		var i := _fills.size()
 		_fills.append({"pts": pts, "h": PackedFloat32Array(piece["h"]), "l": float(piece["l"]), "r": float(piece["r"]),
