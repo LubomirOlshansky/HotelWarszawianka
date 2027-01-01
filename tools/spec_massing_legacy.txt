@@ -111,7 +111,6 @@ rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 sala_faustyny.md
 saski.md
-scena_relax.md
 schodki_wisla.md
 sejm.md
 sienkiewicza3.md

@@ -212,7 +212,6 @@ lim.md
 lipowa1a.md
 listopada_east.md
 lucka.md
-lussi.md
 m1.md
 m10.md
 m11.md
@@ -407,7 +406,6 @@ sala_faustyny.md
 sanepid.md
 saski.md
 saski_park.md
-scena_relax.md
 schodki_wisla.md
 sejm.md
 sienkiewicza3.md
@@ -421,7 +419,6 @@ solec_dom.md
 solec_residence.md
 sp_210.md
 spektrum.md
-srodmiescie.md
 stacja_dializ.md
 stacja_muzeum.md
 stadion_pkp.md

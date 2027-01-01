@@ -20,6 +20,13 @@ The fitted box follows the Aleje at an east-north-east angle. In the top and obl
 
 The pavement face has a wide service hatch, a smaller display panel, and solid end cheeks. Its rhythm is `[2, 1, -1]` from west to east. Use a recessed warm ribbon for the hatch, a short sill, a dark menu board and a pair of red accents. The black fascia reads LUZIK above ZAPIEKANKI. The east return has a red panel and a second LUZIK fascia, as seen along the approach in `refs/srodm3/map_2959989730995896.jpg`.
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| front | the Aleje pavement, south-southeast | 0 | refs/srodm/street/map_2959989730995896.jpg, refs/srodm/street/map_1009859648395070.jpg | yes | A dark serving hatch between red panels, a drinks fridge, and a lit name board across the full width. |
+| east end | the westbound approach, east-northeast | 90 | refs/srodm/street/map_481876486444910.jpg, refs/srodm/street/map_464941974571218.jpg | yes | A closed red panel under the same name board, read from the lane. |
+| west end | the eastbound pavement, west-southwest | 270 | refs/srodm/street/map_1451293455262925.jpg, refs/srodm/street/map_517060629421758.jpg | no | A closed red cheek with a short return of the board. |
+| back | the station square, north-northwest | 180 | none (every photo found is from the Aleje side) | no | A plain dark wall. |
+
 ## Roof
 
 A single flat charcoal cap with a thin lip, as in `refs/lussi/3dtiles/lussi_top.png`. The existing street photos show a shallow sign fascia over the hatch and no projecting fabric awning.
