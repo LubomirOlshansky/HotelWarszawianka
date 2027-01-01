@@ -1,12 +1,12 @@
 """The Android test app GitHub builds for the phone measurements (.github/workflows/phone-app.yml).
 
 Usage (from the repository root):
-    python3 -I tools/phone_app.py start --commit=FULL_SHA [--suffix=dev] [--workflow-ref=main]
+    python3 -I tools/phone_app.py start --commit=FULL_SHA --suffix=perfNAME [--workflow-ref=main]
         anywhere with GitHub access: starts a build of that commit, prints "run=ID"
     python3 -I tools/phone_app.py fetch --run=ID --commit=FULL_SHA --dir=DIR --keystore=JKS --alias=NAME
         on the Mac: waits for the run, downloads, opens and re-signs the app with the Mac's own test key
         (password in AW_TEST_KEYSTORE_PASSWORD), prints "apk=PATH" and "package=ID". It installs nothing.
-    python3 -I tools/phone_app.py prepare --app=CHECKOUT --suffix=dev
+    python3 -I tools/phone_app.py prepare --app=CHECKOUT --suffix=perfNAME
         in the workflow only: turns a checkout of any commit into the test app's source (package id, flags from a file)
     python3 -I tools/phone_app.py pack --public-key=PEM --out=DIR --commit=SHA FILE
         in the workflow only: FILE encrypted for the Mac
@@ -15,7 +15,8 @@ Usage (from the repository root):
 The app is the release template's, so its times are a player's. It differs from a store build in three
 ways: its own package id (never the Play one, so the player's game on a phone is not touched), no
 statistics key (it sends nothing), and its flags come from a text file, one app for every run:
-    /sdcard/Android/data/PACKAGE/files/flags.txt      game flags, split at white space, no "--"
+    /sdcard/Android/data/PACKAGE/files/args.txt       game flags, split at white space, no "--" (chmod 666)
+    /sdcard/Android/data/PACKAGE/files/result.json    the fixed bench's result
 The run is public, so the app is kept only encrypted (tools/release_github.py), and is signed there with a
 key made for the run; the Mac's test key never leaves the Mac.
 Exit codes: 0 done, 1 refused or failed, 2 usage.
@@ -38,30 +39,33 @@ from safe_rm import safe_rmtree  # noqa: E402
 WORKFLOW = "phone-app.yml"
 ARTIFACT = "phone-app"
 PLAY_PACKAGE = "com.olshanskysoft.nocnawarszawa"
-FLAGS = "/sdcard/Android/data/%s/files/flags.txt"
-# release.gd's one reader of the command line, replaced in the test app's own copy. Injected here and not
-# kept in the game, so that no player's build can ever read a file of flags, and a commit older than this
-# tool can be measured too.
+FILES = "/sdcard/Android/data/%s/files/"
+# Two changes to the test app's own copy of the game. Injected here and not kept in the game, so that no
+# player's build can ever read a file of flags, and a commit older than this tool can be measured too.
+# 1. release.gd's one reader of the command line reads args.txt; --nosave is always on.
 READER = re.compile(r"^static func game_args\(\) -> PackedStringArray:\n(?:\t.*\n)+", re.M)
-INJECTED = '''static func game_args() -> PackedStringArray:
-\tvar file := FileAccess.open("%s", FileAccess.READ)
-\tvar text := file.get_as_text() if file != null else ""
-\tvar args := PackedStringArray()
-\tfor word in text.replace("\\n", " ").replace("\\r", " ").replace("\\t", " ").split(" ", false):
-\t\targs.append(word)
-\tif not _flags_said:
-\t\t_flags_said = true
-\t\tprint("phone app: flags ", " ".join(args) if file != null else "(no file)")
+ARGS = '''static func game_args() -> PackedStringArray:
+\tvar file := FileAccess.open("%sargs.txt", FileAccess.READ)
+\tvar args := PackedStringArray(["--nosave"])
+\tif file != null:
+\t\targs.append_array(file.get_as_text().replace("\\n", " ").replace("\\t", " ").split(" ", false))
+\tprint("test args ", args)
 \treturn args
-
-
-static var _flags_said := false
+'''
+# 2. The fixed bench writes its result to a file beside it, with the count of frames over 33.3 ms.
+REPORT = re.compile(r'^\tprint\("view result ", JSON\.stringify\(report\)\)\n', re.M)
+RESULT = '''\tprint("view result ", JSON.stringify(report))
+\tvar result_file := FileAccess.open("%sresult.json", FileAccess.WRITE)
+\tif result_file != null:
+\t\treport["over33"] = Array(m._stats.frames).filter(func(x: float) -> bool: return x > 33.3).size()
+\t\tresult_file.store_string(JSON.stringify(report))
+\t\tresult_file.close()
 '''
 
 
 def package_of(suffix: str) -> str:
-    if not re.fullmatch(r"[a-z][a-z0-9]{0,19}", suffix):
-        raise rg.Refused("a suffix is 1 to 20 of a-z and 0-9, a letter first: %r" % suffix)
+    if not re.fullmatch(r"perf[a-z0-9]{1,16}", suffix):
+        raise rg.Refused("a suffix is perf and 1 to 16 of a-z and 0-9 after it: %r" % suffix)
     return PLAY_PACKAGE + "." + suffix
 
 
@@ -80,17 +84,23 @@ def once(pattern, new: str, text: str, what: str) -> str:
 
 def prepare(app: str, suffix: str) -> None:
     package = package_of(suffix)
+    files = FILES % package
     export = Path(app, "tools", "export_android.sh")
     script = export.read_text(encoding="utf-8")
     if "--release-apk)" not in script:
         raise rg.Refused("this commit's export_android.sh has no --release-apk (it came on 2026-12-27, PR #2251)")
-    export.write_text(once(r"(?m)^DEV_PACKAGE=.*$", "DEV_PACKAGE=" + package, script, "the test package id"), encoding="utf-8")
-    release = Path(app, "game", "scripts", "release.gd")
-    release.write_text(once(READER, INJECTED % (FLAGS % package), release.read_text(encoding="utf-8"),
-                            "release.gd's game_args()"), encoding="utf-8")
+    script = once(r"(?m)^DEV_PACKAGE=.*$", "DEV_PACKAGE=" + package, script, "the test package id")
+    script = once(r'package/name="Around Warsaw DEV"', 'package/name="AW %s"' % suffix, script, "the test app's name")
+    export.write_text(script, encoding="utf-8")
+    for name, pattern, new in (("release.gd", READER, ARGS), ("dev_harness.gd", REPORT, RESULT)):
+        path = Path(app, "game", "scripts", name)
+        if name == "dev_harness.gd" and not (path.exists() and REPORT.search(path.read_text(encoding="utf-8"))):
+            print("no fixed bench in this commit: no result.json")
+            continue
+        path.write_text(once(pattern, new % files, path.read_text(encoding="utf-8"), name), encoding="utf-8")
     if Path(app, "game", "data", "stats_key.json").exists():
         raise rg.Refused("a statistics key is in the checkout: a test app must send nothing")
-    print("package: %s\nflags: %s" % (package, FLAGS % package))
+    print("package: %s\nflags: %sargs.txt" % (package, files))
 
 
 def start(commit: str, suffix: str, ref: str) -> int:
@@ -145,7 +155,7 @@ def resign(apk: str, keystore: str, alias: str) -> None:
 def check_package(apk: str) -> str:
     """The package id inside the app itself; refuses the Play one, whatever the run said."""
     said = rg.run([build_tool("aapt2"), "dump", "packagename", apk]).strip()
-    if not said.startswith(PLAY_PACKAGE + "."):
+    if not said.startswith(PLAY_PACKAGE + ".perf"):
         raise rg.Refused("%s is %r, no test app: don't install it" % (apk, said))
     return said
 
@@ -162,7 +172,7 @@ def fetch(a) -> None:
     safe_rmtree(src, a.dir)
     package = check_package(apk)
     resign(apk, a.keystore, a.alias)
-    print("apk=%s\npackage=%s\nflags=%s" % (apk, package, FLAGS % package))
+    print("apk=%s\npackage=%s\nflags=%sargs.txt" % (apk, package, FILES % package))
 
 
 def selftest() -> None:
@@ -172,21 +182,21 @@ def selftest() -> None:
         except rg.Refused:
             return True
         return False
-    for bad in ("", "Dev", "a.b", "1a", "x;rm", "a" * 21, "dev\n"):
+    for bad in ("", "perf", "dev", "perfA", "perf.b", "perfx;rm", "perf" + "a" * 17, "perfa\n"):
         assert refused(lambda: package_of(bad)), bad
     assert refused(lambda: full_sha("abc")) and full_sha("a" * 40)
     root = Path(__file__).resolve().parent.parent
     with tempfile.TemporaryDirectory() as tmp:
-        for name in ("tools/export_android.sh", "game/scripts/release.gd"):
+        for name in ("tools/export_android.sh", "game/scripts/release.gd", "game/scripts/dev_harness.gd"):
             Path(tmp, name).parent.mkdir(parents=True, exist_ok=True)
             Path(tmp, name).write_text((root / name).read_text(encoding="utf-8"), encoding="utf-8")
         prepare(tmp, "perfa")
         assert "\nDEV_PACKAGE=%s.perfa\n" % PLAY_PACKAGE in Path(tmp, "tools/export_android.sh").read_text()
         got = Path(tmp, "game/scripts/release.gd").read_text()
-        assert FLAGS % (PLAY_PACKAGE + ".perfa") in got and "OS.get_cmdline" not in got and "static func pick(" in got
+        assert FILES % (PLAY_PACKAGE + ".perfa") + "args.txt" in got and "OS.get_cmdline" not in got and "static func pick(" in got
         assert refused(lambda: prepare(tmp, "play.x"))
     # A player's build reads no file of flags: the change lives in the test app's copy alone.
-    assert "flags.txt" not in (root / "game/scripts/release.gd").read_text()
+    assert "args.txt" not in (root / "game/scripts/release.gd").read_text()
     print("phone_app: OK")
 
 
@@ -211,7 +221,7 @@ def main(argv: list) -> int:
     for x in (s, f, k):
         x.add_argument("--commit", required=True)
     for x in (s, p):
-        x.add_argument("--suffix", default="dev")
+        x.add_argument("--suffix", required=True)
     a = ap.parse_args(argv)
     try:
         if a.command == "start":

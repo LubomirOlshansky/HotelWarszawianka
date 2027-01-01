@@ -22,9 +22,9 @@ on:
         type: string
         required: true
       suffix:
-        description: "The end of the test package id (two apps of a pair: two suffixes)"
+        description: "The end of the test package id, perf... (two apps of a pair: two suffixes)"
         type: string
-        default: dev
+        required: true
       tag:
         description: "Set by phone_app.py, to find its own run"
         type: string
@@ -32,8 +32,8 @@ on:
 
 env:
   GODOT_VERSION: 4.7.2
-  COMMIT: ${{ inputs.commit || '1c2c2e496d99ea538da62a847d01b6d7081204ff' }}
-  SUFFIX: ${{ inputs.suffix || 'dev' }}
+  COMMIT: ${{ inputs.commit || '548f4e24d24d17a775feac77b9e4d75d13c75772' }}
+  SUFFIX: ${{ inputs.suffix || 'perfgh' }}
 
 jobs:
   app:
@@ -89,6 +89,15 @@ jobs:
 
       - name: Import the project
         run: godot --headless --path game --import > "$RUNNER_TEMP/import.log" 2>&1 || { tail -30 "$RUNNER_TEMP/import.log"; exit 1; }
+
+      # An export packs a script that doesn't compile without failing.
+      - name: Do the changed scripts compile?
+        run: |
+          for name in release dev_harness; do
+            test -f "game/scripts/$name.gd" || continue
+            godot --headless --path game --check-only --script "res://scripts/$name.gd" > "$RUNNER_TEMP/check.log" 2>&1 || { cat "$RUNNER_TEMP/check.log"; exit 1; }
+            if grep -E 'SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/check.log"; then exit 1; fi
+          done
 
       # Always a fresh bake from this commit, with Android's fences, as release.yml does.
       - name: Bake the city

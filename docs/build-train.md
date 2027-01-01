@@ -134,7 +134,7 @@ What it does not prove: the signatures, an upload, and the look on a phone.
 and measures. It is apart from the `release` workflow and uploads nothing to a store. `tools/phone_app.py`
 has both ends:
 
-1. `python3 -I tools/phone_app.py start --commit=FULL_SHA --suffix=dev` from anywhere with GitHub access
+1. `python3 -I tools/phone_app.py start --commit=FULL_SHA --suffix=perfNAME` from anywhere with GitHub access
    prints `run=ID`. For a pair on one phone start two builds with two suffixes. A change that only a
    measurement needs goes on a branch of its own, and that commit is built.
 2. On the Mac, `python3 -I tools/phone_app.py fetch --run=ID --commit=FULL_SHA --dir=DIR --keystore=JKS --alias=NAME`
@@ -142,8 +142,8 @@ has both ends:
    It installs nothing.
 
 The app is the release template's, arm64, with typed fences and its city baked from that commit, without the
-statistics key. Its flags come from a text file (path in `phone_app.py`), which only the test app's copy of
-`release.gd` reads. It is encrypted to the Mac's key from `release_github.py setup` and kept for 5 days.
+statistics key. Its flags come from `args.txt` and the fixed bench's result goes to `result.json` (paths in
+`phone_app.py`); only the test app's copy of the game has that code, and `--nosave` is always on there. It is encrypted to the Mac's key from `release_github.py setup` and kept for 5 days.
 
 ### What GitHub needs for a store build
 
