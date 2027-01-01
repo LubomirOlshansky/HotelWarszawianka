@@ -10729,7 +10729,6 @@
     ["Śnieg zsuwa się na boki. Możesz odśnieżać dalej.", "Snow spills to the sides. Keep plowing.", {"only": "full"}],
     ["Śnieg zrzucony. Lemiesz pusty!", "Snow dumped. Blade clear!", {"only": "unloaded"}],
     ["Możesz skończyć albo jechać za strzałką po resztki.", "Finish now or follow the arrow to the next patch.", {"only": "last"}],
-    ["LEMIESZ %d%%", "BLADE %d%%", {"only": "blade"}],
     ["ZAKOŃCZ PRACĘ", "FINISH JOB", {"only": "claim"}],
     ["%d%% · %d/3 ★", "%d%% · %d/3 ★", {"only": "score"}],
     ["Zapłata", "Pay", {"only": "pay"}],

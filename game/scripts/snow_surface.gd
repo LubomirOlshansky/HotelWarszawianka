@@ -254,6 +254,8 @@ func _remove_face(face: int) -> void:
 
 
 func _build_nodes() -> void:
+	# The instances are written from _process, not from physics steps: nothing to interpolate.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_cover = MultiMeshInstance3D.new()
 	_cover.name = "SnowCover"
 	_cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

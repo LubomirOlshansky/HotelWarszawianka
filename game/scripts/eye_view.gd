@@ -221,9 +221,10 @@ static func supports(mode: int, model: String) -> bool:
 	return Models.PLAYER_BODIES.has(model) or (model in ["rajdowka", "tractor"] and mode != FollowCamera.VIEW_CABIN)
 
 
-## A saved Inside view uses Behind during the tractor loan. The choice comes back with the player's car.
+## A saved Inside or Behind view uses the high Behind lens during the tractor loan: the low one stood the cab
+## between the driver and the blade. The choice comes back with the player's car.
 static func _vehicle_mode(mode: int, model: String) -> int:
-	return FollowCamera.VIEW_HIGH if model == "tractor" and mode == FollowCamera.VIEW_CABIN else mode
+	return FollowCamera.VIEW_HIGH if model == "tractor" and (mode == FollowCamera.VIEW_CABIN or mode == FollowCamera.VIEW_CHASE) else mode
 
 
 ## Enter on approach from either direction. Keep the cutaway until the car and both sides of it

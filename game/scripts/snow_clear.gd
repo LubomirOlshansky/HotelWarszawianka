@@ -380,7 +380,7 @@ func _progress(share: float) -> void:
 	if not eligible and _field.load >= DUMP_SOON:
 		hint = "full" if _field.load >= 1.0 else "dump"
 	var percent := floori(share * 100.0 + 0.0001)
-	status(_label("name"), "%d%%" % percent, "", _words(hint), share, colour, _label("blade") % floori(_field.load * 100.0))
+	status(_label("pill"), "%d%%" % percent, "", _words(hint), share, colour)  # the heap on the blade shows how full it is
 
 
 ## Give each sighting a few metres of lead-in, so it happens in the driver's view.
