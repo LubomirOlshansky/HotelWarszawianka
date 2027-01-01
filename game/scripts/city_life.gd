@@ -47,6 +47,7 @@ const Crowds := preload("res://scripts/crowds.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const RiderGlide := preload("res://scripts/rider_glide.gd")
 const BikeRiders := preload("res://scripts/bike_riders.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -109,6 +110,10 @@ const GANG_ACC := 2.35
 const GANG_TURN := 1.55
 const GANG_SPACING := 2.55
 const GANG_IN := 0.7
+## Round a standing car: seen from so far (m), this clear of its side, at most this far over.
+const GANG_LOOK := 15.0
+const GANG_CLEAR := 0.75
+const GANG_LEAN_OUT := 4.0
 const GANG_CIRCLE_R := 1.16
 const GANG_CIRCLE_T := 9.6
 const CORN_GRAVITY := 12.0
@@ -536,6 +541,7 @@ class CornCrash:
 	var stand_at := 0.0
 	var fist_at := 0.0
 	var back_at := 0.0
+	var home_checked := false
 	var done_at := 0.0
 	var sit := 0.0
 	var from := Vector3.ZERO
@@ -3497,7 +3503,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 		if m.gang_ride != null:
 			if _scoot_hit(m, car2, has_car):
 				_corn_launch(m, car2, _car_kmh, false)
-			elif _gang_ride_step(m, dt):
+			elif _gang_ride_step(m, dt, car2):
 				_corn_launch(m, m.gang_ride.bowl_from, m.gang_ride.bowl_kmh, true)
 			elif not full:
 				_sc_box = _sc_box.expand(_put_rider(_sc_buf, slot0 + idx, m, true))
@@ -5050,7 +5056,7 @@ static func _gang_side_speed(r: GangRide) -> float:
 
 
 ## Catch up and fall back by changing each rider's desired pace, not by snapping his spacing.
-func _gang_ride_step(m: Mover, dt: float) -> bool:
+func _gang_ride_step(m: Mover, dt: float, car2 := Vector2.INF) -> bool:
 	var r := m.gang_ride
 	if r.bowl > 0.0:
 		r.bowl = maxf(0.0, r.bowl - dt)
@@ -5087,7 +5093,13 @@ func _gang_ride_step(m: Mover, dt: float) -> bool:
 	m.go = move_toward(m.go, want, 1.55 * dt)
 	m.s = minf(m.length, m.s + m.go * dt)
 	var weave := clampf(want / 1.7, 0.0, 1.0)
+	var old_off := m.off
 	m.off = lerpf(r.lane, _gang_offset(r), weave)
+	var side_v := _gang_side_speed(r) * weave
+	var round_car := _gang_round_car(m, car2, old_off)
+	if round_car != 0.0:
+		m.off += round_car
+		side_v = clampf((m.off - old_off) / dt, -2.0, 2.0)
 	# Most steps are along the same road segment. Its cached origin keeps drift out of the weave.
 	if m.fast and m.s <= m.cb:
 		var dist := m.s - m.ca
@@ -5097,7 +5109,6 @@ func _gang_ride_step(m: Mover, dt: float) -> bool:
 	else:
 		_place_mover(m)
 	var side := Vector2(-m.udir.y, m.udir.x)
-	var side_v := _gang_side_speed(r) * weave
 	var target := (dir + m.udir).normalized() * m.go + side * side_v
 	target += (m.p2 - m.b2 - target * dt).limit_length(1.2) * 1.5
 	var next_velocity := r.velocity.move_toward(target, GANG_ACC * dt)
@@ -5111,6 +5122,24 @@ func _gang_ride_step(m: Mover, dt: float) -> bool:
 	r.lean = move_toward(r.lean, clampf(side_v * deg_to_rad(9.0), -PI / 15.0, PI / 15.0), 0.9 * dt)
 	m.b3 = Vector3(m.b2.x, m.p3.y, m.b2.y)
 	return false
+
+
+## How far to lean out over the pavement (m) round a car that stands or crawls at the kerb. One that
+## drives is his own bad luck: that is a hit.
+func _gang_round_car(m: Mover, car2: Vector2, was_off: float) -> float:
+	if car2 == Vector2.INF or _car_kmh >= BUMP_KMH or absf(m.p3.y - _car_level) > Pedestrians.DIVE_LEVEL:
+		return 0.0
+	var rel := car2 - m.b2
+	var ahead := absf(rel.dot(m.udir)) - _car_half.y
+	if ahead > GANG_LOOK:
+		return 0.0
+	# The pavement is on the other side of the kerb from his lane.
+	var out := -signf(m.gang_ride.lane)
+	var side := Vector2(-m.udir.y, m.udir.x)
+	var need := (car2 - m.p2 + side * was_off).dot(side) * out + _car_half.x + GANG_CLEAR - m.off * out
+	if need <= 0.0 or need > GANG_LEAN_OUT:
+		return 0.0
+	return out * need * smoothstep(GANG_LOOK, 2.0, ahead) * clampf(2.0 - 2.0 * _car_kmh / BUMP_KMH, 0.0, 1.0)
 
 
 ## Room inward from the kerb for the full circle, including the scooter's nose.
@@ -5584,8 +5613,14 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 	c.speaker = c.from
 	var forward := _car_v.normalized() if _car_v.length_squared() > 0.1 else m.udir * m.dir
 	var right := Vector2(-forward.y, forward.x)
-	if (Vector2(c.from.x, c.from.z) - source).dot(right) < 0.0:
+	var beside := (Vector2(c.from.x, c.from.z) - source).dot(right)
+	if beside < 0.0:
 		right = -right
+	# The pavement side, where no traffic drives through them, unless the car is between it and him.
+	if m.gang_ride != null and (bowling or absf(beside) < _car_half.x + 0.2):
+		var pavement := Vector2(-m.udir.y, m.udir.x) * -signf(m.gang_ride.lane)
+		if pavement.dot(right) < 0.0:
+			right = -right
 	var dist := corn_range(kmh)
 	c.height = corn_height(kmh)
 	c.up = sqrt(2.0 * CORN_GRAVITY * c.height)
@@ -5687,6 +5722,9 @@ func _corn_step(m: Mover, dt: float, car2: Vector2, ahead: Vector2) -> void:
 	if m.base == SC_DUO and not c.passenger_shouted and c.e >= c.fist_at:
 		c.passenger_shouted = true
 		_scoot_say(m, "fly_apart", true, true)
+	if c.e >= c.back_at and not c.home_checked:
+		c.home_checked = true
+		_corn_clear_home(m, c, car2)
 	if c.e < c.done_at:
 		return
 	m.corn_crash = null
@@ -5698,6 +5736,22 @@ func _corn_step(m: Mover, dt: float, car2: Vector2, ahead: Vector2) -> void:
 	if m.gang_ride == null and car2 != Vector2.INF and m.b2.distance_squared_to(car2) < _reach2:
 		_clear_mover(m, SCOOT_K, car2, ahead)
 		_trail(m, dt, car2, ahead)
+
+
+## The car often stops where he was hit: he then sets off beside it, not through it.
+func _corn_clear_home(m: Mover, c: CornCrash, car2: Vector2) -> void:
+	if m.gang_ride == null or car2 == Vector2.INF or _car_kmh >= BUMP_KMH:
+		return
+	var rel := car2 - Vector2(c.home.x, c.home.z)
+	if absf(rel.dot(m.udir)) > _car_half.y + 1.2:
+		return
+	var out := Vector2(-m.udir.y, m.udir.x) * -signf(m.gang_ride.lane)
+	var need := rel.dot(out) + _car_half.x + GANG_CLEAR
+	if need <= 0.0 or need > GANG_LEAN_OUT:
+		return
+	c.home += Vector3(out.x, 0.0, out.y) * need
+	c.come = c.bike.distance_to(c.home) / CORN_RUN_V
+	c.done_at = c.back_at + c.come
 
 
 ## The scooter keeps its normal slot. The one or two people are appended to the same buffer while separated.
@@ -5794,7 +5848,8 @@ func _corn_part(buf: PackedFloat32Array, i: int, m: Mover, part: int) -> Vector3
 			alpha = CORN_PERSON + (16 << RiderModels.Corn.CRASH_HAIR) + pose
 		else:
 			c.speaker = at
-	BikeRiders.put(buf, i, bas, at, m.shirt, alpha)
+	# The corn meshes are lifted onto the drawn road (figure_detail.gd SURFACE) along their own up axis.
+	BikeRiders.put(buf, i, bas, at + (Vector3.UP - bas.y) * FigureDetail.SURFACE, m.shirt, alpha)
 	return at
 
 

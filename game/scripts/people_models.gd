@@ -386,3 +386,5 @@ static func _fat_scooter(b: Body) -> void:
 		for x: float in [-0.09, 0.09]:
 			b.tube(Vector3(x, 0.19, -0.52), Vector3(x * 0.4, 0.46, -0.5), 0.026, metal)
 	b.block(id, Vector3(0, 1.02, -0.5), Vector3(0.1, 0.1, 0.06), Models.fin(Color("#fff4d6"), Models.LIT_SIGN))
+	# Red at the back: in the dark it is what the driver sees of them first.
+	b.block(id, Vector3(0, 0.43, 0.62), Vector3(0.18, 0.09, 0.05), Models.fin(Color("#ff2a1f"), Models.LIT_SIGN))

@@ -646,6 +646,7 @@ func _check_day_gang(life: CityLife, graph: LaneGraph) -> void:
 	life._recency = CityLife.Rules.Recency.new()
 	life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
 	_expect(not life._mob.is_empty() and not life._gang_toward, "the next natural gang did not ride toward the car")
+	_check_standing_car(life, graph, e, s)
 	var most_acc := 0.0
 	var most_turn := 0.0
 	var rounds := 0
@@ -702,6 +703,34 @@ func _check_day_gang(life: CityLife, graph: LaneGraph) -> void:
 	day_us.sort()
 	_summary["day_gang"] = "day gang, 60 s each way: %.3f m/s², %.3f rad/s, %d circles, passing both ways; %.0f µs city-life step at p95" % [
 			most_acc, most_turn, rounds, day_us[int(day_us.size() * 0.95)] if not day_us.is_empty() else 0.0]
+
+
+## A car left at the kerb is ridden round, never through (seen on the first film, 2027-01-01).
+func _check_standing_car(life: CityLife, graph: LaneGraph, e: int, s: float) -> void:
+	var was_kmh := life._car_kmh
+	var was_level := life._car_level
+	life._car_kmh = 0.0
+	for toward: bool in [false, true]:
+		life._mob.clear()
+		if not life._birth_gang(e, s, 5, 4.9, toward, true):
+			_expect(false, "no gang for the standing car")
+			continue
+		var lead := life._mob[0]
+		var side := Vector2(-lead.udir.y, lead.udir.x)
+		var car := lead.p2 - side * lead.off + lead.udir * 20.0 + side * signf(lead.gang_ride.lane) * 1.1
+		life._car_level = lead.p3.y
+		var inside := 0
+		for m in life._mob:
+			m.gang_ride.circle_wait = INF
+			for k in int(9.0 / CityLife.MOVE_TICK):
+				life._gang_ride_step(m, CityLife.MOVE_TICK, car)
+				var rel := m.b2 - car
+				if absf(rel.dot(m.udir)) < life._car_half.y and absf(rel.dot(side)) < life._car_half.x:
+					inside += 1
+		_expect(inside == 0, "the gang rode through a standing car for %d steps (toward %s)" % [inside, toward])
+	life._mob.clear()
+	life._car_kmh = was_kmh
+	life._car_level = was_level
 
 
 func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
