@@ -6,13 +6,13 @@ The house at al. Solidarności 117 (−2013, −865) faces west-northwest to al.
 
 ## 2. Massing
 
-3D check: refs/femina_crossing/3dtiles/femina_crossing_top.png 2027-01-01; the corner slab with the two-sided advertisement, the lower pink cinema house and the roof equipment agree.
+3D check: refs/femina_crossing/3dtiles/femina_crossing_top.png 2027-01-01; true-scale frames refs/m_fem_top, m_fem_n, m_fem_s and m_fem_w; plans and the cinema house agree, the corner slab is taller than ours. Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
 
 | Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |
-| Corner house | Parts 12286–12294 around (−2013, −865), heights to 30.7 m | The avenue and Solidarności photos show two advertised faces above the stone and glass base | Fixed with a 25 m deck and roof equipment reaching 30.7 m |
-| East wing | Parts 12278 and 12279 around (−2006, −878), top 24.1 m | Six residential rows over a dark retail strip | Match the flat-roofed wing and street balconies |
-| Cinema house | Parts 12276 and 12277 around (−1989, −883), top 24.1 m | Orange-red render meets the balcony wing on Solidarności | Match the map silhouette and add the cinema entrance at street level |
+| Corner house | Parts 12286–12294 around (−2013, −865), heights to 30.7 m | Plan within 0.5 m. Advertisement sheets on two faces from about 7 to 28 m, a recessed top storey above them, roof edge at about 32 m, equipment to about 37 m | Differs: ours has a 25 m deck, the west sheet from 7.35 to 24.44 m and equipment to 30.7 m, so the slab is about 7 m low and the recessed storey is missing |
+| East wing | Parts 12278 and 12279 around (−2006, −878), top 24.1 m | Flat roof level with the cinema house, six residential rows over a dark retail strip | Match the flat-roofed wing and street balconies |
+| Cinema house | Parts 12276 and 12277 around (−1989, −883), top 24.1 m | Plan within 0.5 m, roof edge about 24.5 m, pink render meeting the balcony wing | Match the map silhouette and add the cinema entrance at street level |
 
 ## 3. Facade
 

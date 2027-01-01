@@ -834,6 +834,13 @@ func _whole_windows() -> void:
 		uv2.append(Vector2(1.2026, 18.0))
 	uv = mb._fit_lod2_bays(null, pos, nrm, uv, uv2, PackedByteArray([0, 0]), Vector2i(0, 6), {})
 	_expect(is_equal_approx(uv[0].x, uv[5].x) and is_equal_approx(uv[2].x, uv[3].x), "a bent wall keeps one row of windows across its slanted edge")
+	# A return too narrow for a window axis shows no slice of one (Wilcza: two shop fronts' edges on 1.7 m of wall).
+	for bay: float in [2.2, 3.0, 4.2]:
+		for length: float in [0.2, 0.8, bay * 0.64]:
+			var fit := MapBuilder._bay_fit(471.3, length, bay)
+			var from := fposmod(fit.x, bay)
+			_expect(from > 0.04 and from + length * fit.y < bay * 0.08 and fit.y > 0.0,
+					"a %.1f m return with %.1f m axes stays blank" % [length, bay])
 	mb.free()
 	for row: Array in [[3.0, 0.0], [1.9, -0.35], [-1.9, 0.35], [0.5, NAN]]:
 		var fence := {Vector2i.ZERO: [PackedVector2Array([Vector2(-3, row[0]), Vector2(3, row[0])])]}

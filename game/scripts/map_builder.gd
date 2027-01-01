@@ -16072,13 +16072,20 @@ func _faces_road(mid: Vector2, out: Vector2) -> bool:
 
 ## Where a wall of `length` metres starts in the shader's UV.x, and the UV.x a metre of it takes: a whole number of
 ## window axes `bay` wide with its middle on the wall's middle, never stretched by more than a fifth. `seat` picks which
-## axes they are (their doors, shops and lit rooms), so neighbours differ. A wall too narrow for an axis stays blank.
+## axes they are (their doors, shops and lit rooms), so neighbours differ. A wall too narrow for an axis stays blank: all
+## of it lies on the strip of an axis between its panel joint and its opening (which ends 0.42 of the axis off its middle). It used to straddle
+## two axes, which put the edge of a shop front on each side of a metre-wide return (Wilcza, 2027-01-01).
 static func _bay_fit(seat: float, length: float, bay: float) -> Vector2:
 	var count := floorf(length / bay + 0.35)
-	var scale := clampf(count * bay / length, 0.85, 1.2) if count > 0.0 else 1.0
+	if count <= 0.0:
+		return Vector2((floorf(fposmod(seat, 900.0) / bay) + 1.0) * bay + BLANK_JOINT,
+				(BLANK_TO * bay - BLANK_JOINT) / maxf(length, 0.01))
+	var scale := clampf(count * bay / length, 0.85, 1.2)
 	return Vector2((floorf(fposmod(seat, 900.0) / bay) + 1.0) * bay - (length * scale - count * bay) * 0.5, scale)
 
 
+const BLANK_TO := 0.07       # how far into an axis nothing is drawn (building.gdshader: a shop front begins at 0.08)
+const BLANK_JOINT := 0.045   # m left before that strip, where the shader draws a panel joint
 const FOOT_REACH := 3.5   # m: a wall that starts this low stands on the ground (UV.y of its foot)
 const STAND_MAX := 5.0    # m between a building's lowest corner and its pavement
 const FACINGS := 24

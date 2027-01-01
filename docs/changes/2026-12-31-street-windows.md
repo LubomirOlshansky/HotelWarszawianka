@@ -2,10 +2,8 @@
 - At night a lit window close by keeps its bars and curtains instead of turning into a flat yellow patch.
 - Houses that had only bare ledges on their street side show their windows again.
 - Houses stand on the pavement: on every slope the ground floors, doors and shop windows had been sunk into it, up to two metres on Hoża.
-- Side streets are lined with parked cars, on the pavement by the kerb.
 - Windows are whole: no wall begins or ends with a slice of a window at the corner.
 - Shopfronts wear quieter colours, a strong one now and then.
-- New benches on pavements that stood empty.
 - Wire fences look like wire mesh up close.
 - At night stop platforms, low walls and railings catch the street lamps, and far lamps are small points, not pale balls in the sky.
 - Zebras, cycle lanes and lane markings are whole from behind the car.
@@ -28,7 +26,7 @@
 - fixed: pillars, steps and yard sheds had lit shop windows
 - fixed: the shader drew every plain house's ground floor from the foot of its wall, which the bake sinks 0.7 m into the ground, and street blocks and photo fronts stood on the lowest corner of their outline; all three now count from the pavement in front (`_stand_lod2`, `_stand_lift`; verify step `floorlevel` measures it in metres of wall)
 - fixed: behind the car the mapped walks lay on the grey pavement as pale stripes; one grey there now, unchanged from above
-- fixed: parked cars stood on 14 % of side-street length; `tools/bake_street_seats.py` adds rows where a pavement leaves 1.4 m to walk
+- fixed: parked cars stood on 14 % of side-street length; `tools/bake_street_seats.py` finds places where a pavement leaves 1.4 m to walk (not drawn yet, see the note of batch 3)
 - fixed: a street's strip left an open wedge on the outside of every gentle bend (2,953 over 3 cm wide), a pale line across the road from behind the car (`_bend_wedge`; `floorlevel` counts them)
 - fixed: about half of the 392 stop platforms the map draws as lines lay up to a lane over the asphalt; they move behind the kerb (`_off_road`)
 - fixed: lane arrows were pixel shapes that read as crosses from a low eye (`_road_arrow`)
