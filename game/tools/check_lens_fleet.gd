@@ -10,6 +10,14 @@ const NearCars := preload("res://scripts/near_cars.gd")
 ## Room for mirrors, a ladder, a roof sign and the riders' elbows.
 const SPARE := {1: 0.14, 2: 0.3, 3: 0.3, 4: 0.3, 5: 0.35}
 
+## Models.TRAFFIC has no rows for the services: the patrol estate, the guards' wagon, the ambulance, the patrol van.
+const SERVICES := [
+	{"name": "patrol car", "size": Vector3(1.8, 1.7, 4.65)},
+	{"name": "guards", "size": Vector3(1.58, 1.5, 4.09)},
+	{"name": "ambulance", "size": Vector3(2.0, 2.7, 5.2)},
+	{"name": "patrol van", "size": Vector3(2.0, 2.7, 5.2)},
+]
+
 var problems := PackedStringArray()
 
 
@@ -34,7 +42,7 @@ func _initialize() -> void:
 
 func _kind(kind: int, night: bool) -> void:
 	var shapes := LensFleet.shapes(kind, night)
-	var sizes: Array = Models.TRAFFIC[kind]
+	var sizes: Array = SERVICES if kind == 4 else Models.TRAFFIC[kind]
 	if shapes.size() != sizes.size() or shapes.size() > 4:
 		problems.append("kind %d: %d shapes, traffic has %d" % [kind, shapes.size(), sizes.size()])
 		return
