@@ -60,3 +60,4 @@
 - fixed: 61 pairs of the map's parked cars stood inside each other, others on a bike rack; the second one of a pair and those bays stay empty (`_on_other_car`, `_posts_by_cell`)
 - fixed: washing on loggias hung in the air as a row of bright flags; it hangs on a cord now, in washed-out colours, on half as many
 - fixed: 13 of the map's benches stood inside a parked car; a bay with a bench in it stays empty (`_bench_points`, held by `check_house_types.gd`)
+- fixed: neon words of ordinary houses hung across their own shop windows, doors and canopies; they are 0.7 of their size now and hang over them (`_sign_line` in `map_builder.gd`, held by `check_house_types.gd`), the streets' named venues at 3.7 m or higher (`VENUE_CLEAR` in `storefronts.gd`)
