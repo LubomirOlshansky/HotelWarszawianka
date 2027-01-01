@@ -7119,7 +7119,8 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 					if Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V and al < BEHIND_CLEAR:
 						room = 0.0  # nor into the lane of a standing car not far ahead
 		var off := graph.lane_offset(e, k)
-		if room > best_room and lateral_occupancy_clear(d, k, off, absf(d.off - off) / TOWN_LANE_SPEED, false):
+		# The player counts here too: the gap above looks only 4 m back, the sweep at where they will be.
+		if room > best_room and lateral_occupancy_clear(d, k, off, absf(d.off - off) / TOWN_LANE_SPEED):
 			best_room = room
 			best = k
 	if best < 0:
