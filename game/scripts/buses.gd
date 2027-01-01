@@ -40,6 +40,7 @@ extends Node
 const Chatter := preload("res://scripts/chatter.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 ## map_builder.gd's SECTOR (m); check_buses.gd compares the two.
 const SECTOR := 512.0
 const Pedestrians := preload("res://scripts/pedestrians.gd")
@@ -186,7 +187,7 @@ var _dist_cache := {}
 var _palm := Vector2(-213.9, 238.5)
 var _palm_node := -1
 var _forced := false
-## The city's shelters by sector (the index's `shelter_footprints`), until their sector is in.
+## The city's resolved shelters by sector, until their sector is in.
 var _shelters := {}
 
 
@@ -196,9 +197,13 @@ func setup(data: Dictionary) -> void:
 		_palm = Vector2(float(p[0]), float(p[1]))
 	bays = hub_bays(graph)
 	graph.streets_changed.connect(func() -> void: _dist_cache.clear())
+	var city := map as MapBuilder
 	if data.has("shelters"):
-		add_shelters(data["shelters"])
+		var rows: Array = data["shelters"]
+		add_shelters(city.shelter_rows(rows) if city != null else rows)
 	var all: Array = data.get("shelter_footprints", [])
+	if city != null:
+		all = city.shelter_rows(all)
 	for i in range(0, all.size() - 2, 3):
 		var at := Vector2(float(all[i]), float(all[i + 1]))
 		var key := Vector2i((at / SECTOR).floor())

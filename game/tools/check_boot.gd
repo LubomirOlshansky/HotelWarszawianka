@@ -107,6 +107,19 @@ func _title_header() -> void:
 						and language == Rect2(size.x - 648.0 - Title.SIDE_MARGIN * title._pt, 30.0, 648.0, 132.0), "19.5:9 keeps the iPhone header geometry")
 			_expect(language.end.x <= size.x - Title.SIDE_MARGIN * title._pt + 0.5, "%s the languages touch the side of the screen" % size)
 		title.free()
+	var change := Title.new()
+	change.tips = change.tips.filter(func(tip: Dictionary) -> bool: return tip.get("tag") in ["chairs", "flown"])
+	vp.add_child(change)
+	change._process(0.8)
+	_expect(change.picture == "chairs" and not change._backdrop.visible, "the chair photo covers the plain backdrop")
+	change.next_tip()
+	_expect(change.picture.is_empty() and not change._pictures._shade.visible and change._pictures._shots.get_child_count() == 0
+			and change._backdrop.visible and change._palm.visible and change._tip.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER,
+			"an unillustrated tip restores the plain backdrop and layout after a covered photo")
+	change.next_tip()
+	_expect(change.picture == "chairs" and change._tip.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT,
+			"the following illustrated tip restores the caption layout")
+	change.free()
 	# A later start, in boot.gd's order (the first phase, then into the tree): the picture up is the
 	# first tip's after the shuffle, and starts differ.
 	var opened := {}

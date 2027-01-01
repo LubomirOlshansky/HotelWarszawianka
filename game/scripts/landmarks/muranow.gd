@@ -4174,7 +4174,8 @@ const NOWOLIPIE17B_FRAME := Color("#eeeadf")
 const NOWOLIPIE17B_PLINTH := Color("#939087")
 
 
-## Keep the existing street line and place the two-storey pavilions behind its shop openings.
+## The two-storey pavilions behind their shop openings, on the measured street line (`ROW_FORWARD`
+## in front of the map's outlines); the retail base still covers the outlines to their back.
 func _build_zaglebie_row(site: Dictionary) -> void:
 	kit_front(ZAGLEBIE_ORIGIN, ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS)
 	var heights: Array[float] = []
@@ -4188,9 +4189,10 @@ func _build_zaglebie_row(site: Dictionary) -> void:
 		foot = minf(foot, _ground_under(part))
 	foot -= 0.30
 	# The back and end walls of the retail base. The ground kit draws the avenue wall.
-	var base := _lpoly([[-1.75, 0.0], [-1.75, -3.2], [-5.35, -3.2], [-5.35, -11.45],
-			[2.0, -11.45], [2.0, -14.1], [9.6, -14.1], [12.4, -17.33], [ZAGLEBIE_END, -17.33],
-			[ZAGLEBIE_END, 0.0]])
+	var back := -Zaglebie.ROW_FORWARD
+	var base := _lpoly([[-1.75, 0.0], [-1.75, back - 3.2], [-5.35, back - 3.2], [-5.35, back - 11.45],
+			[2.0, back - 11.45], [2.0, back - 14.1], [9.6, back - 14.1], [12.4, back - 17.33],
+			[ZAGLEBIE_END, back - 17.33], [ZAGLEBIE_END, 0.0]])
 	for i in base.size() - 1:
 		var a := base[i]
 		var b := base[i + 1]
@@ -4206,10 +4208,10 @@ func _build_zaglebie_row(site: Dictionary) -> void:
 	_collide(base, false)
 	kit_front(ZAGLEBIE_ORIGIN, ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS)
 	# The lower roofs are visible between the eaves. The long rear cover has no street detail.
-	_cap(_urect(-1.75, ZAGLEBIE_END, -11.44, -0.03), _g + ZAGLEBIE_LINK, ZAGLEBIE_TERRACE)
-	_cap(_urect(-5.35, -1.75, -11.44, -3.21), _g + ZAGLEBIE_LINK, ZAGLEBIE_TERRACE)
+	_cap(_urect(-1.75, ZAGLEBIE_END, back - 11.44, -0.03), _g + ZAGLEBIE_LINK, ZAGLEBIE_TERRACE)
+	_cap(_urect(-5.35, -1.75, back - 11.44, back - 3.21), _g + ZAGLEBIE_LINK, ZAGLEBIE_TERRACE)
 	var rear := base.slice(4, 9)
-	rear.append(_w(ZAGLEBIE_END, -11.44))
+	rear.append(_w(ZAGLEBIE_END, back - 11.44))
 	_cap(rear, _g + ZAGLEBIE_LINK, ZAGLEBIE_TERRACE)
 	var pitches: Array = [Vector4(-1.75, 6.1, 10.9, 7.6), Vector4(7.25, 15.25, 11.2, 7.6)]
 	pitches.append_array(ZAGLEBIE_PITCHES)
@@ -4391,7 +4393,9 @@ func _build_nowolipie17b(site: Dictionary) -> void:
 	var top := _g + NOWOLIPIE17B_HEIGHT
 	_prism(ring, _g - 0.55, top, NOWOLIPIE17B_WALL, NOWOLIPIE17B_ROOF)
 	_collide(ring)
-	kit_front(ZAGLEBIE_ORIGIN, ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS)
+	# The roof parts are measured from the map's own line, behind the pavilions' street front.
+	var line := ZAGLEBIE_ORIGIN - Zaglebie.FRONT_OUT * Zaglebie.ROW_FORWARD
+	kit_front(line, line + ZAGLEBIE_AXIS)
 	for u: float in [20.7, 37.5, 54.7, 72.2]:
 		var cross := kit_ccw(PackedVector2Array([
 			_w(u - 0.5, -19.45), _w(u + 0.5, -19.45), _w(u + 0.5, -21.85),

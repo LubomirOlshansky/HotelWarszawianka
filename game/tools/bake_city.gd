@@ -41,10 +41,10 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 ## runs. The tangent pass records the shader sources it inspects in the stamp separately.
 ## tools/check_map_data.py CITY_INPUTS is the same list, in the same order (--inputs checks both).
 const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
-		"scripts/map_builder.gd", "scripts/street_trees.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
+		"scripts/map_builder.gd", "scripts/street_trees.gd", "scripts/road_posts.gd", "scripts/tree_room.gd", "scripts/prop_room.gd", "data/street_plates.json", "scripts/ground_kit.gd", "scripts/shop_dress.gd", "data/shopfronts.json", "data/tree_room.json", "data/places/nowy_swiat_street.json", "data/stand_sites.json", "data/street_details.json", "data/street_bollards.json", "data/powisle_bollards.json", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
 		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd", "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
-		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/house_entrances.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
+		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/house_entrances.gd", "scripts/blank_walls.gd", "scripts/blank_wall_murals.gd", "data/blank_walls.json", "data/venue_signs.json", "scripts/house_relief.gd", "scripts/facade_sections.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
 		"scripts/fence_answers.gd", "data/fence_answers.json",
 		"data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
 		# 2026-12-01: the scripts the bake reaches that the list missed, and the data files they
@@ -60,7 +60,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		"data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json",
 		# 2026-12-20 (chain-shops PR 1): the chain stores' fronts, built with the street
 		"scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json", "data/fuel_stations.json", "data/street_benches.json", "data/street_cars.json",
-		"data/shopfronts.json", "data/stand_sites.json", "scripts/ground_kit.gd", "scripts/shop_dress.gd"]
+		"data/shopfronts.json", "data/stand_sites.json", "scripts/ground_kit.gd", "scripts/shop_dress.gd", "scripts/street_ads.gd", "data/street_ads.json"]
 ## TD-10 (2026-11-15): and every file of landmarks.gd's base chain (`scripts/landmarks/*.gd`, by name).
 const CITY_INPUT_DIRS := ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 

@@ -176,7 +176,7 @@ static func find(id: String) -> Dictionary:
 ## "on" (on the car now), "switch" (owned: free), "buy" (affordable), "short" (too little money),
 ## "locked" (gold, too few eggs; loop 3h slice 2: or too few `syrenki`; PR 3 of the drift quest: a prize not
 ## won yet), "" (no such paint).
-static func rule(id: String, current: String, zl: int, owned: Dictionary, eggs: int, syrenki := 0) -> String:
+static func rule(id: String, current: String, zl: int, owned: Dictionary, eggs: int, syrenki := 0, respect := 0) -> String:
 	var p := find(id)
 	if p.is_empty():
 		return ""
@@ -190,7 +190,7 @@ static func rule(id: String, current: String, zl: int, owned: Dictionary, eggs: 
 		return "switch" if eggs >= int(p["eggs"]) else "locked"
 	if p.has("syrenki"):
 		return "switch" if syrenki >= int(p["syrenki"]) else "locked"
-	return "buy" if zl >= int(p["price"]) else "short"
+	return "buy" if zl >= Upgrades.with_respect(int(p["price"]), respect) else "short"
 
 
 ## The garage shows once the player has earned anything: a job done, złoty in hand or a paint
@@ -257,7 +257,7 @@ func syrenki_now() -> int:
 
 ## What a tap on `id` would do now (`rule`).
 func rule_now(id: String) -> String:
-	return rule(id, current(), int(wallet.zl) if wallet != null else 0, owned(), eggs_now(), syrenki_now())
+	return rule(id, current(), int(wallet.zl) if wallet != null else 0, owned(), eggs_now(), syrenki_now(), respect_now())
 
 
 ## Buys or switches to `id` when the rule allows: the wallet pays a buy, the paint is owned and on
@@ -266,7 +266,7 @@ func choose(id: String) -> String:
 	var r := rule_now(id)
 	if r not in ["buy", "switch"]:
 		return r
-	var price := int(find(id)["price"]) if r == "buy" else 0
+	var price := price_now(id) if r == "buy" else 0
 	var refusal: String = wallet.commit_shop(price, func() -> void:
 		if id != DEFAULT and not wallet.paints.has(id):
 			wallet.paints[id] = today()
@@ -402,7 +402,7 @@ func choose_item(id: String) -> String:
 	if r not in ["buy", "switch", "worn"]:
 		return r
 	var kind := Upgrades.kind(id)
-	var price := Upgrades.price(id, wallet.tune) if r == "buy" else 0
+	var price := price_now(id) if r == "buy" else 0
 	if kind == "dashboard":
 		if not wallet.try_keep_toggle(Upgrades.BOAR, r == "switch"):
 			return "failed"
@@ -562,8 +562,15 @@ func any_rule_now(id: String) -> String:
 	return item_rule_now(id) if Upgrades.kind(id) != "" else rule_now(id)
 
 
-func _any_price(id: String) -> int:
-	return Upgrades.price(id, wallet.tune) if Upgrades.kind(id) != "" else int(find(id).get("price", 0))
+func respect_now() -> int:
+	return int(wallet.respect) if wallet != null and "respect" in wallet else 0
+
+
+## What `id`, a paint or a shop item, costs this player now, the discount for respect taken off.
+func price_now(id: String) -> int:
+	if Upgrades.kind(id) != "":
+		return Upgrades.price(id, wallet.tune, respect_now())
+	return Upgrades.with_respect(int(find(id).get("price", 0)), respect_now())
 
 
 ## The id saved for, or "". A goal that can't be bought any more (owned another way, off sale, unknown to
@@ -588,7 +595,7 @@ func save_for(id: String) -> String:
 	var off := goal() == id
 	_drop_goal()
 	wallet.keep_set(SAVING, null if off else id)
-	shop_action.emit("goal_off" if off else "goal", id, _any_price(id))
+	shop_action.emit("goal_off" if off else "goal", id, price_now(id))
 	return "off" if off else "on"
 
 
@@ -609,7 +616,7 @@ func goal_text() -> String:
 	if id == "":
 		return ""
 	var word := GarageCard.short_name(id) if Upgrades.kind(id) != "" else GarageCard.paint_word(find(id))
-	var need := _any_price(id)
+	var need := price_now(id)
 	return "%s %d/%d" % [word, mini(int(wallet.zl), need), need]
 
 
@@ -770,9 +777,10 @@ var _card_language := ""
 
 
 ## The player's car belongs to a race for now: a drag has its tuning, a rally has lent another one, a closed race is under way.
+## A race with a rival too: he is matched to the class on the start line, so a better car from MOJE AUTO would beat him for full pay.
 ## The sightseeing bus and every other lent vehicle count too: a switch mid-run would finish the job in the wrong one.
 static func car_races(player: Node, meet: Node) -> bool:
-	return (player.has_method("borrowed") and player.borrowed()) or (meet != null and meet.tuned()) or player.get("rally") != null or not player.get_tree().get_nodes_in_group(&"town_closed").is_empty()
+	return (player.has_method("borrowed") and player.borrowed()) or (meet != null and meet.tuned()) or player.get("rally") != null or player.get_tree().get_nodes_in_group(&"rivals").any(func(r: Node) -> bool: return r.racing()) or not player.get_tree().get_nodes_in_group(&"town_closed").is_empty()
 
 
 func open_card(start_tab := GarageCard.HUB, how := "garage") -> void:
