@@ -6,7 +6,7 @@ extends SceneTree
 ##     15 s past the ETA, at most 1.5; a police pull-over exactly one star; arriving within 0.8 of
 ##     the ETA and (a believer) driving the app's leg half a star each; the final rating to the
 ##     nearest half, 1.0 to 5.0;
-##  2. the pay table: 15 zł + 9 zł a km, the MNOŻNIK (night ×1.5, rain ×1.2, both ×1.8), the tip
+##  2. the pay table: 25 zł + 20 zł a km, the MNOŻNIK (night ×1.5, rain ×1.2, both ×1.8), the tip
 ##     by stars (0.40 / 0.25 / 0.10 / 0), in a hurry ×1.2, respect 25 / 10 / 0; the design's
 ##     example (1.8 km by day at 5 stars: 31 + 12 = 43 zł);
 ##  3. the 5-star streak: +10 zł for each 5-star ride before this one, at most +50; a 4.5 keeps
@@ -255,31 +255,31 @@ func _star_table() -> void:
 
 func _pay_table() -> void:
 	var p := Rules.pay(1800.0, 5.0, false, false, false, 0)
-	_expect("1.8 km by day, 5 stars: fare", p["fare"], 31)
-	_expect("tip", p["tip"], 12)
-	_expect("total (the design's 43 zł)", p["total"], 43)
+	_expect("1.8 km by day, 5 stars: fare", p["fare"], 61)
+	_expect("tip", p["tip"], 24)
+	_expect("total (61 + 24 zł)", p["total"], 85)
 	_expect("respect", p["respect"], 25)
 	p = Rules.pay(1800.0, 5.0, true, false, false, 0)
-	_expect("at night the fare ×1.5", p["fare"], 47)
-	_expect("and the tip on it", p["tip"], 19)
+	_expect("at night the fare ×1.5", p["fare"], 92)
+	_expect("and the tip on it", p["tip"], 37)
 	_expect("night multiplier", p["mult"], 1.5)
 	p = Rules.pay(1800.0, 5.0, false, true, false, 0)
-	_expect("in the rain ×1.2", p["fare"], 37)
+	_expect("in the rain ×1.2", p["fare"], 73)
 	p = Rules.pay(1800.0, 5.0, true, true, false, 0)
 	_expect("night and rain ×1.8", p["mult"], 1.8)
-	_expect("night and rain fare", p["fare"], 56)
+	_expect("night and rain fare", p["fare"], 110)
 	p = Rules.pay(1800.0, 4.5, false, false, false, 0)
-	_expect("4.5 stars: tip 0.25", p["tip"], 8)
+	_expect("4.5 stars: tip 0.25", p["tip"], 15)
 	_expect("4.5 stars: respect 10", p["respect"], 10)
 	p = Rules.pay(1800.0, 4.0, false, false, false, 0)
-	_expect("4 stars: tip 0.10", p["tip"], 3)
+	_expect("4 stars: tip 0.10", p["tip"], 6)
 	_expect("4 stars: respect 10", p["respect"], 10)
 	p = Rules.pay(1800.0, 3.5, false, false, false, 0)
 	_expect("3.5 stars: no tip", p["tip"], 0)
 	_expect("3.5 stars: no respect", p["respect"], 0)
-	_expect("3.5 stars still pays the fare", p["total"], 31)
+	_expect("3.5 stars still pays the fare", p["total"], 61)
 	p = Rules.pay(1800.0, 5.0, false, false, true, 0)
-	_expect("in a hurry: tip ×1.2", p["tip"], 15)
+	_expect("in a hurry: tip ×1.2", p["tip"], 29)
 	_expect("ETA for 1.8 km", Rules.eta_for(1800.0), 220.0)
 	_expect("ETA in a hurry ×0.8", Rules.eta_for(1800.0, true), 176.0)
 
@@ -441,8 +441,8 @@ func _stories() -> void:
 	var plain := Rules.pay(1800.0, 5.0, false, false, false, 0)
 	var talk := Rules.pay(1800.0, 5.0, false, false, false, 0, 12)
 	_expect("a story tip adds to the total", int(talk["total"]) - int(plain["total"]), 12)
-	var invest := Rules.pay(1800.0, 5.0, false, false, false, 0, -20)
-	_expect("an investment of 20 zł takes the 12 zł tip, not the fare", int(invest["total"]), int(plain["fare"]))
+	var invest := Rules.pay(1800.0, 5.0, false, false, false, 0, -30)
+	_expect("an investment of 30 zł takes the 24 zł tip, not the fare", int(invest["total"]), int(plain["fare"]))
 	_expect("the result card says the story tip", String(Rules.result_text({"stars": 5.0, "pay": talk, "rating": 4.9})[1]).contains("rozmowa 12"), true)
 	_small_talk(all)
 	_account()
