@@ -1,0 +1,12 @@
+- Kukuryźnik gangs weave along Warsaw's kerbs by day and night. A bump sends scooters and riders tumbling, and everyone gets back up.
+
+## Roadmap
+
+- ticked: "City life: Kukuryźnik e-scooter riders (F, 2026-11-19)"
+
+
+## Evidence
+
+- Over 60 seconds in each direction, peak acceleration was 2.372 m/s² and peak turn rate was 1.550 rad/s. Riders completed four circles and passed one another in both directions.
+- At 15, 40 and 70 km/h, the flat-road flights reached 0.88, 1.57 and 2.40 m of lift and covered 2.55, 5.48 and 9.00 m including the slide. All remounted within 6.87 s. One hit at the rear bowled down all five within two seconds.
+- The existing corn MultiMesh draws every part. The headless stress check gave a 125 µs peak move with six duos airborne, 133 µs in recovery and 68 µs with gangs off. Six forced launches together took 262 µs to plan. Day and night shots, a rendered drive and the phone benchmark are pending.

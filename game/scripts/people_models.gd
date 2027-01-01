@@ -253,6 +253,7 @@ static func corn_shapes(lite := false) -> Array:
 
 static func _corn(shape: int, lite := false) -> Models.Shape:
 	var b := Body.new(lite)
+	b.only = Models.NOT_LOOK + RiderModels.Corn.NO_BIKE
 	var legs := Models.fin(DARK_CLOTH)
 	var shoe := Models.fin(CREAM)
 	var hoodie := Models.fin(Color.WHITE, Models.PAINT)
@@ -262,46 +263,104 @@ static func _corn(shape: int, lite := false) -> Models.Shape:
 		var height := 0.224 if b.lite else 0.1
 		b.root = Transform3D(Basis(Vector3.BACK, PI * 0.5 - 0.06), Vector3(0.42, height, 0.0))
 	_fat_scooter(b)
+	if shape == 0:
+		_speaker(b, Vector3(0.13, 1.28, -0.5), speaker)
+	b.only = Models.NOT_LOOK + RiderModels.Corn.NO_RIDER
 	b.root = Transform3D.IDENTITY
-	var q: Array
 	match shape:
 		0, 1:
-			var hips := Vector3(0, 1.2, 0.04)
-			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(0.075, 0.395, -0.1), Vector3(-0.075, 0.395, 0.24)], Vector3.FORWARD, legs, shoe)
-			q = RiderModels._torso(b, hips, Vector3.ZERO, -12.0, [Vector3(0.24, 1.22, -0.4), Vector3(-0.24, 1.22, -0.4)], hoodie)
-			_hood(b, q, hoodie)
-			if shape == 0:
-				_speaker(b, Vector3(0.13, 1.28, -0.5), speaker)
-			else:
+			var hips := Vector3(0, 1.31, 0.04)
+			var top := _corn_adult(b, hips, [Vector3(0.075, 0.395, -0.1), Vector3(-0.075, 0.395, 0.24)],
+					[Vector3(0.24, 1.22, -0.4), Vector3(-0.24, 1.22, -0.4)], Vector3.FORWARD, -12.0, legs, shoe, hoodie)
+			_corn_head(b, top, false)
+			if shape == 1:
 				var tee := Models.fin(Color("#e8e4d8"))
-				var back := Vector3(0, 1.21, 0.42)
-				RiderModels._legs(b, back, Vector3.ZERO, [Vector3(0.09, 0.395, 0.42), Vector3(-0.06, 0.395, 0.46)], Vector3.FORWARD, legs, shoe)
-				q = RiderModels._torso(b, back, Vector3.ZERO, -2.0, [Vector3(0.52, 1.86, 0.36), Vector3(-0.17, 1.42, 0.12)], tee)
-				RiderModels._hair(b, q[1], Models.fin(RiderModels.BROWN))
+				var back := Vector3(0, 1.34, 0.42)
+				var passenger := _corn_adult(b, back, [Vector3(0.09, 0.395, 0.42), Vector3(-0.06, 0.395, 0.46)],
+						[Vector3(0.52, 1.86, 0.36), Vector3(-0.17, 1.42, 0.12)], Vector3.FORWARD, -2.0, legs, shoe, tee)
+				RiderModels._hair(b, passenger, Models.fin(RiderModels.BROWN))
 				_speaker(b, Vector3(0.54, 2.0, 0.36), speaker)
 		2:
 			# Sitting on the kerb by it, filming.
 			var hips := Vector3(-0.45, 0.17, 0.5)
 			var ankle := 0.118 if b.lite else 0.11
-			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(-0.32, ankle, -0.12), Vector3(-0.58, ankle, -0.22)], Vector3(0, 1, -0.3), legs, shoe, -0.3)
-			var torso := hips + Vector3.UP * (0.033 if b.lite else 0.0)
-			q = RiderModels._torso(b, torso, Vector3.ZERO, -6.0, [Vector3(-0.36, 0.72, 0.06), Vector3(-0.54, 0.7, 0.06)], hoodie)
-			_hood(b, q, hoodie)
+			var top := _corn_adult(b, hips, [Vector3(-0.32, ankle, -0.12), Vector3(-0.58, ankle, -0.22)],
+					[Vector3(-0.36, 0.72, 0.06), Vector3(-0.54, 0.7, 0.06)], Vector3(0, 1, -0.3), -6.0, legs, shoe, hoodie, -0.3)
+			_corn_head(b, top, false)
 			b.block(Transform3D.IDENTITY, Vector3(-0.45, 0.78, 0.0), Vector3(0.11, 0.19, 0.03), speaker)
 		_:
 			var hips := Vector3(0.55, 0.975, -0.1)
-			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(0.66, 0.105, -0.07), Vector3(0.44, 0.105, -0.1)], Vector3.FORWARD, legs, shoe)
-			q = RiderModels._torso(b, hips, Vector3.ZERO, 0.0, [Vector3(0.7, 1.52, -0.27), Vector3(0.27, 1.2, -0.42)], hoodie)
-			_hood(b, q, hoodie)
+			var top := _corn_adult(b, hips, [Vector3(0.66, 0.105, -0.07), Vector3(0.44, 0.105, -0.1)],
+					[Vector3(0.7, 1.52, -0.27), Vector3(0.27, 1.2, -0.42)], Vector3.FORWARD, 0.0, legs, shoe, hoodie)
+			_corn_head(b, top, false)
 			b.block(Transform3D.IDENTITY, Vector3(0.71, 1.64, -0.17), Vector3(0.035, 0.17, 0.09), speaker)
+	_corn_crash_body(b, shape, legs, shoe, hoodie)
 	return b.s
 
 
-## A hood up over the head and lying on the shoulders.
-static func _hood(b: Body, q: Array, f: Array) -> void:
-	var top: Transform3D = q[1]
-	RiderModels._hair(b, top, Models.fin(RiderModels.BROWN))
-	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(0, 0.18, 0.04)), [[-0.16, 0.0, 0.0], [-0.16, 0.09, 0.08, 0.01], [0.0, 0.112, 0.11], [0.1, 0.105, 0.115], [0.16, 0.055, 0.07], [0.16, 0.0, 0.0]], f, 0.3)
+## The same adult's cap, beard or haircut stays with them when the deck leaves.
+static func _corn_head(b: Body, top: Transform3D, crash: bool) -> void:
+	var saved := b.only
+	b.only = -1.0
+	var cap := RiderModels.Corn.CRASH_CAP if crash else RiderModels.Corn.CAP
+	RiderModels._cap(b, top, RiderModels._look(Color("#596d55"), cap))
+	b.block(top, Vector3(0, 0.075, -0.078), Vector3(0.137, 0.105, 0.064),
+			RiderModels._look(RiderModels.BROWN, cap + 1))
+	RiderModels._hair(b, top, RiderModels._look(RiderModels.BROWN, cap + 2))
+	b.only = saved
+
+
+## A planted seat, one running stride and a raised fist share the flying person's mesh.
+static func _corn_crash_body(b: Body, shape: int, legs: Array, shoe: Array, coat: Array) -> void:
+	b.only = Models.LOOK + RiderModels.Corn.CRASH
+	var hips := Vector3(0, 0.98, 0)
+	var feet := [Vector3(0.13, 0.11, 0.10), Vector3(-0.13, 0.11, 0.0)]
+	var hands := [Vector3(0.33, 1.21, -0.16), Vector3(-0.33, 1.19, -0.08)]
+	var knee := Vector3.FORWARD
+	var lean := 0.0
+	match shape:
+		0:
+			feet = [Vector3(0.41, 0.21, 0.04), Vector3(-0.40, 0.22, 0.01)]
+			hands = [Vector3(0.69, 1.46, -0.02), Vector3(-0.69, 1.43, -0.03)]
+		1:
+			hips = Vector3(0, 0.19, 0.10)
+			feet = [Vector3(0.16, 0.112, -0.65), Vector3(-0.13, 0.112, -0.63)]
+			hands = [Vector3(0.33, 0.28, -0.15), Vector3(-0.31, 0.30, -0.14)]
+			knee = Vector3.UP
+		2:
+			hips.y = 0.88
+			feet = [Vector3(0.13, 0.12, -0.31), Vector3(-0.13, 0.25, 0.45)]
+			hands = [Vector3(0.28, 1.29, 0.24), Vector3(-0.26, 1.34, -0.36)]
+			lean = -9.0
+		_:
+			hands[0] = Vector3(0.39, 1.63, -0.29)
+	_corn_head(b, _corn_adult(b, hips, feet, hands, knee, lean, legs, shoe, coat), true)
+
+
+## The lite surface carries three people through the vertex shader. Keep their large facets and
+## shoe silhouettes with tapered sleeves and trousers, and leave joints for the detailed tier.
+static func _corn_adult(b: Body, hips: Vector3, feet: Array, hands: Array, knees: Vector3, lean: float,
+		legs: Array, shoe: Array, coat: Array, pitch := 0.0) -> Transform3D:
+	if not b.lite:
+		RiderModels._legs(b, hips, Vector3.ZERO, feet, knees, legs, shoe, pitch)
+		return RiderModels._torso(b, hips, Vector3.ZERO, lean, hands, coat)[1]
+	var chest := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lean)), hips)
+	var skin := Models.fin(RiderModels.SKIN)
+	for j in 2:
+		var side := 1.0 if j == 0 else -1.0
+		var foot: Vector3 = feet[j]
+		b.tube(hips + Vector3(side * 0.095, -0.02, 0), foot, 0.104, legs, 3, 0.068)
+		RiderModels._shoe(b, foot, pitch, shoe)
+		var shoulder := chest * Vector3(side * 0.24, 0.42, 0)
+		var hand: Vector3 = hands[j]
+		b.tube(shoulder, hand, 0.087, coat, 3, 0.058)
+		var fist := Body.along(shoulder, hand)
+		fist.origin = hand
+		b.turned(fist, [[-0.01, 0.058, 0.060], [0.083, 0.0, 0.0]], 3, skin)
+	b.block(chest, Vector3(0.0, 0.186, 0), Vector3(0.46, 0.52, 0.315), coat, true)
+	var neck := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lean * 0.25)), chest * Vector3(0.0, 0.52, 0.0))
+	RiderModels._head(b, neck, skin)
+	return RiderModels.skull(neck)
 
 
 static func _speaker(b: Body, at: Vector3, f: Array) -> void:

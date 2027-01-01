@@ -278,7 +278,8 @@ void vertex() {
 	// A person's look (models.gd PERSON, person_look; F 2026-12-22): a row marked 20 + bit is drawn
 	// only when the instance's look (its alpha's 16s) has that bit, one marked 40 + bit only without
 	// it (the phone forearm swaps for the hanging one). Folded rows shrink to the feet.
-	if (part <= 2 && UV.y > 19.5) {
+	// The corn scooter uses the same bits on its emissive strip, lamp and speaker.
+	if ((part <= 2 || part == 6) && UV.y > 19.5) {
 		bool without = UV.y > 39.5;
 		int bit = int(UV.y - (without ? 40.0 : 20.0) + 0.5);
 		bool has = ((int(INSTANCE_CUSTOM.a / 16.0) >> bit) & 1) != 0;

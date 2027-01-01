@@ -6,7 +6,7 @@ extends SceneTree
 ##   1. the rules: riders by the hour, two on one deck a quarter of the time, the gang at one stand in
 ##      three a night (none by day), the mob's hours and gap, who goes for an overtake; a wheelie keeps
 ##      its back wheel on the ground;
-##   2. the mesh: four shapes, ≤ 204 triangles;
+##   2. the mesh: one surface, with the same split looks at all three detail levels;
 ##   3. the words: every situation has lines, each Polish with English, a bubble's length, no real
 ##      brand (data/brand_denylist.json); KEBAB FM's two tags;
 ##   4. the real city at 17:00 by a stand: the rule's riders near the view, drawn in their own
@@ -27,7 +27,9 @@ extends SceneTree
 ##      (nobody flips round on the spot), speeds up or brakes with a jerk, rides faster than his kind does,
 ##      or jumps between two frames; some turn round at a path's end; the bus's whole length keeps clear.
 ## Prints "check_kukuryznik: OK (...)" or the problems (exit 1).
-##   godot --headless --path game --script res://tools/check_kukuryznik.gd [-- --verbose]
+##   9. the new gang by day, both directions, 60 s of smooth riding, independent flights,
+##      recovery and a bowling chain. The old bump and night column run with --gangs=off.
+##   godot --headless --path game --quit-after 600 --script res://tools/check_kukuryznik.gd -- --nosave
 
 const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
@@ -38,11 +40,13 @@ const Jobs := preload("res://scripts/jobs.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const PeopleModels := preload("res://scripts/people_models.gd")
 const RiderGlide := preload("res://scripts/rider_glide.gd")
 
 ## The rider situations and the radio's tags, each with at least this many lines.
 const TAGS := ["overtake", "gleba", "mama", "mob", "gang", "near_miss", "bump"]
 const RADIO_TAGS := ["kukuryznik", "kukuryznik_mob"]
+const NEW_LINES := {"fly_apart": 6, "bowling": 4, "wrong_way": 4}
 const MIN_LINES := 2
 const BUBBLE_MAX := 75
 ## Part 8: how long it watches (s), the frame's rate, and how far a rider may move in one frame more than he rides (m).
@@ -87,6 +91,9 @@ func _run() -> void:
 	await process_frame
 	_check_dives()
 	if problems.is_empty():
+		print("check_kukuryznik: %s" % _summary.get("day_gang", "?"))
+		print("check_kukuryznik: %s" % _summary.get("flights", "?"))
+		print("check_kukuryznik: %s" % _summary.get("corn_cost", "?"))
 		print("check_kukuryznik: OK (rules; mesh %s; words %s; city %s; overtake %s; bump %s; ride %s; mob %s; gang %s; radio %s; cost %s; dives %s)" % [
 				_summary.get("mesh", "?"), _summary.get("words", "?"), _summary.get("city", "?"), _summary.get("overtake", "?"),
 				_summary.get("bump", "?"), _summary.get("ride", "?"), _summary.get("mob", "?"), _summary.get("gang", "?"), _summary.get("radio", "?"),
@@ -115,8 +122,10 @@ func _check_rules() -> void:
 				"stand %d has the gang two nights running" % st)
 	_expect(on == 10, "the gang at %d of 30 stands (want 10)" % on)
 	_expect(CityLife.mob_due(1000.0, 0.0, 23.0) and CityLife.mob_due(1000.0, 0.0, 1.0), "the mob at night")
-	_expect(not CityLife.mob_due(1000.0, 0.0, 15.0), "the mob by day")
-	_expect(not CityLife.mob_due(1000.0, 900.0, 23.0), "the mob inside its gap")
+	_expect(CityLife.mob_due(180.0, 0.0, 11.0) and not CityLife.mob_due(179.9, 0.0, 15.0), "the day gang's 180-second gap")
+	_expect(not CityLife.mob_due(1000.0, 0.0, 10.99) and not CityLife.mob_due(1000.0, 0.0, 2.0), "a gang outside its hours")
+	_expect(not CityLife.mob_due(1000.0, 0.0, 15.0, false) and not CityLife.mob_due(599.0, 0.0, 23.0, false)
+			and CityLife.mob_due(600.0, 0.0, 22.5, false), "the legacy mob's hours and gap")
 	_expect(CityLife.wants_overtake(30.0, 0.95, true, 10.0), "an overtake behind a car at 30")
 	_expect(not CityLife.wants_overtake(50.0, 0.95, true, 10.0), "an overtake of a car too fast for a calm scooter")
 	_expect(not CityLife.wants_overtake(15.0, 0.95, true, 10.0), "an overtake of a slow car")
@@ -139,6 +148,8 @@ func _check_rules() -> void:
 	_expect(not CityLife.bumped(Vector2(2.6, -3.0), v15, 30.0), "a rider in the next lane bumped")
 	_expect(not CityLife.bumped(Vector2(0.4, 4.0), v15, 30.0), "a rider behind the car bumped")
 	_expect(not CityLife.bumped(Vector2(0.4, -3.0), v15 * 0.2, 6.0), "a rider bumped by a crawling car")
+	_expect(CityLife.bumped(Vector2(0.4, -3.0), v15, 12.0) and not CityLife.bumped(Vector2(0.4, -3.0), v15, 11.99),
+			"the existing sweep must start at 12 km/h")
 	var top := 0.0
 	var wob := 0.0
 	var e := 0.0
@@ -241,8 +252,17 @@ func _check_mesh() -> void:
 		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 		tris += idx.size() / 3 if not idx.is_empty() else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	_expect(mesh.get_surface_count() == 1, "the mesh has %d surfaces (want 1: one draw call)" % mesh.get_surface_count())
-	_expect(tris > 0 and tris <= 204, "the Kukuryźnik has %d triangles (want ≤ 204)" % tris)
-	_summary["mesh"] = "%d tris, 4 shapes" % tris
+	_expect(tris > 0 and tris <= 360, "the box Kukuryźnik has %d triangles (want ≤ 360)" % tris)
+	var lite: Array = PeopleModels.corn_shapes(true)
+	var detailed: Array = PeopleModels.corn_shapes(false)
+	for shapes: Array in [lite, detailed]:
+		_expect(shapes.size() == 4, "the corn detail family needs four poses")
+		var tags := {}
+		for uv: Vector2 in shapes[0].uv:
+			tags[int(uv.y)] = true
+		for tag: int in [40 + CityLife.CORN_NO_BIKE, 40 + CityLife.CORN_NO_RIDER, 20 + CityLife.CORN_CRASH]:
+			_expect(tags.has(tag), "the corn detail family is missing look tag %d" % tag)
+	_summary["mesh"] = "%d/%d/%d triangles (box/lite/detail), one surface" % [tris, lite[0].pos.size() / 3, detailed[0].pos.size() / 3]
 
 
 # 3. ------------------------------------------------------------------------------------------
@@ -256,7 +276,11 @@ func _check_words() -> void:
 	for l: Array in d.get("kukuryznik", []):
 		var only := str((l[2] as Dictionary).get("only", "")) if l.size() > 2 and l[2] is Dictionary else ""
 		by[only] = int(by.get(only, 0)) + 1
+		if only in NEW_LINES or only == "mama":
+			_expect(str(l[0]).length() < 60 and str(l[1]).length() < 60, "a new line is too long: %s" % l[0])
 		all.append(l)
+	for tag: String in NEW_LINES:
+		_expect(by.get(tag, 0) == NEW_LINES[tag], "%s needs %d lines" % [tag, NEW_LINES[tag]])
 	for tag: String in TAGS:
 		_expect(int(by.get(tag, 0)) >= MIN_LINES, "kukuryznik %s: %d lines (want %d)" % [tag, int(by.get(tag, 0)), MIN_LINES])
 	var walkers: Array = d.get("kukuryznik_walker", [])
@@ -271,10 +295,12 @@ func _check_words() -> void:
 			var tg := str((l[2] as Dictionary)["only"])
 			radio[tg] = int(radio.get(tg, 0)) + 1
 			_check_line(l, names, 140)
+			_adult_words(l)
 	for tg: String in RADIO_TAGS:
 		_expect(int(radio.get(tg, 0)) >= MIN_LINES, "radio_host %s: %d lines (want %d)" % [tg, int(radio.get(tg, 0)), MIN_LINES])
 	for l: Array in all:
 		_check_line(l, names, BUBBLE_MAX)
+		_adult_words(l)
 	var pbump := 0
 	for l: Array in d.get("pedzik", []):
 		if l.size() > 2 and l[2] is Dictionary and str((l[2] as Dictionary).get("only", "")) == "bump":
@@ -299,6 +325,12 @@ func _check_line(l: Array, names: Array, most: int) -> void:
 			_expect(rx.search(low) == null, "a real name (%s) in: %s" % [n, l[side]])
 
 
+func _adult_words(l: Array) -> void:
+	var child := RegEx.create_from_string("(?i)(^|[^\\p{L}])(mam[oaę]|tat[oaę]|rodzic\\p{L}*|szko\\p{L}*|bibliotek\\p{L}*|młody|nastolat\\p{L}*|mum|mom|dad|parent[s]?|school|library|kid[s]?|teenager[s]?)([^\\p{L}]|$)")
+	for j in 2:
+		_expect(child.search(str(l[j])) == null, "a child's line: %s" % l[j])
+
+
 # 4.-6. ----------------------------------------------------------------------------------------
 
 func _check_city(nb: Notebook, data: Dictionary) -> void:
@@ -321,7 +353,14 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	root.add_child(walkers)
 	var radio := Fakes.Radio.new()
 	root.add_child(radio)
-	var life: Node3D = CityLife.new()
+	var life := CityLife.new()
+	var flags := CityLife.DevFlags.new()
+	var game: Node = load("res://scripts/main.gd").new()
+	flags.m = game
+	flags.parse_with(PackedStringArray(["--gangs=off", "--gang-now=toward"]))
+	game.free()
+	life.use_flags(flags)
+	_expect(not life._gangs_on and life._gang_now.is_empty(), "the off switch must also turn off the forced gang")
 	life.dialogue = dlg
 	life.walkers = walkers
 	life.radio = radio
@@ -422,7 +461,7 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		life._recency.observe(true, 1.0, kind, Vector2.ZERO, false)
 		life._recency.advance(rules.Recency.KIND_GAP - 1.0, true)
 		_expect(not life._room_for(kind) and life._room_for(CityLife.MOB), "a scooter moment the player has just seen may repeat")
-		enc_note = "a %s" % ("wipeout" if sh == CityLife.SC_GLEBA else "call to mum")
+		enc_note = "a %s" % ("wipeout" if sh == CityLife.SC_GLEBA else "phone call")
 	_expect(enc_ok, "no rider for an encounter in %d riders" % (life.get("_scoots") as Array).size())
 	_summary["city"] = "stand %d at 17:00: %d riders (%d on kerbs), %d leap asks, %d shouts in 60 s, %s" % [si, scoots.size(), kerb,
 			walkers.leaps, shouts, enc_note]
@@ -477,7 +516,7 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	var movers: int = (life.get("_scoots") as Array).size() + (life.get("_mob") as Array).size()
 	var buf: PackedFloat32Array = life.get("_sc_buf")
 	if movers < CityLife.KUK_CAP and not gang.is_empty():
-		_expect(absf(buf[movers * 16 + 15] - CityLife.SC_PHONE) < 0.01, "the gang drawn in shape %.1f (want the stop's)" % buf[movers * 16 + 15])
+		_expect(roundi(buf[movers * 16 + 15]) % 4 == CityLife.SC_PHONE, "the gang drawn in shape %.1f (want the stop's)" % buf[movers * 16 + 15])
 	if not gang.is_empty():
 		var gp: Vector3 = gang[0][0]
 		veh = [gp + Vector3(3, 0, 0), 10.0, false, 0.0, 0.0, Vector3(2.8, 0, 0)]
@@ -508,6 +547,9 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		for k in 10:
 			life.call("_move", CityLife.MOVE_TICK)
 	_summary["cost"] = "%.0f µs per game second for all of city life" % ((Time.get_ticks_usec() - t0) / 10.0)
+	_check_day_gang(life, graph)
+	_check_flights(life, dlg)
+	_check_corn_cost(life)
 	if verbose:
 		print("kukuryznik: %s" % life.scoot_summary())
 	life.queue_free()
@@ -518,6 +560,331 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	map.queue_free()
 	jobs.free()
 	await process_frame
+
+
+## A wall holds one side of a flat road, so both the rendered underside and arc clipping can be sampled.
+class CornWall extends Fakes.FlatMap:
+	var wall_x := INF
+	func roof_height(x: float, _z: float) -> float:
+		return 10.0 if x > wall_x else -INF
+
+
+func _gang_check_edge(graph: LaneGraph) -> int:
+	var best := -1
+	var length := 0.0
+	for e in graph.e_a.size():
+		var s0 := graph.e_s0[e]
+		var s1 := graph.e_s1[e]
+		if graph.e_bridge[e] != 0 or graph.e_tn[e] >= 0 or graph.e_access[e] != 0 or graph.e_class[e] > 2:
+			continue
+		if s1 - s0 > length and graph.direction(e, s0).dot(graph.direction(e, s1)) > 0.995:
+			length = s1 - s0
+			best = e
+	return best
+
+
+func _check_day_gang(life: CityLife, graph: LaneGraph) -> void:
+	var dt := CityLife.MOVE_TICK
+	life._mob.clear()
+	life._gangs_on = true
+	life._hour = 13.0
+	var e := _gang_check_edge(graph)
+	_expect(e >= 0, "no straight kerb for the 60-second gang drive")
+	if e < 0:
+		return
+	var s := lerpf(graph.e_s0[e], graph.e_s1[e], 0.40)
+	var at := graph.point_at(e, s)
+	var dir := graph.direction(e, s)
+	var car := at - dir * 45.0
+	var vp := Vector3(car.x, 0, car.y)
+	var yaw := atan2(-dir.x, -dir.y)
+	var flags := CityLife.DevFlags.new()
+	var game: Node = load("res://scripts/main.gd").new()
+	flags.m = game
+	flags.parse_with(PackedStringArray(["--gang-now=along"]))
+	game.free()
+	life.use_flags(flags)
+	life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
+	_expect(life._mob.size() >= 4 and life._mob.size() <= 6, "the test flag did not stage a day gang")
+	if not life._mob.is_empty():
+		var mean := Vector2.ZERO
+		for m in life._mob:
+			mean += m.b2
+		mean /= life._mob.size()
+		_expect(absf((mean - car).dot(dir) - 45.0) < 6.0, "the test gang was %.1f m ahead" % (mean - car).dot(dir))
+		var when := life._gang_test_at
+		var before := life.scoot_mobs
+		life.t = when - 0.01
+		life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
+		_expect(life.scoot_mobs == before, "the test gang repeated before 25 s")
+		life.t = when
+		life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
+		_expect(life.scoot_mobs == before + 1, "the test gang did not repeat")
+	life.use_flags(CityLife.DevFlags.new())
+	life._mob.clear()
+	life.on_screen = func(_p: Vector3, _h: float) -> bool: return true
+	_expect(not life._birth_gang(e, s, 5, 4.9, false, false) and life._mob.is_empty(), "a natural gang was born in view")
+	life.on_screen = func(_p: Vector3, _h: float) -> bool: return false
+	life._recency = CityLife.Rules.Recency.new()
+	life._gang_try_at = 0.0
+	life._gang_toward = false
+	life._gang_drive = 179.1
+	life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
+	_expect(life._mob.is_empty(), "a natural gang was born before three minutes of driving")
+	life.hushed = func() -> bool: return true
+	life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
+	_expect(life._mob.is_empty(), "a natural gang ignored the street's beat")
+	life.hushed = Callable()
+	life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
+	_expect(not life._mob.is_empty() and life._gang_toward, "the natural day gang did not start along the kerb")
+	var born := life.scoot_mobs
+	life._gang_drive = 180.0
+	life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
+	_expect(life.scoot_mobs == born, "more than one natural gang was allowed")
+	life._mob.clear()
+	life.t += 5.0
+	life._recency = CityLife.Rules.Recency.new()
+	life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
+	_expect(not life._mob.is_empty() and not life._gang_toward, "the next natural gang did not ride toward the car")
+	var most_acc := 0.0
+	var most_turn := 0.0
+	var rounds := 0
+	var passes := 0
+	var day_us := PackedFloat32Array()
+	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
+	for toward: bool in [false, true]:
+		life._mob.clear()
+		_expect(life._birth_gang(e, s, 5, 4.9, toward, false), "no gang on the test kerb")
+		if life._mob.is_empty():
+			continue
+		var lead := life._mob[0]
+		_expect(lead.udir.dot(dir) * (-1.0 if toward else 1.0) > 0.9, "the gang rode the wrong direction for the flag")
+		var wheelies := 0
+		var duos := 0
+		for m in life._mob:
+			wheelies += int(m.wheelie)
+			duos += int(m.base == CityLife.SC_DUO)
+		_expect(wheelies == 1 and duos in [1, 2], "the gang did not have its wheelie and duos")
+		var velocities := PackedVector2Array()
+		var previous := PackedVector2Array()
+		var headings := PackedFloat32Array()
+		var circular := PackedByteArray()
+		for m in life._mob:
+			velocities.append(m.gang_ride.velocity)
+			previous.append(m.b2)
+			headings.append(m.byaw)
+			circular.append(0)
+		var passed := false
+		for frame in ceili(60.0 / dt):
+			var begin := Time.get_ticks_usec()
+			life._move(dt)
+			day_us.append(Time.get_ticks_usec() - begin)
+			for k in life._mob.size():
+				var m := life._mob[k]
+				var velocity := (m.b2 - previous[k]) / dt
+				if frame > 1:
+					var acceleration := velocity.distance_to(velocities[k]) / dt
+					if verbose and acceleration > maxf(2.5, most_acc):
+						print("gang sample: frame %d slot %d, accel %.3f, circle %.3f, v %s -> %s" % [
+								frame, k, acceleration, m.gang_ride.circle_angle, velocities[k], velocity])
+					most_acc = maxf(most_acc, acceleration)
+				most_turn = maxf(most_turn, absf(angle_difference(headings[k], m.byaw)) / dt)
+				previous[k] = m.b2
+				headings[k] = m.byaw
+				velocities[k] = velocity
+				var circling := m.gang_ride.circle_angle >= 0.0
+				rounds += int(circular[k] != 0 and not circling)
+				circular[k] = int(circling)
+				passed = passed or (k > 0 and m.s > life._mob[k - 1].s + 0.1)
+		passes += int(passed)
+	_expect(most_acc < 2.5 and most_turn < 1.6, "gang motion reached %.3f m/s² and %.3f rad/s" % [most_acc, most_turn])
+	_expect(rounds >= 1 and passes == 2, "gang ride had %d full circles and overtook in %d directions" % [rounds, passes])
+	day_us.sort()
+	_summary["day_gang"] = "day gang, 60 s each way: %.3f m/s², %.3f rad/s, %d circles, passing both ways; %.0f µs city-life step at p95" % [
+			most_acc, most_turn, rounds, day_us[int(day_us.size() * 0.95)] if not day_us.is_empty() else 0.0]
+
+
+func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
+	var map := CornWall.new()
+	root.add_child(map)
+	life.map = map
+	life._mob.clear()
+	life._scoots.clear()
+	life._gang.clear()
+	var metrics: Array[String] = []
+	for kmh: float in [15.0, 40.0, 70.0]:
+		var m := _check_scooter(Vector2.ZERO, kmh != 15.0)
+		life._scoots.assign([m])
+		var speed := kmh / 3.6
+		var car := Vector2(-0.20, 3.0)
+		veh = [Vector3(car.x, 0, car.y), kmh, false, 0.0, 0.0, Vector3(0, 0, -speed)]
+		var said := dlg.count("kukuryznik", "fly_apart")
+		life._move(CityLife.MOVE_TICK)
+		var c := m.corn_crash
+		_expect(c != null, "%.0f km/h did not hit the scooter" % kmh)
+		if c == null:
+			continue
+		var span := c.from.distance_to(c.slide)
+		_expect(c.height >= 0.8 and c.height <= 2.401 and span >= 2.0 and span <= 9.001, "the flight size at %.0f km/h is %.2f/%.2f" % [kmh, c.height, span])
+		_expect(c.sit >= 1.0 and c.sit <= 1.5, "the rider sat %.2f s" % c.sit)
+		var air_parts := 0
+		var recover := 0.0
+		var worst_low := 0.0
+		for k in 120:
+			recover += CityLife.MOVE_TICK
+			var pos := car + Vector2(0, -speed * recover)
+			veh[0] = Vector3(pos.x, 0, pos.y)
+			life.t += CityLife.MOVE_TICK
+			life._move(CityLife.MOVE_TICK)
+			if m.corn_crash == null:
+				break
+			for slot in life._sc_mm.visible_instance_count:
+				var o := slot * 16
+				var buf := life._sc_buf
+				var xf := Transform3D(Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]),
+						Vector3(buf[o + 2], buf[o + 6], buf[o + 10])), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
+				worst_low = minf(worst_low, _corn_bottom(xf, roundi(buf[o + 15])))
+				if c.e > c.air * 0.4 and c.e < c.air * 0.6 and xf.origin.y > 0.5:
+					air_parts |= 1 << slot
+				if c.e >= c.air and c.e < CityLife._corn_stand(c):
+					_expect(absf(xf.origin.x - pos.x) > 1.0 or absf(xf.origin.z - pos.y) > 2.0,
+							"a %.0f km/h landing went under the car" % kmh)
+		_expect(worst_low >= -0.025, "a %.0f km/h flight sank %.3f m into the ground" % [kmh, -worst_low])
+		_expect(air_parts == (3 if m.base == CityLife.SC_SOLO else 7), "the scooter and each rider must be in the air at %.0f" % kmh)
+		var spoken := dlg.count("kukuryznik", "fly_apart") - said
+		_expect(m.corn_crash == null and recover <= 8.0 and spoken == (2 if m.base == CityLife.SC_DUO else 1),
+				"at %.0f km/h the cast didn't shout and remount in 8 s" % kmh)
+		metrics.append("%.0f km/h: %.2f m high, %.2f m far, %.2f s recovery" % [kmh, c.height, span, recover])
+	# The side with a wall still has room for a short landing.
+	map.wall_x = 2.65
+	var clipped := life._corn_end(Vector3.ZERO, Vector2(9, 0), 0.64)
+	_expect(clipped.x < map.wall_x - 0.1 and clipped.x > 0.0, "the flight was not shortened before a wall")
+	map.wall_x = INF
+	life._scoots.clear()
+	for j in 5:
+		var m := _check_scooter(Vector2(0, -j * 2.6), j % 2 == 0)
+		m.gang_ride = CityLife.GangRide.new()
+		m.gang_ride.velocity = Vector2(0, -4.0)
+		m.gang_ride.bowl = 0.0
+		life._mob.append(m)
+	veh = [Vector3(0, 0, 4.5), 40.0, false, 0.0, 0.0, Vector3(0, 0, -40.0 / 3.6)]
+	var bumps0 := life.bumps
+	life._move(CityLife.MOVE_TICK)
+	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
+	var count := 0
+	var elapsed := 0.0
+	while elapsed < 2.0:
+		elapsed += CityLife.MOVE_TICK
+		life.t += CityLife.MOVE_TICK
+		life._move(CityLife.MOVE_TICK)
+		var down := 0
+		for m in life._mob:
+			down += int(m.corn_crash != null)
+		count = maxi(count, down)
+	_expect(count >= 3 and life.bumps == bumps0 + 1, "bowling hit %d of 5 after only the last scooter met the car" % count)
+	for k in 90:
+		life.t += CityLife.MOVE_TICK
+		life._move(CityLife.MOVE_TICK)
+	_expect(life._corn_crashes == 0 and life._sc_mm.visible_instance_count == 5, "the bowling cast did not all remount")
+	metrics.append("bowling %d/5 in 2 s" % count)
+	_summary["flights"] = " · ".join(metrics)
+	life.map = null
+	map.queue_free()
+
+
+## Worst sustained step with a full cast and the legacy daytime cast on the same straight road.
+func _check_corn_cost(life: CityLife) -> void:
+	life._mob.clear()
+	for group: Array[CityLife.Mover] in [life._dogs, life._riders, life._runners, life._pedziks, life._kerbers]:
+		group.clear()
+	life._gang.clear()
+	life._scoots.clear()
+	life._gangs_on = false
+	for j in 4:
+		var m := _check_scooter(Vector2(0, -j * 2.6), false)
+		m.vis = true
+		life._scoots.append(m)
+	life._full = true
+	var legacy := _corn_time(life, 120)
+	life._gangs_on = true
+	for j in 6:
+		var m := _check_scooter(Vector2(0, -j * 2.6), true)
+		m.mob = true
+		m.gang_ride = CityLife.GangRide.new()
+		m.gang_ride.lane = -CityLife.GANG_IN
+		m.gang_ride.rate = 2.0
+		m.gang_ride.amplitude = 0.45
+		m.gang_ride.phase = j * 0.6
+		m.gang_ride.velocity = Vector2(0, -4.0)
+		life._mob.append(m)
+	life._full = true
+	var riding := _corn_time(life, 120)
+	var start := Time.get_ticks_usec()
+	for m in life._mob:
+		life._corn_launch(m, m.b2 + Vector2(-1.0, 1.0), 70.0, true)
+	var planning := Time.get_ticks_usec() - start
+	var air := _corn_time(life, 16, 0)
+	_expect(life._sc_mm.visible_instance_count == 22, "four singles and six flying duos need 22 existing mesh slots")
+	var settling := _corn_time(life, 100, 0)
+	_expect(life._corn_crashes == 0, "the full six-duo cast did not remount within 8 s")
+	_summary["corn_cost"] = "step µs (median / p95 / max): off %s, riding %s, 6 duos airborne %s, recovery %s; six forced launches %d µs" % [
+			legacy, riding, air, settling, planning]
+
+
+func _corn_time(life: CityLife, samples: int, warm := 8) -> String:
+	var times := PackedInt32Array()
+	for j in samples + warm:
+		var start := Time.get_ticks_usec()
+		life._move(CityLife.MOVE_TICK)
+		if j >= warm:
+			times.append(Time.get_ticks_usec() - start)
+	times.sort()
+	return "%d / %d / %d" % [times[samples / 2], times[mini(samples - 1, int(samples * 0.95))], times[-1]]
+
+
+func _check_scooter(at: Vector2, duo: bool) -> CityLife.Mover:
+	var m := CityLife.Mover.new()
+	m.kd = CityLife.SCOOT_K
+	m.shape = CityLife.SC_DUO if duo else CityLife.SC_SOLO
+	m.base = m.shape
+	m.pset = "kerb"
+	m.ke = 0
+	m.cached = true
+	m.pts = PackedVector2Array([at, at + Vector2(0, -120)])
+	m.cum = PackedFloat32Array([0, 120])
+	m.h = PackedFloat32Array([0, 0])
+	m.length = 120.0
+	m.p2 = at
+	m.b2 = at
+	m.p3 = Vector3(at.x, 0, at.y)
+	m.b3 = m.p3
+	m.udir = Vector2.UP
+	m.trailed = true
+	m.go = 4.0
+	m.v = 4.0
+	return m
+
+
+## Use the actual box pose and apply the same look filter as the actor shader.
+var _corn_family: Array = []
+
+
+func _corn_bottom(xf: Transform3D, alpha: int) -> float:
+	if _corn_family.is_empty():
+		_corn_family = CityLife.kukuryznik_family()
+	var parts: Array = _corn_family[0]
+	var pose: Array = _corn_family[1][alpha % 4]
+	var low := INF
+	for j in parts.size():
+		var tag := int(parts[j][2])
+		var with := tag < 40
+		var bit := tag - (20 if with else 40)
+		if (((alpha >> (4 + bit)) & 1) != 0) != with:
+			continue
+		var size: Vector3 = pose[j][1]
+		if size != Vector3.ZERO:
+			low = minf(low, xf.origin.y - CityLife.BikeRiders.box_reach(xf.basis, pose[j][0], size * 0.5))
+	return low
 
 
 ## A kerb rider, the car 8 m ahead of him on his line going his way at 8 m/s (29 km/h): he goes
@@ -598,6 +965,11 @@ func _check_glide_uploads() -> void:
 	row[2] = 0.5
 	glide.to(row, 1, step)
 	_expect(glide.frame(step * 0.5) and is_equal_approx(glide.shown()[2], 0.25), "a turn in place still uploads")
+	# A rider starting a step at 2.0 m/s and accelerating at 2.0 m/s² draws on the quadratic path.
+	row[3] = 1.0 + (2.0 + step) * step
+	glide.to(row, 1, step, 0, PackedVector2Array([Vector2(2.0 + 2.0 * step, 0.0)]))
+	_expect(glide.frame(step * 0.5) and is_equal_approx(glide.shown()[3], 1.0 + step + 0.25 * step * step),
+			"a gang rider's drawn speed must change continuously")
 
 
 ## Every rider as he is drawn (the glides' rows), frame by frame, no car about.
@@ -730,6 +1102,8 @@ func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 				var slot: int = list.find(m)
 				var b: PackedFloat32Array = life.get("_ped_buf" if kind == "pedzik" else "_sc_buf")
 				var shape := roundi(b[slot * 16 + 15])
+				if kind != "pedzik":
+					shape %= 4
 				shapes[shape] = true
 				hop = maxf(hop, b[slot * 16 + 7] - float(m.p3.y))
 				if CityLife.bump_down(e):

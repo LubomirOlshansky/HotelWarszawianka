@@ -46,6 +46,7 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const RiderGlide := preload("res://scripts/rider_glide.gd")
+const BikeRiders := preload("res://scripts/bike_riders.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -83,14 +84,41 @@ const PEDZIK_K := 3
 const SCOOT_K := 4
 ## The Kukuryźnik family's shapes: one rider (a speaker on the bar), two on one deck, the wipeout
 ## (the scooter on its side, the rider sitting by it, phone up) and the stop (standing beside it,
-## phone at the ear: the call to mum, the kebab-stand gang). A wheelie is the solo shape pitched up.
+## phone at the ear: the call, the kebab-stand gang). A wheelie is the solo shape pitched up.
 const SC_SOLO := 0
 const SC_DUO := 1
 const SC_GLEBA := 2
 const SC_PHONE := 3
-## Instances: riders, the mob and the gang together.
-const KUK_CAP := 14
-## Riders near the view by the hour: [from, to, count] (after school and the evening the most).
+## Six three-part crashes, four two-rider crashes, and the stand cast share this buffer.
+const KUK_CAP := 44
+const CORN_NO_BIKE := RiderModels.Corn.NO_BIKE
+const CORN_NO_RIDER := RiderModels.Corn.NO_RIDER
+const CORN_CRASH := RiderModels.Corn.CRASH
+const CORN_CAP := RiderModels.Corn.CAP
+const CORN_SCOOTER := 16 << CORN_NO_RIDER
+const CORN_PERSON := (16 << CORN_NO_BIKE) | (16 << CORN_NO_RIDER) | (16 << CORN_CRASH)
+const CORN_STAR := 0
+const CORN_SIT := 1
+const CORN_RUN := 2
+const CORN_FIST := 3
+const GANG_HOURS := [[11.0, 24.0], [0.0, 2.0]]
+const GANG_EVERY := 180.0
+const GANG_TEST_EVERY := 25.0
+const GANG_N := Vector2i(4, 6)
+const GANG_ACC := 2.35
+const GANG_TURN := 1.55
+const GANG_SPACING := 2.55
+const GANG_IN := 0.7
+const GANG_CIRCLE_R := 1.16
+const GANG_CIRCLE_T := 9.6
+const CORN_GRAVITY := 12.0
+const CORN_SLIDE := 0.37
+const CORN_RISE := 0.44
+const CORN_RUN_V := 5.0
+const CORN_FIST_T := 0.48
+const CORN_BOWL_DELAY := 0.26
+const CORN_BOWL_R2 := 16.0
+## Riders near the view by the hour: [from, to, count], with more in the afternoon and evening.
 const SCOOT_HOURS := [[0.0, 2.5, 2], [7.0, 14.0, 1], [14.0, 22.0, 4], [22.0, 24.0, 3]]
 ## 20-29 km/h on a path or a kerb, a little over a cyclist; an overtake goes up to SCOOT_TOP (50 km/h). F
 ## 2026-12-26: at the 36-54 and 100 km/h of the first version they "fly about too sharply".
@@ -465,6 +493,70 @@ const MINUTE := 60.0
 ## A dog walker, rider or runner. A typed object rather than a Dictionary (loop MW-4's cost cut:
 ## its fields are read and written at 15 Hz); `m["p2"]` still reads a field where speed doesn't
 ## matter (the logs, the check).
+## A private clock per rider, so a bunch never steers or passes in lockstep.
+class GangRide:
+	var phase := 0.0
+	var rate := 0.0
+	var amplitude := 0.0
+	var clock := 0.0
+	var lane := 0.0
+	var velocity := Vector2.ZERO
+	var lean := 0.0
+	var brake := 0.0
+	var bowl := 0.0
+	var bowl_from := Vector2.ZERO
+	var bowl_kmh := 0.0
+	var circle_wait := INF
+	var circle_angle := -1.0
+	var circle_t := 0.0
+	var circle_face := 0.0
+	var circle_from := Vector2.ZERO
+	var circle_side := 1.0
+	var toward := false
+
+
+## Local to a crash. Its two adults, if present, use the same clock with separate arcs.
+class CornCrash:
+	var e := 0.0
+	var air := 0.0
+	var up := 0.0
+	var height := 0.0
+	var turn := 0.0
+	var face := 0.0
+	var yaw := 0.0
+	var side := Vector3.ZERO
+	var front := Basis.IDENTITY
+	var air_face := Basis.IDENTITY
+	var air_cork := 0.0
+	var deck := Basis.IDENTITY
+	var fallen := Basis.IDENTITY
+	var fallen_shift := Vector3.ZERO
+	var lift := 0.0
+	var flight_share := 0.0
+	var stand_at := 0.0
+	var fist_at := 0.0
+	var back_at := 0.0
+	var done_at := 0.0
+	var sit := 0.0
+	var from := Vector3.ZERO
+	var bike := Vector3.ZERO
+	var rider := Vector3.ZERO
+	var pillion := Vector3.ZERO
+	var slide := Vector3.ZERO
+	var slide2 := Vector3.ZERO
+	var rider_goal := Vector3.ZERO
+	var passenger_goal := Vector3.ZERO
+	var rider_via := 0.0
+	var passenger_via := 0.0
+	var home := Vector3.ZERO
+	var come := 0.0
+	var run := 0.0
+	var shouted := false
+	var passenger_shouted := false
+	var speaker := Vector3.ZERO
+	var passenger_at := Vector3.ZERO
+
+
 class Mover:
 	var kind := ""
 	## DOG_K, RIDER_K or RUNNER_K (`kind` as an int).
@@ -532,6 +624,9 @@ class Mover:
 	var boost := 0.0
 	var said := false
 	var mob := false
+	var corn_look := 0
+	var gang_ride: GangRide
+	var corn_crash: CornCrash
 	## Fun drives lane C: a bump's time left (BUMP_T), when the last began, the side he tips to, his
 	## shout said.
 	var bump := 0.0
@@ -735,6 +830,13 @@ var _scoots: Array[Mover] = []
 var _mob: Array[Mover] = []
 var _mob_next := {}
 var _mob_t := -MOB_EVERY
+var _gangs_on := true
+var _gang_now := ""
+var _gang_test_at := 0.0
+var _gang_drive := 0.0
+var _gang_try_at := 0.0
+var _gang_toward := false
+var _corn_crashes := 0
 var _gang: Array = []
 var _gang_sig := 0
 var _gang_spots := {}
@@ -814,6 +916,7 @@ var _sc_mmi: MultiMeshInstance3D
 var _sc_buf := PackedFloat32Array()
 var _sc_box := AABB()
 var _sc_moved := false
+var _sc_vel := PackedVector2Array()
 var _bike_buf := PackedFloat32Array()
 var _fascias: Array[MeshInstance3D] = []
 var _fascia_key: Array[String] = []
@@ -2135,12 +2238,16 @@ var gang_dir := 1.0
 func use_flags(f: DevFlags) -> void:
 	gang_at = f.scoot_gang
 	gang_dir = f.scoot_gang_dir
+	_gangs_on = f.gangs
+	_gang_now = f.gang_now if f.gangs else ""
 const GANG_TEASER_N := 5
 
 
 ## The teaser's pack (gang_at): GANG_TEASER_N riders on one footway near `at`, two abreast,
 ## 3.2 m apart, a little slower than on a cycle path. In the mob's list, so they stay MOB_LIFE s.
 func force_gang(at: Vector2, n: int, dir: float) -> void:
+	if not _mob.is_empty():
+		return
 	var hit := _nearest_on("foot", at, 40.0)
 	if hit.is_empty():
 		push_warning("--scoot-gang: no footway within 40 m of %s" % at)
@@ -2512,6 +2619,8 @@ func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Ve
 	var changed := false
 	for i in range(list.size() - 1, -1, -1):
 		var m: Mover = list[i]
+		if m.corn_crash != null:
+			continue
 		if m.p2.distance_to(eye) > NEAR_R or ((list.size() > want or m.v <= 0.0) and not _seen(m)):
 			list.remove_at(i)
 			changed = true
@@ -3273,6 +3382,7 @@ func _move(dt: float) -> void:
 	# Everything is written after the steps when the lists or what is shown changed (the tick
 	# says); else each step writes its mover's instances into the slots it already has.
 	var full := _full or _shown_now != _shown
+	var corn_full := full or _corn_crashes > 0
 	# Clearing matters within CLEAR of the car's way ahead (for a dog its lead and shove more);
 	# the met counts within 10 m.
 	var reach := maxf(2.0 * CLEAR + ahead.length() + LEAD + 1.0 + _car_long.length(), 10.5)
@@ -3284,8 +3394,8 @@ func _move(dt: float) -> void:
 	_step_list(_pedziks, PEDZIK_K, dt, eye, car2, ahead, full)
 	_step_list(_kerbers, PEDZIK_K, dt, eye, car2, ahead, full, _pedziks.size())
 	_publish_riders()
-	_step_list(_scoots, SCOOT_K, dt, eye, car2, ahead, full)
-	_step_list(_mob, SCOOT_K, dt, eye, car2, ahead, full, _scoots.size())
+	_step_list(_scoots, SCOOT_K, dt, eye, car2, ahead, corn_full)
+	_step_list(_mob, SCOOT_K, dt, eye, car2, ahead, corn_full, _scoots.size())
 	# Loop jobs-2: the chair goes where the man is.
 	if _shown_now & ARM_BIT and _arm_on and _chair != null:
 		var pose := armchair_pose()
@@ -3295,6 +3405,8 @@ func _move(dt: float) -> void:
 	if full:
 		_write_all(eye, car2)
 		return
+	if corn_full or _corn_crashes > 0:
+		_write_scoots()
 	_write_moved(car2)
 
 
@@ -3379,6 +3491,18 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 	var stop_r2 := pow(6.0 + _car_long.length(), 2.0)
 	for idx in list.size():
 		var m: Mover = list[idx]
+		if m.corn_crash != null:
+			_corn_step(m, dt, car2, ahead)
+			continue
+		if m.gang_ride != null:
+			if _scoot_hit(m, car2, has_car):
+				_corn_launch(m, car2, _car_kmh, false)
+			elif _gang_ride_step(m, dt):
+				_corn_launch(m, m.gang_ride.bowl_from, m.gang_ride.bowl_kmh, true)
+			elif not full:
+				_sc_box = _sc_box.expand(_put_rider(_sc_buf, slot0 + idx, m, true))
+				moved = true
+			continue
 		# _due inline.
 		var p0 := m.p2
 		if not (has_car and p0.distance_squared_to(car2) <= car_r2):
@@ -3393,7 +3517,11 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 		m.acc = 0.0
 		if ped and m.bump <= 0.0 and m.stun <= 0.0 and has_car and t - m.bump_t > BUMP_AGAIN \
 				and p0.distance_squared_to(car2) < _reach2 and bumped(m.p2 - car2, _car_v, _car_kmh, _car_half):
-			_bump(m, car2)
+			if not scoot or not _gangs_on:
+				_bump(m, car2)
+			elif absf(m.p3.y - _car_level) <= Pedestrians.DIVE_LEVEL:
+				_corn_launch(m, car2, _car_kmh, false)
+				continue
 		if ped and m.bump > 0.0:
 			_bump_step(m, mdt, kd, car2, ahead, has_car)
 			if not full and slot0 + idx < (KUK_CAP if scoot else PEDZIK_CAP):
@@ -4059,7 +4187,14 @@ func _blvd_people() -> void:
 func _glide(mm: MultiMesh, buf: PackedFloat32Array) -> void:
 	if not _glides.has(mm):
 		_glides[mm] = RiderGlide.new(mm)
-	_glides[mm].to(buf, mm.visible_instance_count, _step_t)
+	if mm == _sc_mm and not _mob.is_empty() and _mob[0].gang_ride != null:
+		_sc_vel.resize(_mob.size())
+		for k in _mob.size():
+			var m := _mob[k]
+			_sc_vel[k] = m.gang_ride.velocity if m.corn_crash == null else Vector2.INF
+		_glides[mm].to(buf, mm.visible_instance_count, _step_t, _scoots.size(), _sc_vel)
+	else:
+		_glides[mm].to(buf, mm.visible_instance_count, _step_t)
 
 
 ## Between full writes: the steps' people, dog and scooters at their poses now (people and the dog
@@ -4683,8 +4818,8 @@ static func gang_on(stand: int, day: int, hour: float) -> bool:
 
 
 ## The Kukuryźnik Mob may start: its hours (MOB_HOURS) and MOB_EVERY s since the last one.
-static func mob_due(now: float, last: float, hour: float) -> bool:
-	return in_hours(MOB_HOURS, hour) and now - last >= MOB_EVERY
+static func mob_due(now: float, last: float, hour: float, gangs := true) -> bool:
+	return in_hours(GANG_HOURS if gangs else MOB_HOURS, hour) and now - last >= (GANG_EVERY if gangs else MOB_EVERY)
 
 
 ## A kerb rider goes for the overtake: the car at OVERTAKE_KMH or more but not too fast to pass, going his way (`along`, the
@@ -4699,6 +4834,7 @@ func _dress_scoot(m: Mover) -> void:
 	m.shirt = Color(HOODIES[_rng.randi() % HOODIES.size()])
 	m.shape = scoot_shape(_rng.randf())
 	m.base = m.shape
+	m.corn_look = 16 << (CORN_CAP + posmod(m.shirt.to_rgba32(), 3))
 	m.wheelie = m.shape == SC_SOLO and _rng.randf() < SCOOT_WHEELIE
 
 
@@ -4709,7 +4845,10 @@ func _keep_mob(eye: Vector2) -> void:
 	var old := t - _mob_t > MOB_LIFE
 	for i in range(_mob.size() - 1, -1, -1):
 		var m: Mover = _mob[i]
-		if m.p2.distance_to(eye) > NEAR_R or ((old or m.v <= 0.0) and not _seen(m)):
+		if m.corn_crash != null:
+			continue
+		var ended := m.gang_ride != null and m.s >= m.length - 2.0
+		if m.p2.distance_to(eye) > NEAR_R or ((old or ended or m.v <= 0.0) and not _seen(m)):
 			_mob.remove_at(i)
 			_full = true
 	if _mob.is_empty():
@@ -4755,6 +4894,274 @@ func _start_mob(eye: Vector2) -> void:
 		if _seen(m):
 			_mob.clear()  # not in front of the driver: another road in 20 s
 			return
+	_announce_mob(lead)
+
+
+## The focused test may stage a visible gang. The street's own birth always uses the view test.
+func _gang_tick_road(vp: Vector3, car2: Vector2, cv: Vector2, yaw: float, kmh: float, dt: float) -> void:
+	var forced := not _gang_now.is_empty()
+	if forced:
+		if t < _gang_test_at:
+			return
+		for m in _mob:
+			if m.corn_crash != null:
+				return
+		_mob.clear()
+		_full = true
+	else:
+		if kmh <= Rules.PACING_SPEED * 3.6:
+			return
+		_gang_drive += dt
+		if not _mob.is_empty() or t < _gang_try_at or not mob_due(_gang_drive, 0.0, _hour) or not _room_for(MOB):
+			return
+		_gang_try_at = t + 5.0
+	var fwd := Vector2(-sin(yaw), -cos(yaw))
+	if cv.length_squared() > 4.0:
+		fwd = cv.normalized()
+	var toward := _gang_now == "toward" if forced else _gang_toward
+	var n := _rng.randi_range(GANG_N.x, GANG_N.y)
+	var speed := 4.9
+	if not toward and (not forced or kmh > 14.0):
+		speed = clampf(kmh / 3.6 - 1.3, 0.8, 6.0)
+	for k in (1 if forced else 5):
+		var dist := 45.0 if forced else 68.0 + 14.0 * k
+		var hit := graph.snap(car2 + fwd * dist, 21.0, fwd, false, true, true, true, vp.y)
+		if not hit.is_empty() and _birth_gang(int(hit[0]), float(hit[2]), n, speed, toward, forced):
+			_gang_drive = 0.0
+			_gang_toward = not toward
+			_gang_test_at = t + GANG_TEST_EVERY
+			return
+	if forced:
+		_gang_test_at = t + TICK
+
+
+## Put the cast on a shared route and reject the whole birth if even its tail is visible.
+func _birth_gang(edge: int, at_s: float, n: int, speed: float, toward: bool, forced: bool) -> bool:
+	if not _mob.is_empty():
+		return false
+	var path := Mover.new()
+	var offset := graph.lane_offset(edge, graph.e_lanes[edge] - 1) + graph.e_lw[edge] * 0.5 - KERB_IN
+	var centre := graph.point_at(edge, at_s, offset)
+	_gang_route(path, edge, toward)
+	var start := 0.0
+	var nearest := INF
+	for k in path.pts.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(centre, path.pts[k], path.pts[k + 1])
+		var gap := q.distance_squared_to(centre)
+		if gap < nearest:
+			nearest = gap
+			start = path.cum[k] + q.distance_to(path.pts[k])
+	var span := (n - 1) * GANG_SPACING * 0.5
+	if path.length < 2.0 * span + 9.0:
+		return false
+	start = clampf(start, span + 1.0, path.length - span - 7.0)
+	var duos := _rng.randi_range(1, 2)
+	for k in n:
+		var m := Mover.new()
+		_dress_scoot(m)
+		m.kind = "scoot"
+		m.kd = SCOOT_K
+		m.pset = "kerb"
+		m.ke = edge
+		m.mob = true
+		m.cached = true
+		m.pts = path.pts
+		m.cum = path.cum
+		m.h = path.h
+		m.length = path.length
+		m.s = start + span - k * GANG_SPACING
+		m.v = speed
+		m.go = speed
+		m.shape = SC_DUO if k > 0 and k <= duos else SC_SOLO
+		m.base = m.shape
+		m.wheelie = k == 0
+		var r := GangRide.new()
+		r.rate = TAU / _rng.randf_range(2.5, 4.5)
+		r.amplitude = minf(0.9, 1.78 / (r.rate * r.rate))
+		r.phase = _rng.randf_range(0.0, TAU)
+		r.lane = GANG_IN * (1.0 if toward else -1.0)
+		r.circle_side = 1.0 if toward else -1.0
+		r.toward = toward
+		r.circle_wait = _rng.randf_range(7.0, 13.0) if k == n - 1 else INF
+		m.gang_ride = r
+		m.off = _gang_offset(r)
+		_place_mover(m)
+		r.velocity = m.udir * speed + Vector2(-m.udir.y, m.udir.x) * _gang_side_speed(r)
+		m.trailed = true
+		m.b2 = m.p2
+		m.b3 = m.p3
+		m.byaw = atan2(-r.velocity.x, -r.velocity.y)
+		if (not forced and _seen(m)) or not _gang_space(m.p3):
+			_mob.clear()
+			return false
+		_mob.append(m)
+	_announce_mob(_mob[0])
+	return true
+
+
+## Keep the car's kerb in both directions. Where the street bends sharply or ends, brake before it.
+func _gang_route(path: Mover, edge: int, toward: bool) -> void:
+	var g := graph
+	var part := Mover.new()
+	var route := PackedInt32Array()
+	var e := edge
+	var run := 0.0
+	while e >= 0 and run < 320.0 and route.size() < 16 and not route.has(e):
+		route.append(e)
+		_kerb_path(part, e, Vector2.INF, 0.0)
+		for k in part.pts.size():
+			var j := part.pts.size() - 1 - k if toward else k
+			var q := part.pts[j]
+			if not path.pts.is_empty():
+				var dist := q.distance_to(path.pts[-1])
+				if dist < 0.05:
+					continue
+				run += dist
+			path.pts.append(q)
+			path.h.append(part.h[j])
+			path.cum.append(run)
+		var node := g.e_a[e] if toward else g.e_b[e]
+		var way := g.direction(e, g.e_s0[e] if toward else g.e_s1[e])
+		var best := -1
+		var best_dot := 0.96
+		for f: int in g.node_in[node] if toward else g.node_out[node]:
+			if g.e_tn[f] >= 0 or g.e_bridge[f] != 0 or g.e_access[f] != 0 or g.e_class[f] > 2:
+				continue
+			var end := g.e_s1[f] if toward else g.e_s0[f]
+			var dot := g.direction(f, end).dot(way)
+			var kerb := g.lane_offset(f, g.e_lanes[f] - 1) + g.e_lw[f] * 0.5 - KERB_IN
+			var q := g.point_at(f, end, kerb)
+			if dot > best_dot and q.distance_to(path.pts[-1]) < 9.0:
+				var at := Vector3(q.x, g.height(f, end), q.y)
+				var from := Vector3(path.pts[-1].x, path.h[-1], path.pts[-1].y)
+				if Pedestrians.dive_clear(map, from, at, 0.8):
+					best = f
+					best_dot = dot
+		e = best
+	path.length = run
+
+
+static func _gang_offset(r: GangRide) -> float:
+	return r.lane + r.amplitude * sin(r.rate * r.clock + r.phase)
+
+
+static func _gang_side_speed(r: GangRide) -> float:
+	return r.amplitude * r.rate * cos(r.rate * r.clock + r.phase)
+
+
+## Catch up and fall back by changing each rider's desired pace, not by snapping his spacing.
+func _gang_ride_step(m: Mover, dt: float) -> bool:
+	var r := m.gang_ride
+	if r.bowl > 0.0:
+		r.bowl = maxf(0.0, r.bowl - dt)
+		if r.bowl <= 0.0:
+			return true
+	r.brake = maxf(0.0, r.brake - dt)
+	r.clock += dt
+	if r.circle_angle >= 0.0:
+		_gang_circle(m, dt)
+		return false
+	var left := maxf(0.0, m.length - m.s - 1.3)
+	# Ease the pace toward the end of the checked kerb. Look through a joint before steering.
+	var pulse := minf(1.18, m.v * 0.35) * sin(0.62 * r.clock + r.phase)
+	var want := minf(m.v + pulse, sqrt(left * 2.8))
+	if r.brake > 0.0:
+		want = minf(want, 0.9)
+	if r.circle_wait <= r.clock and left > 14.0:
+		var tangent := atan2(-m.udir.x, -m.udir.y)
+		if m.pace() < 0.1 and r.velocity.length() < 0.068 and absf(angle_difference(m.byaw, tangent)) < 0.04:
+			if _gang_circle_clear(m):
+				r.circle_angle = 0.0
+				r.circle_t = 0.0
+				r.circle_face = m.byaw
+				m.b2 += r.velocity * (0.5 * dt)
+				m.b3 = Vector3(m.b2.x, m.p3.y, m.b2.y)
+				r.circle_from = m.b2
+				r.velocity = Vector2.ZERO
+				r.circle_wait = r.clock + GANG_CIRCLE_T + _rng.randf_range(11.0, 19.0)
+				return false
+			r.circle_wait = r.clock + 5.0
+		else:
+			want = 0.0
+	var dir := m.udir
+	m.go = move_toward(m.go, want, 1.55 * dt)
+	m.s = minf(m.length, m.s + m.go * dt)
+	var weave := clampf(want / 1.7, 0.0, 1.0)
+	m.off = lerpf(r.lane, _gang_offset(r), weave)
+	# Most steps are along the same road segment. Its cached origin keeps drift out of the weave.
+	if m.fast and m.s <= m.cb:
+		var dist := m.s - m.ca
+		var p := m.pts[m.k] + m.udir * dist + Vector2(-m.udir.y, m.udir.x) * m.off
+		m.p2 = p
+		m.p3 = Vector3(p.x, m.h[m.k] + m.dy * dist, p.y)
+	else:
+		_place_mover(m)
+	var side := Vector2(-m.udir.y, m.udir.x)
+	var side_v := _gang_side_speed(r) * weave
+	var target := (dir + m.udir).normalized() * m.go + side * side_v
+	target += (m.p2 - m.b2 - target * dt).limit_length(1.2) * 1.5
+	var next_velocity := r.velocity.move_toward(target, GANG_ACC * dt)
+	m.b2 += (r.velocity + next_velocity) * (0.5 * dt)
+	r.velocity = next_velocity
+	var way := r.velocity
+	if want <= 0.0 and m.go < 0.5:
+		way = m.udir
+	if way.length_squared() > 0.01:
+		m.byaw = rotate_toward(m.byaw, atan2(-way.x, -way.y), GANG_TURN * dt)
+	r.lean = move_toward(r.lean, clampf(side_v * deg_to_rad(9.0), -PI / 15.0, PI / 15.0), 0.9 * dt)
+	m.b3 = Vector3(m.b2.x, m.p3.y, m.b2.y)
+	return false
+
+
+## Room inward from the kerb for the full circle, including the scooter's nose.
+func _gang_circle_clear(m: Mover) -> bool:
+	var dir := Vector2(-sin(m.byaw), -cos(m.byaw))
+	var arm := Vector2(-dir.y, dir.x) * m.gang_ride.circle_side * GANG_CIRCLE_R
+	var middle := m.b2 + arm
+	var last := m.b3
+	for j in range(1, 9):
+		var p := middle - arm.rotated(TAU * j / 8.0)
+		var at := Vector3(p.x, m.p3.y, p.y)
+		if not _gang_space(at) or not _corn_route_clear(last, at, 0.43):
+			return false
+		last = at
+	return true
+
+
+func _gang_circle(m: Mover, dt: float) -> void:
+	var r := m.gang_ride
+	r.circle_t = minf(GANG_CIRCLE_T, r.circle_t + dt)
+	var phase := TAU * r.circle_t / GANG_CIRCLE_T
+	r.circle_angle = phase - sin(phase)
+	var dir := Vector2(-sin(r.circle_face), -cos(r.circle_face))
+	var turn := r.circle_side * r.circle_angle
+	var arm := Vector2(-dir.y, dir.x) * r.circle_side * GANG_CIRCLE_R
+	var speed := (1.0 - cos(phase)) * (TAU / GANG_CIRCLE_T * GANG_CIRCLE_R)
+	r.velocity = dir.rotated(turn) * speed
+	m.b2 = r.circle_from + arm - arm.rotated(turn)
+	m.b3 = Vector3(m.b2.x, m.p3.y, m.b2.y)
+	m.byaw = r.circle_face - r.circle_side * r.circle_angle
+	r.lean = -r.circle_side * (0.5 - cos(phase) * 0.5) * deg_to_rad(9.0)
+	if r.circle_angle >= TAU:
+		r.circle_angle = -1.0
+
+
+func _gang_space(at: Vector3) -> bool:
+	if not Pedestrians.dive_clear(map, at, at, 0.8):
+		return false
+	var q := Vector2(at.x, at.z)
+	var cell := Vector2i(floori(q.x / TREE_CELL), floori(q.y / TREE_CELL))
+	for x in range(cell.x - 1, cell.x + 2):
+		for z in range(cell.y - 1, cell.y + 2):
+			var key := Vector2i(x, z)
+			if _tree_grid.has(key):
+				for tree: Vector2 in _tree_grid[key]:
+					if q.distance_squared_to(tree) < 1.2:
+						return false
+	return true
+
+
+func _announce_mob(lead: Mover) -> void:
 	_mob_t = t
 	_full = true
 	scoot_mobs += 1
@@ -4768,9 +5175,10 @@ func _start_mob(eye: Vector2) -> void:
 					points.append(rider.p3)
 			return points, MOB_LIFE, false, 0.0, Exposure.Moment.SMALL)
 	_seen_mob = true
-	_scoot_say(lead, "mob", false)
+	if lead.gang_ride == null:
+		_scoot_say(lead, "mob", false)
 	if life_log:
-		print("life: the Kukuryznik Mob, %d riders at %.0f, %.0f" % [n, lead.p2.x, lead.p2.y])
+		print("life: the Kukuryznik Mob, %d riders at %.0f, %.0f" % [_mob.size(), lead.p2.x, lead.p2.y])
 
 
 ## The Kukuryźniks' 2 Hz part: the gang at the stands, the mob, the walkers leaping out of their
@@ -4786,11 +5194,19 @@ func _scoot_tick(eye: Vector2, veh: Array, step: float) -> void:
 	_recency.advance(step, ground and kmh > Rules.PACING_SPEED * 3.6)
 	_watch_moment(vp, step)
 	_gang_tick(eye, car2, kmh)
-	if _mob.is_empty() and graph != null and mob_due(t, _mob_t, _hour):
+	if not _mob.is_empty():
+		var lead := _mob[0]
+		if lead.gang_ride != null and lead.corn_crash == null and not lead.said \
+				and lead.b2.distance_squared_to(car2) < 42.0 * 42.0 and _in_view(lead, vp.y):
+			lead.said = true
+			_scoot_say(lead, "wrong_way" if lead.gang_ride.toward else "mob", false)
+	if _gangs_on and graph != null and ground:
+		_gang_tick_road(vp, car2, cv, float(veh[3]), kmh, step)
+	elif not _gangs_on and _mob.is_empty() and graph != null and mob_due(t, _mob_t, _hour, false):
 		_start_mob(eye)
 	for list: Array[Mover] in [_scoots, _mob]:
 		for m in list:
-			if m.stun > 0.0:
+			if m.stun > 0.0 or m.corn_crash != null:
 				continue
 			var dir := m.udir * m.dir
 			if walkers != null and m.vis:
@@ -4808,7 +5224,7 @@ func _scoot_tick(eye: Vector2, veh: Array, step: float) -> void:
 						encounter = Exposure.active.record_pulse(&"city_life", &"scooter_walker", source,
 								at, Pedestrians.JUMP_T, false, 1.5)
 					_shout(m, encounter)
-			if ground and m.ke >= 0:
+			if ground and m.ke >= 0 and m.gang_ride == null:
 				_overtake(m, car2, cv, kmh)
 	_enc_t -= step
 	if _enc_t <= 0.0:
@@ -4904,7 +5320,7 @@ func _overtake(m: Mover, car2: Vector2, cv: Vector2, kmh: float) -> void:
 
 
 ## One encounter: a rider in sight ENC_NEAR m from the view (not by the car) wipes out or stops to
-## call his mum, with his line. None fits, or the street's beat has no room: another look soon.
+## take a call, with his line. None fits, or the street's beat has no room: another look soon.
 func _encounter(eye: Vector2, car2: Vector2, player_y := NAN, cv := Vector2.ZERO) -> void:
 	var gleba := _rng.randf() < GLEBA_SHARE
 	if not _recency.rested(WIPEOUT if gleba else PHONE_STOP):
@@ -4917,7 +5333,7 @@ func _encounter(eye: Vector2, car2: Vector2, player_y := NAN, cv := Vector2.ZERO
 	var driving := cv.length() > Rules.PACING_SPEED
 	var most := ENC_AHEAD if driving else -INF
 	for m in _scoots:
-		if m.stun > 0.0 or m.boost > 0.0 or not _in_view(m, player_y):
+		if m.corn_crash != null or m.stun > 0.0 or m.boost > 0.0 or not _in_view(m, player_y):
 			continue
 		var de := m.p2.distance_to(eye)
 		if de < ENC_NEAR.x or de > ENC_NEAR.y:
@@ -4949,7 +5365,7 @@ func _encounter(eye: Vector2, car2: Vector2, player_y := NAN, cv := Vector2.ZERO
 		pick.stop_exposure = _scoot_exposure(pick, kind, INF)
 	_scoot_say(pick, "gleba" if gleba else "mama", false)
 	if life_log:
-		print("life: a Kukuryznik %s at %.0f, %.0f" % ["wipes out" if gleba else "calls his mum", pick.p2.x, pick.p2.y])
+		print("life: a Kukuryznik %s at %.0f, %.0f" % ["wipes out" if gleba else "takes a call", pick.p2.x, pick.p2.y])
 
 
 ## The gang at the kebab stands near the view at night (gang_on): their spots, written when the
@@ -5037,11 +5453,16 @@ func _scoot_exposure(m: Mover, family: StringName, span: float, provoked := fals
 
 
 ## A Kukuryźnik's line over his head (`reaction`: to the player, else ambient chatter).
-func _scoot_say(m: Mover, tag: String, reaction: bool) -> void:
+func _scoot_say(m: Mover, tag: String, reaction: bool, passenger := false) -> void:
 	scoot_lines += 1
 	if dialogue == null:
 		return
-	var anchor := func() -> Vector3: return m.p3 + Vector3(0, 2.2, 0)
+	var anchor := func() -> Vector3:
+		var c := m.corn_crash
+		var at := m.b3 if m.trailed else m.p3
+		if c != null:
+			at = c.passenger_at if passenger else c.speaker
+		return at + Vector3.UP * 2.2
 	if reaction:
 		dialogue.say_reaction(anchor, "", "kukuryznik", tag, 3.5, SCOOT_BUBBLE, 2.2, true, "kukuryznik_" + tag)
 	else:
@@ -5072,25 +5493,325 @@ func _write_scoots() -> void:
 	_sc_moved = false
 	var n := 0
 	var box := AABB()
-	for list: Array[Mover] in [_scoots, _mob]:
-		for m in list:
-			if n >= KUK_CAP:
-				break
-			var sp := _put_rider(_sc_buf, n, m, true)
-			box = AABB(sp, Vector3.ZERO) if n == 0 else box.expand(sp)
-			n += 1
+	for j in _scoots.size() + _mob.size():
+		var m := _scoots[j] if j < _scoots.size() else _mob[j - _scoots.size()]
+		var sp := _corn_part(_sc_buf, n, m, 0) if m.corn_crash != null else _put_rider(_sc_buf, n, m, true)
+		box = AABB(sp, Vector3.ZERO) if n == 0 else box.expand(sp)
+		n += 1
 	for g: Array in _gang:
-		if n >= KUK_CAP:
+		if n >= (KUK_CAP - _corn_crashes * 2 if _gangs_on else 14):
 			break
-		put_scoot(_sc_buf, n, g[0], float(g[1]), g[2], SC_PHONE, false)
+		put_scoot(_sc_buf, n, g[0], float(g[1]), g[2], SC_PHONE + (16 << (CORN_CAP + n % 3)), false)
 		box = AABB(g[0], Vector3.ZERO) if n == 0 else box.expand(g[0])
 		n += 1
+	if _corn_crashes > 0:
+		for j in _scoots.size() + _mob.size():
+			var m := _scoots[j] if j < _scoots.size() else _mob[j - _scoots.size()]
+			if m.corn_crash == null:
+				continue
+			box = box.expand(_corn_part(_sc_buf, n, m, 1))
+			n += 1
+			if m.base == SC_DUO:
+				box = box.expand(_corn_part(_sc_buf, n, m, 2))
+				n += 1
 	_sc_box = box
 	_sc_mm.visible_instance_count = n
 	if n > 0:
 		_glide(_sc_mm, _sc_buf)
 		_sc_mm.custom_aabb = box.grow(1.5).expand(box.end + Vector3(0, 2.4, 0))
 	_sc_mmi.visible = n > 0
+
+
+## The car's existing sweep starts the gag, on its own level only.
+func _scoot_hit(m: Mover, car2: Vector2, has_car: bool) -> bool:
+	var at := m.b3 if m.gang_ride != null else m.p3
+	var rel := Vector2(at.x, at.z) - car2
+	return has_car and t - m.bump_t > BUMP_AGAIN and rel.length_squared() < _reach2 \
+			and absf(at.y - _car_level) <= Pedestrians.DIVE_LEVEL and bumped(rel, _car_v, _car_kmh, _car_half)
+
+
+static func corn_height(kmh: float) -> float:
+	return lerpf(0.8, 2.4, clampf(inverse_lerp(BUMP_KMH, 70.0, kmh), 0.0, 1.0))
+
+
+static func corn_range(kmh: float) -> float:
+	return lerpf(2.2, 9.0, clampf(inverse_lerp(BUMP_KMH, 70.0, kmh), 0.0, 1.0))
+
+
+func _corn_ground(at: Vector3) -> Vector3:
+	if map != null:
+		# These are kerbs and footways, so the deck is already in the launch height.
+		var launch_ground: float = map.ground_height(at.x, at.z)
+		if absf(launch_ground - at.y) < 0.9:
+			at.y = launch_ground
+	return at
+
+
+## Plan the landing and the slide together. Both the roof grid and the bike's wall sweep see the low route.
+func _corn_end(from: Vector3, delta: Vector2, reach: float) -> Vector3:
+	var at := from
+	for k in 7:
+		at = _corn_ground(from + Vector3(delta.x, 0.0, delta.y))
+		if _corn_route_clear(from, at, reach) and _gang_space(at) \
+				and (map == null or not map.has_method("in_water") or not map.in_water(at.x, at.z, at.y + 0.1)):
+			return at
+		delta *= 0.58
+	return from
+
+
+func _corn_route_clear(from: Vector3, to: Vector3, reach: float) -> bool:
+	return Pedestrians.dive_clear(map, from, to, reach) \
+			and (map == null or not is_inside_tree() or from.distance_squared_to(to) < 0.0001
+				or BikeRiders.wall_hit(get_world_3d().direct_space_state, from + Vector3.UP * 0.45, to + Vector3.UP * 0.45, reach).is_empty())
+
+
+## The two trajectories diverge on the same side of the car's path, so neither lands in the lane it sweeps.
+func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
+	var c := CornCrash.new()
+	m.corn_crash = c
+	_corn_crashes += 1
+	m.bump_t = t
+	m.wheelie = false
+	m.hop = 0.0
+	if m.boost > 0.0:
+		m.v = m.boost
+		m.boost = 0.0
+	if m.gang_ride != null:
+		m.gang_ride.circle_angle = -1.0
+		m.gang_ride.bowl = 0.0
+	c.from = m.b3 if m.trailed else m.p3
+	c.home = c.from
+	c.speaker = c.from
+	var forward := _car_v.normalized() if _car_v.length_squared() > 0.1 else m.udir * m.dir
+	var right := Vector2(-forward.y, forward.x)
+	if (Vector2(c.from.x, c.from.z) - source).dot(right) < 0.0:
+		right = -right
+	var dist := corn_range(kmh)
+	c.height = corn_height(kmh)
+	c.up = sqrt(2.0 * CORN_GRAVITY * c.height)
+	c.air = BikeRiders.arc_time(c.up, CORN_GRAVITY)
+	c.turn = -TAU if kmh < 43.0 else -2.0 * TAU
+	c.sit = _rng.randf_range(1.0, 1.5)
+	var way := (right + forward * 0.37).normalized()
+	c.face = atan2(-way.x, -way.y)
+	c.front = Basis(Vector3.UP, c.face)
+	c.air_face = c.front
+	c.yaw = m.byaw
+	c.side = Vector3(cos(c.yaw), 0.0, -sin(c.yaw)) * 0.37
+	c.deck = Basis(Vector3.UP, c.yaw)
+	c.fallen = c.deck * Basis(Vector3.BACK, 1.42)
+	c.fallen_shift = _corn_deck_shift(c.fallen, 0.0)
+	c.slide = _corn_end(c.from, way * dist, 0.64)
+	c.rider = c.from.lerp(c.slide, 0.91)
+	var bike_way := (right - forward * 0.40).normalized()
+	c.bike = _corn_end(c.from, bike_way * maxf(2.02, 0.92 * dist), 0.52)
+	c.rider_goal = c.bike - c.side
+	if not _corn_route_clear(c.bike, c.rider_goal, 0.28):
+		c.rider_goal = c.bike
+	var far := c.slide.distance_to(c.rider_goal)
+	if not _corn_route_clear(c.slide, c.rider_goal, 0.38):
+		var first := c.slide.distance_to(c.from)
+		far = first + c.from.distance_to(c.rider_goal)
+		c.rider_via = first / maxf(0.01, far)
+	if m.base == SC_DUO:
+		var other := c.from + Vector3(-c.side.z, 0.0, c.side.x) * (0.43 / 0.37)
+		c.slide2 = _corn_end(other, (right + forward * 0.73).normalized() * dist, 0.64)
+		c.pillion = other.lerp(c.slide2, 0.91)
+		c.passenger_goal = c.bike + c.side
+		if not _corn_route_clear(c.bike, c.passenger_goal, 0.28):
+			c.passenger_goal = c.bike
+		var length := c.slide2.distance_to(c.passenger_goal)
+		if not _corn_route_clear(c.slide2, c.passenger_goal, 0.38):
+			var first := c.slide2.distance_to(other)
+			length = first + other.distance_to(c.passenger_goal)
+			c.passenger_via = first / maxf(0.01, length)
+		far = maxf(far, length)
+	c.stand_at = _corn_stand(c)
+	c.come = c.bike.distance_to(c.home) / CORN_RUN_V
+	# Around a wall they use the launch point as a waypoint and hurry on the longer return.
+	c.run = clampf(far / CORN_RUN_V, 0.20, 7.8 - c.stand_at - CORN_FIST_T - c.come)
+	c.fist_at = c.stand_at + c.run
+	c.back_at = c.fist_at + CORN_FIST_T
+	c.done_at = c.back_at + c.come
+	m.go = 0.0
+	if m.gang_ride != null:
+		m.gang_ride.velocity = Vector2.ZERO
+		_corn_bowl(m, kmh)
+	if not bowling:
+		bumps += 1
+	_seen_sc = true
+	_scoot_exposure(m, &"scooter_bump", c.done_at, not bowling)
+	if bowling:
+		_scoot_say(m, "bowling", true)
+
+
+## One queued fall per launch. The others brake while the next rider is catching up to the gag.
+func _corn_bowl(m: Mover, kmh: float) -> void:
+	var best: Mover = null
+	var near := CORN_BOWL_R2
+	for other in _mob:
+		var r := other.gang_ride
+		if other == m or r == null or other.corn_crash != null or t - other.bump_t <= BUMP_AGAIN:
+			continue
+		var d := m.b2.distance_squared_to(other.b2)
+		if d <= CORN_BOWL_R2:
+			r.brake = 0.72
+			if d < near and r.bowl <= 0.0:
+				best = other
+				near = d
+	if best != null:
+		best.gang_ride.bowl = CORN_BOWL_DELAY
+		best.gang_ride.bowl_from = m.b2
+		best.gang_ride.bowl_kmh = kmh
+
+
+static func _corn_stand(c: CornCrash) -> float:
+	return c.air + CORN_SLIDE + c.sit + CORN_RISE
+
+
+func _corn_step(m: Mover, dt: float, car2: Vector2, ahead: Vector2) -> void:
+	var c := m.corn_crash
+	c.e += dt
+	if c.e < c.air:
+		c.flight_share = c.e / c.air
+		c.lift = BikeRiders.arc_lift(c.e, c.up, CORN_GRAVITY)
+		var u := minf(c.flight_share / BikeRiders.TURN_DONE, 1.0)
+		c.air_face = c.front * Basis(Vector3.RIGHT, BikeRiders.flight_pitch(c.turn, u))
+		c.air_cork = sin(PI * u)
+	else:
+		c.flight_share = 1.0
+		c.lift = 0.0
+	if c.e >= c.stand_at and not c.shouted:
+		c.shouted = true
+		_scoot_say(m, "fly_apart", true)
+	if m.base == SC_DUO and not c.passenger_shouted and c.e >= c.fist_at:
+		c.passenger_shouted = true
+		_scoot_say(m, "fly_apart", true, true)
+	if c.e < c.done_at:
+		return
+	m.corn_crash = null
+	_corn_crashes -= 1
+	m.bump_t = t
+	m.b2 = Vector2(c.home.x, c.home.z)
+	m.b3 = c.home
+	m.trailed = true
+	if m.gang_ride == null and car2 != Vector2.INF and m.b2.distance_squared_to(car2) < _reach2:
+		_clear_mover(m, SCOOT_K, car2, ahead)
+		_trail(m, dt, car2, ahead)
+
+
+## The scooter keeps its normal slot. The one or two people are appended to the same buffer while separated.
+func _corn_part(buf: PackedFloat32Array, i: int, m: Mover, part: int) -> Vector3:
+	var c := m.corn_crash
+	var e := c.e
+	var u := c.flight_share
+	var pose := CORN_STAR
+	var alpha := m.corn_look
+	var face := c.face
+	var at: Vector3
+	var bas: Basis
+	if part == 0:
+		at = c.bike
+		bas = c.fallen
+		if e < c.air:
+			at = c.from.lerp(c.bike, u)
+			var roll := -c.turn * u + 1.42 * smoothstep(0.65, 1.0, u)
+			bas = Basis(Vector3.UP, c.yaw - sin(PI * u) * 1.4) * Basis(Vector3.BACK, roll)
+			at += _corn_deck_shift(bas, c.lift)
+		elif e >= c.back_at:
+			at = c.bike.lerp(c.home, clampf((e - c.back_at) / maxf(0.01, c.come), 0.0, 1.0))
+			bas = c.deck
+		elif e >= c.fist_at:
+			var share := BikeRiders.rise_share(e - c.fist_at, CORN_FIST_T)
+			bas = c.deck * Basis(Vector3.BACK, 1.42 * (1.0 - share))
+			at += _corn_deck_shift(bas, 0.0)
+		else:
+			at += c.fallen_shift
+		alpha = CORN_SCOOTER
+	else:
+		var passenger := part == 2
+		var land := c.pillion if passenger else c.rider
+		var slide := c.slide2 if passenger else c.slide
+		if e < c.air:
+			var from := c.from
+			if passenger:
+				from += Vector3(-c.side.z, 0.0, c.side.x) * (0.43 / 0.37)
+			at = from.lerp(land, u)
+			bas = c.air_face * Basis(Vector3.BACK, c.air_cork * (0.30 if passenger else -0.27))
+			var pivot := Vector3.UP * 0.92
+			var lift := pivot - bas * pivot
+			at += lift
+			var reach := BikeRiders.box_reach(bas, Vector3.UP * 0.94, Vector3(0.79, 0.94, 0.34))
+			at.y += maxf(0.0, reach - lift.y) + c.lift
+		else:
+			pose = CORN_SIT
+			at = slide if e >= c.air + CORN_SLIDE else land.lerp(slide, BikeRiders.slide_share(e - c.air, CORN_SLIDE))
+			bas = c.front
+			var rise_at := c.stand_at - CORN_RISE
+			if e >= rise_at and e < c.stand_at:
+				var rise := BikeRiders.rise_share(e - rise_at, CORN_RISE)
+				var scale := lerpf(0.62, 1.0, rise)
+				pose = CORN_RUN
+				bas = (bas * Basis(Vector3.RIGHT, -0.44 * (1.0 - rise))).scaled_local(Vector3(1, scale, 1))
+				at.y += 0.11 * (1.0 - rise)
+			elif e >= c.stand_at:
+				var goal := c.passenger_goal if passenger else c.rider_goal
+				var elapsed := e - c.stand_at
+				if e >= c.back_at:
+					pose = CORN_RUN
+					var p := clampf((e - c.back_at) / maxf(0.01, c.come), 0.0, 1.0)
+					at = goal.lerp(c.home, p)
+					bas = c.deck
+				else:
+					var progress := clampf(elapsed / c.run, 0.0, 1.0)
+					var origin := slide
+					var via := c.passenger_via if passenger else c.rider_via
+					if via > 0.0:
+						var waypoint := c.from
+						if passenger:
+							waypoint += Vector3(-c.side.z, 0.0, c.side.x) * (0.43 / 0.37)
+						if progress < via:
+							goal = waypoint
+							progress /= via
+						else:
+							origin = waypoint
+							progress = inverse_lerp(via, 1.0, progress)
+					var to := goal - origin
+					face = atan2(-to.x, -to.z)
+					at = origin.lerp(goal, progress)
+					pose = CORN_RUN if e < c.fist_at else CORN_FIST
+					bas = Basis(Vector3.UP, face)
+				if pose == CORN_RUN:
+					at.y += BikeRiders.run_bob(elapsed)
+					bas *= Basis(Vector3.BACK, 0.12 * sin(elapsed * TAU * 2.5))
+				else:
+					bas *= Basis(Vector3.BACK, 0.08 * sin((e - c.fist_at) * TAU * 4.0))
+		if pose == CORN_RUN or pose == CORN_FIST:
+			at.y += maxf(0.0, BikeRiders.box_reach(bas, Vector3.UP * 0.90, Vector3(0.36, 0.90, 0.58)))
+		alpha = (m.corn_look << 3) + CORN_PERSON + pose
+		if passenger:
+			c.passenger_at = at
+			alpha = CORN_PERSON + (16 << RiderModels.Corn.CRASH_HAIR) + pose
+		else:
+			c.speaker = at
+	BikeRiders.put(buf, i, bas, at, m.shirt, alpha)
+	return at
+
+
+## The flying deck turns about its middle and lands on its leading edge.
+static func _corn_deck_shift(bas: Basis, arc: float) -> Vector3:
+	var shift := Vector3.UP * 0.56 - bas.y * 0.56
+	var reach := BikeRiders.box_reach(bas, Vector3.UP * 0.63, Vector3(0.32, 0.63, 0.75))
+	shift.y = maxf(shift.y, reach) + arc
+	return shift
+
+
+static func _corn_basis(buf: PackedFloat32Array, i: int, bas: Basis) -> void:
+	var b := i * 16
+	for r in 3:
+		buf[b + r * 4] = bas.x[r]
+		buf[b + r * 4 + 1] = bas.y[r]
+		buf[b + r * 4 + 2] = bas.z[r]
 
 
 ## Fun drives lane C: whether the car at `rel` from a rider (him minus it), moving `car_v` at `kmh`,
@@ -5240,6 +5961,14 @@ func _bump_say(m: Mover) -> void:
 func _put_rider(buf: PackedFloat32Array, i: int, m: Mover, scoot: bool) -> Vector3:
 	if not m.trailed:
 		_trail(m, 0.0)
+	if m.gang_ride != null:
+		var riding := Basis(Vector3.UP, m.byaw) * Basis(Vector3.BACK, m.gang_ride.lean)
+		var deck := m.b3
+		if m.wheelie:
+			riding *= Basis(Vector3.RIGHT, WHEELIE_PITCH)
+			deck.y -= (riding * Vector3(0, 0, 0.6)).y
+		BikeRiders.put(buf, i, riding, deck, m.shirt, m.shape + m.corn_look)
+		return deck
 	var at := m.b3 + Vector3(0.0, hop_height(m.hop), 0.0) if m.hop > 0.0 else m.b3
 	var e := m.bump_all - m.bump if m.bump > 0.0 else -1.0
 	var down := bump_down(e)
@@ -5247,22 +5976,17 @@ func _put_rider(buf: PackedFloat32Array, i: int, m: Mover, scoot: bool) -> Vecto
 	var roll := 0.0
 	if duo:
 		at.y += duo_hop(e)
-		put_scoot(buf, i, at, m.byaw, m.shirt, SC_DUO, m.wheelie)
+		put_scoot(buf, i, at, m.byaw, m.shirt, SC_DUO + m.corn_look, m.wheelie)
 		roll = duo_roll(e) * m.roll_side
 	elif scoot:
-		put_scoot(buf, i, at, m.byaw, m.shirt, SC_GLEBA if down else m.shape, m.wheelie)
+		put_scoot(buf, i, at, m.byaw, m.shirt, (SC_GLEBA if down else m.shape) + m.corn_look, m.wheelie)
 		roll = 0.0 if down else bump_roll(e) * m.roll_side
 	else:
 		var pose := pedzik_bump_pose(e) if e >= 0.0 else 0.0
 		put(buf, i, at, m.byaw, Vector3.ONE, Color.WHITE, pose)
 		roll = bump_roll(e) * m.roll_side if pose == 0.0 else 0.0
 	if roll != 0.0:
-		var bas := Basis(Vector3.UP, m.byaw) * Basis(Vector3.BACK, roll)
-		var b := i * 16
-		for r in 3:
-			buf[b + r * 4] = bas.x[r]
-			buf[b + r * 4 + 1] = bas.y[r]
-			buf[b + r * 4 + 2] = bas.z[r]
+		_corn_basis(buf, i, Basis(Vector3.UP, m.byaw) * Basis(Vector3.BACK, roll))
 	return at
 
 
@@ -5311,10 +6035,8 @@ func scoot_summary() -> String:
 			scoot_mamas, scoot_dodges, scoot_lines, scoot_radio]
 
 
-## The Kukuryźnik, facing -z: a fat-tyre scooter with a glowing deck strip and lamp, and its rider
-## in a hoodie (the instance colour), hood up. Four shapes (SC_*): alone with a speaker on the bar,
-## two on one deck (the second holds the speaker up), the wipeout (on its side, the rider sitting
-## by it filming), the stop (upright, the rider beside it, phone at his ear). ≤ 204 triangles.
+## The four riding and four crash poses reuse the same four morph slots and one surface.
+## The corn look selects the people, scooter and crash pieces in all detail tiers.
 static func kukuryznik_mesh() -> ArrayMesh:
 	var family := kukuryznik_family()
 	return Models.figure(family_mesh(family[0], family[1]), "corn")
@@ -5333,37 +6055,72 @@ static func kukuryznik_family() -> Array:
 	var tee := [Color("#e8e4d8"), Models.FIXED]
 	var speaker := [Color("#ff3df0"), Models.LIT_SIGN]
 	var parts := [deck, tyre, tyre, metal, metal, led, lamp, legs, legs, hoodie, hoodie, skin, hoodie, legs, tee, skin, speaker]
+	for i in parts.size():
+		parts[i] = (parts[i] as Array).duplicate()
+		parts[i].append(Models.NOT_LOOK + (CORN_NO_BIKE if i < 7 else CORN_NO_RIDER))
 	var Z := [Vector3.ZERO, Vector3.ZERO]
 	# The scooter upright: deck, fat wheels, stem, bar, the strip under the deck, the lamp.
 	var up := [[Vector3(0, 0.24, 0.04), Vector3(0.26, 0.1, 0.95)], [Vector3(0, 0.19, -0.52), Vector3(0.16, 0.38, 0.38)],
 			[Vector3(0, 0.19, 0.56), Vector3(0.16, 0.38, 0.38)], [Vector3(0, 0.72, -0.52), Vector3(0.06, 1.0, 0.06)],
 			[Vector3(0, 1.2, -0.5), Vector3(0.62, 0.05, 0.05)], [Vector3(0, 0.17, 0.04), Vector3(0.29, 0.03, 0.88)],
 			[Vector3(0, 1.02, -0.57), Vector3(0.12, 0.09, 0.04)]]
-	# The rider standing on the deck, leaning in: legs one before the other, hoodie, arms to the bar,
-	# head, hood up.
-	var rider := [[Vector3(-0.08, 0.68, -0.08), Vector3(0.14, 0.8, 0.16)], [Vector3(0.08, 0.68, 0.22), Vector3(0.14, 0.8, 0.16)],
-			[Vector3(0, 1.34, 0.08), Vector3(0.42, 0.56, 0.28)], [Vector3(0, 1.3, -0.24), Vector3(0.5, 0.1, 0.5)],
-			[Vector3(0, 1.74, 0.02), Vector3(0.24, 0.24, 0.24)], [Vector3(0, 1.8, 0.07), Vector3(0.3, 0.22, 0.28)]]
+	# Standing height off the deck is 1.78 m. The extra head pieces are folded by the look.
+	var rider := [[Vector3(-0.09, 0.73, -0.08), Vector3(0.17, 0.90, 0.18)], [Vector3(0.09, 0.73, 0.22), Vector3(0.17, 0.90, 0.18)],
+			[Vector3(0, 1.45, 0.08), Vector3(0.49, 0.57, 0.30)], [Vector3(0, 1.38, -0.24), Vector3(0.54, 0.13, 0.50)],
+			[Vector3(0, 1.93, 0.02), Vector3(0.25, 0.26, 0.25)], Z]
 	var bar_speaker := [Vector3(0.2, 1.27, -0.5), Vector3(0.14, 0.1, 0.1)]
-	var solo := up + rider + [Z, Z, Z, bar_speaker]
-	# The second one on the back of the deck, the speaker held up.
-	var duo := up + rider + [[Vector3(0, 0.68, 0.46), Vector3(0.26, 0.8, 0.16)], [Vector3(0, 1.3, 0.46), Vector3(0.4, 0.52, 0.26)],
-			[Vector3(0, 1.7, 0.46), Vector3(0.24, 0.24, 0.24)], [Vector3(0.28, 1.72, 0.42), Vector3(0.14, 0.12, 0.12)]]
-	# The wipeout: the scooter on its side, the rider sitting on the kerb by it, phone up.
+	var solo := up + rider + [Z, Z, Z, Z]
+	var duo := up + rider + [[Vector3(0, 0.73, 0.46), Vector3(0.31, 0.90, 0.17)], [Vector3(0, 1.45, 0.46), Vector3(0.47, 0.57, 0.28)],
+			[Vector3(0, 1.92, 0.46), Vector3(0.25, 0.26, 0.25)], [Vector3(0.28, 1.93, 0.42), Vector3(0.14, 0.12, 0.12)]]
 	var down := [[Vector3(0.3, 0.13, 0.04), Vector3(0.1, 0.26, 0.95)], [Vector3(0.3, 0.08, -0.52), Vector3(0.38, 0.16, 0.38)],
 			[Vector3(0.3, 0.08, 0.56), Vector3(0.38, 0.16, 0.38)], [Vector3(-0.2, 0.06, -0.52), Vector3(1.0, 0.06, 0.06)],
 			[Vector3(-0.68, 0.06, -0.5), Vector3(0.05, 0.05, 0.62)], [Vector3(0.42, 0.13, 0.04), Vector3(0.03, 0.29, 0.88)],
 			[Vector3(-0.5, 0.06, -0.57), Vector3(0.09, 0.12, 0.04)]]
-	var sitting := [[Vector3(-0.55, 0.09, -0.15), Vector3(0.14, 0.16, 0.7)], [Vector3(-0.35, 0.09, -0.15), Vector3(0.14, 0.16, 0.7)],
-			[Vector3(-0.45, 0.46, 0.26), Vector3(0.42, 0.56, 0.28)], [Vector3(-0.45, 0.62, 0.0), Vector3(0.5, 0.1, 0.4)],
-			[Vector3(-0.45, 0.88, 0.24), Vector3(0.24, 0.24, 0.24)], [Vector3(-0.45, 0.94, 0.29), Vector3(0.3, 0.22, 0.28)]]
+	var sitting := [[Vector3(-0.55, 0.09, -0.15), Vector3(0.16, 0.16, 0.7)], [Vector3(-0.35, 0.09, -0.15), Vector3(0.16, 0.16, 0.7)],
+			[Vector3(-0.45, 0.46, 0.26), Vector3(0.49, 0.56, 0.30)], [Vector3(-0.45, 0.62, 0.0), Vector3(0.54, 0.12, 0.4)],
+			[Vector3(-0.45, 0.88, 0.24), Vector3(0.25, 0.26, 0.25)], Z]
 	var gleba := down + sitting + [Z, Z, Z, [Vector3(-0.45, 0.82, -0.2), Vector3(0.1, 0.16, 0.03)]]
-	# The stop: upright, the rider a step to its right, one hand to his ear with the phone.
-	var standing := [[Vector3(0.5, 0.47, 0.1), Vector3(0.14, 0.94, 0.16)], [Vector3(0.7, 0.47, 0.1), Vector3(0.14, 0.94, 0.16)],
-			[Vector3(0.6, 1.22, 0.1), Vector3(0.42, 0.56, 0.28)], [Vector3(0.84, 1.45, 0.08), Vector3(0.1, 0.42, 0.1)],
-			[Vector3(0.6, 1.62, 0.08), Vector3(0.24, 0.24, 0.24)], [Vector3(0.6, 1.68, 0.13), Vector3(0.3, 0.22, 0.28)]]
+	var standing := [[Vector3(0.5, 0.47, 0.1), Vector3(0.17, 0.94, 0.18)], [Vector3(0.7, 0.47, 0.1), Vector3(0.17, 0.94, 0.18)],
+			[Vector3(0.6, 1.23, 0.1), Vector3(0.49, 0.57, 0.30)], [Vector3(0.86, 1.45, 0.08), Vector3(0.12, 0.42, 0.12)],
+			[Vector3(0.6, 1.66, 0.08), Vector3(0.25, 0.26, 0.25)], Z]
 	var phone := up + standing + [Z, Z, Z, [Vector3(0.75, 1.64, 0.02), Vector3(0.04, 0.15, 0.08)]]
-	return [parts, [solo, duo, gleba, phone]]
+	var shapes := [solo, duo, gleba, phone]
+	parts.append([speaker[0], speaker[1], Models.NOT_LOOK + CORN_NO_BIKE])
+	for k in 4:
+		shapes[k].append(bar_speaker if k == 0 else Z)
+	_corn_box_looks(parts, shapes, false)
+	for f: Array in [legs, legs, hoodie, hoodie, hoodie, skin]:
+		parts.append([f[0], f[1], Models.LOOK + CORN_CRASH])
+	var poses := [
+		[[Vector3(-0.28, 0.48, 0.03), Vector3(0.28, 0.88, 0.22)], [Vector3(0.28, 0.48, 0.03), Vector3(0.28, 0.88, 0.22)],
+			[Vector3(0, 1.15, 0), Vector3(0.49, 0.56, 0.29)], [Vector3(-0.50, 1.37, 0), Vector3(0.53, 0.15, 0.17)],
+			[Vector3(0.50, 1.37, 0), Vector3(0.53, 0.15, 0.17)], [Vector3(0, 1.65, 0), Vector3(0.25, 0.27, 0.25)]],
+		[[Vector3(-0.12, 0.12, -0.30), Vector3(0.18, 0.23, 0.68)], [Vector3(0.12, 0.12, -0.30), Vector3(0.18, 0.23, 0.68)],
+			[Vector3(0, 0.43, 0), Vector3(0.49, 0.55, 0.29)], [Vector3(-0.27, 0.45, -0.14), Vector3(0.14, 0.14, 0.40)],
+			[Vector3(0.27, 0.45, -0.14), Vector3(0.14, 0.14, 0.40)], [Vector3(0, 0.85, 0), Vector3(0.25, 0.27, 0.25)]],
+		[[Vector3(-0.12, 0.46, -0.24), Vector3(0.17, 0.91, 0.28)], [Vector3(0.12, 0.47, 0.24), Vector3(0.17, 0.82, 0.28)],
+			[Vector3(0, 1.17, -0.04), Vector3(0.49, 0.55, 0.30)], [Vector3(-0.27, 1.20, 0.15), Vector3(0.15, 0.42, 0.21)],
+			[Vector3(0.27, 1.22, -0.20), Vector3(0.15, 0.20, 0.36)], [Vector3(0, 1.65, -0.10), Vector3(0.25, 0.27, 0.25)]],
+		[[Vector3(-0.12, 0.46, 0), Vector3(0.17, 0.92, 0.18)], [Vector3(0.12, 0.46, 0.16), Vector3(0.17, 0.92, 0.18)],
+			[Vector3(0, 1.17, 0), Vector3(0.49, 0.55, 0.30)], [Vector3(-0.28, 1.12, 0.10), Vector3(0.14, 0.45, 0.15)],
+			[Vector3(0.32, 1.48, -0.23), Vector3(0.15, 0.50, 0.18)], [Vector3(0, 1.65, 0), Vector3(0.25, 0.27, 0.25)]],
+	]
+	for k in 4:
+		shapes[k].append_array(poses[k])
+	_corn_box_looks(parts, shapes, true)
+	return [parts, shapes]
+
+
+static func _corn_box_looks(parts: Array, shapes: Array, crash: bool) -> void:
+	var first := RiderModels.Corn.CRASH_CAP if crash else CORN_CAP
+	for k in 3:
+		parts.append([Color("#413027") if k > 0 else Color("#596d55"), Models.FIXED, Models.LOOK + first + k])
+	for k in 4:
+		var sh: Array = shapes[k]
+		var head: Vector3 = sh[sh.size() - 1][0] if crash else sh[11][0]
+		sh.append([head + Vector3(0, 0.13, -0.05), Vector3(0.27, 0.07, 0.34)])
+		sh.append([head + Vector3(0, -0.09, -0.09), Vector3(0.21, 0.10, 0.11)])
+		sh.append([head + Vector3(0, 0.09, 0.035), Vector3(0.26, 0.10, 0.26)])
 
 
 func _exit_tree() -> void:

@@ -29,6 +29,10 @@ enum Roll { SCOOTER, BLADER, CYCLIST, SKATER }
 ## A roller's extras, over those four bits: each belongs to one of them (`roller_alpha`).
 enum Extra { SCOOTER_RED = 4, SCOOTER_PACK, BLADER_RED, BLADER_PONY, SKATER_BEANIE }
 
+## The corn mesh uses these bits in every detail tier, including the box fallback.
+enum Corn { NO_BIKE, NO_RIDER, CRASH, CAP, BEARD, HAIR, CRASH_CAP, CRASH_BEARD, CRASH_HAIR }
+
+
 const SKIN := Color("#d9a47b")
 const BROWN := Color("#3b2a20")
 const BLOND := Color("#b98a4e")

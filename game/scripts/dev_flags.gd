@@ -93,6 +93,9 @@ var tree_show_delay := -1.0
 ## (X, Z), T s after the start (default 3), riding the path's way or against it (DIR -1).
 var scoot_gang := Vector3(0.0, 0.0, -1.0)
 var scoot_gang_dir := 1.0
+## The phone comparison and the repeatable kerb encounter.
+var gangs := true
+var gang_now := ""
 ## --people=N (videos, F 2026-11-21: "more pedestrians"): the walkers' target, whatever the
 ## quality and traffic level say (never above pedestrians.gd MAX); -1: the settings decide.
 var people := -1
@@ -1599,6 +1602,10 @@ func parse_with(args: PackedStringArray) -> void:
 			RenderingServer.global_shader_parameter_set("tree_season", look)
 		elif arg.begins_with("--people="):
 			people = int(arg.trim_prefix("--people="))
+		elif arg == "--gangs=off":
+			gangs = false
+		elif arg in ["--gang-now", "--gang-now=toward", "--gang-now=along"]:
+			gang_now = "along" if arg.ends_with("=along") else "toward"
 		elif arg.begins_with("--scoot-gang="):
 			var sg := arg.trim_prefix("--scoot-gang=").split(",")
 			if sg.size() >= 2:
@@ -1832,7 +1839,7 @@ func parse_with(args: PackedStringArray) -> void:
 		no_traffic = true
 		free_roam = true
 		show_title = false
-	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
+	if (gangs and not gang_now.is_empty()) or demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
 			or start_kebab >= 0 or start_sloik >= 0 or sound_check or open_settings_at_start or open_map_at_start or hold_stick != Vector2.INF or bench_button \
 			or _water_test_at != Vector2.INF or m.cam_test != "" or m.ram_test > 0 or tram_watch >= 0 or old_tram_flag != "" or m.first_life:
 		show_title = false

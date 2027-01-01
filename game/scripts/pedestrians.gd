@@ -889,6 +889,21 @@ static func walk_alpha(a: float) -> float:
 	return look + (f if f >= 0.0 else f + 1.0)
 
 
+## A dive or a cartoon landing keeps the body's low path out of the city's roof cells.
+static func dive_clear(city: Node3D, from: Vector3, to: Vector3, reach: float) -> bool:
+	if city == null:
+		return true
+	var a := from + Vector3.UP * 0.45
+	var b := to + Vector3.UP * 0.45
+	var side := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized() * reach
+	if side == Vector3.ZERO:
+		side = Vector3.RIGHT * reach
+	if city.has_method("roof_line_clear"):
+		return city.roof_line_clear(a + side, b + side) and city.roof_line_clear(a, b) \
+				and city.roof_line_clear(a - side, b - side)
+	return city.roof_height(b.x, b.z) < b.y
+
+
 ## Fun drives lane C: walker k `lat` m off the car's line (`side` its left) dives to DIVE_CLEAR past
 ## the car's side: the side he is on, unless the other gets him clearly further (a footway's end, a
 ## narrow one). The leap's way is split along and across his footway, the landing kept on it or its
@@ -907,8 +922,10 @@ func _dive_from(k: int, side: Vector2, lat: float, half_w: float) -> void:
 		var e := side * sgn * (half_w + DIVE_CLEAR - lat * sgn)
 		var ts := clampf(s + e.dot(t), _lo[i], _hi[i])
 		var to := clampf(_off[k] + e.dot(n), -edge, edge)
-		var clear := absf(lat + (_at(i, ts, to) - here).dot(side))
-		if clear > best + 0.25:
+		var land := _at(i, ts, to)
+		var clear := absf(lat + (land - here).dot(side))
+		if clear > best + 0.25 and dive_clear(map, Vector3(here.x, _height(i, s, here), here.y),
+				Vector3(land.x, _height(i, ts, land), land.y), 0.24):
 			best = clear
 			to_s = ts
 			to_o = to

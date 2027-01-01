@@ -6231,6 +6231,8 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--pigeons-at=T` | videos: Plac Zamkowy's tourists and pigeons stay awake wherever the player is, and the flock bursts up T s after the start (F, 2026-11-19, teaser 3) |
 | `--season=summer` | videos: green summer crowns (shader global `tree_season`), until the season module sets it from the date (F, 2026-11-20, teaser 4) . Also takes the whole Christmas set away (trees, rink, stalls, light figures, their colliders and people; `weather.gd` `xmas_on`, 2026-12-24); `--season=winter` always has it |
 | `--scoot-gang=X,Z[,T[,DIR]]` | videos: a pack of five Kukuryźnik riders on the footway nearest (X, Z), T s after the start (default 3), DIR -1 against the path (F, 2026-11-21, teaser 4) |
+| `--gangs=off` | Kukuryźnik phone comparison. Restores the night column and the soft bump. |
+| `--gang-now[=toward\|along]` | Stages a gang about 45 m ahead on a suitable kerb at the start and every 25 s. Defaults to toward the car. |
 | `--people=N` | videos: the walkers' target N whatever the quality and traffic level (at most pedestrians.gd MAX, 60) (F, 2026-11-21, teaser 4) |
 | `--palace-lights=ID` | the Palace of Culture's night lighting forced to one row of `data/palace_lights.json` (`independence`, `parade`, `christmas`...; `gold` the nightly gold), whatever the date (2026-11-07) |
 | `--demo` | the car drives by itself; with `--heli` the helicopter flies a slow circle |
