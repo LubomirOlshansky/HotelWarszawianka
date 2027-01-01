@@ -82,6 +82,8 @@ func _initialize() -> void:
 	_run()
 
 
+## Venues whose wall the game's rays don't find: no name hangs there.
+const NO_WALL := ["koszta_marszalkowska"]
 ## OP21-F2: how far a venue's wall ray must stay from a chain store's front (m): a venue sign is ~3 m wide.
 const VENUE_CLEAR := 1.5
 
@@ -287,6 +289,24 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				ok = true
 				break
 		_expect(ok, "venue %s: no building's wall within reach of %.0f, %.0f" % [v["id"], road.x, road.y])
+	# The tired tube hashes its seed: interpolated, it differs in the last bits and the word breaks up into dots.
+	_expect(FileAccess.get_file_as_string("res://shaders/neon.gdshader").contains("varying flat vec4 info"), "neon.gdshader: the sign's seed isn't flat")
+	# The builder keeps bays and belts clear of these names by data/venue_signs.json: a name that is new, moved or longer
+	# than its row would hang behind a bay (CYGARNIA on Wilcza, 2027-01-01). Run tools/survey_venue_signs.gd again.
+	var surveyed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
+	_expect(surveyed is Dictionary, "data/venue_signs.json can't be read")
+	for v in sf.venues:
+		if not surveyed is Dictionary or not (v["facade_sign"] as Dictionary).is_empty() or v["id"] in NO_WALL:
+			continue
+		var row: Array = (surveyed as Dictionary).get(v["id"], [])
+		_expect(row.size() == 6, "venue %s: no row in data/venue_signs.json" % v["id"])
+		if row.size() != 6:
+			continue
+		var widest := 0
+		for l: String in v["lines"]:
+			widest = maxi(widest, Storefronts.line_px(l))
+		_expect(float(row[4]) >= widest * Storefronts.VENUE_PX_MIN - 0.01, "venue %s: its name is wider than its row in data/venue_signs.json" % v["id"])
+		_expect(Vector2(row[0], row[1]).distance_to(v["road"]) <= Storefronts.CORNER_FAR + 5.0, "venue %s: its row in data/venue_signs.json is for another place" % v["id"])
 	# OP21-F2: no chain store's front stands on a venue's wall stretch (the FROGS built over U WUJKA
 	# ERDALA's neon and door): a venue's wall ray within a sign's reach of a placed table front.
 	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(Storefronts.CHAIN_STORES_PATH))

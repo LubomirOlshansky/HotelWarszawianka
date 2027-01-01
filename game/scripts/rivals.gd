@@ -501,6 +501,7 @@ func joined(ctx: GameCtx) -> void:
 ## `install` (or a check, by hand) sets graph, traffic, hud, bubbles, map, car, wallet, tod,
 ## autopilot and ghost_pace before this.
 func setup(world: Node3D, data := {}) -> void:
+	add_to_group(&"rivals")  # garage.gd `car_races`
 	_rng.seed = 7
 	_home_rng.seed = 11  # its own dice: the races' (`_rng`) draw as before
 	_find_finishes(data)

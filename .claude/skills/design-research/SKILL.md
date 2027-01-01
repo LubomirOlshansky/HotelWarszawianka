@@ -31,7 +31,7 @@ For each source, record its link, its date, what it claims and how strong it is 
 ## 3. Apply it to our game (Opus, the thread)
 
 For each idea, ask:
-- Does it fit a small car seen from above on a phone?
+- Does it fit a small car seen from behind (the default) and from above on a phone?
 - Does it fit our budget (draw calls, script time; skill `godot-mobile-perf`)?
 - Does it fit our owners and data?
 - Does it fit our tone (skill `warsaw-tone`)?

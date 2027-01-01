@@ -28,7 +28,7 @@ const MODEL := "bawarka"
 const PAINT := Color("#c9ccd1")
 const STRIPE := Color("#2b4fa8")
 ## Hrabia's, the same car.
-const HIS_COLOURS := {"d4d7dc": Color("#15151a"), "1d3f8f": Color("#d6a630"), "5aa8e6": Color("#f0d58a"), "f2f2ee": Color("#15151a")}
+const HIS_COLOURS := {"a3abb6": Color("#15151a"), "d4d7dc": Color("#15151a"), "1d3f8f": Color("#d6a630"), "5aa8e6": Color("#f0d58a"), "f2f2ee": Color("#15151a")}
 ## The camera (m, degrees): behind, above, how far down it looks, the lens at a crawl and at FAST m/s.
 const BACK := 11.5
 const UP := 6.2
