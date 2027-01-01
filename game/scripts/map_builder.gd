@@ -5336,7 +5336,7 @@ func _build_cutting(st) -> void:
 		for k in toe.size():
 			var wdir := (top[k + 1] - top[k]).normalized() if k + 1 < toe.size() else Vector2.ZERO
 			var free := not _cut_by_street(streets, top[k], wdir)
-			var mine := not _in_sector or _sector_rect.has_point(top[k])
+			var mine := _draws(top[k])
 			# The fence along a bank's top, in runs between the streets and the walls.
 			if wall[k] == 0 and free and mine:
 				fence.append(top[k])
@@ -5351,8 +5351,8 @@ func _build_cutting(st) -> void:
 			var seg := toe[k].distance_to(toe[k + 1])
 			if wall[k] == 1 and wall[k + 1] == 1 and seg > 0.05:
 				var mid := (toe[k] + toe[k + 1]) * 0.5
-				if mine or (not _in_sector or _sector_rect.has_point(mid)):
-					if not _in_sector or _sector_rect.has_point(mid):
+				if mine or _draws(mid):
+					if _draws(mid):
 						# Set back (rail_cut.gd SETBACK_MIN): the face stands on the grass's top.
 						_cut_wall_piece(st, toe[k] + outs[k] * setb[k], toe[k + 1] + outs[k + 1] * setb[k + 1], outs[k], outs[k + 1],
 								RailCut.wall_foot(fh[k], rh[k], setb[k]), RailCut.wall_foot(fh[k + 1], rh[k + 1], setb[k + 1]),
@@ -5437,7 +5437,7 @@ func _build_yard_platforms(st) -> void:
 		for k in n - 1:
 			var mid := (pts[k] + pts[k + 1]) * 0.5
 			var seg := pts[k].distance_to(pts[k + 1])
-			if _in_sector and not _sector_rect.has_point(mid):
+			if not _draws(mid):
 				run += seg
 				continue
 			var y0 := ys[k]
@@ -5472,7 +5472,7 @@ func _build_yard_platforms(st) -> void:
 			run += seg
 		# The two ends' faces.
 		for k: int in [0, n - 1]:
-			if _in_sector and not _sector_rect.has_point(pts[k]):
+			if not _draws(pts[k]):
 				continue
 			var g := ys[k] - RailYard.HEIGHT - 0.3
 			var d := (pts[mini(k + 1, n - 1)] - pts[maxi(k - 1, 0)]).normalized() * (-1.0 if k == 0 else 1.0)
@@ -5483,7 +5483,7 @@ func _build_yard_platforms(st) -> void:
 		for q in ring:
 			c += q
 		c /= ring.size()
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c, _box_of_pts(ring).size.length()):
 			continue
 		_platform_slab(st, ring, RailYard.HEIGHT)
 	_uv2 = Vector2.ZERO
@@ -5599,7 +5599,7 @@ func _station_sides(f: Array, tracks: Array) -> Vector2i:
 
 func _station_lamp(st, f: Array) -> void:
 	var p: Vector2 = f[0]
-	if _in_sector and not _sector_rect.has_point(p):
+	if not _draws(p):
 		return
 	var y := float(f[1])
 	var d: Vector2 = f[2]
@@ -5611,7 +5611,7 @@ func _station_lamp(st, f: Array) -> void:
 ## The station's name board: a blue panel with a white band (the name's line) on two posts.
 func _station_board(st, f: Array) -> void:
 	var p: Vector2 = f[0]
-	if _in_sector and not _sector_rect.has_point(p):
+	if not _draws(p):
 		return
 	var y := float(f[1])
 	var d: Vector2 = f[2]
@@ -5638,7 +5638,7 @@ func _station_shelter(st, f: Array, tracks: Array) -> void:
 		shift = -half * 0.6 if sides.x == 1 else half * 0.6
 	var b := Basis(Vector3.UP, atan2(-d.y, d.x))
 	var wall := p + nm * shift
-	if not (_in_sector and not _sector_rect.has_point(p)):
+	if _draws(p):
 		_box_oriented(st, Vector3(p.x, y + 2.75, p.y), b, Vector3(6.4, 0.14, half * 2.0 + 0.6), STATION_FRAME)
 		_box_oriented(st, Vector3(p.x, y + 2.83, p.y), b, Vector3(6.0, 0.04, half * 2.0 + 0.3), STATION_GLASS.darkened(0.15))
 		for sx: float in [-2.9, 2.9]:
@@ -5718,7 +5718,7 @@ func _build_footbridge_stairs(st) -> void:
 			if cum[k + 1] < a0 or cum[k] > b0:
 				continue
 			var mid := (pts[k] + pts[k + 1]) * 0.5
-			if _in_sector and not _sector_rect.has_point(mid):
+			if not _draws(mid):
 				continue
 			var d := pts[k + 1] - pts[k]
 			if d.length() < 0.05:
@@ -5769,7 +5769,7 @@ func _build_footbridge_stairs(st) -> void:
 			along /= hits.size()
 			if along < a0 or along > b0:
 				continue
-			if _in_sector and not _sector_rect.has_point(at):
+			if not _draws(at):
 				continue
 			# A station hall's site has its own way down (Warszawa Ochota: the stairs from the hall
 			# onto the island under it; F 2026-12-10 build 20 M2, "remove this building": a lift
@@ -5882,7 +5882,7 @@ const DECK_UNDER := 1.38
 func _build_rail_portals(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
 	for q: Vector2 in Trains.MOUTHS:
-		if _in_sector and not _sector_rect.has_point(q):
+		if not _draws(q):
 			continue  # a sector holds every rail it touches whole: one sector owns each mouth
 		var ends := PackedVector2Array()
 		var dir := Vector2.ZERO
@@ -5998,7 +5998,7 @@ func _build_catenary(st) -> void:
 	for w: Array in plan["wires"]:
 		var p0: Vector2 = w[0]
 		var p1: Vector2 = w[1]
-		if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
+		if not _draws((p0 + p1) * 0.5):
 			continue  # the sector holding the piece's middle draws it
 		var y0 := float(w[2]) + CATENARY_H
 		var y1 := float(w[3]) + CATENARY_H
@@ -6007,7 +6007,7 @@ func _build_catenary(st) -> void:
 		_gantry(st, row)
 	for m: Array in plan["masts"]:
 		var p: Vector2 = m[0]
-		if not _in_sector or _sector_rect.has_point(p):
+		if _draws(p):
 			_mast(st, p, m[1], m[2], m[3])
 	_uv2 = Vector2.ZERO
 
@@ -6018,7 +6018,12 @@ func _build_catenary(st) -> void:
 ## with a leg MAST_OUT beyond each outer track), "masts": [[p, out, dir, y]] (a lone track's mast,
 ## its foot at p + out * MAST_OUT)}. Empty without rails.
 func catenary_plan() -> Dictionary:
-	var rails: Array = Trains.service_rails(data.get("rails", []))
+	# The whole map's rails, as for the signals: a sector's own file ends 48 m past its edge, so a
+	# wide portal on the edge was a row of six tracks in one sector and of four in the next, and its
+	# far leg stood in neither.
+	var whole: Dictionary = index_data if _in_sector and index_data.has("rails") else data
+	var near := _sector_rect.grow(96.0)
+	var rails: Array = Trains.service_rails(whole.get("rails", []))
 	if rails.is_empty():
 		return {}
 	var wires: Array = []
@@ -6031,6 +6036,8 @@ func catenary_plan() -> Dictionary:
 	for r in rails:
 		var poly := _pts(r["p"])
 		for i in poly.size() - 1:
+			if _in_sector and not near.intersects(Rect2(poly[i], Vector2.ZERO).expand(poly[i + 1]).grow(0.1)):
+				continue
 			for p: Vector2 in [poly[i], poly[i + 1], (poly[i] + poly[i + 1]) * 0.5]:
 				var key := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
 				var segs: PackedVector2Array = grid.get(key, PackedVector2Array())
@@ -6043,7 +6050,7 @@ func catenary_plan() -> Dictionary:
 			var a := poly[i]
 			var b := poly[i + 1]
 			var len := a.distance_to(b)
-			if len < 0.05:
+			if len < 0.05 or (_in_sector and not near.intersects(Rect2(a, Vector2.ZERO).expand(b).grow(0.1))):
 				continue
 			var d := (b - a) / len
 			var n := Vector2(-d.y, d.x)
@@ -6052,7 +6059,7 @@ func catenary_plan() -> Dictionary:
 			for k in pieces:
 				var p0 := a.lerp(b, float(k) / pieces)
 				var p1 := a.lerp(b, float(k + 1) / pieces)
-				if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
+				if not _draws((p0 + p1) * 0.5):
 					continue  # only the sector that draws it asks its heights
 				wires.append([p0, p1, rail_height(dk, p0.x, p0.y), rail_height(dk, p1.x, p1.y), n])
 			# Masts where the segment crosses a grid line across it.
@@ -6064,6 +6071,8 @@ func catenary_plan() -> Dictionary:
 			for g in range(g0, g1 + 1):
 				var t := (g * CATENARY_STEP - u0) / (u1 - u0) if absf(u1 - u0) > 0.001 else 0.0
 				var p := a.lerp(b, clampf(t, 0.0, 1.0))
+				if _in_sector and not near.has_point(p):
+					continue
 				var key := Vector3i(axis, g, dk)
 				var list: Array = crossings.get(key, [])
 				list.append([p, n, d, rail_height(dk, p.x, p.y)])
@@ -6461,7 +6470,7 @@ func _poly_dist(poly: PackedVector2Array, p: Vector2) -> float:
 func _build_rail_signals(st) -> void:
 	for sp: Array in rail_signal_spots():
 		var at: Vector2 = sp[0]
-		if _in_sector and not _sector_rect.has_point(at):
+		if not _draws(at):
 			continue
 		var d: Vector2 = sp[1]
 		var y: float = sp[2]
@@ -6512,7 +6521,7 @@ func _gantry(st, row: Array) -> void:
 	var first: Vector2 = row[0][0]
 	var last: Vector2 = row[row.size() - 1][0]
 	var mid := (first + last) * 0.5
-	if _in_sector and not _sector_rect.has_point(mid):
+	if not _draws(mid, first.distance_to(last) * 0.5 + 8.0):  # over six tracks it is wider than SEAM_DRAW
 		return
 	var across := (last - first).normalized()
 	var y := -INF
@@ -6658,7 +6667,7 @@ func _build_tram_catenary(st) -> void:
 			for k in pieces:
 				var p0 := a.lerp(b, float(k) / pieces)
 				var p1 := a.lerp(b, float(k + 1) / pieces)
-				if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
+				if not _draws((p0 + p1) * 0.5):
 					continue
 				var y0 := deck_height(dk, p0.x, p0.y) + TRAM_WIRE_H
 				var y1 := deck_height(dk, p1.x, p1.y) + TRAM_WIRE_H
@@ -6748,7 +6757,7 @@ func _tram_pole_row(st, row: Array, tgrid: Dictionary, rgrid: Dictionary) -> voi
 	var first: Vector2 = row[0][0]
 	var last: Vector2 = row[row.size() - 1][0]
 	var mid := (first + last) * 0.5
-	if _in_sector and not _sector_rect.has_point(mid):
+	if not _draws(mid):
 		return
 	var d: Vector2 = row[0][1]
 	for r: Array in row:
@@ -6895,7 +6904,7 @@ func _build_srednicowy(st) -> void:
 	var mid_t := (MS_SIDE.x + MS_SIDE.y) * 0.5
 	for s: float in MS_PIERS:
 		var c := o + u * s + n * mid_t
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c):
 			continue
 		var top := deck_height(g, c.x, c.y) - 1.4 - MS_DEPTH_END - 0.45
 		_ms_pier(st, o, u, n, s, top)
@@ -6914,7 +6923,7 @@ func _build_srednicowy(st) -> void:
 				bots.append(Vector3(p.x, yt - depth, p.y))
 			for i in MS_PANELS:
 				var m := (tops[i] + bots[i + 1]) * 0.5
-				if _in_sector and not _sector_rect.has_point(Vector2(m.x, m.z)):
+				if not _draws(Vector2(m.x, m.z)):
 					continue  # the sector holding the panel's middle draws it
 				_ms_strut(st, tops[i] + Vector3.DOWN * 0.4, tops[i + 1] + Vector3.DOWN * 0.4, 0.6, 0.8, n3)
 				_ms_strut(st, bots[i], bots[i + 1], 0.7, 0.9, n3)
@@ -6928,7 +6937,7 @@ func _build_srednicowy(st) -> void:
 			# The end posts over the piers.
 			for i in [0, MS_PANELS]:
 				var e: Vector3 = bots[i]
-				if not _in_sector or _sector_rect.has_point(Vector2(e.x, e.z)):
+				if _draws(Vector2(e.x, e.z)):
 					_ms_strut(st, bots[i] + Vector3.DOWN * 0.45, tops[i], 0.7, 0.7, n3)
 		# Cross beams between each pair's two planes at the bottom chord, every other panel point.
 		for pair in [[MS_TRUSS[0], MS_TRUSS[1]], [MS_TRUSS[2], MS_TRUSS[3]]]:
@@ -6938,7 +6947,7 @@ func _build_srednicowy(st) -> void:
 				var p0 := o + u * s + n * float(pair[0])
 				var p1 := o + u * s + n * float(pair[1])
 				var pm := (p0 + p1) * 0.5
-				if _in_sector and not _sector_rect.has_point(pm):
+				if not _draws(pm):
 					continue
 				var depth := MS_DEPTH_MID + (MS_DEPTH_END - MS_DEPTH_MID) * pow(2.0 * a - 1.0, 2.0)
 				var y := deck_height(g, pm.x, pm.y) - 1.4 - depth
@@ -7066,7 +7075,7 @@ func _build_slasko(st) -> void:
 	var n3 := Vector3(n.x, 0.0, n.y)
 	for s: float in SD_PIERS:
 		var c := o + u * s
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c):
 			continue
 		var top := INF
 		for t: float in SD_GIRDERS:
@@ -7097,7 +7106,7 @@ func _build_slasko(st) -> void:
 				bots.append(Vector3(p.x, yt - depth, p.y))
 			for i in SD_PANELS:
 				var m := (tops[i] + bots[i + 1]) * 0.5
-				if _in_sector and not _sector_rect.has_point(Vector2(m.x, m.z)):
+				if not _draws(Vector2(m.x, m.z)):
 					continue  # the sector holding the panel's middle draws it
 				# The web, both faces; the bottom flange; a stiffener at each panel point.
 				for sgn: float in [1.0, -1.0]:
@@ -7113,7 +7122,7 @@ func _build_slasko(st) -> void:
 				var p0 := o + u * s + n * SD_GIRDERS[j]
 				var p1 := o + u * s + n * SD_GIRDERS[j + 1]
 				var pm := (p0 + p1) * 0.5
-				if _in_sector and not _sector_rect.has_point(pm):
+				if not _draws(pm):
 					continue
 				var y := deck_height(g, pm.x, pm.y) - SD_SLAB - SD_DEPTH_MID * 0.6
 				_pn_strut(st, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), 0.25, 0.3, u3, SD_STEEL.darkened(0.1))
@@ -7150,7 +7159,7 @@ func _sd_edges(st, o: Vector2, u: Vector2, n: Vector2, g: int) -> void:
 			if sm < SD_ENDS.x - 18.0 or sm > SD_ENDS.y + 30.0:
 				carry += length
 				continue
-			if _in_sector and not _sector_rect.has_point(pm):
+			if not _draws(pm):
 				carry += length
 				continue
 			var y0 := hs[i] - 0.08
@@ -7361,7 +7370,7 @@ func _build_lazienkowski(st) -> void:
 			var mid := (a + b) * 0.5
 			var ca := _lz_carriageway(a, hs[i])
 			var cb := _lz_carriageway(b, hs[i + 1])
-			if ca.is_empty() or cb.is_empty() or _in_sector and not _sector_rect.has_point(mid):
+			if ca.is_empty() or cb.is_empty() or not _draws(mid):
 				s += length
 				continue
 			var ra: float = ca[1]
@@ -7464,7 +7473,7 @@ func _build_lazienkowski_piers(st, cycle: Array[int]) -> void:
 	for s: float in LZ_PIERS:
 		for t: float in LZ_COLUMNS:
 			var c := o + u * s + n * t
-			if _in_sector and not _sector_rect.has_point(c):
+			if not _draws(c):
 				continue
 			var ground := terrain_height(c.x, c.y)
 			var road := deck_height(g, c.x, c.y)
@@ -7567,7 +7576,7 @@ func _build_poniatowski(st) -> void:
 			var p := o + u * s + n * t
 			top = minf(top, deck_height(g, p.x, p.y) - PN_SLAB - PN_DEPTH_END - 0.45)
 		caps.append(top)
-		if not _in_sector or _sector_rect.has_point(c):
+		if _draws(c):
 			_pn_pier(st, o, u, n, s, top)
 	var stops: Array[float] = [PN_ENDS.x]
 	for s: float in PN_PIERS:
@@ -8158,7 +8167,7 @@ func _build_kruczk_rail(st) -> void:
 			var s0 := KR_SPAN.x + i * step
 			var s1 := s0 + step
 			var mid: Vector2 = at.call((s0 + s1) * 0.5, side * KR_HALF)
-			if _in_sector and not _sector_rect.has_point(mid):
+			if not _draws(mid):
 				continue
 			var rg := road_g if s0 < 9.0 else road_g2
 			var top0: float = soffit.call(s0)
@@ -8199,7 +8208,7 @@ func _build_kruczk_rail(st) -> void:
 			var s0 := lerpf(a.x, a.y, float(i) / m)
 			var s1 := lerpf(a.x, a.y, float(i + 1) / m)
 			var mid: Vector2 = at.call((s0 + s1) * 0.5, 0.0)
-			if _in_sector and not _sector_rect.has_point(mid):
+			if not _draws(mid):
 				continue
 			var y0 := _kr_arch_y(s0, rg, soffit.call(s0))
 			var y1 := _kr_arch_y(s1, rg, soffit.call(s1))
@@ -8212,7 +8221,7 @@ func _build_kruczk_rail(st) -> void:
 		for e: float in [a.x, a.y]:
 			var into := 1.0 if e == a.x else -1.0   # the wall faces into the arch
 			var c: Vector2 = at.call(e, 0.0)
-			if _in_sector and not _sector_rect.has_point(c):
+			if not _draws(c):
 				continue
 			var q0: Vector2 = at.call(e, -KR_HALF)
 			var q1: Vector2 = at.call(e, KR_HALF)
@@ -8224,7 +8233,7 @@ func _build_kruczk_rail(st) -> void:
 			Vector2(KR_ARCHES[1].y, KR_SPAN.y)]
 	for b: Vector2 in solids:
 		var c: Vector2 = at.call((b.x + b.y) * 0.5, 0.0)
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c):
 			continue
 		var y0 := float(ground.call((b.x + b.y) * 0.5)) - 1.0
 		var y1: float = soffit.call((b.x + b.y) * 0.5)
@@ -8258,7 +8267,7 @@ func _pv_pier(st, f: Array, side: int, p: Vector3, k: int) -> void:
 	if kind == 1:
 		return
 	var c := _pv_at(f, side, p.x, (PV_PROUD - PV_RING) * 0.5)
-	if _in_sector and not _sector_rect.has_point(c):
+	if not _draws(c):
 		return
 	var u: Vector2 = f[1]
 	var n: Vector2 = f[2]
@@ -8331,7 +8340,7 @@ func _pv_span(st, f: Array, side: int, s0: float, s1: float, k: int) -> void:
 	if span < 2.0:
 		return
 	var mid := _pv_at(f, side, (s0 + s1) * 0.5)
-	if _in_sector and not _sector_rect.has_point(mid):
+	if not _draws(mid):
 		return  # the sector holding the span's middle draws it
 	var n: Vector2 = f[2]
 	var u: Vector2 = f[1]
@@ -8590,7 +8599,7 @@ func _build_garage_mouths(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
 	for g: Dictionary in GARAGE_MOUTHS:
 		var c: Vector2 = g["c"]
-		if _in_sector and not _sector_rect.has_point(c):
+		if not _draws(c):
 			continue
 		var d: Vector2 = (g["d"] as Vector2).normalized()
 		var side := Vector2(-d.y, d.x)
@@ -11496,7 +11505,7 @@ func _basin_water(st, poly: PackedVector2Array) -> bool:
 	if basin.is_empty():
 		return false
 	var c: Vector2 = basin["c"]
-	if not _owns(c):
+	if not _draws(c):
 		return true
 	var y := PalaceBasins.water_y(self, basin)
 	var r := (float(basin["r"]) + float(basin["r_in"])) * 0.5
@@ -12434,6 +12443,17 @@ func _owns(c: Vector2) -> bool:
 	return not _in_sector or _sector_rect.has_point(c)
 
 
+## Whether this build draws the thing round `c`: a sector draws every thing up to `reach` m past its
+## edge as well, and its surface and colliders then keep the triangles whose middle lies in it
+## (chunked_surface.gd `only`, `_file_solids`), so each triangle is kept by exactly one sector.
+## Never ask `_owns` for triangles: the sector with the middle dropped what hung over its edge and the
+## neighbour never drew it, which took tram poles, portal legs and half walls out of the sectored city
+## (2027-01-01, check_sector_seams.gd). `_owns` is for instances, which nothing cuts.
+const SEAM_DRAW := 24.0
+func _draws(c: Vector2, reach := SEAM_DRAW) -> bool:
+	return not _in_sector or _sector_rect.grow(reach).has_point(c)
+
+
 static func _centre_of(poly: PackedVector2Array) -> Vector2:
 	var c := Vector2.ZERO
 	for q in poly:
@@ -12464,14 +12484,14 @@ func _build_pkin_bays(st) -> void:
 	_layer = L_MARK
 	for bay: Array in pkin_grounds().get("bays", []):
 		var poly := _pts(bay)
-		if poly.size() < 3 or not _owns(_centre_of(poly)):
+		if poly.size() < 3 or not _draws(_centre_of(poly)):
 			continue
 		poly.append(poly[0])
 		_strip(st, poly, 0.15, Y_MARK, PKIN_BAY, false)
 	for b: Array in pkin_grounds().get("forecourt", {}).get("bands", []):
 		var a := Vector2(b[0], b[1])
 		var c := Vector2(b[2], b[3])
-		if _owns((a + c) * 0.5):
+		if _draws((a + c) * 0.5):
 			_strip(st, PackedVector2Array([a, c]), 0.45, Y_MARK - 0.01, PKIN_GRANITE_BAND, false)
 	_layer = L_GROUND
 
@@ -12481,9 +12501,11 @@ func _build_pkin_bays(st) -> void:
 func _build_pkin_bushes(st) -> void:
 	for bed: Array in pkin_grounds().get("scrub", []):
 		var poly := _pts(bed)
-		if poly.size() < 3 or not _owns(_centre_of(poly)):
+		if poly.size() < 3:
 			continue
 		var box := _box_of_pts(poly)
+		if not _draws(box.get_center(), box.size.length()):
+			continue
 		var x := box.position.x + 0.8
 		while x < box.end.x:
 			var z := box.position.y + 0.8
@@ -14309,7 +14331,7 @@ func _build_slasko_bus(st, group: int) -> void:
 			var length := a.distance_to(b)
 			while length > 0.01 and next <= s + length and next <= total - SD_BUS_END:
 				var at := a.lerp(b, (next - s) / length)
-				if not _in_sector or _sector_rect.has_point(at):
+				if _draws(at):
 					_pixel_shape(st, BUS_TEXT, at, (b - a) / length, 0.12, 0.8, false)
 				next += SD_BUS_STEP
 			s += length
@@ -19948,7 +19970,7 @@ func _bridge_pockets(keep: Array, marks) -> void:
 		var a := walls[w]
 		var b := walls[w + 1]
 		var mid := (a + b) * 0.5
-		if _in_sector and not _sector_rect.has_point(mid):
+		if not _draws(mid, a.distance_to(b)):
 			continue
 		if _open_wall(a, open) or _open_wall(b, open) or _open_wall(mid, open):
 			continue

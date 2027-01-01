@@ -2635,6 +2635,9 @@ for s in $want; do
 		water-prebuilt) skip_prebuilt water-prebuilt || check water-prebuilt '^check_water:' --script res://tools/check_water.gd -- --prebuilt ;;
 		# 2026-11-14: a sector is the same whatever was built before it (forward order, reverse order and a clean builder, three runs side by side).
 		sectororder) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) shown sectororder '^check_sector_order:' --script res://tools/check_sector_order.gd ;;
+		# 2027-01-01: nothing is lost where two sectors meet (five sectors against their neighbours), and the
+		# landmarks read no map key the streamed city doesn't hand them. Needs the split, no renderer.
+		sectorseams) check sectorseams '^check_sector_seams:' --script res://tools/check_sector_seams.gd ;;
 		# Loop 3c: the sectors are the whole city (meshes, pixels at 10 spots), streaming misses nothing.
 		# The loading fix (2026-10-31): seven passes now, ~13 min: at least 25 min before it's stopped.
 		# The quit fix (CI's firstlife EXIT HANG, 2026-11-27): a quit while the streamer's worker builds a

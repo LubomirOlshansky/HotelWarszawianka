@@ -3448,13 +3448,13 @@ func _sq_whole_area(seed_ring: PackedVector2Array) -> PackedVector2Array:
 			pieces.append(m)
 	var box := _box_of(pieces).grow(2.0)
 	_sq_road.clear()
-	for c in data.get("carriage", []):
+	for c in _mapped("carriage"):
 		var q := _pts(c["p"])
 		if q.size() >= 3 and box.intersects(_box_of([q])):
 			_sq_road.append(q)
 	# The roads themselves (the rondo draws its carriageway from them, not from `carriage`): each
 	# drivable way's band, half its width either side.
-	for rd in data.get("roads", []):
+	for rd in _mapped("roads"):
 		if str(rd.get("k", "")) in ["foot", "footway", "path", "steps", "pedestrian", "cycleway", "service"]:
 			continue
 		var rp := _pts(rd["p"])
@@ -3465,7 +3465,7 @@ func _sq_whole_area(seed_ring: PackedVector2Array) -> PackedVector2Array:
 				_sq_road.append(band)
 	var cuts: Array = _sq_road.duplicate()
 	var cep := _landmark(CEP_OSM)
-	for bd in data.get("buildings", []):
+	for bd in map.data.get("buildings", []):  # all of them: `data` has only the sites' own in a sector
 		if float(bd.get("h", 0.0)) < 3.0:
 			continue
 		var q := _pts(bd["p"])
@@ -3670,7 +3670,7 @@ var _rondo_roads: Array = []
 func _rondo_carriage() -> Array:
 	var out: Array = []
 	_rondo_roads.clear()
-	for rd in data.get("roads", []):
+	for rd in _mapped("roads"):
 		if str(rd.get("k", "")) in ["foot", "footway", "path", "steps", "pedestrian", "cycleway"]:
 			continue
 		var rp := _pts(rd["p"])
@@ -3680,7 +3680,7 @@ func _rondo_carriage() -> Array:
 			if q.distance_to(RONDO_C) < 140.0:
 				_rondo_roads.append([rp, float(rd.get("w", 6.0))])
 				break
-	for cw in data.get("carriage", []):
+	for cw in _mapped("carriage"):
 		var q := _pts(cw["p"])
 		if q.size() < 3:
 			continue
@@ -4236,7 +4236,7 @@ func _onz_border(lawn: PackedVector2Array, by: Array) -> void:
 ## The mapped tracks. The landmarks' own `data` carries them in a whole-map build only; in the streamed
 ## city they are the sector's (map.data).
 func _tram_lines() -> Array:
-	return data["trams"] if data.has("trams") else map.data.get("trams", [])
+	return _mapped("trams")
 
 
 ## The mapped tram track that passes nearest to `at`, its points within the island's reach.

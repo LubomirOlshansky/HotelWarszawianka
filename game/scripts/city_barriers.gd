@@ -2149,7 +2149,7 @@ func _stadium_gates(st, segs: Array) -> void:
 					continue
 				for s: Array in segs:
 					var hit: Variant = Geometry2D.segment_intersects_segment(q[i], q[i + 1], s[0], s[1])
-					if not hit is Vector2 or (map._in_sector and not map._sector_rect.has_point(hit)):
+					if not hit is Vector2 or not map._draws(hit):
 						continue
 					var near := false
 					for p in at:
@@ -3121,8 +3121,8 @@ func _count_look(what: StringName) -> void:
 	look_counts[what] = int(look_counts.get(what, 0)) + 1
 
 
-## POCKET_HEDGES, each piece (two points) in the sector that holds its middle, so a runtime city
-## and the prebuilt sectors get every piece once.
+## POCKET_HEDGES, each piece (two points) in every sector it reaches: the surface and the solids
+## keep only the sector's own triangles, so nothing is drawn twice and nothing is lost at the edge.
 func _pocket_hedges(st) -> void:
 	var style := _placed("hedge")
 	if style.is_empty():
@@ -3131,7 +3131,7 @@ func _pocket_hedges(st) -> void:
 		for i in line.size() - 1:
 			var a: Vector2 = line[i]
 			var b: Vector2 = line[i + 1]
-			if map._in_sector and not map._sector_rect.has_point((a + b) * 0.5):
+			if not map._draws((a + b) * 0.5, a.distance_to(b)):
 				continue
 			wall_along(st, PackedVector2Array([a, b]), float(style[1]), float(style[2]), Color(style[0]), true, &"hedge")
 

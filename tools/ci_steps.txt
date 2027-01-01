@@ -324,6 +324,7 @@ roofdress            quick
 safedelete           quick
 save                 quick
 sectororder          local     slow
+sectorseams          smoke
 sectorweight         smoke
 settings             quick
 sfx                  quick
