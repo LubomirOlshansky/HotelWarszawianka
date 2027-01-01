@@ -259,7 +259,7 @@ func _roof(faces: PackedVector3Array, eye: Vector3, open: bool) -> void:
 	# One level roof edge (F, 1 January 2027: a bent or coloured one reads as something strange over the road).
 	var edge := INF
 	for i in 21:
-		var x := lerpf(-0.45, 0.60, i / 20.0)
+		var x := lerpf(-0.45, 0.30, i / 20.0)
 		var y := 0.26
 		while y < 0.6 and not _hits(faces, eye, Vector3(x, y, -1.0)):
 			y += 0.005

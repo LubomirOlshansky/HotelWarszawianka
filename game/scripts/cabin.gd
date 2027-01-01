@@ -39,9 +39,9 @@ const FINISH_CHANNEL_LIMIT := 0.090
 const HEADER_REACH := 1.72
 const ROOF_JOIN := 0.018
 const DOOR_WIDTH := 0.068
-## The charm swings up to this many degrees, and hangs this far under the mirror's middle.
-const SWING := 16.0
-const HOOK := Vector3(0, -0.026, 0.004)
+## The charm swings up to this many degrees, and hangs at the mirror's far end, off the road ahead (per metre).
+const SWING := 10.0
+const HOOK := Vector3(0.19, -0.045, 0.008)
 
 ## --interiors=plain (a phone's speed comparison, dev_flags.gd): glasshouse, a bare dash, wheel and boar only.
 static var plain := false
@@ -200,7 +200,7 @@ func fit(model: String, paint: Color, stripe: Color, toy := false, fine := detai
 		var hung := Models.Shape.new()
 		_car.charm(self, hung)
 		_charm.mesh = hung.mesh()
-		_charm.position = mirror + HOOK
+		_charm.position = mirror + HOOK * (eye.z - mirror.z)
 	else:
 		_charm.mesh = null
 	if toy:
@@ -294,15 +294,17 @@ func _glasshouse(s: Models.Shape, model: String, paint: Color) -> void:
 		s.box(Vector3(0, high.y + 0.005, high.z + 0.44 - overlap * 0.5),
 				Vector3(high.x * 2, 0.034, 0.88 + overlap), finish(ROOF), true)
 		_header(s, high)
-	# The same place in every driver's view: right of the road, whole at every lens, just ahead of the roof's edge.
+	# The same place in every driver's view, just ahead of the roof's edge and under a low roof.
 	var ahead := eye.z - high.z - 0.022
-	mirror = eye + Vector3(MIRROR.x, MIRROR.y, -1.0) * ahead
+	var top := INF if open else (high.y - 0.012 - eye.y) / ahead - MIRROR_HALF.y
+	mirror = eye + Vector3(MIRROR.x, minf(MIRROR.y, top), -1.0) * ahead
 	glass_shelf = PackedVector3Array([eye + Vector3(sills[0][0].x - eye.x, SHELF.x - 0.014, SHELF.y),
 			eye + Vector3(sills[0][0].x - eye.x, SHELF.x, -0.86)])
 
 
-## The mirror's middle and half size, per metre ahead of the eye.
-const MIRROR := Vector2(0.84, 0.31)
+## The mirror's middle and half size, per metre ahead of the eye: over the road's sky, in the gap that the game's own
+## buttons leave at the top (view button on its left, music on its right, the job line under both).
+const MIRROR := Vector2(0.55, 0.35)
 const MIRROR_HALF := Vector2(0.20, 0.07)
 ## The roof's edge over the windscreen, per metre ahead of the eye: one level line in one quiet dark in every car (F,
 ## 1 January 2027), just under the picture's top at rest, or at the roof itself where a body sits lower.

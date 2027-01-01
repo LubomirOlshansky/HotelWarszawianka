@@ -272,7 +272,11 @@ func _geometry(cabin: Cabin, pane: Windscreen, id: String) -> void:
 	for part: MeshInstance3D in [cabin._wheel, cabin._needle]:
 		_expect(_in_front(cabin.eye, part, plane, pane, uv, depth_setback), id + ": wheel or hand crosses the wet opening")
 	_shell_in_front(cabin, plane, cabin.gauge_face.get_center(), id + ": dash")
-	_shell_in_front(cabin, plane, cabin.mirror, id + ": mirror")
+	# The roadster's mirror stands above its screen, where there is no pane.
+	if cabin.mirror.y < cabin.glass_high.y:
+		_shell_in_front(cabin, plane, cabin.mirror, id + ": mirror")
+	else:
+		_expect(id.begins_with("mjata"), id + ": the mirror is above the windscreen")
 	var shelf: Variant = plane.intersects_segment(cabin.glass_shelf[0], cabin.glass_shelf[1])
 	if shelf is Vector3:
 		_expect(not _in_pane(Vector2(shelf.x, (shelf - pane.foot).dot(pane.up)), uv), id + ": dash/glass crossing is trimmed out")

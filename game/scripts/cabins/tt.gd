@@ -217,7 +217,6 @@ static func _cactus(c: Cabin, s: Shape, at: Vector3) -> void:
 	c.panel(s, bud + Vector3.BACK * 0.001, 0.010, 0.009, c.finish(Color("#f8c4a2")))
 
 static func _mirror(c: Cabin, s: Shape) -> void:
-	c.mirror += Vector3(0, -0.018, 0)
 	var depth := c.eye.z - c.mirror.z
 	var frame := c.finish(LEATHER)
 	var mid := c.mirror + Vector3.FORWARD * 0.001

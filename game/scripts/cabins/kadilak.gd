@@ -22,10 +22,12 @@ static func build(c: Cabin, s: Shape, paint: Color, _stripe: Color) -> void:
 	_column(c, s)
 	_doors(c, s)
 	var depth := c.eye.z - c.mirror.z
+	# Slim and close under the low roof, so the glass and the dice stay off the road.
+	c.mirror += Vector3(0.055, 0.018, 0) * depth
 	c.mirror_arm(s, CHROME.darkened(0.25))
-	s.box(c.mirror + Vector3.FORWARD * 0.014, Vector3(0.396, 0.140, 0.052) * depth, c.finish(CHROME.darkened(0.29)), true)
-	c.panel(s, c.mirror + Vector3.FORWARD * 0.0015, depth * 0.390, depth * 0.133, c.finish(CHROME))
-	c.mirror_glass(s, Vector2(0.181, 0.053))
+	s.box(c.mirror + Vector3.FORWARD * 0.014, Vector3(0.396, 0.104, 0.052) * depth, c.finish(CHROME.darkened(0.29)), true)
+	c.panel(s, c.mirror + Vector3.FORWARD * 0.0015, depth * 0.390, depth * 0.097, c.finish(CHROME))
+	c.mirror_glass(s, Vector2(0.181, 0.037))
 
 
 ## A thin chrome line down the inside of each pillar, from just under the roof.
@@ -209,12 +211,12 @@ static func wheel(c: Cabin, w: Shape) -> void:
 
 static func charm(c: Cabin, h: Shape) -> void:
 	for side: float in [-1, 1]:
-		var at := Vector3(side * 0.031, -0.092 - side * 0.024, 0)
+		var at := Vector3(side * 0.024, -0.092 - side * 0.024, 0)
 		var tilt := Basis.from_euler(Vector3(-0.12, -0.30 + side * 0.11, side * 0.21))
-		var top := Vector3(side * 0.022, 0.004, 0)
+		var top := Vector3(side * 0.009 - 0.014, 0.004, 0)
 		var end := at + tilt * (Vector3.UP * 0.018)
-		var hem := Vector3.RIGHT * 0.0011
-		h.quad(top - hem, top + hem, end + hem, end - hem, c.finish(CREAM), Vector3.BACK)
+		var hem := Vector3.RIGHT * 0.0017
+		h.quad(top - hem, top + hem, end + hem, end - hem, c.finish(Cabin.INK), Vector3.BACK)
 		_die(c, h, at, tilt, side < 0)
 
 

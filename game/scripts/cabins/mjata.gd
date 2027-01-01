@@ -184,7 +184,6 @@ static func _doors(c: Cabin, s: Shape) -> void:
 		s.box(grip + Vector3(0, 0.048, -0.068) + into * 0.018, Vector3(0.008, 0.008, 0.045), c.finish(Cabin.SILVER))
 
 static func _mirror(c: Cabin, s: Shape) -> void:
-	c.mirror.y -= 0.099
 	var depth := c.eye.z - c.mirror.z
 	var at := c.mirror + Vector3.FORWARD * 0.001
 	var edge := Cabin.round_rim(8, 0.85, 0.88, 0.88)
@@ -195,7 +194,8 @@ static func _mirror(c: Cabin, s: Shape) -> void:
 		s.tri(at, at + a, at + b, case_finish, Vector3.BACK)
 		s.quad(at + a, at + b, at + b + Vector3.FORWARD * 0.022,
 				at + a + Vector3.FORWARD * 0.022, case_finish, a + b)
-	c.beam(s, at + Vector3(0, 0.02, -0.010), Vector3(at.x, c.glass_high.y + 0.008, c.glass_high.z),
+	# It stands on the windscreen's frame, in the open air.
+	c.beam(s, at + Vector3(0, -0.02, -0.010), Vector3(at.x, c.glass_high.y, c.glass_high.z),
 			0.022, case_finish)
 	c.mirror_glass(s, Vector2(0.155, 0.043))
 

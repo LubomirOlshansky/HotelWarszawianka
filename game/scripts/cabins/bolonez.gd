@@ -114,7 +114,7 @@ static func wheel(c: Cabin, w: Shape) -> void:
 
 ## A paper tree that lost its smell long ago.
 static func charm(c: Cabin, h: Shape) -> void:
-	c.panel(h, Vector3(0, -0.012, 0), 0.002, 0.026, c.finish(Cabin.SILVER))
+	c.panel(h, Vector3(0, -0.010, 0), 0.0035, 0.030, c.finish(Cabin.INK))
 	var leaf := c.finish(Color("#3d8a4a"))
 	for i in 3:
 		var y := -0.024 - i * 0.013
