@@ -251,6 +251,11 @@ func passing_street() -> bool:
 	return bubbles != null and bubbles.has_method("passing_street") and bubbles.passing_street()
 
 
+## A passer-by could be heard now: no caption (the radio's news, a quest's line) holds the one speaking place.
+func street_free() -> bool:
+	return not street_speech() or bubbles.messages.street_slot_open()
+
+
 func street_speech() -> bool:
 	return bubbles != null and bubbles.has_method("street_view") and bubbles.street_view()
 

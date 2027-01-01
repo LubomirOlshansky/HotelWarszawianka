@@ -42,6 +42,10 @@ const FAR := 70.0
 const FAR_TICK := 1.0 / 10.0
 ## Over the whole group, balloons and all: at head height the box hid the people it belongs to.
 const BUBBLE_UP := 5.0
+## A surprise's line waits this long (s) for the air to be free.
+const CUE_PATIENCE := 2.6
+## Small talk waits at most this long (s) for a surprise to begin.
+const AIR := 8.0
 const BUBBLE := Color("#ffc21a")
 ## The seconds between lines, and before the same surprise may come again (a game day).
 static var TALK_GAP: Vector2 = Pacer.span("place_scenes", "talk_gap")
@@ -59,6 +63,10 @@ class Show:
 	var seen_for := 0.0
 	var again_at := 0.0
 	var cue := 0
+	## The line of the surprise still to be said: [member, tag], for how long, and whether one has been heard.
+	var waiting: Array = []
+	var wait_t := 0.0
+	var spoke := false
 	var talk := 2.0
 	var turn := 0
 	var exposure := 0
@@ -77,7 +85,8 @@ var sfx: Node
 var weather: Node
 var hour: Callable
 var vehicle: Callable
-## (at, from): a driver at `from` sees the ground point `at` past roofs and trees (follow_camera.gd `shows`).
+## (at, from, leaves): a driver at `from` sees the ground point `at` past roofs and, with `leaves`, past the crowns
+## of trees (follow_camera.gd `shows`).
 var sees := Callable()
 ## The street's beat (road_rules.gd `introduce`): the other owners, and the moments nothing new may start.
 var peers: Array[Callable] = []
@@ -193,6 +202,7 @@ func _advance(show: Show, dt: float) -> void:
 	if show.cast is QueueCast:
 		show.cast.wet = weather != null and weather.raining()
 	show.cast.pose(minf(dt, 0.25))
+	_ask(show, dt)
 	if show.stage != Stage.ACT:
 		return
 	var cues: Array = show.cast.spec.get("cues", [])
@@ -212,7 +222,20 @@ func _cue(show: Show, cue: Array) -> void:
 		if sfx != null:
 			sfx.play_at(cue[2], show.cast.look)
 	else:
-		_say(show, cue[2], cue[3])
+		show.waiting = [cue[2], cue[3]]
+		show.wait_t = CUE_PATIENCE
+		_ask(show, 0.0)
+
+
+## The surprise's own words: the first of them answers the player like a skit's acted line (chatter.gd), and a
+## line refused now (another one is up, the gap after it runs) is asked for again for a moment.
+func _ask(show: Show, dt: float) -> void:
+	if show.waiting.is_empty():
+		return
+	show.wait_t -= dt
+	if show.wait_t < 0.0 or _say(show, show.waiting[0], show.waiting[1], not show.spoke):
+		show.spoke = show.spoke or show.wait_t >= 0.0
+		show.waiting = []
 
 
 ## One tick, `dt` seconds after the last.
@@ -310,6 +333,11 @@ func _surprise(player: Vector3, flying: bool, dt: float) -> void:
 			continue
 		var others := Rules.ask(peers)
 		if _prepared_show == show:
+			# With the radio's news on the screen nobody here could be heard: wait for its end, but not until the
+			# place is behind the car.
+			if show.seen_for < AIR and dialogue != null and dialogue.has_method("street_free") and not dialogue.street_free() \
+					and _framed(_look_in(show, LAST_CALL)):
+				continue
 			if Rules.may_activate(_prepared, _recency, others):
 				_unbook()
 				start(show)
@@ -328,6 +356,8 @@ func _unbook() -> void:
 func start(show: Show, by_player := false) -> void:
 	show.stage = Stage.ACT
 	show.cue = 0
+	show.spoke = false
+	show.waiting = []
 	show.again_at = _clock + AGAIN
 	show.cast.play(Cast.Clip.ACT)
 	acts += 1
@@ -368,7 +398,8 @@ func honk(at: Vector3) -> void:
 
 func _talk(show: Show, dt: float) -> void:
 	show.talk -= dt
-	if show.talk > 0.0 or show.stage == Stage.ACT:
+	# Small talk leaves the air free for a surprise about to start.
+	if show.talk > 0.0 or show.stage == Stage.ACT or show.stage == Stage.LOOP and show.seen_for > 0.0 and show.seen_for < AIR and _clock >= show.again_at:
 		return
 	show.talk = _rng.randf_range(TALK_GAP.x, TALK_GAP.y)
 	var turns: Array = show.cast.spec["talk" if show.stage == Stage.LOOP else "talk_after"]
@@ -377,15 +408,19 @@ func _talk(show: Show, dt: float) -> void:
 	_say(show, row[0], row[1])
 
 
-func _say(show: Show, member: String, tag: String) -> void:
+func _say(show: Show, member: String, tag: String, acted := false) -> bool:
 	if dialogue == null:
-		return
+		return false
 	if not show.mouths.has(member):
 		var cast := show.cast
 		show.mouths[member] = func() -> Vector3: return cast.at(member) if is_instance_valid(cast) else Vector3.ZERO
-	var l: Array = dialogue.say_ambient(show.mouths[member], "", show.cast.spec["lines"], tag, 3.2, BUBBLE, BUBBLE_UP, true)
+	var group: String = show.cast.spec["lines"]
+	var up := float(show.cast.spec.get("bubble_up", BUBBLE_UP))
+	var l: Array = dialogue.say_reaction(show.mouths[member], "", group, tag, 3.2, BUBBLE, up, true, "street_skit") if acted \
+			else dialogue.say_ambient(show.mouths[member], "", group, tag, 3.2, BUBBLE, up, true)
 	if not l.is_empty():
 		_log("%s: %s" % [member, l[0]])
+	return not l.is_empty()
 
 
 func _flat(show: Show) -> Vector2:
@@ -399,7 +434,12 @@ func _in_view(show: Show, player: Vector3, ahead: float) -> bool:
 		return false
 	if not _framed(look) or (ahead > 0.0 and not _framed(_look_in(show, ahead))):
 		return false
-	return not sees.is_valid() or bool(sees.call(look - Vector3.UP, player))
+	if not sees.is_valid():
+		return true
+	# A long scene close by: either end will do, and no crown hides all of it.
+	var far := show.cast.far_look
+	var leaves := far == look or _flat(show).distance_to(Vector2(player.x, player.z)) > NEAR
+	return bool(sees.call(look - Vector3.UP, player, leaves)) or (far != look and bool(sees.call(far - Vector3.UP, player, leaves)))
 
 
 ## Where the look will be in the picture `ahead` s from now: the camera goes with the vehicle.

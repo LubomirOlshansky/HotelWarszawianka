@@ -13,7 +13,7 @@ extends "res://scripts/scene_cast.gd"
 
 const FILE := "res://data/place_scenes/queues.json"
 ## Metres from one person to the next, and from the door to the first.
-const GAP := 0.78
+const GAP := 0.84
 const FIRST := 1.15
 ## The line moves up every TURN s, one after the other RIPPLE s apart, each step STEP_T s long.
 const TURN := 5.5
@@ -30,6 +30,9 @@ const PACE_MOST := 1.75
 const SPIN := 7.0
 ## They walk back this far outside the line (m).
 const LANE := 1.15
+## "Can the driver see it?" is asked this far towards the road (m): the map knows roofs by squares of 4 m, so the
+## line itself, right by its wall, would count as hidden behind the house it stands at.
+const SEEN_OUT := 4.0
 ## While something happens at the door the line waits: whoever was served stays inside, or has come out and is
 ## clear of it, HOLD s after his turn.
 const HOLD := OUT + 2.0
@@ -141,8 +144,8 @@ static func entry(row: Dictionary, file: Dictionary) -> Dictionary:
 		if k < n:
 			cast.append({"id": "phone%d" % k, "thing": "phone", "held": "q%d" % k, "mount": [0.2, 1.42, -0.2], "loop": [[0, 0, 0, 0]]})
 	var first: Dictionary = gags[row["gags"][0]]
-	return {"id": row["id"], "queue": n, "at": [at.x, at.y], "along": [tail.x * side, tail.y * side], "surface": row.get("surface", "ground"),
-			"radius": half + 4.6, "look": [side * (1.2 - half), 1.0, 1.7], "hours": row["hours"], "rain": true,
+	return {"id": row["id"], "queue": n, "at": [at.x, at.y], "along": [tail.x * side, tail.y * side], "surface": row.get("surface", "ground"), "bubble_up": 3.4,
+			"radius": half + 4.6, "look": [side * (1.2 - half), SEEN_OUT, 1.7], "far_look": [side * half, SEEN_OUT, 1.7], "hours": row["hours"], "rain": true,
 			"things": kind["things"], "lines": kind["lines"], "loop": float(kind["loop"]), "act": float(file["act"]),
 			"wall": wall, "side": side, "half": half, "gags": gags, "instead": row.get("instead", ""),
 			"cues": first["cues"], "talk": first["talk"], "talk_after": first["talk_after"], "cast": cast}

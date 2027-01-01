@@ -5,7 +5,7 @@ extends Node3D
 ## The scene's owner decides when a clip plays.
 ##
 ## A scene: "id", "at" [x, z] its middle, "along" [x, z] the street's way, "surface" "ground" or "top" (a bridge
-## deck), "radius" the room it takes (m), "look" [along, across, up] the point a driver must see, "hours" [from, to],
+## deck), "radius" the room it takes (m), "look" [along, across, up] the point a driver must see ("far_look" the other end of a long one: either will do), "hours" [from, to],
 ## "things" a set of scene_props.gd, "lines" its group in dialogue.json, "loop" and "act" seconds, "cues"
 ## [second of the act, "sound", name] or [second, "say", member, tag], "talk" and "talk_after" [member, tag] in
 ## turn, "solid" [along, across, width, height, depth] one box a car hits.
@@ -51,6 +51,7 @@ enum Stand { CLIP, LEAP, WAIT, BACK }
 var spec := {}
 var middle := Vector3.ZERO
 var look := Vector3.ZERO
+var far_look := Vector3.ZERO
 var clip := Clip.LOOP
 var clock := 0.0
 ## People who leapt from the car since the scene woke (the check, the spoiled scene).
@@ -191,6 +192,8 @@ func bind(at: Vector2, along: Vector2, height: Callable, across := Vector2.ZERO)
 	middle = _spot(0.0, 0.0, height)
 	var l: Array = spec["look"]
 	look = _spot(l[0], l[1], height) + Vector3.UP * float(l[2])
+	l = spec.get("far_look", l)
+	far_look = _spot(l[0], l[1], height) + Vector3.UP * float(l[2])
 	for i in _height_points.size():
 		var key := _height_points[i]
 		var flat := _flat(key.x, key.y)

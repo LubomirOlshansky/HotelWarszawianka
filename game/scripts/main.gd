@@ -3059,8 +3059,8 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 ## The crash scenes (crash_scenes.gd) on the traffic's lane graph, with the police's cars and the
 ## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
 ## Whether the driver's camera shows `at` as seen from `from` (the street scenes keep their changes out of sight).
-func _driver_sees(at: Vector3, from: Vector3) -> bool:
-	return fcam.shows(map, cam, from, at, settings.ghost_scale)
+func _driver_sees(at: Vector3, from: Vector3, leaves := true) -> bool:
+	return fcam.shows(map, cam, from, at, settings.ghost_scale, leaves)
 
 
 func _build_crash_scenes() -> void:

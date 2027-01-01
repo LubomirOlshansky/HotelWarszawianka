@@ -13,7 +13,8 @@ door, and a reason to look at the door.
   - club: a wild boar in a bow tie is on the list; a granny with a shopping trolley walks past everybody;
   - café: the baker carries out a croissant as wide as the door and everybody cheers; somebody leaves with a
     tower of doughnut boxes that nearly falls;
-  - kebab: a kebab as tall as its owner.
+  - kebab: somebody eats a kebab as tall as they are, and nearly goes over with it. They stand there all the time,
+    because at a stand with a delivery ring the order card comes first and the surprise may not.
 - The line throws its arms up, then grumbles. Lines are short, Polish with English (`queue_club`, `queue_cafe`,
   `queue_kebab` in `dialogue.json`). In the rain umbrellas go up. People leap from a car, as in every scene.
 
@@ -31,7 +32,7 @@ door, and a reason to look at the door.
 
 One row: `id`, `door` [x, z] on the pavement at the wall, `tail` the way the line runs, `out` from the wall to the
 road, `n`, `kind`, `hours` (they may run over midnight), `gags`, and `instead` when `crowds.gd` already keeps people on
-that pavement: they stand aside while the queue is there. The line takes 1.2 + 0.78 m a person along the
+that pavement: they stand aside while the queue is there. The line takes 1.2 + 0.84 m a person along the
 wall and 1.7 m out from it, 2.5 m at the door. Look for a wall with a real shop front, 4 m of pavement or more,
 and nothing standing in that strip: trees, lamps, racks, stops, a delivery ring. Then run the check and look at
 it from behind the car by day, by night and in the rain.

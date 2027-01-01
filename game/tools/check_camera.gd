@@ -384,6 +384,7 @@ func _street_sight() -> void:
 	for row: Array in rows:
 		street.tree = row[2]
 		_expect(fcam.shows(street, lens, car, row[1], 1.0) == bool(row[3]), "seen from behind the car %s: want %s" % [row[0], row[3]])
+		_expect(fcam.shows(street, lens, car, row[1], 1.0, false) == (row[0] != "behind the house"), "a long scene %s: a crown must not count" % row[0])
 	street.tree = Vector2.INF
 	# From above the same place in front of the house stays behind its roof, as before.
 	var above := Camera3D.new()

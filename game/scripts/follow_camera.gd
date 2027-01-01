@@ -909,12 +909,13 @@ static func crowned(roofs: Object, points: Array[Vector3], back: Vector3) -> boo
 ## A tree crown's own hole is a car wide, so a crown over the point hides it. The frame's edge is the
 ## caller's test; `basis` and `size` are the camera's. A pavement scene waits for it (pavement_scenes.gd): on a side street most of the way ahead
 ## is behind the roofs. Behind the car or inside it (a perspective lens, eye_view.gd) the way to the eye is walked
-## instead, there is no window, and a point asked from itself (`pos` = `at`: "could anybody see it?") is seen.
-func shows(roofs: Object, cam: Camera3D, pos: Vector3, at: Vector3, scale: float) -> bool:
+## instead, there is no window, and a point asked from itself (`pos` = `at`: "could anybody see it?") is seen. Without
+## `leaves` street trees don't count there: a crown hides one walker, not a line of people ten metres long.
+func shows(roofs: Object, cam: Camera3D, pos: Vector3, at: Vector3, scale: float, leaves := true) -> bool:
 	if travelling():
 		return false  # Delay pavement placement and scene sightings until the picture settles.
 	if cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
-		return pos == at or not screened(roofs, at + Vector3.UP, cam.global_position, true)
+		return pos == at or not screened(roofs, at + Vector3.UP, cam.global_position, leaves)
 	var basis := cam.global_transform.basis
 	var size := cam.size
 	var points: Array[Vector3] = [at + Vector3.UP]

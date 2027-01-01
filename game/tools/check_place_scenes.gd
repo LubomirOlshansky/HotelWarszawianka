@@ -23,6 +23,7 @@ const Props := preload("res://scripts/scene_props.gd")
 const Models := preload("res://scripts/models.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Rules := preload("res://scripts/road_rules.gd")
+const Chatter := preload("res://scripts/chatter.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
@@ -106,6 +107,17 @@ func _go() -> void:
 	for entry: Dictionary in QueueCast.entries():
 		scenes += 1
 		_file(entry, lines)
+		# From behind the car a parked driver gets lines up to STREET_CHARS, a passing one only up to PASS_CHARS: what
+		# is called out at the surprise's start has to have a cut for him.
+		for gag: String in entry["gags"]:
+			var first: Array = entry["gags"][gag]["cues"].filter(func(c: Array) -> bool: return c[1] == "say")[0]
+			_expect(lines.get(entry["lines"], []).any(func(l: Array) -> bool:
+				var cut: Array = l[2].get("short", [l[0], l[1]])
+				return l[2].get("only") == first[3] and maxi(cut[0].length(), cut[1].length()) <= Chatter.PASS_CHARS),
+					"%s: nobody driving past can read %s" % [entry["id"], first[3]])
+		_expect(float(entry["look"][1]) + float(entry["wall"]) >= (load("res://scripts/map_builder.gd") as GDScript).get_script_constant_map()["ROOF_CELL"], "%s: its sight point lies under the house's own roof square" % entry["id"])
+		for l: Array in lines.get(entry["lines"], []):
+			_expect(maxi(l[0].length(), l[1].length()) <= Chatter.STREET_CHARS, "%s: too long for the street view: %s" % [entry["id"], l[0]])
 		for gag: String in entry["gags"]:
 			var one := entry.duplicate()
 			one.merge(entry["gags"][gag], true)
@@ -353,7 +365,7 @@ func _owner(e: Dictionary) -> void:
 	var peer := Rules.Recency.new()
 	own.peers = [func() -> Dictionary: return peer.status(false, bool(state["peer"]), {})] as Array[Callable]
 	own.hushed = func() -> bool: return state["hush"]
-	own.sees = func(_a: Vector3, _b: Vector3) -> bool: return state["sees"]
+	own.sees = func(_a: Vector3, _b: Vector3, _leaves: bool) -> bool: return state["sees"]
 	state["hour"] = fposmod(float(e["hours"][1]) - 0.5, 24.0)
 	own.hour = func() -> float: return state["hour"]
 	var sky := WetOrDry.new()
@@ -402,7 +414,17 @@ func _owner(e: Dictionary) -> void:
 		state[why] = why == "sees"
 	drive.call(-120.0, -PlaceScenes.NEAR - 8.0)
 	_expect(own.acts == 0, "%s: its surprise comes %.0f m away" % [id, absf(state["d"])])
+	# The radio's news is on the screen: the surprise waits beside a standing car for its end, or nobody is heard.
+	var radio := Radio.new()
+	own.dialogue = radio
+	drive.call(state["d"], -18.0)
+	for i in 30:
+		own.step(PlaceScenes.TICK)
+	_expect(own.acts == 0, "%s: its surprise comes while the radio's news holds the speaking place" % id)
+	radio.free_now = true
 	drive.call(state["d"], 60.0)
+	own.dialogue = null
+	radio.free()
 	_expect(own.acts == 1, "%s: no surprise on a drive past" % id)
 	_expect(not own._recency.needs_observation(), "%s: the driver did not see the surprise" % id)
 	_expect(show.stage == PlaceScenes.Stage.AFTER or show.stage == PlaceScenes.Stage.ACT, "%s: the surprise did not go on" % id)
@@ -420,6 +442,17 @@ func _owner(e: Dictionary) -> void:
 	sky.free()
 	walkers.free()
 	view.free()
+
+
+## dialogue.gd with one caption on the screen until `free_now`.
+class Radio extends Node:
+	var free_now := false
+	func street_free() -> bool:
+		return free_now
+	func say_ambient(_a: Variant, _s: String, _g: String, _t := "", _n := 0.0, _c := Color.WHITE, _h := 0.0, _p := false) -> Array:
+		return []
+	func say_reaction(_a: Variant, _s: String, _g: String, _t := "", _n := 0.0, _c := Color.WHITE, _h := 0.0, _p := false, _k := "") -> Array:
+		return []
 
 
 func _pavement() -> void:
