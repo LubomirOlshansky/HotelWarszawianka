@@ -393,7 +393,7 @@ static func _tram_meshes(mesh: String) -> Array:
 static func _kind(mesh: String) -> String:
 	if mesh.begins_with("tram_"):
 		return "tram"
-	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon", "conga", "gospel"]:
+	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon"]:
 		return "person"
 	if mesh in ["bus", "plough", "coach"]:
 		return "bus"
@@ -403,6 +403,8 @@ static func _kind(mesh: String) -> String:
 		return "line"
 	if mesh in Norblin.PROPS or mesh in ["glow_pool", "glow_beam"]:  # snow, paint and light on the ground
 		return "line"
+	if Norblin.owns(mesh):
+		return "person"
 	return "car" if mesh in ["car", "taxi", "van", "police", "teslo", "teslo_fly", "city_sedan", "city_suv", "city_hatch", "city_van", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
 
