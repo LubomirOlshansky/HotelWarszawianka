@@ -369,7 +369,9 @@ const TOTAL := 43589
 ## feet and low walls stop a car, Bar a Buu), tram and bus stops +724 (their road railings are solid and end in
 ## lead-ins), buildings +8, the map's own parked cars that stood on a trunk or a lamp the rest (fewer). The kerbside
 ## cars of street_cars.json add about 2950 more once bake_street_seats.py writes them again. Fence answers off.
-const TOTAL_TYPED := 43293
+## 2027-01-01 (sector seams, #2335): +10 (43293 -> 43303), faces that two neighbours used to lose on their border:
+## pockets +7 ((-2, 1) 4, (-2, 0) 2, (3, -1) 1), piers +3 in (1, -1). By class on the baked sectors.
+const TOTAL_TYPED := 43303
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
