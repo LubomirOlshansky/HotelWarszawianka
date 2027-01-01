@@ -55,3 +55,5 @@
 - fixed: awnings on low ground floors hung 1.2 to 1.6 m over the pavement (`AWNING_CLEAR` in `house_entrances.gd`, held by `check_house_types`)
 - found: `bar_a_boo`, `brzozowa_ogrody` and `kredytowa_3a` have 3 to 14 m2 of drawn ground or shell without a collider, 30 to 211 m from a street
 - fixed: asphalt followed the ground at its corners only and sank up to 0.6 m into it over a crest (`_edge_sag` in `map_builder.gd`); between a kerb and the road's ribbon bare pavement showed (`_build_road_gaps`)
+- fixed: about 2 % of the measured house walls bend a little, and their two halves each got window axes of their own, so a slanted edge cut windows and doors into wedges; halves that share such an edge are one wall now (`_fit_lod2_bays`; `check_house_types.gd` holds it)
+- fixed: 170 of the map's parked cars stood through a fence, wall or hedge; they move up to 0.8 m along themselves, or the bay stays empty (`_off_fence`)
