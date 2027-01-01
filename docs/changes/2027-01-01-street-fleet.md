@@ -1,0 +1,14 @@
+- Behind the car, every vehicle now has a shaped low-poly body: taxis, vans, tow trucks, buses, lorries, police, ambulances, trams, motorbikes and couriers, with real lamps, plates and wheels.
+- The parked cars you drive past have proper wheels, windows and lamps too.
+
+## Backlog
+- fixed: after driving behind the car, motorbikes kept their plain bodies in the view from above on Ultra and Max
+- found: the lens lift in ground.gdshader hides the lowest 14 cm of wheels near the camera behind the car
+
+## Evidence
+
+`lens_fleet.gd` swaps a kind's whole mesh when the view changes, so the draws stay the same. Families after padding: taxis up
+to 1,400 triangles, vans 1,500, buses and lorries 2,600, services 1,700, two-wheelers 900 (`check_lens_fleet.gd`).
+`near_cars.gd` lends its three batches to at most 14 parked cars within 34 m (8 on Low, none on Blocks): 0.023 ms mean on a cloud
+CPU, 0.21 to 0.28 ms in the frame that picks them.
+One app measures both parts: `--gfx=lens_fleet=0` and `--gfx=lens_parked_near=0`.
