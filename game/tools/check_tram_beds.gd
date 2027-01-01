@@ -10,10 +10,12 @@ const PAIR_BUDGET := 1170  ## About 6000 gross triangles over 512 m of double tr
 var failures: Array[String] = []
 
 
+## The game's own builder on ground that slopes evenly: only the stored ground height is the check's,
+## so the real terrain_height still runs.
 class TestMap extends Builder:
 	var grade := Vector2.ZERO
 
-	func terrain_height(x: float, z: float) -> float:
+	func _fill_height(x: float, z: float) -> float:
 		return grade.dot(Vector2(x, z))
 
 
