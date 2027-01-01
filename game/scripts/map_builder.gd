@@ -13750,6 +13750,27 @@ func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float, level
 				barriers.railing_along(st, part, 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, true, &"platform", 2.0, NAN, NAN, level, top)
 			else:
 				barriers.railing_along(st, part, 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, true, &"platform", 2.0, top)
+			_rail_taper(part[0], part[1].direction_to(part[0]), poly, top, level)
+			_rail_taper(part[-1], part[-2].direction_to(part[-1]), poly, top, level)
+
+
+## A solid railing that begins beside a lane met a car head on and stopped it dead (PT-1, 27 m/s at Centrum's north
+## tip), so each end gets a collider-only lead-in over the island, as the wall ends have (`_wall_taper`): the car
+## glances back onto the road. `on` is the way past the end.
+const RAIL_TAPER_LEN := 4.0
+const RAIL_TAPER_IN := 1.0
+
+
+func _rail_taper(e: Vector2, on: Vector2, poly: PackedVector2Array, top: float, level: Callable) -> void:
+	var over := on.orthogonal()
+	if not Geometry2D.is_point_in_polygon(e - on * 0.5 + over * 0.5, poly):
+		over = -over
+	var f := e + on * RAIL_TAPER_LEN + over * RAIL_TAPER_IN
+	if not stop_rail_clear(e, f, terrain_height(e.x, e.y)):
+		return  # a lane crosses the island's end there (Rondo Dmowskiego)
+	var y := top + (float(level.call(e)) if level.is_valid() else 0.0)
+	_solid(&"platform", [Vector3(e.x, y - 0.5, e.y), Vector3(f.x, y - 0.5, f.y), Vector3(f.x, y + 1.1, f.y),
+			Vector3(e.x, y - 0.5, e.y), Vector3(f.x, y + 1.1, f.y), Vector3(e.x, y + 1.1, e.y)], R2_TAPER)
 
 
 ## A stop's railing on its road side is as solid as it looks, so it keeps this far (m) from every line the
