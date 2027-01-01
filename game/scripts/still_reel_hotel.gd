@@ -1,15 +1,27 @@
 extends RefCounted
 ## The props of Hotel Warszawa's two reels (still_reel.gd): what a star brings along when it checks in (sunglasses, a
-## gold luggage cart), the window cleaners' cradle that moves, and the winter's roof snow that comes down on the carpet.
+## gold luggage cart), the summer's limousine and roof acts, and the winter's runaway snowman.
 
 const Models := preload("res://scripts/models.gd")
+const ShowCars := preload("res://scripts/show_cars.gd")
 const Winter := preload("res://scripts/still_reel_winter.gd")
 const IDS := ["star_shades", "star_chain", "star_hat", "luggage_cart", "hotel_cradle", "roof_slab", "roof_burst", "roof_heap", "snow_lump", "warning_tape", "camera_flash",
-		"hotel_bed", "pillow", "spa_lounger", "masseur", "champagne_waiter", "champagne", "champagne_cork", "foam_drop", "photo_vest", "hotel_snowman", "snow_bucket", "carrot"]
+		"show_hotel_limo_body", "show_hotel_limo_wheels", "show_hotel_limo_door",
+		"hotel_door_guard", "hotel_deck", "hotel_record", "hotel_headphones", "hotel_speaker", "hotel_speaker_pulse",
+		"hotel_gong", "hotel_bowl", "hotel_healer", "hotel_mallet", "hotel_sound_ring", "hotel_healing_mat",
+		"photo_vest", "hotel_snowman", "snow_bucket", "carrot"]
 const GOLD := Color("#e0b24a")
 const INK := Color("#121216")
 const LINEN := Color("#fff8e9")
-const RED := Color("#ac2737")
+const CYAN := Color("#43e9fa")
+const TEAL := Color("#287a78")
+const BRASS := Color("#986125")
+## The opening in the unscaled limousine. See build/gen.py for the keyed hinge.
+const DOOR_FRONT := 0.04
+const DOOR_BACK := 1.32
+const DOOR_SILL := 0.32
+const DOOR_TOP := 1.388
+const LIMO_PAINT := Color("#1a1d22")
 
 
 static func mesh(id: String) -> ArrayMesh:
@@ -86,21 +98,31 @@ static func mesh(id: String) -> ArrayMesh:
 				s.box(Vector3(x, 0.55, 0.0), Vector3(0.09, 1.1, 0.09), Models.fin(Color("#d8342c")))
 			for k in 10:
 				s.box(Vector3(-2.25 + 0.5 * k, 0.95, 0.0), Vector3(0.5, 0.16, 0.05), Models.fin(Color("#d8342c") if k % 2 == 0 else Color("#f8f8f4")))
-		"hotel_bed": _bed(s)
-		"pillow":
-			s.box(Vector3.ZERO, Vector3(0.78, 0.14, 0.54), Models.fin(LINEN), true)
-			s.box(Vector3.ZERO, Vector3(0.65, 0.29, 0.44), Models.fin(LINEN), true)
-		"spa_lounger": _lounger(s)
-		"masseur": _attendant(s, true)
-		"champagne_waiter": _attendant(s, false)
-		"champagne":
-			s.box(Vector3(0.0, 0.22, 0.0), Vector3(0.24, 0.44, 0.24), Models.fin(Color("#245443")), true)
-			s.box(Vector3(0.0, 0.23, 0.0), Vector3(0.25, 0.16, 0.25), Models.fin(LINEN))
-			s.box(Vector3(0.0, 0.48, 0.0), Vector3(0.13, 0.17, 0.13), Models.fin(GOLD))
-		"champagne_cork":
-			s.box(Vector3.ZERO, Vector3(0.16, 0.16, 0.16), Models.fin(Color("#ce9a5b")), true)
-		"foam_drop":
-			Winter._lump(s, Vector3.ZERO, 0.17, Models.fin(LINEN))
+		"show_hotel_limo_body", "show_hotel_limo_wheels": _limousine(s, id.ends_with("wheels"))
+		"show_hotel_limo_door": _limo_door(s)
+		"hotel_door_guard": _door_guard(s)
+		"hotel_deck": _deck(s)
+		"hotel_record":
+			_disc(s, Vector3.ZERO, Vector3.UP, 0.259, 0.044, INK, Color("#302948"))
+			_disc(s, Vector3(0.0, 0.025, 0.0), Vector3.UP, 0.094, 0.012, CYAN, CYAN)
+			s.box(Vector3(0.0, 0.025, -0.179), Vector3(0.052, 0.012, 0.12), Models.fin(CYAN, Models.LIT_SIGN))
+		"hotel_headphones": _headphones(s)
+		"hotel_speaker": _speaker(s)
+		"hotel_speaker_pulse":
+			for k: Array in [[0.63, 0.195], [1.36, 0.147]]:
+				_ring(s, Vector3(0, k[0], 0), Vector3.RIGHT, Vector3.UP, k[1], 0.046, CYAN)
+		"hotel_gong": _gong(s)
+		"hotel_bowl": _bowl(s)
+		"hotel_healer": _healer(s)
+		"hotel_mallet":
+			s.box(Vector3(0.0, 0.0, -0.31), Vector3(0.075, 0.075, 0.78), Models.fin(BRASS))
+			Winter._lump(s, Vector3(0, 0, -0.74), 0.135, Models.fin(Color("#f3dbba")))
+		"hotel_sound_ring":
+			_ring(s, Vector3.ZERO, Vector3.RIGHT, Vector3.FORWARD, 1.0, 0.076, GOLD)
+		"hotel_healing_mat":
+			s.box(Vector3(0, 0.034, 0), Vector3(1.04, 0.068, 2.55), Models.fin(TEAL))
+			for z: float in [-1.13, 1.13]:
+				s.box(Vector3(0, 0.07, z), Vector3(1.02, 0.01, 0.09), Models.fin(Color("#96d8aa")))
 		"photo_vest": _photo_vest(s)
 		"hotel_snowman": _snowman(s)
 		"snow_bucket": _bucket(s, Vector3(0.0, 1.0, -0.45))
@@ -115,50 +137,222 @@ static func mesh(id: String) -> ArrayMesh:
 	return s.mesh()
 
 
-## A white mattress with a red throw over its foot. The gold headboard is at +z.
-static func _bed(s: Models.Shape) -> void:
-	for x: float in [-0.87, 0.87]:
-		for z: float in [-0.93, 0.93]:
-			s.box(Vector3(x, 0.19, z), Vector3(0.1, 0.38, 0.1), Models.fin(GOLD))
-	s.box(Vector3(0.0, 0.35, 0.0), Vector3(2.02, 0.15, 2.1), Models.fin(GOLD))
-	s.box(Vector3(0.0, 0.55, 0.0), Vector3(1.98, 0.27, 2.06), Models.fin(LINEN))
-	s.box(Vector3(0.0, 0.67, -0.65), Vector3(2.0, 0.12, 0.78), Models.fin(RED))
-	s.box(Vector3(0.0, 0.48, -1.04), Vector3(1.98, 0.4, 0.06), Models.fin(RED))
-	s.box(Vector3(0.0, 0.95, 1.0), Vector3(2.04, 0.85, 0.13), Models.fin(GOLD))
-	s.box(Vector3(0.0, 1.39, 1.0), Vector3(2.14, 0.12, 0.18), Models.fin(GOLD))
+## Split the stock 5.4 m limousine into unsprung wheels and sprung body.
+## Clip the camera-side entry out of the stock facets, including the shell under the cabin.
+static func _limousine(s: Models.Shape, wheels: bool) -> void:
+	var car: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ShowCars.DIR + "limuzyna.json"))
+	var inks: Dictionary = car["inks"]
+	var body: Array = car["body"]
+	if wheels:
+		ShowCars._wheels(s, car["wheels"], body, inks)
+		return
+	var stock := Models.Shape.new()
+	ShowCars._shell(stock, ShowCars._body_rings(body), Models.fin(LIMO_PAINT))
+	ShowCars._shell(stock, ShowCars._cabin_rings(car["cabin"]), Models.fin(LIMO_PAINT))
+	var shells := stock.pos.size()
+	for mark: Dictionary in car["marks"]:
+		var poly := PackedVector2Array()
+		for p: Array in mark["p"]:
+			poly.append(Vector2(p[0], p[1]))
+		ShowCars._mark(stock, shells, mark["on"], poly, ShowCars._fin(inks, mark["ink"], mark.get("lamp", "")), ShowCars.LIFT * int(mark.get("up", 1)))
+	for part: Dictionary in car["add"]:
+		for side: float in ([1.0, -1.0] if part.get("mx", false) else [1.0]):
+			ShowCars._add(stock, part, side, inks)
+
+	# Each plane keeps a piece of the shell outside the aperture. The piece
+	# left inside all five planes is the door hole.
+	var cut := [Plane(Vector3.RIGHT, 0.43), Plane(Vector3.UP, DOOR_TOP),
+		Plane(Vector3.DOWN, -DOOR_SILL), Plane(Vector3.BACK, DOOR_BACK),
+		Plane(Vector3.FORWARD, -DOOR_FRONT)]
+	for i in range(0, stock.pos.size(), 3):
+		var inside := PackedVector3Array([stock.pos[i], stock.pos[i + 1], stock.pos[i + 2]])
+		s._flat = stock.nrm[i]
+		for plane: Plane in cut:
+			var outside := _cut_polygon(inside, plane)
+			for j in range(1, outside.size() - 1):
+				s.tri(outside[0], outside[j], outside[j + 1], [stock.col[i], stock.uv[i]], stock.nrm[i])
+			inside = _cut_polygon(inside, Plane(-plane.normal, -plane.d))
+			if inside.size() < 3:
+				break
+	s._flat = Vector3.ZERO
+	var cabin := Models.fin(Color("#090809"))
+	var seat := Models.fin(Color("#231c24"))
+	s.box(Vector3(-0.22, DOOR_SILL - 0.038, 0.67), Vector3(1.37, 0.076, 1.28), cabin)
+	s.box(Vector3(0.42, 0.83, 0.68), Vector3(0.065, 1.03, 1.39), cabin)
+	s.box(Vector3(0.16, 0.42, 0.68), Vector3(0.49, 0.19, 1.22), seat)
+	s.box(Vector3(-0.91, DOOR_SILL, 0.68), Vector3(0.048, 0.045, 1.28), Models.fin(Color("#7f8792")))
 
 
-## A low, flat spa lounger with a thicker pad under the head at -z.
-static func _lounger(s: Models.Shape) -> void:
-	for z: float in [-1.02, 1.02]:
-		s.box(Vector3(0.0, 0.16, z), Vector3(1.14, 0.32, 0.15), Models.fin(GOLD))
-	s.box(Vector3(0.0, 0.32, 0.0), Vector3(1.21, 0.16, 2.44), Models.fin(Color("#772638")))
-	s.box(Vector3(0.0, 0.47, 0.0), Vector3(1.19, 0.19, 2.43), Models.fin(RED))
-	s.box(Vector3(0.0, 0.56, -1.0), Vector3(1.18, 0.12, 0.44), Models.fin(Color("#c13949")))
+static func _cut_polygon(poly: PackedVector3Array, plane: Plane) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var da := plane.distance_to(a)
+		var db := plane.distance_to(b)
+		if da >= 0.0:
+			out.append(a)
+		if (da < 0.0) != (db < 0.0):
+			out.append(a.lerp(b, da / (da - db)))
+	return out
 
 
-## Two standing attendants facing -z. The masseur reaches down with both hands.
-## The waiter's forward hand grips the separate bottle so its cork can fly away.
-static func _attendant(s: Models.Shape, massage: bool) -> void:
-	var white := Models.fin(LINEN)
-	var dark := Models.fin(INK)
-	var skin := Models.fin(Color("#d8a782"))
+## The hinge is the origin. The free edge points toward the tail in its closed position.
+static func _limo_door(s: Models.Shape) -> void:
+	var edge := DOOR_BACK - DOOR_FRONT
+	var sill := DOOR_SILL
+	var belt := 0.935
+	var glass_top := DOOR_TOP
+	var panel := Models.fin(LIMO_PAINT)
+	var trim := Models.fin(Color("#b9c1c9"))
+	var lining := Models.fin(Color("#543b3f"))
+	for face: float in [-1.0, 1.0]:
+		var dx := 0.037 if face > 0.0 else -0.006
+		var normal := Vector3(face, 0, 0)
+		var lower := Vector3(dx + 0.019, sill, 0)
+		var shoulder := Vector3(dx + 0.091, belt, 0)
+		var rear := Vector3.BACK * edge
+		s.quad(lower, shoulder, shoulder + rear, lower + rear, panel if face < 0 else lining, normal)
+		var top := Vector3(dx + 0.269, glass_top, 0.018)
+		var top_rear := top + Vector3.BACK * (edge - 0.14)
+		s.quad(shoulder, top, top_rear, shoulder + rear, Models.fin(Color("#48576a")), normal)
+		_bar(s, shoulder, shoulder + rear, 0.046, trim)
+		_bar(s, shoulder + rear, top_rear, 0.051, trim)
+		_bar(s, top, top_rear, 0.04, trim)
+		_bar(s, shoulder, top, 0.05, trim)
+	s.box(Vector3(0.014, 0.485, edge * 0.5), Vector3(0.075, 0.025, edge), trim)
+	s.box(Vector3(0.071, 0.77, edge - 0.23), Vector3(0.09, 0.065, 0.26), trim)
+
+
+## The guard's right hand meets the inside of the open door's free edge.
+static func _door_guard(s: Models.Shape) -> void:
+	var coat := Models.fin(Color("#191c27"))
+	var skin := Models.fin(Color("#b88b70"))
+	var shoe := Models.fin(INK)
 	for x: float in [-0.12, 0.12]:
-		s.box(Vector3(x, 0.1, -0.06), Vector3(0.18, 0.2, 0.32), white if massage else dark)
-		s.box(Vector3(x, 0.52, 0.0), Vector3(0.19, 0.82, 0.24), white if massage else dark)
-	s.box(Vector3(0.0, 1.17, 0.0), Vector3(0.46, 0.61, 0.32), white)
-	s.box(Vector3(0.0, 1.63, 0.0), Vector3(0.28, 0.32, 0.28), skin)
-	s.box(Vector3(0.0, 1.79, 0.03), Vector3(0.29, 0.1, 0.29), dark)
-	if massage:
-		for x: float in [-0.25, 0.25]:
-			s.box(Vector3(x, 1.27, -0.24), Vector3(0.15, 0.16, 0.56), white)
-			s.box(Vector3(x, 1.13, -0.49), Vector3(0.14, 0.35, 0.17), white)
-			s.box(Vector3(x, 0.97, -0.61), Vector3(0.14, 0.16, 0.24), skin)
-	else:
-		s.box(Vector3(0.0, 1.39, -0.17), Vector3(0.19, 0.08, 0.04), dark)
-	s.box(Vector3(0.28, 1.13, 0.0), Vector3(0.14, 0.49, 0.16), white)
-	s.box(Vector3(-0.25, 1.22, -0.22), Vector3(0.14, 0.16, 0.46), white)
-	s.box(Vector3(-0.25, 1.22, -0.45), Vector3(0.16, 0.15, 0.15), skin)
+		s.box(Vector3(x, 0.066, -0.055), Vector3(0.19, 0.132, 0.31), shoe)
+		s.box(Vector3(x, 0.54, 0.01), Vector3(0.19, 0.86, 0.23), coat)
+	s.box(Vector3(0, 1.19, 0), Vector3(0.45, 0.56, 0.31), coat)
+	Winter._lump(s, Vector3(0, 1.64, -0.01), 0.159, skin)
+	s.box(Vector3(0, 1.753, 0.014), Vector3(0.281, 0.096, 0.267), coat)
+	s.box(Vector3(0, 1.367, -0.163), Vector3(0.09, 0.15, 0.023), Models.fin(LINEN))
+	_bar(s, Vector3(0.225, 1.37, -0.012), Vector3(0.25, 1.17, -0.29), 0.15, coat)
+	_bar(s, Vector3(0.25, 1.17, -0.29), Vector3(0.15, 1.02, -0.57), 0.126, coat)
+	Winter._lump(s, Vector3(0.15, 1.015, -0.62), 0.074, skin)
+	_bar(s, Vector3(-0.224, 1.35, 0), Vector3(-0.26, 0.95, -0.07), 0.148, coat)
+	Winter._lump(s, Vector3(-0.26, 0.90, -0.08), 0.073, skin)
+
+
+## Open decks and bright speaker cones read from the fixed, high camera.
+static func _deck(s: Models.Shape) -> void:
+	var metal := Models.fin(Color("#21304a"))
+	var blue := Models.fin(CYAN, Models.LIT_SIGN)
+	s.box(Vector3(0, 0.275, 0), Vector3(1.54, 0.55, 0.59), metal)
+	s.box(Vector3(0, 0.555, 0), Vector3(1.63, 0.07, 0.64), Models.fin(Color("#5847a1")))
+	s.box(Vector3(0, 0.395, -0.299), Vector3(1.53, 0.09, 0.024), blue)
+	for x: float in [-0.105, 0.0, 0.105]:
+		s.box(Vector3(x, 0.598, 0.08), Vector3(0.038, 0.025, 0.22), Models.fin(INK))
+		s.box(Vector3(x, 0.626, x * 0.65), Vector3(0.062, 0.051, 0.044), Models.fin(LINEN))
+	for x: float in [-0.69, 0.69]:
+		_bar(s, Vector3(x, 0.65, 0.21), Vector3(x * 0.81, 0.65, -0.067), 0.025, Models.fin(LINEN))
+
+
+static func _headphones(s: Models.Shape) -> void:
+	var foam := Models.fin(INK)
+	for side: float in [-1.0, 1.0]:
+		s.box(Vector3(side * 0.329, 0.99, -0.53), Vector3(0.19, 0.39, 0.35), foam)
+		_disc(s, Vector3(side * 0.455, 0.99, -0.53), Vector3.RIGHT * side, 0.169, 0.05, CYAN, Color("#654acd"))
+	for i in 10:
+		var a := PI * i / 10.0
+		var b := PI * (i + 1) / 10.0
+		_bar(s, Vector3(0.35 * cos(a), 1.04 + 0.33 * sin(a), -0.52),
+			Vector3(0.35 * cos(b), 1.04 + 0.33 * sin(b), -0.52), 0.083, Models.fin(CYAN))
+
+
+static func _speaker(s: Models.Shape) -> void:
+	s.box(Vector3(0, 0.93, 0), Vector3(0.59, 1.86, 0.49), Models.fin(INK))
+	s.box(Vector3(0, 0.93, -0.251), Vector3(0.5, 1.72, 0.04), Models.fin(Color("#332a50")))
+	for k: Array in [[0.63, 0.22], [1.36, 0.17]]:
+		_disc(s, Vector3(0, k[0], -0.29), Vector3.FORWARD, k[1], 0.027, Color("#6570a3"), Color("#181628"))
+	s.box(Vector3(0, 1.72, -0.282), Vector3(0.18, 0.049, 0.035), Models.fin(CYAN, Models.LIT_SIGN))
+
+
+static func _gong(s: Models.Shape) -> void:
+	var timber := Models.fin(Color("#653c36"))
+	for x: float in [-0.87, 0.87]:
+		s.box(Vector3(x, 0.06, 0), Vector3(0.15, 0.12, 0.57), timber)
+		s.box(Vector3(x, 1.105, 0), Vector3(0.10, 2.21, 0.11), timber)
+	s.box(Vector3(0, 2.20, 0), Vector3(1.95, 0.12, 0.13), timber)
+	for x: float in [-0.41, 0.41]:
+		_bar(s, Vector3(x, 2.19, 0), Vector3(x, 1.81, -0.034), 0.029, Models.fin(BRASS))
+	_disc(s, Vector3(0, 1.29, -0.085), Vector3.FORWARD, 0.717, 0.135, BRASS, GOLD)
+	_disc(s, Vector3(0, 1.29, -0.119), Vector3.FORWARD, 0.23, 0.064, GOLD, Color("#fbe4a0"))
+
+
+static func _bowl(s: Models.Shape) -> void:
+	var gold := Models.fin(GOLD)
+	var inner := Models.fin(BRASS)
+	_disc(s, Vector3(0, 0.053, 0), Vector3.UP, 0.27, 0.053, TEAL, TEAL)
+	for i in 16:
+		var a := Vector3(cos(TAU * i / 16.0), 0, sin(TAU * i / 16.0))
+		var b := Vector3(cos(TAU * (i + 1) / 16.0), 0, sin(TAU * (i + 1) / 16.0))
+		var h := Vector3.UP * 0.278
+		s.quad(a * 0.18 + Vector3.UP * 0.052, b * 0.18 + Vector3.UP * 0.052, b * 0.32 + h, a * 0.32 + h, gold, a + b)
+		s.quad(a * 0.16 + Vector3.UP * 0.086, b * 0.16 + Vector3.UP * 0.086, b * 0.293 + h, a * 0.293 + h, inner, -a - b + Vector3.UP)
+		s.quad(a * 0.293 + h, b * 0.293 + h, b * 0.32 + h, a * 0.32 + h, gold, Vector3.UP)
+		s.tri(Vector3.UP * 0.086, a * 0.16 + Vector3.UP * 0.086, b * 0.16 + Vector3.UP * 0.086, inner, Vector3.UP)
+
+
+static func _healer(s: Models.Shape) -> void:
+	var robe := Models.fin(Color("#245a58"))
+	var sash := Models.fin(Color("#deb358"))
+	var skin := Models.fin(Color("#c89772"))
+	for x: float in [-0.125, 0.125]:
+		s.box(Vector3(x, 0.064, -0.058), Vector3(0.21, 0.128, 0.31), robe)
+	s.box(Vector3(0, 0.51, 0), Vector3(0.48, 0.84, 0.36), robe)
+	s.box(Vector3(0, 1.06, 0), Vector3(0.44, 0.52, 0.31), robe)
+	s.box(Vector3(0, 0.93, 0), Vector3(0.47, 0.142, 0.367), sash)
+	Winter._lump(s, Vector3(0, 1.47, -0.022), 0.16, skin)
+	s.box(Vector3(0, 1.59, -0.002), Vector3(0.295, 0.14, 0.28), robe)
+	_bar(s, Vector3(0.20, 1.20, 0), Vector3(0.26, 1.04, -0.16), 0.15, robe)
+	_bar(s, Vector3(0.26, 1.04, -0.16), Vector3(0.15, 1.18, -0.33), 0.14, robe)
+	Winter._lump(s, Vector3(0.15, 1.18, -0.33), 0.087, skin)
+	_bar(s, Vector3(-0.19, 1.19, 0), Vector3(-0.26, 0.87, -0.02), 0.16, robe)
+
+
+static func _bar(s: Models.Shape, a: Vector3, b: Vector3, width: float, finish: Array) -> void:
+	var axis := (b - a).normalized()
+	var up := Vector3.UP if absf(axis.y) < 0.97 else Vector3.RIGHT
+	s.xform = Transform3D(Basis.looking_at(axis, up), (a + b) * 0.5)
+	s.box(Vector3.ZERO, Vector3(width, width, a.distance_to(b)), finish, true)
+	s.xform = Transform3D.IDENTITY
+
+
+static func _disc(s: Models.Shape, at: Vector3, normal: Vector3, radius: float, deep: float, rim: Color, face: Color) -> void:
+	var u := normal.cross(Vector3.RIGHT).normalized() if absf(normal.x) < 0.9 else Vector3.UP
+	var v := normal.cross(u)
+	for i in 24:
+		var a := u * cos(TAU * i / 24.0) + v * sin(TAU * i / 24.0)
+		var b := u * cos(TAU * (i + 1) / 24.0) + v * sin(TAU * (i + 1) / 24.0)
+		var p := at + a * radius
+		var q := at + b * radius
+		var r := at + a * radius * 0.84
+		var t := at + b * radius * 0.84
+		s.quad(p - normal * deep, q - normal * deep, q, p, Models.fin(rim), a + b)
+		s.quad(p, q, t, r, Models.fin(rim), normal)
+		s.tri(at, r, t, Models.fin(face), normal)
+		s.tri(at - normal * deep, p - normal * deep, q - normal * deep, Models.fin(rim), -normal)
+
+
+static func _ring(s: Models.Shape, at: Vector3, u: Vector3, v: Vector3, radius: float, width: float, colour: Color) -> void:
+	var light := Models.fin(colour, Models.LIT_SIGN)
+	var normal := u.cross(v)
+	for i in 28:
+		var a := u * cos(TAU * i / 28.0) + v * sin(TAU * i / 28.0)
+		var b := u * cos(TAU * (i + 1) / 28.0) + v * sin(TAU * (i + 1) / 28.0)
+		s.quad(at + a * radius, at + b * radius, at + b * (radius - width), at + a * (radius - width), light, normal)
+		if absf(normal.y) < 0.5:
+			s.quad(at + a * radius, at + b * radius, at + b * (radius - width), at + a * (radius - width), light, -normal)
 
 
 ## An orange work vest over the existing photographer's body.

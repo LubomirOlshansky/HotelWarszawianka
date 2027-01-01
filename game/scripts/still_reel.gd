@@ -500,11 +500,43 @@ static func _boar_step(m: Dictionary, s: float) -> Color:
 
 ## What a boar of the cast does where it stands, in its own measures: "yoga" (nose down, up into the tree), "fall" (the
 ## same, but it loses its balance), "back" (on its back, rocking), "sit", "graze". boar_herd.gd has the first two for
-## the game; here every move closes with the loop.
+## the game; here every move closes with the loop. The hotel uses pose_at video times for a timed bow, rise, fall,
+## and recovery, for squeezing out of the car from seat to sill to road, and for expanding a sound ring.
 func _boar_pose(c: Dictionary, t: float) -> Transform3D:
 	var k := 0.55 if c["mesh"] == "piglet" else 1.0
 	var own := float(hash(str(c.get("on", c["id"]))) % 100) * 0.01
 	var sway := sin(TAU * (12.0 * t / span + own))
+	# Accessories use the same pivot and timings as the boar they belong to.
+	var cue: Array = c.get("pose_at", [])
+	if not cue.is_empty():
+		match str(c["pose"]):
+			"squeeze":
+				var effort := smoothstep(float(cue[0]), float(cue[1]), t)
+				var release := smoothstep(float(cue[2]), float(cue[3]), t)
+				var stretch := effort * (1.0 - release)
+				var fold := 1.0 - release
+				return Transform3D(Basis.from_scale(Vector3(1.0 - 0.27 * fold, 1.0 - 0.60 * fold, 1.0 - 0.42 * fold + 0.10 * stretch)), Vector3.ZERO)
+			"ripple":
+				var spread := smoothstep(float(cue[0]), float(cue[1]), t)
+				var size := lerpf(0.18, 1.0, spread)
+				return Transform3D(Basis.from_scale(Vector3(size, 1.0, 0.62 * size)), Vector3.ZERO)
+			"back":
+				var rock := 0.115 * sin(TAU * (t - float(cue[0])))
+				return Transform3D(Basis(Vector3.BACK, PI + rock), Vector3(0.0, 1.37 * cos(rock), 0.0))
+			"yoga", "fall":
+				var bow := smoothstep(float(cue[0]), float(cue[1]), t) * (1.0 - smoothstep(float(cue[1]), float(cue[2]), t))
+				var rise := smoothstep(float(cue[1]), float(cue[2]), t) * (1.0 - smoothstep(float(cue[5]), float(cue[6]), t))
+				var fall := smoothstep(float(cue[3]), float(cue[4]), t) * (1.0 - smoothstep(float(cue[5]), float(cue[6]), t)) if c["pose"] == "fall" else 0.0
+				var pitch := (-0.34 * bow + 1.23 * rise) * (1.0 - fall)
+				var roll := fall * 1.48 + rise * (1.0 - fall) * sin(TAU * 2.7 * (t - float(cue[2]))) * (0.16 if c["pose"] == "fall" else 0.031)
+				var pose := Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, pitch)
+				var low := 0.0
+				for x: float in [-1.0, 1.0]:
+					for contact: Vector3 in [Vector3(0.225 * x, 0, -0.25), Vector3(0.20 * x, 0, 0.34),
+							Vector3(0.32 * x, 0.42, -0.18), Vector3(0.163 * x, 0.62, -1.08), Vector3(0, 0.25, 0.48)]:
+						low = minf(low, (pose * contact).y)
+				var size := 0.5 if c["mesh"] == "piglet" else 1.0
+				return Transform3D(pose, Vector3(-0.16 * fall, -low, 0.06 * rise) * size)
 	match str(c.get("pose", "")):
 		"yoga", "fall":
 			var u := fposmod(5.0 * t / span, 1.0) * span / 5.0
