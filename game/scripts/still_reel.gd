@@ -372,7 +372,7 @@ static func _kind(mesh: String) -> String:
 		return "bus"
 	if mesh in ["bike", "roadie", "moto", "scooter", "sledge", "mounted"]:
 		return "bike"
-	if mesh in ["flake", "puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool", "camera_flash", "star_shades", "star_chain", "star_hat", "roof_slab", "roof_burst", "roof_heap", "snow_lump"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
+	if mesh in ["flake", "wurst", "puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool", "camera_flash", "star_shades", "star_chain", "star_hat", "roof_slab", "roof_burst", "roof_heap", "snow_lump"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
 	return "car" if mesh in ["car", "taxi", "van", "police", "teslo", "teslo_fly", "city_sedan", "city_suv", "city_hatch", "city_van", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
