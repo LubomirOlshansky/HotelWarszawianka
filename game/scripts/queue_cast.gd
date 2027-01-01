@@ -17,6 +17,8 @@ const GAP := 0.98
 const FIRST := 1.15
 ## Nobody stands quite behind the next one: every other person is this far (m) towards the road or the wall.
 const ASIDE := 0.15
+## The right hand of a standing figure (scene_people.gd): a phone, an umbrella's stick.
+const HAND := Vector3(0.3, 0.98, -0.11)
 ## Who queues (scene_people.gd ROLES): their hair, hats and coats. The colour is the kind's own.
 const LOOKS := ["guest", "lady", "customer", "actor", "courier", "guest", "customer", "actor", "lady", "passenger"]
 ## The line moves up every TURN s, one after the other RIPPLE s apart, each step STEP_T s long.
@@ -146,7 +148,7 @@ static func entry(row: Dictionary, file: Dictionary) -> Dictionary:
 			k += 1
 	for k: int in kind.get("phones", []):
 		if k < n:
-			cast.append({"id": "phone%d" % k, "thing": "phone", "held": "q%d" % k, "mount": [0.3, 0.98, -0.16], "loop": [[0, 0, 0, 0]]})
+			cast.append({"id": "phone%d" % k, "thing": "phone", "held": "q%d" % k, "mount": [HAND.x, HAND.y, HAND.z - 0.05], "loop": [[0, 0, 0, 0]]})
 	var first: Dictionary = gags[row["gags"][0]]
 	return {"id": row["id"], "queue": n, "at": [at.x, at.y], "along": [tail.x * side, tail.y * side], "surface": row.get("surface", "ground"), "bubble_up": 3.4,
 			"radius": half + 4.6, "look": [side * (1.2 - half), SEEN_OUT, 1.7], "far_look": [side * half, SEEN_OUT, 1.7], "hours": row["hours"], "rain": true,
@@ -164,7 +166,7 @@ func setup(scene: Dictionary, height := Callable()) -> void:
 	for i in _only.size():
 		var moves: bool = _is_person[i] == 1 or _held[i] >= 0 or _clips[i][Clip.LOOP].size() > STRIDE or not _clips[i][Clip.ACT].is_empty()
 		_still.append(0 if moves or _only[i] != "" else 1)
-	_umbrellas = Models.umbrella_twin(_people)
+	_umbrellas = Models.umbrella_twin(_people, HAND)
 
 
 func bind(at: Vector2, along: Vector2, height: Callable, across := Vector2.ZERO) -> void:
@@ -232,7 +234,7 @@ func pose(dt: float) -> void:
 	_drawn += 1
 	super(dt)
 	_posed = true
-	Models.rain_sync(_umbrellas, _people, wet, _people_buf if wet else PackedFloat32Array())
+	Models.rain_sync(_umbrellas, _people, wet, _people_buf if wet else PackedFloat32Array(), false)
 
 
 ## The line moves, so its people leap from where they stand now: up or down the pavement, or along its edge,

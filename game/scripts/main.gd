@@ -2257,6 +2257,7 @@ func _apply_extras() -> void:
 	var cast: bool = bool(Tiers.value(quality, "small_shadows")) and Governor.SMALL_SHADOWS[governor.gpu] and not _wide
 	if int(cast) != _small_cast:
 		_small_cast = int(cast)
+		Tiers.small_cast = _small_cast
 		get_tree().call_group(MapBuilder.SMALL_CASTERS, "set_cast_shadows_setting",
 				GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_apply_traffic()

@@ -254,6 +254,11 @@ func _queue(e: Dictionary, city: Dictionary) -> void:
 				if problems.size() > 4:
 					c.free()
 					return
+		# In the rain they hold umbrellas and keep their clothes: the walkers' raised forearm is a beret here.
+		c.visible = true
+		c.wet = true
+		c.pose(DT)
+		_expect(c._umbrellas.visible and c._people.get_instance_shader_parameter("umbrella_up") != true, "%s: rain changes what its people wear" % id)
 		for i in n:
 			_expect(served.has(i) and (c._pos[i] - c.middle).dot(Vector3(out.x, 0, out.y)) < 3.5, "%s: %s never gets to the door" % [id, e["cast"][i]["id"]])
 		c.free()

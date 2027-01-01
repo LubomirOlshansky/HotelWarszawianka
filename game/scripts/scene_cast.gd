@@ -104,6 +104,8 @@ var _people: MultiMeshInstance3D
 var _things: MultiMeshInstance3D
 var _people_buf := PackedFloat32Array()
 var _things_buf := PackedFloat32Array()
+## A thing was written since they were last sent.
+var _things_moved := true
 var _body: StaticBody3D
 
 
@@ -366,7 +368,9 @@ func pose(dt: float) -> void:
 		if _held[i] >= 0:
 			_step(i, dt, blend)
 	InstanceBuffers.send(_people.multimesh.get_rid(), _people_buf)
-	InstanceBuffers.send(_things.multimesh.get_rid(), _things_buf)
+	if _things_moved:
+		_things_moved = false
+		InstanceBuffers.send(_things.multimesh.get_rid(), _things_buf)
 
 
 func _step(i: int, dt: float, blend: float) -> void:
@@ -480,7 +484,9 @@ func _write(i: int, x: Transform3D, shape: int, walking: bool) -> void:
 		buf[b + r * 4 + 1] = x.basis.y[r]
 		buf[b + r * 4 + 2] = x.basis.z[r]
 		buf[b + r * 4 + 3] = x.origin[r]
-	if person:
+	if not person:
+		_things_moved = true
+	else:
 		buf[b + 15] = _outfit[i] if walking else _still_outfit[i] + (shape if shape != GONE else 0)
 
 
@@ -573,7 +579,7 @@ func _mesh(mesh: ArrayMesh, count: int, material: Material) -> MultiMeshInstance
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	# Their shadows follow the quality level with the lamps' and signs' (main.gd _apply_extras).
 	mmi.add_to_group(MapBuilder.SMALL_CASTERS)
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(Tiers.value(Tiers.level, "small_shadows", false)) \
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Tiers.small_shadows() \
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 	return mmi

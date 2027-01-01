@@ -150,6 +150,9 @@ const DRIFT := {"drift_smoke": 64, "drift_crowd": 1500, "drift_flames": 16}
 ## The level main.gd applies now (`_set_quality`), for what reads its tier on its own time (the drift
 ## stadium builds on its first visit, long after the level was set).
 static var level := HIGH
+## Whether small things cast shadows now: the level's word less what the governor and the wide view take
+## (main.gd `_apply_extras`; -1 before its first word). For what is built while the game runs.
+static var small_cast := -1
 ## Blocks (F 2026-12-25, docs/design/blocks-level.md): the level under Low, for phones that run Low at a
 ## few frames a second. It is Low with this row over it, a city of blocks (block_city.gd) and unlit
 ## shaders (shaders/blocks/), so everything that asks for a level still gets LOW.
@@ -702,3 +705,7 @@ static func describe(choice: int, level: int, model: String, scale := 0) -> Stri
 ## The share of the crowds and of everyday life (crowds.gd, city_life.gd) that a level draws.
 static func people(level: int) -> float:
 	return 0.25 if blocks else (0.5 if level == LOW else 1.0)
+
+
+static func small_shadows() -> bool:
+	return small_cast == 1 if small_cast >= 0 else bool(value(level, "small_shadows", false))
