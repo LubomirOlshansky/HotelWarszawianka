@@ -136,25 +136,25 @@ func follow(cam: Camera3D, shown: float, ground: float, tall := 0.0, true_way :=
 	global_transform = Transform3D(Basis(Vector3.UP, 0.352).scaled(Vector3.ONE * k), Vector3(p.x + way.x * reach, ground + lerpf(0.0, up * (1.0 - k), tall), p.z + way.y * reach))
 
 
+## Steps and widths measured against a 3D view of the real one from Marszałkowska (2027-01-01).
 static func _make_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_block(st, 0.0, 0.0, 66.0, 50.0, 0.0, 28.0, STONE)
 	for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		_block(st, s.x * 30.0, s.y * 26.0, 12.0, 12.0, 28.0, 62.0, STONE)
-		_block(st, s.x * 16.5, s.y * 16.5, 5.0, 5.0, 124.0, 138.0, STONE_DARK)
-	_block(st, 0.0, 0.0, 22.0, 22.0, 28.0, 124.0, STONE)
+		_block(st, s.x * 23.0, s.y * 23.0, 8.5, 8.5, 28.0, 63.0, STONE)
+		_block(st, s.x * 15.5, s.y * 15.5, 3.5, 3.5, 134.0, 139.0, STONE_DARK)
+	_block(st, 0.0, 0.0, 19.0, 19.0, 28.0, 134.0, STONE)
 	var strip := 0.0
 	for i in 4:  # the dark strips of windows that draw it tall
-		for x: float in [-15.0, -9.0, -3.0, 3.0, 9.0, 15.0]:
+		for x: float in [-13.0, -7.8, -2.6, 2.6, 7.8, 13.0]:
 			strip += 1.0
-			_block(st, x if i < 2 else (22.1 if i == 2 else -22.1), (22.1 if i == 0 else -22.1) if i < 2 else x,
+			_block(st, x if i < 2 else (19.1 if i == 2 else -19.1), (19.1 if i == 0 else -19.1) if i < 2 else x,
 					1.4 if i < 2 else 0.2, 0.2 if i < 2 else 1.4, 34.0, 118.0, STONE_DARK, 1.0, strip)
-	_block(st, 0.0, 0.0, 15.0, 15.0, 124.0, 150.0, STONE)
-	_block(st, 0.0, 0.0, 11.0, 11.0, 150.0, 168.0, STONE)
-	_block(st, 0.0, 0.0, 7.0, 7.0, 168.0, 180.0, STONE_DARK)
-	_block(st, 0.0, 0.0, 4.0, 4.0, 180.0, 190.0, STONE)
-	_block(st, 0.0, 0.0, 2.6, 2.6, 190.0, TALL, STONE_DARK, 0.3)
+	_block(st, 0.0, 0.0, 8.2, 8.2, 134.0, 164.0, STONE)
+	_block(st, 0.0, 0.0, 5.2, 5.2, 164.0, 183.0, STONE)  # the clock's floor
+	_block(st, 0.0, 0.0, 6.0, 6.0, 183.0, 197.0, STONE_DARK, 0.3)
+	_block(st, 0.0, 0.0, 1.8, 1.8, 197.0, TALL, STONE_DARK, 0.3)
 	return st.commit()
 
 
