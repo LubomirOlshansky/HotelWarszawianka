@@ -15,7 +15,8 @@ global uniform vec4 tree_season;
 uniform sampler2D tree_look : filter_nearest;
 uniform vec3 car_view = vec3(0.0, 0.0, -100000.0);
 uniform float fade_radius = 6.0;
-uniform float lens_fade = 0.0;      // behind the car: the trees in its way go whole, as in foliage.gdshader
+uniform float lens_fade = 0.0;      // behind the car: a tree in its way fades whole, as in foliage.gdshader
+varying float cleared;
 const vec3 TWIG = vec3(0.47, 0.37, 0.30);
 varying vec3 world_pos;
 varying vec3 world_n;
@@ -47,8 +48,10 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	at.xz = from_grid(floor(to_grid(at.xz)) + 0.5);
 	vec3 off = VERTEX * vec3(s, up, s);
+	cleared = 0.0;
 	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
-		off *= lens_keep((VIEW_MATRIX * vec4(at, 1.0)).xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+		cleared = 1.0 - lens_keep((VIEW_MATRIX * vec4(at, 1.0)).xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+		off *= step(cleared, 0.999);
 	}
 	off.xz = from_grid(off.xz);
 	world_pos = tunnel_hide(off, at) + at;
@@ -62,7 +65,8 @@ void fragment() {
 	float d = length(VERTEX.xy - car_view.xy);
 	// The view from above only: a lens in the car has no car before it, and the hole dotted the trunks ahead.
 	bool hole = PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
-	if (hole && block_dither(FRAGCOORD.xy) < smoothstep(fade_radius, fade_radius * 0.5, d) * 0.92) {
+	float fade = hole ? smoothstep(fade_radius, fade_radius * 0.5, d) * 0.92 : cleared;
+	if (fade > 0.0 && block_dither(FRAGCOORD.xy) < fade) {
 		discard;
 	}
 	vec3 inside = world_pos - world_n * 0.05;
