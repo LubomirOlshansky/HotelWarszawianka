@@ -54,6 +54,7 @@ TEXT_CHECKS = [
     ["release_github.py", "--selftest"],
     ["phone_app.py", "--selftest"],
     ["store_presets.py", "--selftest"],
+    ["opening_play.py", "--selftest"],
     ["check_architecture.py"],
     ["check_architecture.py", "--selftest"],
     ["check_spec.py", "--selftest"],

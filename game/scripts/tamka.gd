@@ -365,7 +365,7 @@ func _plates(cells: Dictionary) -> void:
 		var g: float = map.ground_height(at.x, at.y)
 		var dx := Vector3(d.x, 0.0, d.y)
 		var xf := Transform3D(Basis(dx, Vector3.UP, dx.cross(Vector3.UP)), Vector3(at.x, g, at.y))
-		Props.add_street_plates(_cell(cells, at), xf, str(sp["along"]), str(sp["across"]), not bool(ctx.get("low", false)))
+		Props.add_street_plates(_cell(cells, at), xf, str(sp["along"]), str(sp["across"]), bool(ctx.get("low", false)))
 		plates += 1
 
 

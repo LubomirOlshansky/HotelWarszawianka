@@ -600,6 +600,12 @@ func _refresh_tiles() -> void:
 			buttons[id] = button
 		button.show()
 		var rule := _rule(id, tab)
+		if tab == "paint":
+			var locked := rule == "locked"
+			if button.get_meta("paint_locked", not locked) != locked:
+				var art := button.find_child("art", true, false) as TextureRect
+				art.texture = _paint_picture(garage.find(id), locked)
+				button.set_meta("paint_locked", locked)
 		var state := button.find_child("price", true, false) as Label
 		state.text = _tile_state(id, rule).to_lower()
 		state.add_theme_color_override("font_color", UiKit.GO if rule in ["on", "worn", "switch", "owned", "gift", "max"] else UiKit.SUB)
@@ -619,7 +625,6 @@ func _make_tile(id: String) -> Button:
 	name_label.clip_text = false
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if tab == "paint":
-		art.texture = _paint_picture(garage.find(id), garage.rule_now(id) == "locked")
 		tile.pressed.connect(pick.bind(id))
 	else:
 		art.texture = Pictures.card(id)
