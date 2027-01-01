@@ -5,6 +5,8 @@ description: Rebuilds one whole place of Around Warsaw (a station forecourt, a s
 
 # Area pass: a whole place, not one building or one street
 
+What comes first, who builds and what it may cost: `docs/design/street-rounds.md`; its plan from above (section 3) is steps 1, 2 and 4 here.
+
 The middle scale between **model-from-photos** (one building, shape from 3D Tiles) and
 **street-pass** (one street block, lanes, markings, objects by the kerb). Nothing else owns the
 places between: forecourts, terminals, plazas, stairs and levels, car parks, the furniture on them
@@ -19,14 +21,14 @@ docs/areas/centralna.md) and **Plac Piłsudskiego** (#1294, docs/areas/plac_pils
 | 0 | **Claim**: name, centre and radius in game metres, slug; check open PRs and the other threads' areas and Codex rows | `gh api .../pulls`, list threads | thread | a line in the thread and docs/areas/SLUG.md's header |
 | 1 | **Inventory** from the baked map (run the bake chain first), ids kept | `python3 -I tools/area_pass.py --at=X,Z --r=R --dump` and `--map` | Haiku (`Explore`) or thread | the table, the ASCII plan |
 | 2 | **Evidence** (local only, `refs/SLUG/`, never committed or posted) | 3D Tiles `tools/tiles3d/render.mjs` top + orbits (Cesium ion first), `tools/streetview_fetch.py` along the walkable lines (cap 300/day), Mapillary/Panoramax newest, F's own photos | thread | refs/SLUG/ |
-| 3 | **Before shots**: the same `--cams` you will shoot after with (write the line into the record), day and night, `--prebuilt` | `--cams=NAME:X,,Z,YAW,PITCH,SIZE+...` (every field given; an empty pitch is refused) | thread | shots/SLUG/before |
+| 3 | **Before shots**: the same `--cams` you will shoot after with (write the line into the record), day and night, `--prebuilt`; and from the lane, Behind, where cars pass | `--cams=NAME:X,,Z,YAW,PITCH,SIZE+...` (every field given; an empty pitch is refused) | thread | shots/SLUG/before |
 | 4 | **Truth map** `docs/areas/SLUG.md` (template docs/areas/README.md): by layer (a) levels and stairs, (b) edges (every line: what it really is, from which photo), (c) surfaces and kerbs with colours, (d) structures, (e) furniture, (f) life, (g) night; each item KEEP / TYPE / REMOVE / ADD with its evidence and date | the template | Opus | the spec |
 | 5 | **Slop flags** A1-A5 in the circle; each one is closed by the truth map or a build step | `tools/area_pass.py --at=X,Z --r=R --check` | thread | flag list |
-| 6 | **Target and consilium**: before building the ground, one target image or critique from two models on the same before shot and a real aerial (Opus and a fresh `art-director` run that hasn't seen the first list; Codex, via skill `codex` with `-i` images, only on F's word), merged into one fix list. Codex gets only our own game shots and photos F posted in the thread (Centralna: F's aerial, 2026-12-03); Google 3D Tiles and Street View images stay in refs/ and are described in words instead | `art-director` | Opus merges | consilium notes in /mnt/project-files/SLUG/ |
+| 6 | **Target and consilium**: before building the ground, one target image or critique from two models on the same before shot and a real aerial (Opus and a fresh `art-director` run that has not seen the first list), merged into one fix list. Codex and Gemini get our shots, F's and open photos only; Google's are described in words | `art-director` | Opus merges | consilium notes in /mnt/project-files/SLUG/ |
 | 7 | **F's look**: before/after sheet of the ground or the plan; F's words go into the record | post the sheet | thread | |
 | 8 | **PR 1, edges and traps**: line verdicts by id (street-pass `places` row in docs/streets/streets.json, `--apply` writes `road_objects.json`): REPLACE a wall that traps the car, TYPE every guessed line | `tools/street_pass.py --apply` | Sonnet applies, Opus decides | PR |
 | 9 | **PR 2, ground**: one idempotent area pass script `tools/SLUG_ground.py` (`--apply`, `--check`, a VERSION stamp, raising on an older stamp) run in the bake chain before bake_lights: surfaces re-kinded and toned (`tone` key, honoured by map_builder.gd on surfaces, carriage, roads, paths), kerbs, bays, masts; counts recorded in check_map_data.py and the archive's "Map data" together | the bake chain | Opus | PR |
-| 10 | **PR 3, place and life**: structures and furniture in one merged mesh per site; people and vehicles as their own script registered with its owner (docs/architecture/extending.md; Centralna: `centralna_taxis.gd`, `centralna_north.gd` and a check); night elements per docs/architecture/graphics.md ("Night-only light") | gameplay-dev / object-modeler (Sonnet), Opus accepts | PR |
+| 10 | **PR 3, place and life**: structures and furniture in one merged mesh per site; people and vehicles as their own script registered with its owner (docs/architecture/extending.md; Centralna: `centralna_taxis.gd`, `centralna_north.gd` and a check); night elements per docs/architecture/graphics.md ("Night-only light") | models: Codex; scripts: gameplay-dev; Opus accepts | PR |
 | 11 | **Drive tests**: every trap the pass removed gets a `check_stuck_spots.gd` line that fails on the old map (put the old verdict or line back for one runtime run) and passes on both paths; start lines in an aisle, not between parked cars, and end them before the next real obstacle | `godot --headless --path game --fixed-fps 60 --script res://tools/check_stuck_spots.gd [-- --prebuilt]` | thread | PR (may ride with PR 1) |
 | 12 | **Verify and record**: verify set, after shots at the step-3 cameras, before/after sheet, the shared checklist, `--check` flags closed or explained in the record, phone check file `docs/phone-check/<id>.md` | `tools/verify.sh` | thread | the record's "Done" section |
 
@@ -54,10 +56,7 @@ Each PR has its change note (docs/changes/) and needs the audit thread's GO befo
    files are never committed; the streamed index lacks sector-only keys (add an index key, as
    `lots`, when a runtime system needs one).
 8. **Budget**: at most +1 draw call per area for the place mesh.
-9. **Models wisely**: Opus plans, decides and accepts; Sonnet applies specs; Haiku dumps and counts;
-   Codex and Fable as in CLAUDE.md "Model routing".
-10. **3D Tiles**: reuse saved views first, then one run per place with every angle you need (skill `model-from-photos`, Gates).
-11. **Photos stay local** (refs/); Google imagery never leaves the working copy; brands as parodies.
+9. 3D views: saved ones first, then one run per place with every angle you need. Brands as parodies.
 
 ## Commands that the pilots needed
 

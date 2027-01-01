@@ -83,6 +83,15 @@ vec4 pool_bands(vec2 lm, vec2 frag, float soft, float wet) {
 	return vec4((lm.r * STREET_WARM_POOL + lm.g * LED) / max(s, 1e-4), mix(level, smooth_level, soft));
 }
 
+// pool_bands at `soft` 1 without the bands nobody sees then: the same light for the old Adreno's shaders
+// (the pools cost the Nothing Phone 2 ms of each night frame, 1 January 2027).
+vec4 pool_smooth(vec2 lm, float wet) {
+	float s = lm.r + lm.g;
+	float fall = smoothstep(0.03, 1.0, s);
+	float edge = sqrt(fall);
+	return vec4((lm.r * STREET_WARM_POOL + lm.g * LED) / max(s, 1e-4), POOL_LEVELS.w * mix(edge, (fall + edge) * 0.425, wet));
+}
+
 // The street lamps' light at a point in bands (pool_bands of the lamp-light map).
 vec4 lamp_pool(vec2 xz, vec2 frag, float soft, float wet) {
 	return pool_bands(city_light_at(xz) * (255.0 / 160.0), frag, soft, wet);
