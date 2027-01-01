@@ -149,6 +149,7 @@ func _initialize() -> void:
 		_wall_roles(map)
 		_pilot_facades(map)
 	_overlap_examples()
+	_whole_windows()
 	_district_examples()
 	if failed == 0:
 		print("check_house_types: OK")
@@ -792,6 +793,37 @@ func _boundary_run() -> void:
 	for style: Vector2 in styles:
 		_expect(style.x == FacadeKit.M_COURT_GRID, "an exposed annex rear wall keeps the lit window grid")
 	HouseTypes._districts = districts
+	mb.free()
+
+
+## A house wall that bends a little between its two triangles keeps one row of windows (with two, the slanted edge cut
+## them into wedges).
+func _whole_windows() -> void:
+	var mb: Node3D = MapBuilder.new()
+	mb.data = {}
+	var q: Array[Vector3] = [Vector3(0, 0, 0), Vector3(10.7, 0, 0.2), Vector3(10.7, 18, 0.6), Vector3(0, 18, -0.5)]
+	var pos := PackedVector3Array([q[0], q[1], q[2], q[2], q[3], q[0]])
+	var nrm := PackedVector3Array()
+	for t in [0, 3]:
+		var n := (pos[t + 1] - pos[t]).cross(pos[t + 2] - pos[t]).normalized()
+		nrm.append_array([n, n, n])
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	for p in pos:
+		uv.append(Vector2(p.x, p.y))
+		uv2.append(Vector2(1.2026, 18.0))
+	uv = mb._fit_lod2_bays(null, pos, nrm, uv, uv2, PackedByteArray([0, 0]), Vector2i(0, 6), {})
+	_expect(is_equal_approx(uv[0].x, uv[5].x) and is_equal_approx(uv[2].x, uv[3].x), "a bent wall keeps one row of windows across its slanted edge")
+	# A return too narrow for a window axis shows no slice of one (Wilcza: two shop fronts' edges on 1.7 m of wall).
+	var code := FileAccess.get_file_as_string("res://shaders/building.gdshader")
+	var front := code.get_slice("float front = step(ax, ", 1).to_float()  # how far a shop's painted front goes, in axes
+	_expect(front > 0.4 and front < 0.5, "the shader's shop front is found (%.2f of an axis)" % front)
+	for bay: float in [2.2, 3.0, 4.2]:
+		for length: float in [0.2, 0.8, bay * 0.64]:
+			var fit := MapBuilder._bay_fit(471.3, length, bay)
+			var from := fposmod(fit.x, bay)
+			_expect(from > 0.04 and from + length * fit.y < bay * (0.5 - front) and fit.y > 0.0,
+					"a %.1f m return with %.1f m axes stays blank" % [length, bay])
 	mb.free()
 
 

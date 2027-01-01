@@ -67,6 +67,8 @@ const Storefronts := preload("res://scripts/storefronts.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const Vipkac := preload("res://scripts/vipkac.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 ## Seconds between two ticks of the logic.
 const TICK := 0.5
@@ -74,8 +76,10 @@ const TICK := 0.5
 const SITE_SLICES := 10
 ## The sector size: one still crowd MultiMesh per cell.
 const CELL := 512.0
-## A crowd has figures only while the view's focus is this near its place (m).
+## The normal site and interaction radius. Long street views draw more sites with some exit room.
 const ACTIVE_R := 350.0
+const STREET_REACH := {Tiers.ULTRA: 400.0, Tiers.EXPERIMENTAL: 460.0}
+const STREET_EXIT := 30.0
 ## The walkers move this often (s), while the dawn crowd is near the view.
 const WALK_TICK := 0.1
 const QUEUE_GAP := 0.7
@@ -229,6 +233,10 @@ const STOP_STREET := "Marszałkowska"
 const STOP_REACH := 25.0
 const STOP_AREA := 22.0
 const STOP_MAX := 12
+const STOP_EDGE := 0.9
+const STOP_APART := 0.75
+## A tram platform's person stands this far from a lamp post.
+const STOP_LAMP := 0.6
 ## F's LIM photos (2026-11-06): the Dworzec Centralny tram stop on Aleje Jerozolimskie, in front
 ## of Centrum LIM, is full at all hours (the station across the street). Its platforms (centres
 ## within STOP_CENTRALNY_REACH m of the point) get `stop` sites too, up to STOP_CENTRALNY_MAX
@@ -654,6 +662,7 @@ var _weekday_now := 0
 var _month_now := 7
 ## The view's focus (the camera's), -> Vector3.
 var focus: Callable
+var _street_traffic: Traffic
 ## The game clock, -> {hour, weekday} (time_of_day.gd local_clock).
 var clock: Callable
 ## The calendar, -> {live: bool, month, date (yyyymmdd or 0), look (TimeOfDay.NAMES), rain: bool,
@@ -1328,6 +1337,7 @@ func _init(powisle_reel := false) -> void:
 func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 	add_to_group("map_focus_cuts")
 	var traffic := on_screen.get_object()
+	_street_traffic = traffic as Traffic
 	if traffic != null and "walker_index" in traffic:
 		_walker_index = traffic.get("walker_index") as WalkerIndex
 		_walker_index.add_publisher(_publish_now)
@@ -1679,9 +1689,9 @@ func _add_stops(data: Dictionary) -> void:
 			cap = clampi(roundi(poly_area(flat) / STOP_AREA), 3, STOP_CENTRALNY_MAX)
 		if cap < 3:
 			continue
-		# The platform's walking top (map_builder's slab: the outline's lowest ground + h + 0.1).
+		# The flat height for maps used by the crowd checks. In the game each slot asks the slab.
 		var top := INF
-		if map != null:
+		if map != null and not map.has_method("platform_top"):
 			for v in poly:
 				top = minf(top, map.terrain_height(v.x, v.y))
 			top += float(pl.get("h", 0.25)) + 0.1
@@ -2334,9 +2344,27 @@ func _place_square(s: Dictionary) -> void:
 	s["door"] = at
 
 
-## A tram platform: groups of 1-3 waiting people at seeded points inside the polygon (0.8 m from
-## its edge is not checked: the polygons are the mapped islands, narrower than they look), all
-## facing the platform's long axis' nearer side, as people watch for the tram.
+## Whether a tram platform's person may stand at `p`: inside `poly`, `edge` m from its outline and
+## STOP_APART m from everybody in `slots` and STOP_LAMP m from every lamp post in `posts`.
+static func stop_spot_ok(p: Vector2, poly: PackedVector2Array, slots: Array, edge := STOP_EDGE,
+		posts := PackedVector2Array()) -> bool:
+	if not Geometry2D.is_point_in_polygon(p, poly):
+		return false
+	for i in poly.size():
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < edge:
+			return false
+	for q in posts:
+		if p.distance_to(q) < STOP_LAMP:
+			return false
+	for o: Dictionary in slots:
+		if p.distance_to(o["p"]) < STOP_APART:
+			return false
+	return true
+
+
+## A tram platform: groups of 1-3 waiting people at seeded points inside the polygon, each
+## STOP_EDGE m in from its edge (the railing and the kerb stand on it) and STOP_APART m from the
+## next, so nobody waits inside a railing or in somebody else.
 func _place_stop(s: Dictionary) -> void:
 	var poly: PackedVector2Array = s["poly"]
 	var rng := RandomNumberGenerator.new()
@@ -2348,22 +2376,30 @@ func _place_stop(s: Dictionary) -> void:
 		hi = hi.max(v)
 	var slots: Array = []
 	var cap := int(s["max"])
-	var tries := 0
-	while slots.size() < cap and tries < 600:
-		tries += 1
-		var mid := Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
-		if not Geometry2D.is_point_in_polygon(mid, poly):
-			continue
-		var g := rng.randi_range(1, 3)
-		var yaw := rng.randf() * TAU
-		for i in g:
-			var p := mid + Vector2.from_angle(TAU * i / g + yaw) * 0.5
-			if slots.size() < cap * 2 and Geometry2D.is_point_in_polygon(p, poly):
-				var slot := {"p": p, "yaw": yaw + rng.randf_range(-0.6, 0.6), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
-				if s.has("top"):
-					slot["y"] = float(s["top"])
-				slots.append(slot)
-		if slots.size() >= cap * 2:
+	var posts: PackedVector2Array = map.lamps_in(Rect2(lo, hi - lo).grow(STOP_LAMP)) if map != null else PackedVector2Array()
+	# An island too narrow for STOP_EDGE still gets its people, along its middle.
+	for edge: float in [STOP_EDGE, STOP_EDGE * 0.5]:
+		var tries := 0
+		while slots.size() < cap and tries < 600:
+			tries += 1
+			var mid := Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
+			if not Geometry2D.is_point_in_polygon(mid, poly):
+				continue
+			var g := rng.randi_range(1, 3)
+			var yaw := rng.randf() * TAU
+			for i in g:
+				var p := mid + Vector2.from_angle(TAU * i / g + yaw) * 0.5
+				if slots.size() < cap * 2 and stop_spot_ok(p, poly, slots, edge, posts):
+					var slot := {"p": p, "yaw": yaw + rng.randf_range(-0.6, 0.6), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
+					if map != null and map.has_method("platform_top"):
+						var top: float = map.platform_top(p.x, p.y)
+						if is_nan(top):
+							continue  # a road opening in the slab
+						slot["y"] = top
+					elif s.has("top"):
+						slot["y"] = float(s["top"])
+					slots.append(slot)
+		if not slots.is_empty():
 			break
 	s["slots"] = slots
 	s["door"] = s["at"]
@@ -3077,6 +3113,23 @@ func _process(dt: float) -> void:
 	spent_usec += Time.get_ticks_usec() - t0
 
 
+## The drive camera sees crowds beyond the interaction band at the two longest street sights.
+func _site_reach() -> float:
+	if is_instance_valid(_street_traffic) and _street_traffic.street_view and is_instance_valid(_street_traffic.cam) \
+			and _street_traffic.cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		return STREET_REACH.get(Tiers.level, ACTIVE_R)
+	return ACTIVE_R
+
+
+## The river steps are long enough to enter the view by either half.
+func _site_distance(site: Dictionary, eye: Vector2, steps: bool) -> float:
+	var distance := eye.distance_to(site["at"])
+	if steps and distance > ACTIVE_R:
+		for centre: Vector2 in site.get("step_centres", []):
+			distance = minf(distance, eye.distance_to(centre))
+	return distance
+
+
 ## A single clock and set of shared levels for a round, even when it spans several frames.
 class SiteRound:
 	var started_at: float
@@ -3170,6 +3223,7 @@ func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> voi
 	var rain := _round.rain
 	var live := _round.live
 	var k := _round.amount
+	var reach := _site_reach()
 	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
 	for i in range(first, end):
 		var s := sites[i]
@@ -3285,12 +3339,9 @@ func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> voi
 			if g != bool(s.get("guitar_on", false)):
 				s["guitar_on"] = g
 				s["dirty"] = true
-		var near := eye2.distance_to(s["at"]) <= ACTIVE_R
-		if kind == "steps" and not near:
-			for centre: Vector2 in s.get("step_centres", []):
-				if eye2.distance_to(centre) <= ACTIVE_R:
-					near = true
-					break
+		var distance := _site_distance(s, eye2, kind == "steps")
+		var talking := distance <= ACTIVE_R
+		var near := distance <= reach + (STREET_EXIT if reach > ACTIVE_R and bool(s["active"]) else 0.0)
 		if near != bool(s["active"]):
 			s["active"] = near
 			s["dirty"] = true
@@ -3307,17 +3358,17 @@ func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> voi
 				_ring.visible = lit
 				if log_on:
 					print("night: Level 26's band of light %s" % ("on" if lit else "off"))
-		if near and kind == "queue":
+		if talking and kind == "queue":
 			_door(s, step, veh)
-		elif near and kind in ["steps", "plan_c"]:
+		elif talking and kind in ["steps", "plan_c"]:
 			_chatter(s, step, veh)
-		elif near and kind == "trend":
+		elif talking and kind == "trend":
 			_trend_talk(s, step)
-		elif near and kind == "office":
+		elif talking and kind == "office":
 			_office_talk(s, step, hour, rain)
-		elif near and kind == "meet":
+		elif talking and kind == "meet":
 			_meet_talk(s, step)
-		elif near and kind == "chill" and s.has("talk"):
+		elif talking and kind == "chill" and s.has("talk"):
 			_site_talk(s, step)
 		if _round.can_pass and near and _pass_site(s, kind, veh[0], Time.get_ticks_msec()):
 			_round.can_pass = false

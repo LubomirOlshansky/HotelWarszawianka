@@ -46,7 +46,7 @@ RUNS = ROOT / "build" / "playtest"
 SIZE = "1266x585"  # an iPhone's shape in points x 1.5, the size the HUD checks use
 # What a player has by default and --nosave alone does not: settings.gd DEFAULT_COLLIDE and
 # DEFAULT_SOFT. Low quality and no governor only change how fast a frame is drawn here.
-PLAYER_FLAGS = ["--collide=mid", "--soft", "--quality=low", "--governor=off"]
+PLAYER_FLAGS = ["--collide=mid2", "--soft", "--quality=low", "--governor=off"]
 START_LIMIT = 900
 MOVE_LIMIT = 900
 ERROR = re.compile(r"^(SCRIPT ERROR|ERROR|USER ERROR|USER SCRIPT ERROR|Parse Error)")

@@ -103,7 +103,7 @@ func _place(shot: TextureRect) -> void:
 ## Night shade under the logo and buttons and, deeper, under the caption and bar.
 func _draw_shade() -> void:
 	var s := _shade.size
-	for band: Array in [[0.0, s.y * 0.26, 0.6, 0.0], [s.y * 0.62, s.y, 0.0, 0.8]]:
+	for band: Array in [[0.0, s.y * 0.32, 0.75, 0.0], [s.y * 0.62, s.y, 0.0, 0.9]]:
 		var top := Color(night, float(band[2]))
 		var bottom := Color(night, float(band[3]))
 		_shade.draw_polygon(PackedVector2Array([Vector2(0, float(band[0])), Vector2(s.x, float(band[0])),

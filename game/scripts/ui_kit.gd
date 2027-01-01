@@ -198,8 +198,9 @@ static func _warm_font(parent: Node, font: Font, sample: String, place := 0) -> 
 
 ## The title font (Pixelify Sans, OFL, game/fonts/title with its licence; Polish and Ukrainian
 ## letters): capital titles and the big speed only (screens v3, 14 Dec), never a price or a sum
-## (its 5 reads as S). Draw it through a Label: an imported font drawn with draw_string before a
-## Label used it shows as solid blocks (check_ui_kit IMMEDIATE_FONT).
+## (Plex reads easier there). Its 5 is redrawn: fonts/title/FONTLOG.txt. Draw it through a
+## Label: an imported font drawn with draw_string before a Label used it shows as solid blocks
+## (check_ui_kit IMMEDIATE_FONT).
 const TITLE_FONT := "res://fonts/title/PixelifySans.ttf"
 
 

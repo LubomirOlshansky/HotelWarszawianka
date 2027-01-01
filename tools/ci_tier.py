@@ -170,7 +170,7 @@ STEP_SECONDS: dict[str, int] = {
     "colliders": 501, "drift-quest": 268, "drive-prebuilt": 32, "drivelog": 117, "finite": 155, "frontbodies": 159,
     "heightthreads": 68, "lanedrive": 689, "lots": 68, "offerpairs-moments": 188, "offerpairs-runs": 367,
     "oldtowndrive": 170, "opening-drive": 40, "opening-play": 223, "panelstates": 242, "quaywalls": 50, "railnet": 349,
-    "railsignals": 54, "siteground": 68, "softthings": 252, "solids": 439, "streamquit": 123, "trafficlevels": 66,
+    "railsignals": 54, "siteground": 68, "floorlevel": 200, "softthings": 252, "solids": 439, "streamquit": 123, "trafficlevels": 66,
     "walk": 266,  # 158 s plus the 108 s walk-selftest in the same verify.sh arm.
     "water-prebuilt": 103, "workerbuild": 60,
     # Roads and drive

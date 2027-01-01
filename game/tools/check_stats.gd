@@ -744,7 +744,7 @@ func _garage_actions() -> void:
 	w.persistent = false
 	w.zl = 5000
 	w.cars["tt"] = 1
-	var hud := Main.Hud.new()
+	var hud := HudScript.new()
 	root.add_child(hud)
 	var garage := Main.Garage.new()
 	garage.hud = hud
@@ -1186,8 +1186,8 @@ func _handoff(path: String) -> void:
 	m.view = SubViewportContainer.new()
 	for node: Node in [m.tod, m.wallet, m.radio, m.dialogue, m.first10, m.view]:
 		m.add_child(node)
-	m.hud = LaunchGame.Hud.new()
-	m.hud.scheme = LaunchGame.Hud.CLASSIC
+	m.hud = HudScript.new()
+	m.hud.scheme = HudScript.CLASSIC
 	m.title = LaunchGame.Title.new()
 	m.car = LaunchGame.Car.new()
 	m.cam = Camera3D.new()

@@ -367,6 +367,17 @@ func _check_shake(fails: Array[String]) -> void:
 		if CrashFx.impact_share(tier, Vector2.RIGHT, 0.0) != Vector2.ZERO:
 			fails.append("J8 Calm moved the camera at tier %d" % tier)
 		Access.calm = false
+	# The lens behind the car and inside it: thrown on the way the car was going, level, home in time.
+	for tier: Feedback in [Feedback.KNOCK, Feedback.CRASH, Feedback.BIG]:
+		var out := CrashFx.lens_throw(tier, Vector3(0.0, 0.5, 1.0), CrashFx.LENS_RISE)
+		if out.z >= 0.0 or out.y != 0.0 or out.length() > 0.5 \
+				or CrashFx.lens_throw(tier, Vector3.BACK, 0.0) != Vector3.ZERO \
+				or CrashFx.lens_throw(tier, Vector3.BACK, CrashFx.LENS_TIME[tier]) != Vector3.ZERO:
+			fails.append("J8 tier %d threw the lens behind the car the wrong way or left it there" % tier)
+		Access.calm = true
+		if CrashFx.lens_throw(tier, Vector3.BACK, CrashFx.LENS_RISE) != Vector3.ZERO:
+			fails.append("J8 Calm moved the lens at tier %d" % tier)
+		Access.calm = false
 	if CollideRules.FEEDBACK_PUNCH_TIME > 0.05 or CollideRules.FEEDBACK[Feedback.KNOCK]["punch"] != 0.0:
 		fails.append("J8 the accent exceeded 50 ms or played below crash")
 

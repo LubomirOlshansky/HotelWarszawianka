@@ -4,12 +4,16 @@ extends RefCounted
 ## (models.gd `family`), so a bride, a photographer and a bunch of balloons are one draw call.
 ## The figures are the street's own simple ones: the detailed people are for reels only (F, 23 Dec).
 
+const PixelFont := preload("res://scripts/pixel_font.gd")
 const Models := preload("res://scripts/models.gd")
 
 ## What a person of a scene does (the family's shape). "walk" swings the legs.
 const POSES := {"walk": 0, "stand": 0, "up": 1, "leap": 2, "down": 3}
+const SKIT_POSES := {"walk": 0, "stand": 0, "up": 1, "point": 2, "sit": 3, "run": 8}
 ## Both arms up: a wave, a cheer, pointing at the sky.
 const ARMS_UP := {"arm_l": Vector3(-8, 0, 158), "arm_r": Vector3(-8, 0, -158)}
+const SKIT_ARMS_UP := {"upper_l": Vector3(8, 0, -155), "upper_r": Vector3(8, 0, 155)}
+const SKIT_POINT := {"upper_r": Vector3(78, 0, 5), "fore_r": Vector3(-62, 0, 0)}
 
 const WHITE := "#f8f8f4"
 const SKIN := "#e2b48c"
@@ -27,6 +31,9 @@ const SETS := {
 	"wedding_photo": ["bride", "veil", "pigeon", "hat"],
 	"piano": ["piano", "hoist", "sheet", "puff"],
 	"brama": ["rope", "sweets"],
+	"skit_food": ["pizza", "kebab", "pierog", "bag"],
+	"skit_market": ["block", "locker", "canopy", "melon"],
+	"skit_set": ["block", "sofa", "camera", "scooter"],
 }
 const BALLOONS := [[Vector3(0, 3.7, 0), "#2fb5c4"], [Vector3(0.62, 3.3, 0.1), "#ff7fa8"], [Vector3(-0.56, 3.35, 0.28), "#ffd23f"],
 		[Vector3(0.1, 3.15, -0.62), "#ff7fa8"], [Vector3(-0.15, 2.95, 0.66), "#2fb5c4"], [Vector3(0.45, 2.7, -0.3), "#ffd23f"]]
@@ -35,10 +42,16 @@ const BALLOONS := [[Vector3(0, 3.7, 0), "#2fb5c4"], [Vector3(0.62, 3.3, 0.1), "#
 const ROPE_WIDE := 6.4
 
 static var _people: ArrayMesh
+static var _skit_people: ArrayMesh
 static var _sets := {}
 
 
-static func people() -> ArrayMesh:
+static func people(skit := false) -> ArrayMesh:
+	if skit:
+		if _skit_people == null:
+			_skit_people = Models.family([Models.person_shape(), Models.person_shape(SKIT_ARMS_UP),
+					Models.person_shape(SKIT_POINT), Models.person_shape(Models.PERSON_SIT)])
+		return _skit_people
 	if _people == null:
 		_people = Models.family([Models.person_shape(), Models.person_shape(ARMS_UP),
 				Models.person_shape(Models.PERSON_LEAP), Models.person_shape(Models.PERSON_CATCH)])
@@ -55,6 +68,8 @@ static func things(id: String) -> ArrayMesh:
 			var s := Models.Shape.new()
 			for other: String in names:
 				s.keep_if(one == other, Vector3(0, 0.5, 0))
+				if other == "locker":
+					_locker_sign(s)
 				for row: Array in boxes(other):
 					s.box(row[0], row[1], Models.fin(Color.WHITE, Models.PAINT) if row[2] == "" else Models.fin(Color(str(row[2]))), true)
 			shapes.append(s)
@@ -73,6 +88,14 @@ static func balloons() -> ArrayMesh:
 ## A thing's boxes; a colour of "" takes the instance's paint. Everything faces -Z.
 static func boxes(id: String) -> Array:
 	match id:
+		"block":
+			return [[Vector3(0, 0.5, 0), Vector3.ONE, ""]]
+		"pizza", "kebab", "pierog", "bag":
+			return _food_boxes(id)
+		"locker", "canopy", "melon":
+			return _market_boxes(id)
+		"sofa", "camera", "scooter":
+			return _set_boxes(id)
 		"bride":
 			return [
 				[Vector3(0, 0.12, 0.06), Vector3(1.02, 0.24, 1.02), WHITE], [Vector3(0, 0.36, 0.05), Vector3(0.84, 0.24, 0.84), WHITE],
@@ -154,3 +177,117 @@ static func boxes(id: String) -> Array:
 				[Vector3(0, 0.02, 0.14), Vector3(0.44, 0.03, 0.08), DARK]]
 	push_error("scene props: no thing called %s" % id)
 	return []
+
+
+## Upright silhouettes with a finished face towards the car. The thin base stays on the roof.
+static func _food_boxes(id: String) -> Array:
+	match id:
+		"pizza":
+			var rows := [[Vector3(0, .075, 0), Vector3(.62, .15, .38), "#d99348"]]
+			# A stepped round crust. The cheese and toppings sit on its approaching face.
+			var widths := [0.92, 1.48, 1.84, 2.06, 2.12, 2.06, 1.84, 1.48, 0.92]
+			for i in widths.size():
+				var y := 0.2 + i * 0.21
+				rows.append([Vector3(0, y, 0), Vector3(widths[i], .21, .16), "#e7a347"])
+				var face := float(widths[i]) - (0.27 if i in [0, 8] else 0.17)
+				rows.append([Vector3(0, y, -.09), Vector3(face, .21, .04),
+						"#f44e2c" if i in [0, 8] else "#ffdb55"])
+			for p: Vector2 in [Vector2(-.49, .75), Vector2(.51, .83), Vector2(-.35, 1.41),
+					Vector2(.36, 1.58), Vector2(.02, 1.08)]:
+				rows.append([Vector3(p.x, p.y, -.127), Vector3(.30, .40, .044), "#ce352a"])
+				rows.append([Vector3(p.x, p.y, -.128), Vector3(.40, .30, .047), "#ce352a"])
+				rows.append([Vector3(p.x + .043, p.y + .05, -.153), Vector3(.065, .068, .018), "#fff3d5"])
+			for p: Vector2 in [Vector2(-.69, 1.08), Vector2(.02, 1.72), Vector2(.22, .57)]:
+				rows.append([Vector3(p.x, p.y, -.123), Vector3(.18, .13, .032), "#fff7de"])
+			return rows
+		"kebab":
+			return [[Vector3(0, .08, 0), Vector3(.48, .16, .37), "#b8c5cc"],
+				[Vector3(0, .37, 0), Vector3(.61, .57, .43), "#d2dee1"],
+				[Vector3(0, .85, 0), Vector3(.82, .56, .48), "#e1e8e5"],
+				[Vector3(0, 1.30, .015), Vector3(1.01, .48, .52), "#e6bb79"],
+				[Vector3(-.29, 1.51, -.10), Vector3(.42, .58, .36), "#f4cf92"],
+				[Vector3(.34, 1.52, -.07), Vector3(.37, .59, .39), "#fad89f"],
+				[Vector3(.02, 1.70, -.012), Vector3(.71, .47, .43), "#864632"],
+				[Vector3(.01, 1.90, -.12), Vector3(.90, .31, .40), "#83bc43"],
+				[Vector3(-.28, 2.05, -.04), Vector3(.38, .19, .31), "#53a747"],
+				[Vector3(.30, 2.09, -.05), Vector3(.36, .22, .30), "#f35b3c"],
+				[Vector3(-.12, 1.84, -.341), Vector3(.11, .58, .045), "#fff5db"],
+				[Vector3(.14, 1.88, -.342), Vector3(.12, .37, .05), "#fff5db"],
+				[Vector3(.13, 1.71, -.335), Vector3(.32, .12, .06), "#ad6b44"]]
+		"pierog":
+			var rows := [[Vector3(0, .2, 0), Vector3(.57, .40, .39), "#d38c44"],
+				[Vector3(0, .54, 0), Vector3(2.02, .30, .52), "#e2a969"],
+				[Vector3(0, .82, 0), Vector3(1.91, .46, .54), "#f4c780"],
+				[Vector3(0, 1.10, .015), Vector3(1.65, .40, .55), "#ffdb9f"],
+				[Vector3(0, 1.35, .019), Vector3(1.27, .34, .54), "#ffde9f"],
+				[Vector3(0, 1.53, .028), Vector3(.75, .26, .50), "#ffe4b5"]]
+			for j in 9:
+				var x := (j - 4) * .212
+				var y := .51 + absf(x) * .26
+				rows.append([Vector3(x, y, -.275), Vector3(.185, .17, .12), "#fff0c6"])
+			return rows
+	return [[Vector3(0, 0.35, 0), Vector3(0.7, 0.7, 0.49), ""],
+			[Vector3(0, 0.39, 0), Vector3(0.72, 0.13, 0.51), "#eee5cc"]]
+
+
+static func _locker_sign(s: Models.Shape) -> void:
+	# Three big letters: a longer name was a smear from behind the car. Wide ones, since the scene narrows it by half.
+	const LOCKER_SIGN := "BOX"
+	const WIDE := 0.115
+	const HIGH := 0.052
+	var ink := Models.fin(Color(WHITE))
+	var x0 := float(PixelFont.width(LOCKER_SIGN)) * WIDE * 0.5
+	PixelFont.each_pixel(LOCKER_SIGN, 0, func(x: int, y: int) -> void:
+		# The front looks to -z, so whoever reads it has +x on the left.
+		var a := Vector3(x0 - (x + 1) * WIDE, 2.17 - y * HIGH, -0.386)
+		var b := a + Vector3.RIGHT * WIDE
+		var c := b + Vector3.DOWN * HIGH
+		s.quad(a, b, c, c - Vector3.RIGHT * WIDE, ink, Vector3.FORWARD))
+
+
+static func _market_boxes(id: String) -> Array:
+	match id:
+		"locker":
+			var rows := [[Vector3(0, 1.05, 0), Vector3(2.2, 2.1, 0.76), "#36784d"],
+				[Vector3(0, 0.92, -0.38), Vector3(2.03, 1.54, 0.008), "#25343b"]]
+			for x: float in [-0.75, -0.25, 0.25, 0.75]:
+				for y: float in [0.43, 0.92, 1.41]:
+					rows.append([Vector3(x + 0.13, y, -0.39), Vector3(0.06, 0.11, 0.015), "#c8ac56"])
+			return rows
+		"canopy":
+			var rows := [[Vector3(0, 0.46, 0.16), Vector3(2.3, 0.92, 0.91), "#ae6c3c"],
+				[Vector3(0, 0.94, 0.1), Vector3(2.4, 0.12, 1.14), "#e5b173"]]
+			for x: float in [-1.05, 1.05]:
+				rows.append([Vector3(x, 1.65, 0.47), Vector3(0.08, 1.46, 0.08), IVORY])
+			for i in 7:
+				rows.append([Vector3((i - 3) * 0.36, 2.39, 0.03), Vector3(0.36, 0.16, 1.48),
+						"#fa6849" if i % 2 == 0 else "#fff0bd"])
+			return rows
+	return [[Vector3(0, 0.25, 0), Vector3(0.4, 0.5, 0.4), ""],
+			[Vector3(0, 0.25, 0), Vector3(0.5, 0.35, 0.49), "#739d38"],
+			[Vector3(0, 0.25, 0), Vector3(0.14, 0.47, 0.5), "#395a33"]]
+
+
+static func _set_boxes(id: String) -> Array:
+	match id:
+		"sofa":
+			return [[Vector3(0, 0.22, 0), Vector3(2.2, 0.42, 0.84), ""],
+				[Vector3(0, 0.68, 0.33), Vector3(2.2, 0.6, 0.24), ""],
+				[Vector3(-0.99, 0.55, -0.02), Vector3(0.22, 0.36, 0.84), ""],
+				[Vector3(0.99, 0.55, -0.02), Vector3(0.22, 0.36, 0.84), ""],
+				[Vector3(-0.45, 0.43, -0.06), Vector3(0.86, 0.15, 0.6), "#f8c776"],
+				[Vector3(0.45, 0.43, -0.06), Vector3(0.86, 0.15, 0.6), "#f8c776"]]
+		"camera":
+			return [[Vector3(0, 1.57, 0), Vector3(0.54, 0.42, 0.66), DARK],
+				[Vector3(0, 1.57, -0.4), Vector3(0.33, 0.31, 0.27), STEEL],
+				[Vector3(0, 1.57, -0.54), Vector3(0.23, 0.22, 0.03), "#6ab6c1"],
+				[Vector3(0, 1.1, 0), Vector3(0.11, 0.59, 0.11), STEEL],
+				[Vector3(-0.31, 0.39, 0.16), Vector3(0.09, 0.78, 0.09), STEEL],
+				[Vector3(0.31, 0.39, 0.16), Vector3(0.09, 0.78, 0.09), STEEL],
+				[Vector3(0, 0.39, -0.34), Vector3(0.09, 0.78, 0.09), STEEL],
+				[Vector3(0, 0.8, -0.06), Vector3(0.71, 0.1, 0.52), DARK]]
+	return [[Vector3(0, 0.12, 0), Vector3(0.19, 0.13, 0.89), ""],
+			[Vector3(0, 0.13, -0.47), Vector3(0.13, 0.26, 0.27), DARK],
+			[Vector3(0, 0.13, 0.47), Vector3(0.13, 0.26, 0.27), DARK],
+			[Vector3(0, 0.56, -0.43), Vector3(0.09, 0.96, 0.09), ""],
+			[Vector3(0, 1.04, -0.43), Vector3(0.48, 0.08, 0.09), DARK]]

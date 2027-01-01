@@ -30,18 +30,113 @@ static var warm_view: SubViewport
 ## build goes on, seldom enough that the city is not drawn hundreds of times unseen.
 const WARM_EVERY_MS := 500
 static var _warm_at_ms := 0
-## A first launch only (`_first`): until the build's last steps (`warm_look`), the warm-up draws through this
-## camera, which stands AWAY m off the map and sees nothing. The engine asks its worker threads for the
-## pipelines of every new surface when a view is about to be drawn, seen or not, but a surface that IS
-## seen makes the frame wait for them: the first one stood still for 10 s on the Samsung A56's first
-## launch while the build could have gone on beside the workers (4.6 s this way, 2026-12-23).
-const AWAY := 1.0e5
-static var _away: Camera3D
+## A first launch only (`_first`): until the build's last steps (`warm_look`), the warm-up draws this small
+## view with an empty world of its own instead. The engine asks its worker threads for the pipelines of every
+## new surface when any 3D view is about to be drawn, whatever world the surface is in, but a surface that IS
+## seen makes the frame wait for them: the first one stood still for 10 s on the Samsung A56's first launch
+## while the build could have gone on beside the workers (4.6 s this way, 2026-12-23). An empty world, not a
+## camera off the map in the city's own (until 2026-12-31): the engine sorts out what is seen in a world of
+## over a thousand things with the same busy workers, and that frame waited 4.0 to 4.4 s for them.
+static var _away: SubViewport
 ## The step whose own frame is the first to draw the city itself: the last but one.
 const LOOK_AFTER := "build7"
 ## Nothing is compiled yet on this phone (`first_launch`, read as the build begins). With the pipelines
 ## kept, the empty view cost the same phone 5.5 s a launch, so later launches draw the city itself.
 static var _first := false
+
+
+## The activities' own scripts, in the order main.gd's build loads them. They are not among its preloads, since
+## all of those are held in memory at once as the game's scene loads (check_load_memory.gd), and read one by
+## one on the main thread they stopped the title 20 times on every launch: 3.4 s in the cloud, about 6 s on the
+## Nothing Phone (2026-12-31). So from the title on they are read on a worker, LATE_AT_ONCE at a time; a
+## `load` that comes before its script is in waits for it as it always did. A script missing here is only slower.
+const LATE: Array[String] = ["tajny_klient", "landmarks/jarmark", "shisha", "ev_tow", "striker_lift", "cow_lift", "speaker_lift", "drift_event",
+		"chair_race", "river_race", "vipkac_shop", "vipkac_drop", "closed_race", "rally", "wedding", "bus_tour", "boar_rush", "toilet_run", "taken_way",
+		"bar_crawl", "eggs", "packs", "fans", "event_day", "wellness", "crash_scenes"]
+## Two, so that the next is under way when the title's frame comes that asks for more; not all, as each
+## would hold a worker while it waits for the one the engine compiles.
+const LATE_AT_ONCE := 2
+static var _late_left: Array[String] = []
+static var _late_coming: Array[String] = []
+## Those of them that were in a frame ago.
+static var _late_done := {}
+## Held until the build is done, or a script would be let go before the build asks for it.
+static var _late_in: Array[Resource] = []
+
+
+## Start reading them: main.gd, with the map's big files.
+static func late_start() -> void:
+	_late_left = LATE.duplicate()
+	late_more()
+
+
+## Take what came in and ask for more: every frame of the title. A script is taken a frame after it is in: the
+## engine's worker lets go of its note of the request (a load token) a moment after it says so, and when the build
+## had waited for that script too, the worker was sometimes the last to let go and the note stayed in memory for good
+## (Godot 4.7.2 `_run_load_task`; 16 of 1,200 on a busy machine, none of 1,200 a frame later; tech-debt TD-22).
+static func late_more() -> void:
+	for path: String in _late_coming.duplicate():
+		if _late_done.has(path):
+			_late_done.erase(path)
+			_late_coming.erase(path)
+			_late_in.append(ResourceLoader.load_threaded_get(path))
+		elif ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_late_done[path] = true
+	while not _late_left.is_empty() and _late_coming.size() - _late_done.size() < LATE_AT_ONCE:
+		var path := "res://scripts/%s.gd" % _late_left.pop_front()
+		if ResourceLoader.load_threaded_request(path) == OK:
+			_late_coming.append(path)
+
+
+## The engine draws a surface with a large all-purpose pipeline until the small one made for the scene's own
+## lights is ready, and compiles the small ones on the few workers it lends to unhurried work, in the order
+## they were asked for. On the Nothing Phone's Adreno the large one of the ground's shader for the view behind
+## the car draws nothing and reports nothing: whoever skipped the opening looked at the sky where the street
+## should be for 4.5 s (2026-12-31). So eye_view.gd changes to those shaders once `settled`: all that was asked
+## for before `settle` is compiled. It is told by as many tasks of our own as there are such workers: they
+## leave only when all of them run at once, and then no compilation from before them can.
+const SETTLE_MOST_MS := 20000
+static var _settling := 0
+static var _settlers := PackedInt64Array()
+static var _settle_from := 0
+static var _settle_lock := Mutex.new()
+
+
+static func settle() -> void:
+	if RenderingServer.get_rendering_device() == null or not _settlers.is_empty():
+		return  # nothing compiles without a renderer
+	var threads := OS.get_processor_count()
+	var lent := clampi(int(threads * float(ProjectSettings.get_setting("threading/worker_pool/low_priority_thread_ratio", 0.3))), 1, maxi(threads - 1, 1))
+	_settling = lent
+	_settle_from = Time.get_ticks_msec()
+	for i in lent:
+		_settlers.append(WorkerThreadPool.add_task(_settle_one, false, "pipelines settle"))
+
+
+static func _settle_one() -> void:
+	_settle_lock.lock()
+	_settling -= 1
+	var last := _settling == 0
+	_settle_lock.unlock()
+	if last:
+		print("pipelines: all asked for so far compiled after %d ms" % (Time.get_ticks_msec() - _settle_from))
+	while _settling > 0 and Time.get_ticks_msec() - _settle_from < SETTLE_MOST_MS:
+		OS.delay_msec(5)
+
+
+static func settled() -> bool:
+	if _settlers.is_empty():
+		return true
+	if _settling > 0:
+		if Time.get_ticks_msec() - _settle_from <= SETTLE_MOST_MS:
+			return false
+		for task in _settlers:
+			if not WorkerThreadPool.is_task_completed(task):
+				return true  # the limit: whoever waits goes on, `after_build` collects them later
+	for task in _settlers:
+		WorkerThreadPool.wait_for_task_completion(task)  # each has only its last 5 ms to go
+	_settlers.clear()
+	return true
 
 
 ## Whether the engine started with no saved pipelines: `driver` is the rendering driver, `noted` whether
@@ -56,12 +151,20 @@ static func warm_start(view: SubViewport) -> void:
 	warm_view = view
 	if not _first:
 		return
-	_away = Camera3D.new()
-	_away.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_away.size = 1.0
-	_away.far = 10.0
+	_away = SubViewport.new()
+	_away.own_world_3d = true
+	_away.size = Vector2i(16, 16)
+	# Scaled and sampled as the city's view: with other settings the engine asks for a second set of pipelines.
+	_away.scaling_3d_scale = 0.25
+	_away.msaa_3d = view.msaa_3d
+	_away.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_away.add_child(Camera3D.new())
 	view.add_child(_away)
-	_away.position = Vector3(AWAY, AWAY, AWAY)
+
+
+## Whether the warm-up draws nothing of the city yet, so what is asked for now compiles beside the build.
+static func beside() -> bool:
+	return _away != null
 
 
 ## The build is nearly done: from here the warm-up draws the city itself, so what only a real draw
@@ -402,6 +505,11 @@ static func begin() -> void:
 
 static func finish() -> void:
 	on = false
+	if not _late_left.is_empty() or not _late_coming.is_empty():
+		print("loading bar: %d scripts still to be read beside the build" % (_late_left.size() + _late_coming.size()))
+	_late_left.clear()
+	late_more()
+	_late_in.clear()
 	print("pipelines: %d KB on disk for the next launch" % (kept_bytes() / 1024))
 	print("loading bar: %d frames let through, %d ms in them" % [frames, waited_ms])
 
@@ -432,17 +540,12 @@ static func step(what: String) -> void:
 
 static func _frame(tree: SceneTree, what: String, draw_city: bool) -> void:
 	var t0 := Time.get_ticks_msec()
-	var cam: Camera3D = null
 	if draw_city and warm_view != null:
 		_warm_at_ms = t0
-		warm_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-		if _away != null:
-			cam = warm_view.get_camera_3d()
-			_away.make_current()
+		(_away if _away != null else warm_view).render_target_update_mode = SubViewport.UPDATE_ONCE
+	late_more()
 	var pipes := pipeline_counts()
 	await tree.process_frame
-	if cam != null:
-		cam.make_current()  # the build's own steps read the view's camera
 	_last_ms = Time.get_ticks_msec()
 	frames += 1
 	waited_ms += _last_ms - t0
@@ -461,9 +564,34 @@ static var launch_mark := -1
 static var _launch_frame_at := -1
 
 
+## Every frame after the build: what `settle` and `late_start` left running is collected as it ends, for a player
+## who never turns to the view behind the car too.
+static func after_build() -> void:
+	if not _settlers.is_empty():
+		settled()
+	if not _late_coming.is_empty() and not on:
+		late_more()
+		_late_in.clear()
+
+
+## The game goes (a quit, a restart of its scene; the streamer says so): nothing of ours is left on the workers.
+static func let_go() -> void:
+	_settling = 0
+	for task in _settlers:
+		WorkerThreadPool.wait_for_task_completion(task)
+	_settlers.clear()
+	_late_left.clear()
+	for path: String in _late_coming:
+		ResourceLoader.load_threaded_get(path)
+	_late_coming.clear()
+	_late_done.clear()
+	_late_in.clear()
+
+
 ## The first frame that shows the city, timed: `launch: first city frame N ms` (check_phone_bench.py
 ## fails a launch log over its budget), with the pipelines compiled so far.
 static func launch_frame() -> void:
+	after_build()
 	if launch_mark < 0 or Engine.get_process_frames() == _launch_frame_at:
 		return
 	if _launch_frame_at < 0:

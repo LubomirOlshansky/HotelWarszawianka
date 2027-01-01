@@ -60,17 +60,18 @@ void vertex() {
 
 void fragment() {
 	float d = length(VERTEX.xy - car_view.xy);
-	bool hole = lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
+	// The view from above only: a lens in the car has no car before it, and the hole dotted the trunks ahead.
+	bool hole = PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
 	if (hole && block_dither(FRAGCOORD.xy) < smoothstep(fade_radius, fade_radius * 0.5, d) * 0.92) {
 		discard;
 	}
 	vec3 inside = world_pos - world_n * 0.05;
 	vec3 cell = floor(vec3(to_grid(inside.xz), inside.y).xzy / TEXEL);
-	vec3 col = srgb_to_linear(paint) * block_grain(cell, sway > 0.0 ? 0.5 : 0.25);
+	vec3 col = srgb_to_linear(paint) * block_grain(cell, sway > 0.0 ? BLOCK_LOOK(0.50, 0.28) : BLOCK_LOOK(0.25, 0.16));
 	if (tree_season.w > 0.001 && world_n.y > 0.5) {
 		col = mix(col, SNOW, step(block_hash(cell + 3.0), tree_season.w * 1.2));
 	}
-	vec3 lit = col * block_light(world_n);
+	vec3 lit = col * block_light(world_n, BLOCK_LOOK(0.14, 0.20));
 	if (lights_on > 0.001) {
 		lit += col * lamp_light(world_pos.xz) * lights_on;
 	}

@@ -2742,6 +2742,27 @@
           7
         ]
       ]
+    },
+    "slominskiego": {
+      "source": "Dworzec Gdański's bus stop stands on the viaduct; its platform line, railing and shelter lay across Słomińskiego underneath (F 2026-12-31, street photos 2026)",
+      "remove_lines": [
+        [
+          "platform",
+          -1952.3,
+          -2706.8
+        ],
+        [
+          "fence",
+          -1942.59,
+          -2669.66
+        ]
+      ],
+      "remove_shelters": [
+        [
+          -1943.3,
+          -2679.0
+        ]
+      ]
     }
   },
   "items": {

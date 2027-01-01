@@ -46,7 +46,6 @@ filharmonia.md
 foksal.md
 forest.md
 franciszkanki_piwna.md
-generation_park_xz.md
 gmach_chemii.md
 harczyk.md
 instytut_techniki_cieplnej.md

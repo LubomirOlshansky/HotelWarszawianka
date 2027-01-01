@@ -2178,6 +2178,16 @@ func _phone_review_gates() -> void:
 	air.flown = true
 	d.add(air)
 	d.player_world_block = func(_closing: Activity, air_ok: bool) -> String: return "" if air_ok else "in the air"
+	# A run cut short by a closed app waits for no pause between offers, only until the player is free (2027-01-01).
+	d.world_free = func() -> bool: return false
+	caller.resume_due = true
+	_expect(not d.may_start(caller), "gates: a cut run doesn't start while the player isn't free")
+	d.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return ""
+	_expect(d.may_start(caller), "gates: a cut run goes on inside the pause between offers")
+	caller.resume_due = false
+	_expect(not d.may_start(caller), "gates: an offer still waits for the pause between offers")
+	d.world_free = func() -> bool: return true
+	d.player_world_block = func(_closing: Activity, air_ok: bool) -> String: return "" if air_ok else "in the air"
 	d._answered(air, "rang_out")
 	d._answered(caller, "rang_out")
 	_expect(d.air_callback("flown") and not d.air_callback("caller"), "gates: the inbox knows which caller flies")

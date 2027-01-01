@@ -892,7 +892,9 @@ func _close_town() -> void:
 ## course for the whole run, against the cars on it. To an open street well away; during the run only out of sight.
 func _send_off(all: bool) -> void:
 	for d in traffic.drivers().duplicate():
-		if d.node == null or d.ghost or d.held or not d.route.is_empty() or not graph.closed.has(d.edge) or (d.visible and not all):
+		if d.node == null or d.ghost or d.held or not d.route.is_empty() or not graph.closed.has(d.edge):
+			continue
+		if not all and (d.visible or traffic.street_pool_protected(d)):
 			continue
 		if session != null and session.racers.any(func(r: Session.Racer) -> bool: return r.d == d):
 			continue
