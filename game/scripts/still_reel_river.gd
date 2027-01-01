@@ -5,7 +5,7 @@ extends RefCounted
 ## A figure faces -z and floats at y 0. Parts with an empty colour take the mover's own "paint".
 
 const Models := preload("res://scripts/models.gd")
-const IDS := ["eight", "eight_crew", "eight_port", "eight_star", "launch", "sup", "floe", "sitter", "swan", "waver", "stork", "floe_b", "floe_c", "floe_d", "crumbs", "szkuta", "speedboat", "police_boat_a", "police_boat_b", "wreath", "big_wreath",
+const IDS := ["eight", "eight_crew", "eight_port", "eight_star", "launch", "sup", "floe", "sitter", "swan", "waver", "stork", "floe_b", "floe_c", "floe_d", "crumbs", "szkuta", "speedboat", "police_boat_a", "police_boat_b", "wreath", "big_wreath", "wreath_pl",
 		"santa_a", "santa_b", "flake_a", "flake_b", "tree_board", "skater", "skater_push"]
 
 
@@ -45,6 +45,7 @@ static func mesh(id: String) -> ArrayMesh:
 		"police_boat_a": return _police_boat(true)
 		"police_boat_b": return _police_boat(false)
 		"wreath": return _wreath(0.75, 9, false)
+		"wreath_pl": return _wreath(0.75, 9, false, ["#ffffff", "#c8102e"])  # white and red, as laid at a monument
 		"big_wreath": return _wreath(2.5, 20, true)
 		"santa_a": return _on_board(true, 1.0)
 		"santa_b": return _on_board(true, -1.0)
@@ -221,14 +222,13 @@ static func _wash(list: Array) -> void:
 
 ## A midsummer wreath as people put them on the river at Wianki: a ring of leaves with flowers on it, wider than a real
 ## one so that it reads. The big one, 5 m, is the city's own.
-static func _wreath(r: float, n: int, big: bool) -> ArrayMesh:
+static func _wreath(r: float, n: int, big: bool, flowers := ["#ffffff", "#f7d038", "#e8415a", "#f29ac0", "#5b7fe0"]) -> ArrayMesh:
 	var list := []
-	var flowers := ["#ffffff", "#f7d038", "#e8415a", "#f29ac0", "#5b7fe0"]
 	var thick := 0.62 if big else 0.4
 	for i in n:
 		var at := Vector3(cos(TAU * i / n) * r, 0.14, sin(TAU * i / n) * r)
 		list.append([at, Vector3(thick * 1.35, 0.24, thick * 1.35), "#4f9a3c" if i % 2 == 0 else "#6fb04a"])
-		list.append([at + Vector3(0.0, 0.2, 0.0), Vector3(thick, 0.2, thick) * (0.8 if i % 2 == 0 else 0.62), flowers[i % 5]])
+		list.append([at + Vector3(0.0, 0.2, 0.0), Vector3(thick, 0.2, thick) * (0.8 if i % 2 == 0 else 0.62), flowers[i % flowers.size()]])
 	return _boxes(list)
 
 
