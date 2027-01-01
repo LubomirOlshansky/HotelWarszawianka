@@ -40,6 +40,8 @@ extends Node
 const Chatter := preload("res://scripts/chatter.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+## map_builder.gd's SECTOR (m); check_buses.gd compares the two.
+const SECTOR := 512.0
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 
 const TICK := 0.5
@@ -184,7 +186,8 @@ var _dist_cache := {}
 var _palm := Vector2(-213.9, 238.5)
 var _palm_node := -1
 var _forced := false
-var _shelter_mesh: Mesh
+## The city's shelters by sector (the index's `shelter_footprints`), until their sector is in.
+var _shelters := {}
 
 
 func setup(data: Dictionary) -> void:
@@ -195,8 +198,13 @@ func setup(data: Dictionary) -> void:
 	graph.streets_changed.connect(func() -> void: _dist_cache.clear())
 	if data.has("shelters"):
 		add_shelters(data["shelters"])
-	if map != null and map.get("_shared") is Dictionary:
-		_shelter_mesh = (map.get("_shared") as Dictionary).get("shelter")
+	var all: Array = data.get("shelter_footprints", [])
+	for i in range(0, all.size() - 2, 3):
+		var at := Vector2(float(all[i]), float(all[i + 1]))
+		var key := Vector2i((at / SECTOR).floor())
+		if not _shelters.has(key):
+			_shelters[key] = []
+		(_shelters[key] as Array).append(at)
 	# The sectors in already (main.gd builds this after the first ones came in).
 	var held := map.get_node_or_null("Sectors") if map != null else null
 	if held != null:
@@ -424,54 +432,20 @@ func add_shelters(list: Array) -> void:
 		_add_stop(Vector2(float(list[i]), float(list[i + 1])))
 
 
-## A sector came in (main.gd `_on_sector_ready`): its shelters become stops. From the sector's
-## file where the game has it (the editor's runtime and --prebuilt paths: only its "shelters"
-## list is read), else from the shelters' MultiMesh instances in the prebuilt sector (the
-## exported game: shelters are not in the index; a one-off read of a few instances per sector).
+## A sector came in (main.gd `_on_sector_ready`): its shelters become stops. The places are the
+## index's. The sector's own shelters are on the graphics chip only, and reading them back made the
+## game wait for it each time a sector came in.
 func on_sector_ready(root: Node3D) -> void:
 	if graph == null or _roots.has(root.name):
 		return
 	_roots[root.name] = true
 	var n0 := stops.size()
-	var name := str(root.name)
-	var parts := name.split("_")
-	var path := "res://map/sectors/%s_%s.json" % [parts[1], parts[2]] if parts.size() >= 3 else ""
-	if path != "" and FileAccess.file_exists(path):
-		add_shelters(shelters_in(FileAccess.get_file_as_string(path)))
-	else:
-		for n in root.find_children("*", "MultiMeshInstance3D", true, false):
-			var mm := (n as MultiMeshInstance3D).multimesh
-			if mm == null or mm.mesh == null:
-				continue
-			if mm.mesh != _shelter_mesh and not mm.mesh.resource_path.ends_with("/shelter.res"):
-				continue
-			# The sector may not be in the tree yet: its own transforms, up to the root's.
-			var xf := Transform3D.IDENTITY
-			var up: Node = n
-			while up != null:
-				if up is Node3D:
-					xf = (up as Node3D).transform * xf
-				if up == root:
-					break
-				up = up.get_parent()
-			for i in mm.instance_count:
-				var o := xf * mm.get_instance_transform(i).origin
-				_add_stop(Vector2(o.x, o.z))
+	var parts := str(root.name).split("_")
+	if parts.size() >= 3:
+		for p: Vector2 in _shelters.get(Vector2i(int(parts[1]), int(parts[2])), []):
+			_add_stop(p)
 	if log_on and stops.size() > n0:
-		print("buses: sector %s: %d bus stops (%d in all)" % [name, stops.size() - n0, stops.size()])
-
-
-## The "shelters" list of a sector file's text, without parsing the rest of it.
-static func shelters_in(text: String) -> Array:
-	var at := text.find("\"shelters\"")
-	if at < 0:
-		return []
-	var open := text.find("[", at)
-	var close := text.find("]", open)
-	if open < 0 or close < 0:
-		return []
-	var v = JSON.parse_string(text.substr(open, close - open + 1))
-	return v if v is Array else []
+		print("buses: sector %s: %d bus stops (%d in all)" % [root.name, stops.size() - n0, stops.size()])
 
 
 func _add_stop(p: Vector2) -> void:
