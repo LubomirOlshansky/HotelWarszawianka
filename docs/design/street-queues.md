@@ -9,7 +9,8 @@ door, and a reason to look at the door.
 - By night a club: a doorman, red ropes, a line of people in dark clothes. Every 5.5 s the line moves up. The
   first one tries the door, comes out again and walks back along the line to its end.
 - By day a café or a bakery with its board, by day and night a kebab shop.
-- When the player comes near and sees it, one of its surprises (one a visit):
+- When the player comes near and sees it (either end of the line will do; while the radio's news is on the screen it
+  waits up to 8 s for the speaking place), one of its surprises (one a visit):
   - club: a wild boar in a bow tie is on the list; a granny with a shopping trolley walks past everybody;
   - café: the baker carries out a croissant as wide as the door and everybody cheers; somebody leaves with a
     tower of doughnut boxes that nearly falls;
