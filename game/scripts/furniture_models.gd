@@ -216,7 +216,7 @@ static func lantern() -> ArrayMesh:
 	var iron := Color("#283029")
 	_box(lantern, Vector3(0, 0.3, 0), Vector3(0.42, 0.6, 0.42), iron)
 	_box(lantern, Vector3(0, 0.66, 0), Vector3(0.3, 0.12, 0.3), iron)
-	_box(lantern, Vector3(0, 2.3, 0), Vector3(0.13, 3.2, 0.13), iron)
+	_fixture_course(lantern, Vector3.ZERO, 0.70, 3.90, 0.079, 0.055, 6, iron)
 	_box(lantern, Vector3(0, 3.92, 0), Vector3(0.3, 0.1, 0.3), iron)
 	_box(lantern, Vector3(0, 4.0, 0), Vector3(0.24, 0.08, 0.24), iron)
 	_box(lantern, LANTERN_HEAD, Vector3(0.44, 0.6, 0.44), LAMP_HEAD)
@@ -226,6 +226,34 @@ static func lantern() -> ArrayMesh:
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.45, 0), Vector3(0.34, 0.14, 0.34), iron)
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.62, 0), Vector3(0.06, 0.22, 0.06), iron)
 	return _mark_head(lantern.commit())
+
+
+## Keeps the existing mast origin, head height and red and green socket centres.
+## All parts use the same vertex-colour material and occupy one surface.
+static func traffic_signal() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("#26282b")
+	_fixture_course(st, Vector3.ZERO, 0.0, 3.6, 0.06, 0.06, 6, iron, true)
+	_box(st, Vector3(0, 3.35, 0.112), Vector3(0.32, 1.0, 0.12), iron)
+	_box(st, Vector3(0, 3.35, 0.253), Vector3(0.252, 0.92, 0.174), Color("#18191b"))
+	var colours: Array[Color] = [Color("#c8432f"), Color("#d3a438"), Color("#4f9a52")]
+	for i in colours.size():
+		var centre := Vector3(0.0, 3.65 - i * 0.30, 0.35)
+		for j in 6:
+			var a := TAU * j / 6.0
+			var b := TAU * (j + 1) / 6.0
+			var p := Vector3(cos(a), sin(a), 0.0)
+			var q := Vector3(cos(b), sin(b), 0.0)
+			_tri(st, centre + Vector3.BACK * 0.008, centre + p * 0.079 + Vector3.FORWARD * 0.008, centre + q * 0.079 + Vector3.FORWARD * 0.008, Vector3.BACK, colours[i])
+			if j < 3:
+				var inner := (p + q).normalized()
+				var visor := centre + Vector3.FORWARD * 0.012
+				_quad(st, visor + p * 0.098, visor + q * 0.098,
+						visor + q * 0.092 + Vector3.BACK * 0.086, visor + p * 0.092 + Vector3.BACK * 0.086, -inner, iron)
+				_quad(st, visor + p * 0.098, visor + q * 0.098,
+						visor + q * 0.092 + Vector3.BACK * 0.086, visor + p * 0.092 + Vector3.BACK * 0.086, inner, iron)
+	return st.commit()
 
 
 static func single_pendant() -> ArrayMesh:
@@ -429,6 +457,41 @@ static func _drum(st: SurfaceTool, r: float, y0: float, y1: float, n: int, glass
 			var rq := q * 1.06
 			_quad(st, rp + Vector3(0, y - 0.03, 0), rq + Vector3(0, y - 0.03, 0), rq + Vector3(0, y + 0.03, 0),
 					rp + Vector3(0, y + 0.03, 0), out, rim)
+
+
+## Warsaw's street bin (F 2026-12-31: the old plain dark box did not read as a bin; the city's own steel type,
+## from ZTM's order and street photos of Śródmieście): a pale steel box hung between two dark legs, a dark roof
+## over it and an open slot under the roof, the same from both sides. x along its width.
+static func litter_bin() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steel := Color("#a3a9ab")
+	var iron := Color("#484c52")  # RAL 7024
+	var hole := Color("#17191b")
+	for side: float in [-1.0, 1.0]:
+		_box(st, Vector3(0.255 * side, 0.5, 0), Vector3(0.05, 1.0, 0.12), iron)
+	_box(st, Vector3(0, 0.46, 0), Vector3(0.46, 0.62, 0.34), steel)
+	_box(st, Vector3(0, 0.79, 0), Vector3(0.46, 0.04, 0.36), iron)  # the rim the bag hangs from
+	_box(st, Vector3(0, 0.9, 0), Vector3(0.46, 0.18, 0.2), hole)
+	# The roof: two slopes and their ends.
+	var low := 0.98
+	var high := 1.08
+	for z: float in [-1.0, 1.0]:
+		var a := Vector3(-0.3 * z, low, 0.23 * z)
+		var b := Vector3(0.3 * z, low, 0.23 * z)
+		var c := Vector3(0.3 * z, high, 0)
+		var d := Vector3(-0.3 * z, high, 0)
+		_quad(st, a, b, c, d, Vector3(0, 0.23, 0.1 * z).normalized(), iron)
+		var e := Vector3(0.3 * z, low, -0.23 * z)
+		_quad(st, b, e, c, c, Vector3(z, 0, 0), iron)
+	_quad(st, Vector3(-0.3, low, -0.23), Vector3(0.3, low, -0.23), Vector3(0.3, low, 0.23), Vector3(-0.3, low, 0.23), Vector3.DOWN, iron)
+	# The white pictogram plate, on both sides.
+	for z: float in [-1.0, 1.0]:
+		var p := Vector3(0, 0.6, 0.173 * z)
+		var u := Vector3(0.065 * z, 0, 0)
+		var v := Vector3(0, 0.065, 0)
+		_quad(st, p - u - v, p + u - v, p + u + v, p - u + v, Vector3(0, 0, z), Color("#eef0ec"))
+	return st.commit()
 
 
 ## Marks the lamp head's vertices (its colour) with UV.x = 1, so fixture.gdshader

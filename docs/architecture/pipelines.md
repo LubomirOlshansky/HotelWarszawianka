@@ -24,6 +24,12 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
 - A fresh clone runs `tools/setup_map.sh` once (`--full` with the GUGiK raw data).
 - After any re-bake: the whole chain, then `python3 -I tools/check_map_data.py`. New counts only on
   purpose, recorded in that script and the archive's "Map data" together.
+- Sector borders (verify step `sectorseams`, group smoke): a thing that reaches over a border is built
+  whole by both sectors and each keeps the triangles whose middle lies in it (`chunked_surface.gd`,
+  `_file_solids`). A builder in `map_builder.gd` skips a thing with `_draws(middle, reach)`, never with
+  `_owns`, which is for instances; a landmark reads the map's rows with `_mapped(key)`, because its
+  `data` holds only what `setup_streamed` hands over. `game/tools/check_sector_seams.gd` builds
+  neighbours and fails on anything one cut off and the other lacks.
 - Sector weight (TD-42, verify step `sectorweight`, group smoke): `tools/check_sector_weight.py`
   holds each prebuilt sector's nodes, own pieces and bytes against `tools/sector_weight.json`; a
   sector more than 10 % heavier fails. A change that is heavier on purpose runs
@@ -104,7 +110,10 @@ compression and auto-LODs off, so the codes in UV2 survive). No .blend is commit
 3. Wallet (the save), then the city: runtime build or prebuilt sectors (`sector_streamer.gd`).
 4. Every system in a fixed order of `_build_*` calls, each followed by `LoadYield.tick` so the
    loading bar moves; then `traffic.setup`, `trams.setup`, `trains.setup`, walkers, rivals,
-   crowds, city life, police.
+   crowds, city life, police. The activities' scripts are read on a worker meanwhile
+   (`LoadYield.LATE`: a script `main.gd` loads during the build belongs on that list), as are the
+   sectors round the start that the title waits for (`SectorStreamer._read_early`), and on a
+   first launch the shaders compile beside the build (ADR-0028, ADR-0057).
 5. Title dismissed: the camera fly-in, the HUD, the guide (`first10.gd`) on a fresh save.
 
 The place scripts (first scene, the Patelnia, Tamka ...) are one step, `_build_places`, which builds the rows of `Places.TABLE` in order with a tick after each and then merges their dressing per sector; a new place is a table row, not a step. A new system adds its `_build_x` at the right place in this list. Anything that reads another
@@ -194,6 +203,7 @@ listed in the archive's flags table. Every run passes `--nosave` and quits.
   TestFlight builds use the release template, which reads no flags (`release.gd`).
 - Android: `tools/export_android.sh` (signed Play AAB).
 - Both on GitHub, by hand and without a store key: `.github/workflows/release.yml` (docs/build-train.md section 4).
+- A test app of any commit for the phones, by hand: `.github/workflows/phone-app.yml`, `tools/phone_app.py` (same section).
 - Device runs (skill `device-run`) only when F says so for the current loop.
 - Never overlap `export_ios.sh` and `xcodebuild`; turn Autopilot off before exports.
 

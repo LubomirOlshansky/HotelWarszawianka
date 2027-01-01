@@ -100,7 +100,8 @@ def point_fixes(data):
 
 def _authored_paths_and_colours(out, areas, dry):
     """`remove_paths` (a footway by the game coordinates of its first point: a path OSM draws through
-    a private yard, Karowa convent garden 2026-12-22) and `building_colours` ([x, z, wall, roof] by the
+    a private yard, Karowa convent garden 2026-12-22), `path_ends` ([x, z, new x, new z]: a path's first or
+    last point that lies on the carriageway, so its colour ended in a spike there) and `building_colours` ([x, z, wall, roof] by the
     first corner of the outline) from road_objects.json point_fixes. Returns the notes of what changed."""
     notes = []
     areas = list(areas)
@@ -111,6 +112,14 @@ def _authored_paths_and_colours(out, areas, dry):
             notes.append(f"paths {len(out['paths'])} → {len(keep)}")
             if not dry:
                 out["paths"] = keep
+    moves = {tuple(row[:2]): row[2:4] for area in areas for row in area.get("path_ends", [])}
+    for w in out.get("paths", []) if moves else []:
+        for at in (0, len(w["p"]) - 2):
+            to = moves.get(tuple(w["p"][at:at + 2]))
+            if to:
+                notes.append(f"path end {w['p'][at:at + 2]} → {to}")
+                if not dry:
+                    w["p"][at:at + 2] = to
     paint = {(row[0], row[1]): row[2:4] for area in areas for row in area.get("building_colours", [])}
     if paint:
         n = 0
@@ -137,7 +146,7 @@ def apply_point_fixes(out, dry=False):
     authored_parking += [value for at in out.get("nowy_swiat_cars", []) for value in at]
     notes = []
     notes += _authored_paths_and_colours(out, areas, dry)
-    for key, stride, additions in (("lamps", 2, lamps), ("parked", 4, parked)):
+    for key, stride, additions in (("lamps", 2, lamps), ("parked", 4, parked), ("shelters", 3, [])):
         retire = {tuple(at) for area in areas for at in area.get("remove_" + key, [])}
         want = {tuple(row[:2]): row[:stride] for row in additions}
         old = out.get(key, [])
@@ -162,7 +171,21 @@ def apply_point_fixes(out, dry=False):
             if not dry:
                 out[key] = rows
     notes += area_fixes(out, areas, dry)
+    notes += line_fixes(out, areas, dry)
     return ", ".join(notes)
+
+
+def line_fixes(out, areas, dry):
+    """`remove_lines` rows [kind, x, z] drop the line of that kind that starts there: OSM draws a stop
+    on a viaduct flat, and on the ground it lay across the street underneath (Słomińskiego)."""
+    old = out.get("lines", [])
+    gone = {tuple(row) for area in areas for row in area.get("remove_lines", [])}
+    keep = [ln for ln in old if (ln["k"], *ln["p"][:2]) not in gone]
+    if len(keep) == len(old):
+        return []
+    if not dry:
+        out["lines"] = keep
+    return [f"lines {len(old)} → {len(keep)}"]
 
 
 def area_fixes(out, areas, dry):

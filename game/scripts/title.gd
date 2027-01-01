@@ -49,6 +49,12 @@ const TIP_FADE_IN := 0.45
 const TIP_FADE_OUT := 0.3
 ## The reel logo (tools/reel/render.mjs, the stacked wordmark), a texture: no script for the boot scene.
 const LOGO := "res://art/ui/logo_stacked.png"
+## The hint beside the loading line: the one thing to do there, so the brightest word.
+const HINT_INK := UiKit.GOLD
+## The title's words (Barlow Condensed, OFL, game/fonts/loading): the captions, and the slanted
+## heavy cut for the line under the logo, the captions' topic and the bar's words.
+const FONT := "res://fonts/loading/BarlowCondensed-SemiBold.ttf"
+const FONT_LOUD := "res://fonts/loading/BarlowCondensed-ExtraBoldItalic.ttf"
 ## The loading pictures behind the title, one for each tip with "img" (loading_pictures.gd).
 const LoadingPictures := preload("res://scripts/loading_pictures.gd")
 
@@ -209,9 +215,12 @@ func _ready() -> void:
 	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_logo)
 
-	var ui := UiKit.font_for(500)
-	var ui_bold := UiKit.font_for(600)
-	_tag_pl = _make_label(ui)
+	# A condensed road-race face that sits with the logo (F 31 Dec: the plain UI face read badly
+	# here): every word of the title but the kit's buttons.
+	var ui := load(FONT) as Font
+	var ui_bold := ui
+	var loud := load(FONT_LOUD) as Font
+	_tag_pl = _make_label(loud)
 	_tag_en = _make_label(ui)
 	_go = Control.new()
 	_go.name = "loading_bar"
@@ -219,7 +228,7 @@ func _ready() -> void:
 	_go.draw.connect(_draw_go)
 	_root.add_child(_go)
 	_bar_plate = _go
-	_prompt = _make_label(ui_bold)
+	_prompt = _make_label(loud)
 	_prompt_pl = _make_label(ui)
 	_line = _make_label(ui)
 	_aside = _make_label(ui)
@@ -229,7 +238,7 @@ func _ready() -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.draw.connect(_draw_card)
 	_root.add_child(_card)
-	_tip_kind = _make_label(ui_bold)
+	_tip_kind = _make_label(loud)
 	_tip = _make_label(ui)
 	_tip.name = "tip"
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -261,7 +270,7 @@ func _make_label(font: Font) -> Label:
 ## Save and resume: a label dressed as a kit button (docs/design/ui-kit.md: the title's buttons
 ## are the game's buttons); its kind is set in `_dress`. Hidden until used.
 func _make_button() -> Label:
-	var l := _make_label(UiKit.font_for(600))
+	var l := _make_label(load(FONT) as Font)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.visible = false
 	return l
@@ -269,7 +278,12 @@ func _make_button() -> Label:
 
 ## A title button wears the kit's `kind` at `k` pixels a point.
 func _dress(b: Label, kind: int, k: float) -> void:
-	b.add_theme_stylebox_override("normal", UiKit.button_boxes(kind, k)["normal"])
+	var box: StyleBox = UiKit.button_boxes(kind, k)["normal"]
+	if kind == UiKit.Kind.SELECTED and box is StyleBoxFlat:
+		# Over a picture the chosen language keeps a dark fill, or the scene shows through its word.
+		box = box.duplicate()
+		(box as StyleBoxFlat).bg_color = Color(NIGHT, 0.9)
+	b.add_theme_stylebox_override("normal", box)
 	b.add_theme_color_override("font_color", UiKit.button_ink(kind))
 	b.add_theme_constant_override("outline_size", 0)
 
@@ -306,10 +320,10 @@ func _layout() -> void:
 	_new_btn.position = Vector2(_safe.end.x - nw, _go.position.y + (bh - _new_btn.size.y) * 0.5)
 	for l: Label in [_prompt, _line, _aside]:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_glow(l, UiKit.NEON_PINK, pt, 0.0)  # no box behind them now: the dark rim keeps them readable
-	_prompt.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_NAME, pt))
+		_crisp(l, pt)  # no box behind them: the dark rim keeps them readable
+	_prompt.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_CLOCK, pt))
 	_line.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
-	_aside.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
+	_aside.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_HINT, pt))
 	_prompt_pl.size = Vector2.ZERO
 	_set_bar()
 
@@ -326,17 +340,17 @@ func _layout() -> void:
 	var align := HORIZONTAL_ALIGNMENT_CENTER if picture == "" else HORIZONTAL_ALIGNMENT_LEFT
 	_tip_kind.horizontal_alignment = align
 	_tip.horizontal_alignment = align
-	var ks := UiKit.px(12.0, pt)
+	var ks := UiKit.px(UiKit.T_BODY, pt)
 	_tip_kind.add_theme_font_size_override("font_size", ks)
 	_tip_kind.add_theme_color_override("font_color", UiKit.NEON_CYAN)
-	_glow(_tip_kind, UiKit.NEON_CYAN, pt, 0.28)
+	_crisp(_tip_kind, pt)
 	_tip_kind.position = Vector2(12.0 * pt, 2.0 * pt)
-	_tip_kind.size = Vector2(_tip_w, 16.0 * pt)
+	_tip_kind.size = Vector2(_tip_w, 20.0 * pt)
 	_tip.add_theme_color_override("font_color", UiKit.INK)
-	_glow(_tip, UiKit.NEON_PINK, pt, 0.6)
-	_tip.position = Vector2(12.0 * pt, 20.0 * pt)
-	_tip.size = Vector2(_tip_w, ch - 20.0 * pt)
-	_tip.set_meta("ps", UiKit.px(16.0, pt))
+	_crisp(_tip, pt)
+	_tip.position = Vector2(12.0 * pt, 22.0 * pt)
+	_tip.size = Vector2(_tip_w, ch - 22.0 * pt)
+	_tip.set_meta("ps", UiKit.px(UiKit.T_SCREEN, pt))
 
 	# The question's TAK / NIE over the bar (in the card's place, the card hides while it is asked).
 	var bs := UiKit.px(UiKit.T_BODY, pt)
@@ -360,7 +374,7 @@ func _layout() -> void:
 	var lang_bottom := lang_y
 	for k in range(_lang_btns.size() - 1, -1, -1):
 		var lb := _lang_btns[k]
-		lb.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
+		lb.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_HINT, pt))
 		lb.size = Vector2(104.0 * pt, UiKit.HIT_MIN * pt)
 		lang_x -= lb.size.x
 		lb.position = Vector2(lang_x, lang_y)
@@ -379,11 +393,10 @@ func _layout() -> void:
 		_logo.position = Vector2(_safe.position.x, _safe.position.y + 6.0 * pt)
 	elif _logo.position.x + lw + header_gap > lang_x:
 		_logo.position.y = lang_bottom + header_gap
-	var ts := UiKit.px(UiKit.T_META, pt)
+	var ts := UiKit.px(UiKit.T_HINT, pt)
 	_tag_pl.add_theme_font_size_override("font_size", ts)
-	_tag_pl.add_theme_color_override("font_color", Color("#7ff6ff"))
-	_tag_pl.add_theme_color_override("font_outline_color", NIGHT)
-	_tag_pl.add_theme_constant_override("outline_size", maxi(3, int(ts * 0.28)))
+	_tag_pl.add_theme_color_override("font_color", UiKit.INK)
+	_crisp(_tag_pl, pt)
 	_tag_pl.position = Vector2(_safe.position.x, _logo.position.y + _logo.size.y + 2.0 * pt)
 	_tag_pl.size = Vector2(_safe.size.x, ts * 1.4)
 	_tag_pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if picture != "" else HORIZONTAL_ALIGNMENT_CENTER
@@ -399,19 +412,27 @@ func _want_picture() -> void:
 		_layout()
 
 
-## Neon text (F 13 Dec "the tips should glow"): a thin dark rim keeps the words readable on the
-## sky, the shadow without offset is the glow around it in `glow`'s colour.
-func _glow(l: Label, glow: Color, pt: float, alpha: float) -> void:
+## Crisp words on a picture: a dark rim and a hard step of shadow under it (the neon haze of 13 Dec
+## smeared the letters; F 31 Dec).
+func _crisp(l: Label, pt: float) -> void:
 	l.add_theme_color_override("font_outline_color", NIGHT)
-	l.add_theme_constant_override("outline_size", maxi(2, int(3.0 * pt)))
-	l.add_theme_color_override("font_shadow_color", Color(glow, alpha))
-	l.add_theme_constant_override("shadow_outline_size", maxi(4, int(11.0 * pt)))
+	l.add_theme_constant_override("outline_size", maxi(2, int(2.5 * pt)))
+	l.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.6))
+	l.add_theme_constant_override("shadow_outline_size", maxi(2, int(2.5 * pt)))
 	l.add_theme_constant_override("shadow_offset_x", 0)
-	l.add_theme_constant_override("shadow_offset_y", 0)
+	l.add_theme_constant_override("shadow_offset_y", maxi(1, int(2.0 * pt)))
 
 
 ## Under the tip: a soft dark haze, densest in the middle and gone at the edges (no box).
 func _draw_card() -> void:
+	if picture != "":
+		# A caption over a picture stands on a solid plate as tall as its words.
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color(NIGHT, 0.82)
+		plate.set_corner_radius_all(int(8.0 * _pt))
+		var high := _tip.position.y + _tip.get_line_count() * _tip.get_line_height() + 8.0 * _pt
+		_card.draw_style_box(plate, Rect2(0.0, 0.0, _card.size.x, minf(high, _card.size.y)))
+		return
 	var r := Rect2(Vector2.ZERO, _card.size).grow_individual(0.0, 4.0 * _pt, 0.0, 4.0 * _pt)
 	var dark := Color(NIGHT, 0.5)
 	var clear := Color(dark, 0.0)
@@ -514,17 +535,17 @@ func _set_prompt() -> void:
 ## measured with the font it draws with (UiKit.measure_text) and steps down to T_META, then wraps.
 func _place_bar_words(gold: bool) -> void:
 	var r := Rect2(_go.position, _go.size)
-	var pad := 18.0 * _pt
+	var pad := (18.0 if gold else 0.0) * _pt  # loading: the words end where the line ends
 	var ink := UiKit.INK
 	if not gold:
 		r.size.y -= 14.0 * _pt  # the words sit over the neon line
 	_prompt.add_theme_color_override("font_color", ink)
 	_prompt.add_theme_color_override("font_shadow_color", Color(UiKit.NEON_PINK, 0.45 if gold else 0.0))
 	_line.add_theme_color_override("font_color", Color(ink, 0.85))
-	_aside.add_theme_color_override("font_color", UiKit.SUB)
+	_aside.add_theme_color_override("font_color", HINT_INK)
 	var aside_w := 0.0
 	if _aside.text != "":
-		aside_w = UiKit.measure_text(_aside.text, UiKit.T_META, _pt, _aside.get_theme_font("font")).x + 2.0
+		aside_w = UiKit.measure_text(_aside.text, UiKit.T_HINT, _pt, _aside.get_theme_font("font")).x + 2.0
 	var room := r.size.x - 2.0 * pad - (aside_w + 12.0 * _pt if aside_w > 0.0 else 0.0)
 	var line_w := 0.0
 	if _line.visible and gold:
@@ -611,7 +632,9 @@ func _set_tip() -> void:
 	_tip.text = tip_text()
 	var t: Dictionary = tips[_tip_i % tips.size()] if not tips.is_empty() else {}
 	var kind: Array = t.get("kind", _kicker)
-	_tip_kind.text = (Lang.pick(str(_kicker[0]), str(_kicker[1])) + " · " + Lang.pick(str(kind[0]), str(kind[1]))).to_upper()
+	_tip_kind.text = Lang.pick(str(kind[0]), str(kind[1])).to_upper()
+	if picture == "":  # over a picture the topic alone: the caption is plainly not a manual's line
+		_tip_kind.text = (Lang.pick(str(_kicker[0]), str(_kicker[1])) + " · ").to_upper() + _tip_kind.text
 	# A long tip on a narrow screen: two lines at 16 pt, else one size down, never under T_META.
 	var fs := int(_tip.get_meta("ps", 16))
 	var floor_px := UiKit.px(UiKit.T_META, _pt)

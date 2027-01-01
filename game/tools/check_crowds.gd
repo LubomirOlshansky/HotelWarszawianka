@@ -43,7 +43,9 @@ const Wallet := preload("res://scripts/wallet.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Models := preload("res://scripts/models.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Weather := preload("res://scripts/weather.gd")
 const BenchFolk := preload("res://scripts/bench_folk.gd")
 const TickTurns := preload("res://scripts/tick_turns.gd")
@@ -152,6 +154,7 @@ func _run() -> void:
 	_check_benches()
 	_check_grid_routes()
 	_check_eggs(c, book)
+	_check_street_reach(c)
 	_check_slices(book.places, data)
 	await _check_turns()
 	var n_sites := c.sites.size()
@@ -269,6 +272,76 @@ class Voice extends Node:
 
 var _rejections := 0
 var _routes := 0
+
+
+## A static stop can enter and leave at different distances without changing when its interactions run.
+func _check_street_reach(c: Crowds) -> void:
+	var lens := Traffic.new()
+	var camera := Camera3D.new()
+	lens.cam = camera
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	c._street_traffic = lens
+	var site: Dictionary = {}
+	for s: Dictionary in c.sites:
+		if String(s["id"]).begins_with("stop_marsz"):
+			site = s
+			break
+	_expect(not site.is_empty(), "street crowd fixture is missing a Marszałkowska stop")
+	if not site.is_empty():
+		var at: Vector2 = site["at"]
+		var was := Tiers.level
+		lens.street_view = true
+		for level: int in [Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+			Tiers.level = level
+			var entry: float = [350.0, 400.0, 460.0][level - Tiers.HIGH]
+			var exit := entry + (30.0 if level > Tiers.HIGH else 0.0)
+			for probe: Vector2 in [Vector2(exit + 1.0, 0.0), Vector2(entry + 1.0, 0.0),
+					Vector2(entry - 1.0, 1.0), Vector2(exit - 1.0, 1.0), Vector2(exit + 1.0, 0.0)]:
+				eye = Vector3(at.x + probe.x, 0.0, at.y)
+				c.tick(Crowds.TICK)
+				_expect(bool(site["active"]) == bool(probe.y), "tier %d: crowd activation at %.0f m" % [level, probe.x])
+		eye = Vector3(at.x + 400.0, 0.0, at.y)
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		c.tick(Crowds.TICK)
+		_expect(not site["active"], "Classic carried the street crowd reach")
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_street_tick_cost(c, lens)
+		Tiers.level = was
+	c._street_traffic = null
+	camera.free()
+	lens.free()
+
+
+## Report a paired tick cost on the same city sites, moving the focus along Marszałkowska.
+func _street_tick_cost(c: Crowds, lens: Traffic) -> void:
+	now = {"hour": 17.0, "weekday": 5}
+	cal = {"look": "Day", "month": 7}
+	var costs: Array[float] = []
+	var counts: Array[float] = []
+	for level: int in [Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+		Tiers.level = level
+		var samples: Array[PackedFloat64Array] = [PackedFloat64Array(), PackedFloat64Array()]
+		var sites: Array[float] = [0.0, 0.0]
+		for street: bool in [false, true, true, false, false, true]:
+			lens.street_view = street
+			var usec := 0
+			var active := 0
+			for i in 200:
+				var pos := Vector2(-756.0, 713.0).lerp(Vector2(-1302.0, -757.0), float(i) / 199.0)
+				eye = Vector3(pos.x, 0.0, pos.y)
+				c.t += Crowds.TICK
+				var start := Time.get_ticks_usec()
+				c.tick(Crowds.TICK)
+				usec += Time.get_ticks_usec() - start
+				for s: Dictionary in c.sites:
+					active += int(s["active"])
+			samples[int(street)].append(float(usec) / 200.0)
+			sites[int(street)] += float(active) / 600.0
+		for sample: PackedFloat64Array in samples:
+			sample.sort()
+			costs.append(sample[1])
+		counts.append_array(sites)
+	print("street crowds Ultra and Max, baseline/extended pairs: mean active sites %s, median mean tick µs %s" % [counts, costs])
 
 
 func _check_turns() -> void:
@@ -688,6 +761,14 @@ func _check_sites(c: Crowds) -> void:
 		if ss["kind"] == "stop":
 			stops += 1
 			_expect(not (ss["slots"] as Array).is_empty(), "%s: no slots on its platform" % ss["id"])
+			var taken: Array = []
+			for slot: Dictionary in ss["slots"]:
+				_expect(Crowds.stop_spot_ok(slot["p"], ss["poly"], taken, Crowds.STOP_EDGE * 0.5),
+						"%s: somebody stands on the platform's edge or in another person at %s" % [ss["id"], slot["p"]])
+				taken.append(slot)
+	var square := PackedVector2Array([Vector2(0, 0), Vector2(8, 0), Vector2(8, 8), Vector2(0, 8)])
+	_expect(not Crowds.stop_spot_ok(Vector2(4, 4), square, [], Crowds.STOP_EDGE, PackedVector2Array([Vector2(4.2, 4)])),
+			"a tram platform's person may stand in a lamp post")
 	_expect(stops >= 4, "Marszałkowska: only %d tram platforms with a crowd" % stops)
 	# F's LIM photos (2026-11-06): the Dworzec Centralny stop in front of Centrum LIM, busy at night too.
 	var centralny := c.sites.filter(func(ss: Dictionary) -> bool: return str(ss["id"]).begins_with("stop_centralny"))
@@ -1401,15 +1482,40 @@ func _check_pedestrian_umbrellas() -> void:
 			"census keeps fixed people separate from ordinary walkers when the rain twin is active")
 	_expect(twin.buffer == people._mm.buffer and twin.buffer != initial and people._umb.visible,
 			"S4-25 the first rainy frame uploads and shows the current umbrella transforms")
+	# F (31 Dec 2026): umbrellas stood on heads with no hand on the stick. The people raise the
+	# forearm in the rain, and the stick reaches down into it.
+	var hand := Models.umbrella_hand()
+	var reach := AABB(hand - Vector3(0.06, 0.15, 0.08), Vector3(0.12, 0.3, 0.16))
+	var held := false
+	for v: Vector3 in Models.umbrella_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		held = held or reach.has_point(v)
+	_expect(held and people._mmi.get_instance_shader_parameter("umbrella_up") == true,
+			"rain: the umbrella's stick is in nobody's hand")
 	people.set_fixed(0, Vector3(2.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
 	people._process(1.0 / 60.0)
 	var last_wet := twin.buffer
 	_expect(last_wet == people._mm.buffer, "S4-25 umbrellas follow the pedestrians during rain")
+	# Under a bus shelter's roof nobody holds one up; somebody walking to the bus does.
+	people.set_stop(0, Vector3(4.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people.set_stop(Pedestrians.SHELTERED, Vector3(5.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people._process(1.0 / 60.0)
+	var under := {4.0: -1.0, 5.0: -1.0}
+	for k in people._mm.visible_instance_count:
+		var x := snappedf(people._mm.buffer[k * 16 + 3], 0.1)
+		if under.has(x):
+			under[x] = absf(twin.buffer[k * 16]) + absf(twin.buffer[k * 16 + 2])
+	_expect(under[4.0] == 0.0 and under[5.0] > 0.5,
+			"rain at a bus stop: an umbrella under the shelter's roof, or none on the way to the bus")
+	people.clear_stop(0)
+	people.clear_stop(Pedestrians.SHELTERED)
+	people._process(1.0 / 60.0)
+	last_wet = twin.buffer
 	weather.state = Weather.CLEAR
 	people.set_fixed(0, Vector3(3.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
 	people._process(1.0 / 60.0)
 	_expect(twin.buffer == last_wet and twin.buffer != people._mm.buffer and not people._umb.visible,
 			"S4-25 rain ending hides the umbrellas without uploading the dry frame")
+	_expect(people._mmi.get_instance_shader_parameter("umbrella_up") == false, "rain over: the arm comes down")
 	people.free()
 	cam.free()
 	traffic.free()

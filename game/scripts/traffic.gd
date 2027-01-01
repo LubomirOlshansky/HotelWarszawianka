@@ -179,6 +179,9 @@ const LEAN_MOST := 0.45
 const DRESS_NONE := 0
 const DRESS_ELKA := 1
 const DRESS_WEDDING := 2
+const DRESS_LIMO := 3
+const DRESS_ESCORT := 4
+const DRESS_LIMO_PARKED := 5
 const ELKA_CHANCE := 0.025
 const ELKA_PACE := 0.62
 const ELKA_ACCEL := 0.55
@@ -663,6 +666,7 @@ class Driver:
 	var body_slot := -1
 	var length := 4.2
 	var size := Vector3(1.8, 1.5, 4.2)
+	var width_scale := 1.0  ## Compact parked skit cars share the body and lamp meshes.
 	var upload_paint := Color.WHITE
 	var paint := Color.WHITE:
 		set(value):
@@ -1161,6 +1165,8 @@ signal hop_refused(d: Driver)
 
 ## Filled by the owners of the walkers, using their existing movement updates.
 var walker_index := WalkerIndex.new()
+## The boar crossing's directed edges and crossing metres. Empty while the road is free.
+var crossing_lines: Dictionary[int, float] = {}
 var _cut_refresh: Array[Callable] = []
 var _committed_cuts: Dictionary[Driver, bool] = {}
 var _cut_phase_seed := 0
@@ -1400,6 +1406,7 @@ var trams: Trams
 var _slot_e := PackedInt32Array()
 var _slot_s := PackedFloat32Array()
 var _slot_sum := PackedFloat32Array()
+var _local_slots := 0
 ## ... and that total: the cars the band holds at density 1 (`race_density`).
 var _slot_weight := 0.0
 var _target := 40
@@ -1423,6 +1430,7 @@ var costs := {"manage": 0, "target": 0, "recounts": 0, "junction": 0, "lanes": 0
 var _lens := false
 var _target_lens := false
 var _target_ahead := Vector2.ZERO
+var _target_front := 0.0
 var _cam_forward := Vector3.FORWARD
 var _tan_y := 0.0
 var _tan_x := 0.0
@@ -1430,6 +1438,10 @@ var _aspect := 1.0
 var _plane_x := 1.0
 var _plane_y := 1.0
 var _far := 0.0
+## The clear street depth used for pool changes. Driving detail keeps its shorter sight band.
+var _lens_birth := LENS_SEEN
+## The far edge projected onto the player's level, ahead of the spawn band centre.
+var birth_front := 0.0
 var street_view := false
 ## For the short camera move keep the entire local pool, including both
 ## endpoints and everything swept between them. Drawing still uses the lens.
@@ -1440,6 +1452,11 @@ const LENS_AHEAD := 70.0
 const LENS_HALF := Vector2(70.0, 110.0)
 const LENS_SEEN := 120.0
 const LENS_NEAR := 4.0
+## Room for weighted lane slots past the clear lens, even on a one-way approach.
+const LENS_SPAWN_ROOM := 32.0
+## Through a street-level lens a person this far (m) is some 30 pixels tall on a phone: farther than that nobody
+## has "seen" a moment, though it stands in the picture.
+const LENS_READS := 70.0
 ## ... and the junction cars' ground positions, so the pair test rejects far pairs on a packed
 ## array instead of reading two drivers' properties.
 var _jc_at := PackedVector2Array()
@@ -2306,6 +2323,7 @@ func _update_view() -> void:
 	var o := cam.global_position
 	var f := -b.z
 	_lens = cam.projection == Camera3D.PROJECTION_PERSPECTIVE
+	birth_front = 0.0
 	var t := (player_pos.y - o.y) / minf(f.y, -0.05)
 	var c := o + f * t
 	if _lens:
@@ -2325,6 +2343,9 @@ func _update_view() -> void:
 		_plane_x = sqrt(1.0 + _tan_x * _tan_x)
 		_plane_y = sqrt(1.0 + _tan_y * _tan_y)
 		_far = cam.far
+		_lens_birth = float(Tiers.value(Tiers.level, "lens_birth", LENS_SEEN)) if street_view else LENS_SEEN
+		if _lens_birth > LENS_SEEN:
+			birth_front = (_lens_birth - (c - o).dot(f)) / maxf(Vector2(f.x, f.z).length(), 0.5)
 	# A caster outside the picture can still shade it. Keep those pools whole.
 	_compact = street_view and _lens and Tiers.level == Tiers.LOW and not bool(Tiers.value(Tiers.level, "shadows")) \
 			and bool(Tiers.value(Tiers.level, "lens_pack", true)) and cam.keep_aspect == Camera3D.KEEP_HEIGHT \
@@ -2337,6 +2358,16 @@ func _update_view() -> void:
 	_view_mid = vp * 0.5
 
 
+## A street-level lens (behind the car, inside it) is on the camera.
+func through_lens() -> bool:
+	return _lens
+
+
+## Through a street-level lens `p` is past LENS_SEEN m: something new may stand there though it is in the picture.
+func beyond_sight(p: Vector3) -> bool:
+	return _lens and (p - _cam_o).dot(_cam_forward) > LENS_SEEN
+
+
 func on_screen(p: Vector3, height: float) -> bool:
 	var r := p - _cam_o
 	if _lens:
@@ -2346,17 +2377,24 @@ func on_screen(p: Vector3, height: float) -> bool:
 	return _view.has_point(at) or _view.has_point(at + Vector2(_cam_x.y * up, -_cam_y.y * up))
 
 
-## Through a street-level lens: `r` (from the camera) within LENS_SEEN m and the picture, or so close
+## Pool changes use the clear road depth without making cars in haze run at full update rate.
+func birth_visible(p: Vector3, height: float, half_length := 0.0) -> bool:
+	if not (_lens and street_view):
+		return on_screen(p, height)
+	return _in_lens(p - _cam_o, maxf(height, half_length), _lens_birth + half_length)
+
+
+## Through a street-level lens: `r` (from the camera) within reach and the picture, or so close
 ## that part of a car may stand in it.
-func _in_lens(r: Vector3, room: float) -> bool:
+func _in_lens(r: Vector3, room: float, reach := LENS_SEEN) -> bool:
 	var deep := r.dot(_cam_forward)
-	if deep < -LENS_NEAR or deep > LENS_SEEN:
+	if deep < -LENS_NEAR or deep > reach:
 		return false
 	var tall := _tan_y * maxf(deep, 0.0) + room + LENS_NEAR
 	return absf(r.dot(_cam_y)) < tall and absf(r.dot(_cam_x)) < tall * _aspect
 
 
-## Readable action anchors use the actual viewport. Spawn culling uses the wider on_screen band.
+## Readable action anchors use the actual viewport. The pool guard pads it for the object's footprint.
 func moment_visible(at: Vector3, player_y: float) -> bool:
 	return cam != null and projected_moment(at, cam, cam.get_viewport().get_visible_rect(), player_y)
 
@@ -2365,6 +2403,8 @@ static func projected_moment(at: Vector3, camera: Camera3D, rect: Rect2, player_
 	if not at.is_finite() or absf(at.y - player_y) > BODY_LEVEL_GAP:
 		return false
 	var focus := at + Vector3.UP
+	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE and camera.global_position.distance_to(focus) > LENS_READS:
+		return false
 	return camera.is_position_in_frustum(focus) and rect.has_point(camera.unproject_position(focus))
 
 
@@ -2378,9 +2418,11 @@ func _manage() -> void:
 	# Zoom under a lens doesn't resize the band. A turn can move its far
 	# corners even if the centre stays still. Always recount on projection change.
 	var changed := _target_ahead.distance_squared_to(view_ahead) * LENS_HALF.length_squared() > 256.0 if _lens else absf(_target_size - cam.size) > 4.0
-	if _target_lens != _lens or _target_at.distance_squared_to(view_centre) > 256.0 or changed:
+	var front := maxf(view_half.y + MARGIN, birth_front + LENS_SPAWN_ROOM)
+	if _target_lens != _lens or _target_at.distance_squared_to(view_centre) > 256.0 or changed or (_lens and absf(front - _target_front) > 16.0):
 		_target_lens = _lens
 		_target_ahead = view_ahead
+		_target_front = front
 		_target_at = view_centre
 		_target_size = cam.size
 		var mark := Time.get_ticks_usec() if profile else 0
@@ -2389,34 +2431,41 @@ func _manage() -> void:
 			costs.target = Time.get_ticks_usec() - mark
 			costs.recounts = 1
 	var far := view_half + Vector2.ONE * (MARGIN + 30.0)
+	var far_front := maxf(far.y, birth_front + LENS_SPAWN_ROOM + 30.0)
+	var total := _counts_total()
 	var i := 0
 	while i < _active.size():
 		var d := _active[i]
 		i += 1
 		if d.persistent or d.ghost or d.visible:
 			continue
-		if keep_out.is_valid() and keep_out.call(Vector2(d.pos.x, d.pos.z)):
-			_release(d)
-			i -= 1
+		var at := Vector2(d.pos.x, d.pos.z)
+		if keep_out.is_valid() and keep_out.call(at):
+			if not street_pool_protected(d):
+				_release(d)
+				total = _counts_total()
+				i -= 1
 			continue
-		var l := _local(Vector2(d.pos.x, d.pos.z))
-		var gone := absf(l.x) > far.x or absf(l.y) > far.y
+		var l := _local(at)
+		var gone := absf(l.x) > far.x or l.y < -far.y or l.y > far_front
 		# Too many (zoomed in, or the frame governor's CPU step lowered the density): thin out the
 		# cars just outside the view first. Loop 3g-1: never a police car (they have their own
 		# count; a chaser, a trap's car, a blocker are persistent anyway).
-		if not gone and _counts_total() > _target + 6 and d.kind != Kind.POLICE:
+		if not gone and total > _target + 6 and d.kind != Kind.POLICE:
 			gone = absf(l.x) > view_half.x + 12.0 or absf(l.y) > view_half.y + 12.0
 		# Stuck out of sight for a long time (a jam that will never clear).
-		if (gone and not Manners.LaneMoves.finishing_overtake(self, d)) or d.still > 45.0:
+		if ((gone and not Manners.LaneMoves.finishing_overtake(self, d)) or d.still > 45.0) and not street_pool_protected(d):
 			_release(d)
+			total = _counts_total()
 			i -= 1
 	var tries := 600 if not _filled else 30
 	var made := 0
 	for k in tries:
-		if _counts_total() >= _target or made >= (200 if not _filled else 4):
+		if total >= _target or made >= (200 if not _filled else 4):
 			break
 		if _try_spawn(not _filled):
 			made += 1
+			total += 1
 	_filled = true
 
 
@@ -2476,14 +2525,19 @@ func _counts_total() -> int:
 ## many cars the view should hold.
 func _count_target() -> int:
 	var reach := view_half + Vector2.ONE * MARGIN
+	var front := maxf(reach.y, birth_front + LENS_SPAWN_ROOM)
 	var corner := (view_right * reach.x).abs() + (view_ahead * reach.y).abs()
-	var lo := view_centre - corner
-	var hi := view_centre + corner
+	var extra := view_ahead * (front - reach.y)
+	var lo := view_centre - corner + extra.min(Vector2.ZERO)
+	var hi := view_centre + corner + extra.max(Vector2.ZERO)
 	var cell := LaneGraph.CELL
 	var seen := {}
 	_slot_e.clear()
 	_slot_s.clear()
 	_slot_sum.clear()
+	var far_edges := PackedInt32Array()
+	var far_metres := PackedFloat32Array()
+	var far_weights := PackedFloat32Array()
 	var total := 0.0
 	var z := lo.y
 	while z <= hi.y + cell:
@@ -2503,16 +2557,29 @@ func _count_target() -> int:
 					var point := graph.point_at(e, at)
 					var l := _local(point)
 					# The edge roadworks: no car between a barrier line and the map's edge.
-					if absf(l.x) <= reach.x and absf(l.y) <= reach.y and not graph.closed_at(e, at + SHUT_ROOM) \
+					if absf(l.x) <= reach.x and l.y >= -reach.y and l.y <= front and not graph.closed_at(e, at + SHUT_ROOM) \
 							and not graph.closed_at(e, at - SHUT_ROOM) and not graph.in_works_band(point):
-						total += w
-						_slot_e.append(e)
-						_slot_s.append(at)
-						_slot_sum.append(total)
+						if l.y <= reach.y:
+							total += w
+							_slot_e.append(e)
+							_slot_s.append(at)
+							_slot_sum.append(total)
+						else:
+							far_edges.append(e)
+							far_metres.append(at)
+							far_weights.append(w)
 					at += SLOT
 			x += cell
 		z += cell
 	_slot_weight = total
+	## The outer strip supplies replacements. Only the original band sets the density and fills the loading view.
+	_local_slots = _slot_e.size()
+	_slot_e.append_array(far_edges)
+	_slot_s.append_array(far_metres)
+	var weight := total
+	for w in far_weights:
+		weight += w
+		_slot_sum.append(weight)
 	# (At least 6 at any level; none only at density 0, main.gd's --traffic=none.)
 	return clampi(int(total * density), 6 if density > 0.0 else 0, MAX_CARS)
 
@@ -2521,12 +2588,15 @@ func _try_spawn(anywhere: bool) -> bool:
 	if _slot_e.is_empty():
 		return false
 	# A slot near the view, more likely the more traffic its road should carry.
-	var k := mini(_slot_sum.bsearch(_rng.randf() * _slot_sum[_slot_sum.size() - 1]), _slot_e.size() - 1)
+	var last := _local_slots - 1 if anywhere and _local_slots > 0 else _slot_e.size() - 1
+	var k := mini(_slot_sum.bsearch(_rng.randf() * _slot_sum[last]), last)
 	var e := _slot_e[k]
 	var cls := graph.e_class[e]
 	var lane := _rng.randi() % graph.e_lanes[e]
 	var s := clampf(_slot_s[k] + _rng.randf_range(-SLOT, SLOT) * 0.5, graph.e_s0[e] + 4.0, graph.e_s1[e] - 6.0)
-	if graph.closed_at(e, s + SHUT_ROOM) or graph.closed_at(e, s - SHUT_ROOM):
+	if graph.closed_at(e, s + SHUT_ROOM) or graph.closed_at(e, s - SHUT_ROOM) \
+			or graph.lane_closed(e, lane, s - SHUT_ROOM, graph.e_s1[e]) \
+			or (not crossing_lines.is_empty() and absf(s - crossing_lines.get(e, INF)) < 12.0):
 		return false
 	var q := graph.point_at(e, s, graph.lane_offset(e, lane))
 	if keep_out.is_valid() and keep_out.call(q):
@@ -2592,7 +2662,7 @@ func _try_spawn(anywhere: bool) -> bool:
 		shape = Models.BUS_LORRY
 	var look: Dictionary = shapes[shape]
 	var size: Vector3 = look["size"]
-	if not anywhere and on_screen(Vector3(q.x, y, q.y), size.y):
+	if not anywhere and birth_visible(Vector3(q.x, y, q.y), size.y, size.z * 0.5):
 		return false
 	if lorry and not _room_for_lorry(e, lane, s, size, anywhere):
 		return false
@@ -2701,7 +2771,7 @@ func _try_spawn(anywhere: bool) -> bool:
 func _room_for_lorry(e: int, lane: int, s: float, size: Vector3, anywhere: bool) -> bool:
 	for along: float in [-0.5, 0.5]:
 		var p := graph.point_at(e, s + along * size.z, graph.lane_offset(e, lane))
-		if not anywhere and on_screen(Vector3(p.x, graph.height(e, s), p.y), size.y):
+		if not anywhere and birth_visible(Vector3(p.x, graph.height(e, s), p.y), size.y):
 			return false
 		if player_on_road and p.distance_squared_to(Vector2(player_pos.x, player_pos.z)) < 400.0:
 			return false
@@ -2820,6 +2890,7 @@ var _spawn_generation := 0
 
 ## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
 func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, relocating := false) -> void:
+	d.width_scale = 1.0
 	_clear_hit(d)
 	_lane_moves.detach(d)
 	_committed_cuts.erase(d)
@@ -3229,8 +3300,10 @@ func _try_spawn_police() -> Driver:
 		return null  # main and secondary roads only (police.md section 2)
 	var lane := _rng.randi() % graph.e_lanes[e]
 	var s := clampf(_slot_s[k], graph.e_s0[e] + 4.0, graph.e_s1[e] - 6.0)
+	if graph.lane_closed(e, lane, s - SHUT_ROOM, graph.e_s1[e]):
+		return null
 	var q := graph.point_at(e, s, graph.lane_offset(e, lane))
-	if on_screen(Vector3(q.x, graph.height(e, s), q.y), 1.6):
+	if birth_visible(Vector3(q.x, graph.height(e, s), q.y), 1.6, 3.0):
 		return null
 	var me := Vector2(player_pos.x, player_pos.z)
 	if me.distance_to(q) < maxf(police_min_dist, 14.0):
@@ -3253,6 +3326,8 @@ func _try_spawn_police() -> Driver:
 
 ## True if lane (e, lane) has nobody within `room` metres of s, and nobody stands near q.
 func _lane_clear(e: int, lane: int, s: float, room: float, q: Vector2) -> bool:
+	if graph.lane_closed(e, lane, s - room, s + room):
+		return false
 	for o in _lane_cars[graph.e_lane0[e] + lane]:
 		if absf((o as Driver).ls - s) < room:
 			return false
@@ -3334,6 +3409,8 @@ func add_police(e: int, lane: int, s: float, shape := 0, reserved_scene := false
 ## never driven and keeps its body near the player (it is solid). It leaves every lane, or with
 ## `block_lane` (a lane of e) stands in that one at s, so the traffic there stops behind it.
 func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1) -> void:
+	if graph.works_at(Vector2(at.x, at.z), d.length * 0.5):
+		return
 	_lane_moves.detach(d)
 	if d.obstruction_reason != Manners.Obstruction.NONE:
 		Manners.clear_obstruction(d)
@@ -3373,6 +3450,8 @@ func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1
 ## `yaw` and standing in lane `block_lane` of edge e at s (as park()): a wreck, a stopped taxi.
 ## Kept until drop_parked(); null if the pool is out.
 func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, shape: int, paint: Color, kind := Kind.CAR) -> Driver:
+	if graph.works_at(Vector2(at.x, at.z), 3.0):
+		return null
 	if not _ready_done or _free_slots[kind].is_empty() or _free.is_empty():
 		return null
 	var d: Driver = _free.pop_back()
@@ -3492,21 +3571,85 @@ func wreck_count() -> int:
 ## A persistent pool car (a wreck from add_parked_car(), the fire engine, a wedding car) leaves, its
 ## driver back to the pool. remove() keeps a persistent driver out of it.
 func drop_parked(d: Driver) -> void:
-	if d == null or not d.active:
+	if d == null or (not d.active and (not d.persistent or d.node != null or d.kind >= Kind.NODE)):
 		return
 	d.persistent = false
 	d.parked = false
 	d.ghost = false  # an unseen one (ev_tow.gd's held lane) goes back to the pool too
-	_release(d)
+	if d.active:
+		_release(d)
+	else:
+		# _release already returned the rendered slot but kept the persistent driver with its owner.
+		_free.append(d)
 
 
 ## The crash scenes: true if lane (e, lane) has nobody from s0 to s1 (with `room` m either side).
 func lane_free(e: int, lane: int, s0: float, s1: float, room: float) -> bool:
+	if graph.lane_closed(e, lane, s0 - room, s1 + room):
+		return false
 	for o in _lane_cars[graph.e_lane0[e] + lane]:
 		var ls: float = (o as Driver).ls
 		if ls > s0 - room and ls < s1 + room:
 			return false
 	return _lane_moves.claims_clear(e, lane, lane, Vector2(s0 - room, s1 + room))
+
+
+## The closest driver waiting on one of the crossing's approaches. Speech picks the one
+## nearest the player, while horns can alternate between the fronts of the queues.
+func crossing_waiter(except: Driver = null, near := Vector3.INF) -> Driver:
+	var best := INF
+	var driver: Driver
+	var by_player := near.is_finite()
+	for e: int in crossing_lines:
+		for lane in graph.e_lanes[e]:
+			for d: Driver in _lane_cars[graph.e_lane0[e] + lane]:
+				var gap := crossing_lines[e] - d.ls
+				if d == except or d.in_conn or d.v >= 1.0 or gap <= 0.0 or gap >= 32.0:
+					continue
+				var score := near.distance_squared_to(d.pos) if by_player else gap
+				if score < best:
+					best = score
+					driver = d
+	return driver
+
+
+## Whether `d` stands in the queue for a street crossing on its own road.
+func crossing_ahead(d: Driver) -> bool:
+	if crossing_lines.is_empty() or d.in_conn:
+		return false
+	var gap: float = crossing_lines.get(d.edge, -INF) - d.ls
+	return gap > 0.0 and gap < 60.0
+
+
+## Clearance from the crossing plane to traffic bodies. Admission leaves braking room, and a
+## displaced car entering the strip while the family is out makes the scene clear immediately.
+func crossing_clear(lines: Dictionary[int, float], approach: bool) -> bool:
+	for e: int in lines:
+		for lane in graph.e_lanes[e]:
+			if approach and not lane_free(e, lane, lines[e] - 7.0, lines[e] + 7.0, 0.0):
+				return false
+			for d: Driver in _lane_cars[graph.e_lane0[e] + lane]:
+				var at := graph.project(e, Vector2(d.pos.x, d.pos.z)) if d.hit_shift != Vector3.ZERO else d.ls
+				var gap := lines[e] - at
+				var brake := d.v * d.v / 14.0 + d.v * 0.25 if approach else 0.0
+				if gap > -d.length * 0.5 - 2.0 and gap < d.length * 0.5 + 2.0 + brake:
+					return false
+	return true
+
+
+## A nearby driver reacting to the column's lights. It speaks before pulling back into traffic.
+func yielding_near(e: int, s: float, at: Vector3) -> Driver:
+	var best := 48.0 * 48.0
+	var driver: Driver
+	for lane in graph.e_lanes[e]:
+		for d: Driver in _lane_cars[graph.e_lane0[e] + lane]:
+			if absf(d.ls - s) > 70.0 or d.yield_t <= 0.0 or not gives_way(d):
+				continue
+			var dist := d.pos.distance_squared_to(at)
+			if dist < best:
+				best = dist
+				driver = d
+	return driver
 
 
 ## An off-rail actor owns a handle for its lifetime and supplies its live footprint
@@ -3530,7 +3673,8 @@ func remove_near_occupant(slot: int) -> void:
 func lateral_occupancy_clear(d: Driver, lane: int, to: float, horizon: float, include_player := true) -> bool:
 	var half := d.length * 0.5 + Manners.LaneMoves.BODY
 	var span := Vector2(d.s - half, d.s + d.v * horizon + half)
-	return _lane_moves.claims_clear(d.edge, d.lane, lane, span, d) \
+	return not graph.lane_closed(d.edge, lane, span.x, graph.e_s1[d.edge]) \
+			and _lane_moves.claims_clear(d.edge, d.lane, lane, span, d) \
 			and _lane_moves.non_lane_clear(self, d, to, 0.0, horizon, horizon, include_player)
 
 
@@ -3692,7 +3836,7 @@ func _give_way_to_sirens() -> void:
 ## A town vehicle that gives way to a siren: every kind of the band and the bikes, not the police
 ## (A07, 20 Dec: BIKE comes after POLICE, so `kind < POLICE` left the bikes out), nor the car it chases.
 static func gives_way(o: Driver) -> bool:
-	return (o.kind < Kind.POLICE or o.kind == Kind.BIKE) and not o.flees
+	return (o.kind < Kind.POLICE or o.kind == Kind.BIKE) and not o.flees and o.dress < DRESS_LIMO
 
 
 ## Loop 3g-1: moves to lane `k` of its road if it is free alongside (giving way).
@@ -3962,6 +4106,10 @@ func _exit_tree() -> void:
 
 func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false, keep_move := false) -> void:
 	RaceCommit.entered(self, d, e, s, replacing)
+	if not keep_move and lane >= 0:
+		var usable := graph.open_lane(e, lane, s - d.length * 0.5, graph.e_s1[e], Manners.LaneMoves.vehicle_class(d))
+		if usable >= 0:
+			lane = usable
 	if not keep_move and (d.move_request >= 0 or d.move_reservation >= 0 or d.near_occupant >= 0):
 		_lane_moves.detach(d)
 	if not keep_move and d.ovt_leader_id != 0:
@@ -5412,7 +5560,15 @@ func _drive(d: Driver, dt: float) -> void:
 		else:
 			d.cross_wait = 0.0
 		d.cross_ignore -= dt
-	var yield_gap := minf(d.tram_gap, walker_gap)
+	# The whole family uses a single stop plane across each carriageway. Like a tram or
+	# walker, it binds through the ordinary controlled yield and wins over recovery crawling.
+	var crossing_gap := INF
+	if not crossing_lines.is_empty() and not d.ghost:
+		var crossing_edge := d.next_edge if d.in_conn else e
+		var crossing := crossing_lines.get(crossing_edge, -INF) as float
+		if d.ls <= crossing:
+			crossing_gap = maxf(0.0, crossing - d.ls - d.length * 0.5 - 2.5)
+	var yield_gap := minf(minf(d.tram_gap, walker_gap), crossing_gap)
 	var cut_wait := ladder and (cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0))
 	var merging := not racer and binding_lead != null and binding_lead.in_conn and binding_lead.edge != e \
 			and (d.in_conn or (binding_next and graph.e_s1[e] - d.s <= PATH_AHEAD))
@@ -5507,11 +5663,12 @@ func _drive(d: Driver, dt: float) -> void:
 	if d.back != BACK_NONE:
 		pass  # turning back: no pass, no lane change, no block
 	elif racer and d.halt_e < 0:
-		# (A patrol keeps behind the car it chases, street_pursuit.gd: it is no slow car to pass.)
-		var chased := d.lights and binding_lead != null and binding_lead.flees
-		_race_overtake(d, INF if chased else leader_gap, player_gap, dt)
-		if d.race_block > 0.0 and not d.craft:
-			_race_block(d, dt)
+		if d.dress < DRESS_LIMO:
+			# A patrol keeps behind the car it chases. The column also keeps its formation.
+			var chased := d.lights and binding_lead != null and binding_lead.flees
+			_race_overtake(d, INF if chased else leader_gap, player_gap, dt)
+			if d.race_block > 0.0 and not d.craft:
+				_race_block(d, dt)
 	elif not d.route.is_empty() and d.halt_e < 0 and Manners.known_kind(d.kind):
 		_overtake(d, leader_gap, dt)
 	elif not manners:
@@ -5646,6 +5803,15 @@ func _drive(d: Driver, dt: float) -> void:
 	var boundary := INF
 	if d.persistent and not d.in_conn and d.next_edge < 0:
 		boundary = maxf(graph.e_s0[e], minf(graph.e_len[e], graph.e_shut[e] - 1.0) - d.length * 0.5)
+	# A works taper is a lane end even while the edge and its junction are open.
+	var works_room := INF
+	if not d.in_conn and graph.has_lane_works(e):
+		var half := d.length * 0.5
+		var end := graph.lane_end(e, d.lane, d.s - half)
+		if end < INF:
+			works_room = maxf(end - d.s - half - Manners.LaneMoves.works_gap(d), 0.0)
+			_lane_moves.offer_works_merge(self, d, end)
+			d.v = minf(d.v, sqrt(2.0 * DECEL * works_room))
 	# Open roads can end at an ordinary finish or a ghost's leg handoff.
 	if boundary < INF and (arrive_at > boundary or graph.e_shut[e] < INF):
 		var brake := d.race_brake if d.race_brake > 0.0 else DECEL
@@ -5713,7 +5879,7 @@ func _drive(d: Driver, dt: float) -> void:
 	elif d.in_conn:
 		along = step * d.conn_pace
 	# Walker clearance uses the curve's logical metres, including on a racing line.
-	along = minf(along, minf(walker_gap, crawl_room))
+	along = minf(minf(along, crossing_gap), minf(walker_gap, crawl_room))
 	if d.line_carry != Vector2.ZERO and crawl_room == INF:
 		d.line_carry = d.line_carry.move_toward(Vector2.ZERO, LINE_EASE * step)
 	if d.line_was != null:
@@ -5752,7 +5918,7 @@ func _drive(d: Driver, dt: float) -> void:
 				_line_settle(d)
 			if (commit or left <= _cut_braking_distance(d) + HOP_DECIDE) and not _cut_look(d, commit):
 				along = minf(along, left)
-		along = minf(along, maxf(boundary - d.s, 0.0))
+		along = minf(minf(along, works_room), maxf(boundary - d.s, 0.0))
 		if d.move_state >= Manners.Move.SIGNAL_AND_CHECK and d.move_state < Manners.Move.DISPLACED:
 			along = _lane_moves.advance(self, d, along, dt)
 			d.v = minf(d.v, along / dt)
@@ -5771,7 +5937,7 @@ func _drive(d: Driver, dt: float) -> void:
 			return
 		if d.next_edge < 0 and d.s + d.length * 0.5 >= graph.e_shut[e] - 1.0:
 			# Town cars despawn out of sight when stopped at the barriers.
-			if not view_switch and not d.visible and d.v < 0.5:
+			if not view_switch and not d.visible and d.v < 0.5 and not street_pool_protected(d):
 				_release(d)
 				return
 		if d.s >= graph.e_s1[e]:
@@ -5799,7 +5965,7 @@ func _drive(d: Driver, dt: float) -> void:
 				_register(d, d.next_reg)
 				d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)
 			elif d.s >= graph.e_len[e] + d.length * 0.5:
-				if view_switch:
+				if view_switch or street_pool_protected(d):
 					d.s = graph.e_len[e]
 					d.v = 0.0
 					return
@@ -5822,7 +5988,7 @@ func _wait_at_edge(d: Driver, dt: float, was_seen := false) -> void:
 	if d.manner_profile and (d.town_brake_lamp or d.brake_pitch > 0.0 or d.hazard_ttc < INF):
 		Manners.clear_brake(d)
 	var seen := _edge_on_screen(d, d.pos)
-	d.visible = not d.ghost and seen
+	d.visible = not d.ghost and (_in_lens(d.pos - _cam_o, d.length) if _lens and street_view and not view_switch else seen)
 	if d.arrived or d.held or d.stun > 0.0:
 		d.stun -= dt
 		return
@@ -5899,11 +6065,16 @@ func _edge_on_screen(d: Driver, p: Vector3) -> bool:
 		return true
 	var rel := p - _cam_o
 	if _lens:
-		return _in_lens(rel, d.length)
+		return _in_lens(rel, d.length, _lens_birth + (d.length * 0.5 if street_view else 0.0))
 	var at := Vector2(_view_mid.x + rel.dot(_cam_x) * _cam_k, _view_mid.y - rel.dot(_cam_y) * _cam_k)
 	var margin := Vector2(d.size.x, d.length).length() * 0.5 * _cam_k
 	var view := _view.grow(margin)
 	return view.has_point(at) or view.has_point(at + Vector2(_cam_x.y, -_cam_y.y) * d.size.y * _cam_k)
+
+
+## Recheck the current lens before a destructive pool change, even if the last drive step was cheap.
+func street_pool_protected(d: Driver) -> bool:
+	return _lens and street_view and birth_visible(d.pos, d.size.y, d.length * 0.5)
 
 
 ## A landing clears the barriers, the view and nearby bodies. Its metres left must
@@ -5911,7 +6082,8 @@ func _edge_on_screen(d: Driver, p: Vector3) -> bool:
 func _edge_landing(d: Driver, e: int) -> float:
 	var half := d.length * 0.5
 	var s := maxf(graph.e_s0[e], graph.e_open[e] + half)
-	if s > graph.e_s1[e] or s + half >= minf(graph.e_shut[e], graph.e_len[e]):
+	if s > graph.e_s1[e] or s + half >= minf(graph.e_shut[e], graph.e_len[e]) \
+			or graph.lane_closed(e, mini(d.lane, graph.e_lanes[e] - 1), s - half, graph.e_s1[e]):
 		return INF
 	if e == d.edge and s >= d.s - d.length:
 		return INF
@@ -7637,6 +7809,13 @@ func _place(d: Driver) -> void:
 		if graph.e_tn[e] >= 0 and graph.tunnel_depth(e, s) > LaneGraph.TUNNEL_HIDE:
 			d.clip = 0.0  # loop 3b: deep in a tunnel (simulated, not drawn)
 	p += d.line_carry
+	if not d.in_conn and graph.has_lane_works(e):
+		var axis := graph.direction(e, d.s)
+		var across := Vector2(-axis.y, axis.x)
+		var off := (p - graph.point_at(e, d.s)).dot(across)
+		var half := d.length * 0.5
+		var safe := graph.works_offset(e, d.lane, Vector2(d.s - half, d.s + half), off, d.size.x * 0.5 + 0.08)
+		p += across * (safe - off)
 	var moved := Vector2(p.x - d.pos.x, p.y - d.pos.z)
 	if d.back_v > 0.0:
 		moved = -moved  # backing up: the nose points against the motion
@@ -8033,7 +8212,7 @@ func _write(dt := 0.0) -> void:
 		if z < 1.0:
 			# Keep the rear where it is while the front disappears.
 			o -= Vector3(-s, 0.0, -c) * (1.0 - z) * d.length * 0.5
-		buf[b] = c
+		buf[b] = c * d.width_scale
 		buf[b + 1] = 0.0
 		buf[b + 2] = s * z
 		buf[b + 3] = o.x
@@ -8041,7 +8220,7 @@ func _write(dt := 0.0) -> void:
 		buf[b + 5] = 1.0
 		buf[b + 6] = 0.0
 		buf[b + 7] = o.y
-		buf[b + 8] = -s
+		buf[b + 8] = -s * d.width_scale
 		buf[b + 9] = 0.0
 		buf[b + 10] = c * z
 		buf[b + 11] = o.z

@@ -18,7 +18,13 @@ varying vec3 world_n;
 varying float layer;
 const float LOT_PAINT_BIAS = 0.46;
 // ground.gdshader's: no layer lies higher than this under a street-level lens (m)
-const float LENS_LIFT = 0.14;
+const float LENS_LIFT = 0.09;
+// Road paint and rails on top of that: 8 mm over the asphalt was less than its long pieces sag, and zebras and rails
+// broke up into crumbs from behind the car (2026-12-31).
+const float PAINT_LIFT = 0.09;
+// The bare ground under all that is drawn as if it lay this much lower (metres, depth alone): a street's asphalt spans up to
+// 10 m in one piece, and where the ground bulges under it pale patches of pavement stood in the road (2026-12-31).
+const float GROUND_SINK = 0.15;
 const float DECK_GHOST_OVER = 2.5;
 
 void vertex() {
@@ -31,7 +37,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + min(0.18 * bias, LENS_LIFT * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, (LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias) - GROUND_SINK * float(UV.y < -0.5)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 void fragment() {
@@ -54,7 +60,7 @@ void fragment() {
 	float near = block_near(max(pixel.x, pixel.y));
 	float tile = block_hash(vec3(slab, 5.0));
 	vec3 base = srgb_to_linear(COLOR.rgb);
-	float depth = 0.14;
+	float depth = BLOCK_LOOK(0.14, 0.10);
 	float soft = 0.0;                     // how much of the snow it keeps
 	if (id < 0 || id == 2 || id == 4) {
 		// paving: stone slabs of 2 m, a seam on two sides
@@ -67,7 +73,7 @@ void fragment() {
 		soft = 1.15;
 	} else if (id == 1 || id == 11) {
 		base *= vec3(0.90, 0.95, 0.88) * (0.88 + 0.24 * tile);
-		depth = 0.17;
+		depth = BLOCK_LOOK(0.17, 0.12);
 		soft = 1.4;
 	} else if (id == 3) {
 		// water: slow bands of blocks
@@ -80,7 +86,7 @@ void fragment() {
 	} else if (id == 7 || id == 23) {
 		depth = 0.05;
 		soft = 0.0;
-		base = mix(base, base * 0.6 + srgb_to_linear(vec3(0.27, 0.27, 0.29)) * 0.4, 1.0 - near);   // paint seen from the air
+		base = mix(base, base * BLOCK_LOOK(0.60, 0.75) + srgb_to_linear(vec3(0.27, 0.27, 0.29)) * BLOCK_LOOK(0.40, 0.25), 1.0 - near);
 	} else if (id == 9 || id == 21) {
 		base = mix(base, vec3(dot(base, vec3(0.33))), 0.45);
 		depth = 0.12;
@@ -90,7 +96,8 @@ void fragment() {
 		depth = 0.12;
 		soft = 0.0;
 	} else {
-		depth = 0.2;
+		// ID 0 is ordinary ground. The other layers here keep their stronger grain.
+		depth = mix(0.2, depth, (1.0 - step(0.5, float(id))) * (1.0 - PROJECTION_MATRIX[3].w));
 		soft = 0.9;
 	}
 	base *= block_grain(vec3(cell, 1.0), depth * near);
@@ -107,7 +114,7 @@ void fragment() {
 	float ao = mix(1.0, mix(aom.r, 1.0, ghost) * aom.g, ao_strength);
 	// the contact shadow in four flat steps
 	ao = floor(ao * 5.0 + 0.5) / 5.0;
-	vec3 lit = base * block_light(normalize(world_n)) * ao;
+	vec3 lit = base * block_light(normalize(world_n), BLOCK_LOOK(0.14, 0.20)) * ao;
 	if (lights_on > 0.001) {
 		vec2 lm = floor(city_light_at(mid) * 1.6 * 6.0 + 0.5) / 6.0;
 		vec3 pool = lm.r * STREET_WARM_POOL + lm.g * LED;

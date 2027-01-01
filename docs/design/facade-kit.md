@@ -432,12 +432,13 @@ The shader gets no new look.
 
 ## 9. What makes a building recognisable, and where the triangles go (2026-11-28)
 
-The rule for every new building (both modelling lanes and every landmark thread). A model is
-read in this order from the game's camera; spend the budget in the same order.
+For a building **modelled by hand** (when that is worth it: `street-rounds.md` section 2; an ordinary house gets its ground floor and the shared
+wall drawing instead). From the lane the street side's ground floor and first 10 m come first, so spend there before the rest. The whole model is then
+read in this order:
 
 | # | What the eye reads | How to get it | Cost |
 | --- | --- | --- | --- |
-| 1 | **Silhouette and roof** (the camera looks down) | massing from the outline **checked volume by volume against the 3D Tiles top view (the spec's volumes table, check_spec S5; a refit redoes it)**; the real roof shape, its colour, lift houses and plant as plain boxes | 100 to 600 |
+| 1 | **Silhouette and roof** (from afar, from above, from the helicopter) | massing from the outline **checked volume by volume against the 3D Tiles top view (the spec's volumes table, check_spec S5; a refit redoes it)**; the real roof shape, its colour, lift houses and plant as plain boxes | 100 to 600 |
 | 2 | **Three colours**: wall, accent, frame | sampled from the daylight photo and kept apart: the wall's plaster or stone, ONE accent (the balcony panels, a brick base, a coloured stair bay), and the window frames (white, dark grey or brown). A trim within 10 % of the wall's lightness is invisible: move it or drop it | 0 |
 | 3 | **The bay rhythm** | count the bays of each street front on Street View and write them as a `kit_rhythm` list in the spec (paired windows, a wide living-room bay, a blind stair bay). Never `roundi(width / 3.5)` on a street front: that is the generic grid. Storeys differ too: shop glass at the foot, a taller first floor, a smaller top floor | 0 |
 | 4 | **Dressed windows** | `kit_casements` with the building's frame colour and bars. A bare `kit_panes` quad only on courtyard and back faces and on towers over 12 storeys | 12 a window |
@@ -446,7 +447,7 @@ read in this order from the game's camera; spend the budget in the same order.
 | 7 | **Night and hours** | the spec's "Night and hours" section (skill section 2, check_spec S6): the family, the profile and the light elements table. `kit_flat(6.0)` on housing so flats light up as flats, `kit_night(...)` with the spec's profile (offices `office_rows`); a lit entrance (`M_PAVILION`) and the stair bay's column of small panes; crowns, edges, floodlight and letters from the table | 0 to 200 |
 | 8 | **The one thing people name** | the feature a passer-by would describe (a slanted crown, a red mast, a corner turret, a mural gable) modelled in 3D, never left to a skin | 100 to 500 |
 
-**The budget by face.** Street fronts the player drives past get rows 3 to 6 in full. Side
+**The budget by face.** Street fronts the player drives past get rows 3 to 6 in full up to 10 m, and above that what makes the building known. Side
 faces get dressed windows without balconies unless the photo shows them. Courtyard and back
 faces get `kit_panes` in the same rhythm and the wall colour: no trim, no ledges. Count before
 building: `bays × storeys × 12` for each street front must leave a third of the site's budget for
@@ -459,7 +460,7 @@ the eye lands: the bottom four storeys on the street, the crown, loggia stacks a
 as `kit_balcony_run` every floor or every second floor. Draw calls do not change: everything is
 one mesh in the shared building material.
 
-**The facade sheet is the look gate.** `tools/closeups.sh KEY` renders the four sides at the
+**The facade sheet is the close look; the pictures from the lane (`street-level-checklist.md` row 7) are the other.** `tools/closeups.sh KEY` renders the four sides at the
 driving camera's zoom, by day, at dusk, at night (Evening) and in the dead of night, on one sheet
 (`shots/closeups_KEY/KEY_closeups.png`, about two minutes; `--rain` adds a wet night row). Put
 each day tile beside the Street View of the same side and each night tile beside the night photo
@@ -505,3 +506,6 @@ Pick the row, then count the plan with `python3 -I tools/facade_budget.py` befor
 3. Over the level's range? Thin first what the camera loses first: glazing bars, then sills,
    then the faces off the street (a tower skin), then wider bays. Never the rhythm or the colours.
 4. Build, `check_mesh_quality --site=KEY`, the turntable, the facade sheet.
+
+For open steelwork, `kit_profile_tube` draws a capped tube along a planar
+profile. Its joints share vertices and the caller supplies the section diameter.

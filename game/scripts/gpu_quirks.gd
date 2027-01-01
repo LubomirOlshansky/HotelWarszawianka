@@ -106,13 +106,15 @@ static func street_shader(shader: Shader, solid := false) -> Shader:
 	var key := shader.resource_path + ("+" if solid else "")
 	if not _street.has(key):
 		var made := Shader.new()
-		made.code = shader.code.replace(SPATIAL, SPATIAL + "\n#define STREET_LENS" + ("\n#define STREET_LENS_SOLID" if solid else ""))
+		made.code = shader.code.replace(SPATIAL, SPATIAL + "\n#define STREET_LENS" + ("\n#define STREET_LENS_SOLID" if solid else "") + street_off)
 		_street[key] = made
 	return _street[key]
 
 
 const SPATIAL := "shader_type spatial;"
 static var _street := {}
+## Parts of the houses' windows left out of that view, to measure what each costs (`--street-off=depth,frames,doors,shops`).
+static var street_off := ""
 
 
 ## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes

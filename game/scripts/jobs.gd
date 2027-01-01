@@ -806,7 +806,7 @@ func _kerb(door: Vector2, at: Vector2, half: float, offsets: Array) -> Dictionar
 				var p: Vector2 = centre + side * (half + float(off))
 				var ground: float = map.terrain_height(p.x, p.y)
 				# Free pavement: no roof, no bridge deck overhead, no lane.
-				if map.top_height(p.x, p.y, 1.8) > ground + 0.5 or JobPlaces.kerb_has_lane(graph, p):
+				if graph.works_at(p, half) or map.top_height(p.x, p.y, 1.8) > ground + 0.5 or JobPlaces.kerb_has_lane(graph, p):
 					continue
 				# Cars keep right: on the place's side they drive along `dir` if that side is the right.
 				return {"centre": centre, "side": side, "heading": dir if side == right else -dir, "edge": e, "s": s, "spot": p}
@@ -1165,6 +1165,10 @@ func _run_tick(dt: float) -> void:
 				_close_result()
 
 
+const STAND_NEAR := 100.0  ## m from the car inside which a stand is looked at in every frame
+var _stand_turn := 0
+
+
 func _look_for_work() -> void:
 	_welcome()
 	var free := _free()
@@ -1184,11 +1188,19 @@ func _look_for_work() -> void:
 	var p := car.global_position
 	var speed: float = car.vel.length()
 	var slow: bool = speed < PULL_IN_SPEED
+	# The far stands' circles take turns, one a frame, so a new stand adds next to nothing to a frame.
+	_stand_turn = (_stand_turn + 1) % maxi(1, _stands.size())
 	for i in _stands.size():
 		var s := _stands[i]
 		if not bool(s["open"]) or (first_only and i != pinned) or not (held.is_empty() or is_same(s, held)):
 			continue
-		var d := _flat(p, s["ring"])
+		var ring: Vector3 = s["ring"]
+		if absf(ring.x - p.x) > STAND_NEAR or absf(ring.z - p.z) > STAND_NEAR:
+			s["cool"] = false
+			if i == _stand_turn:
+				_ring_size(i)
+			continue
+		var d := _flat(p, ring)
 		_ring_size(i)
 		if s["cool"]:
 			s["cool"] = d < 25.0
@@ -2355,9 +2367,11 @@ static func closer_spot(g: LaneGraph, e: int, s: float) -> Dictionary:
 		var length: float = g.e_len[e]
 		var lo := maxf(COME_CLEAR, COME_NEAR - gone)
 		var hi := minf(length - COME_CLEAR, COME_FAR - gone)
+		var lane := g.e_lanes[e] - 1
 		if lo <= hi and g.e_bridge[e] == 0 and g.e_tn[e] < 0 and g.e_access[e] == 0 \
-				and not g.closed_at(e, lo) and g.in_play(g.point_at(e, lo)):
-			var ring := g.point_at(e, lo, g.lane_offset(e, g.e_lanes[e] - 1) + 0.75)
+				and not g.closed_at(e, lo) and not g.lane_closed(e, lane, lo - 4.0, lo + 4.0) \
+				and g.in_play(g.point_at(e, lo)):
+			var ring := g.point_at(e, lo, g.lane_offset(e, lane) + 0.75)
 			return {"edge": e, "s": lo, "ring": ring, "ahead": gone + lo}
 		var way := g.direction(e, length)
 		var next := -1

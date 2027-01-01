@@ -60,7 +60,8 @@ static func lane_heading(graph: LaneGraph, at: Vector2, fwd: Vector2, speed := 1
 	if dir.length() < 0.5 or absf(fwd.angle_to(dir)) > ALIGN:
 		return Vector2.ZERO
 	var reach := ahead(speed)
-	var aim := graph.point_at(e, minf(s + reach, graph.e_s1[e]), graph.lane_offset(e, int(hit[1])))
+	var lane := graph.open_lane(e, int(hit[1]), s, minf(s + reach + 5.0, graph.e_s1[e]))
+	var aim := graph.point_at(e, minf(s + reach, graph.e_s1[e]), graph.lane_offset(e, lane))
 	return pursuit(at, aim, dir)
 
 

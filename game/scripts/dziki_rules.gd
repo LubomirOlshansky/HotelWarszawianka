@@ -75,11 +75,11 @@ static func rate(look: int, winter: bool, rain: float) -> float:
 
 ## A new family for the tier's cap (animals in all): the sow first, then the young. Each member is
 ## {sow, scale, extra (stripes), tone (0..1 of the coat), gap (m along the trail behind the sow), side (m), speed (its own spread)}.
-static func family(rng: RandomNumberGenerator, cap: int, winter: bool) -> Array[Dictionary]:
+static func family(rng: RandomNumberGenerator, cap: int, winter: bool, least := MIN_YOUNG) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({"sow": true, "scale": SOW_SCALE, "extra": false, "tone": rng.randf(), "gap": 0.0, "side": 0.0, "speed": 1.0})
-	var most := maxi(MIN_YOUNG, cap - 1)
-	var n := rng.randi_range(MIN_YOUNG, most)
+	var most := maxi(least, cap - 1)
+	var n := rng.randi_range(least, most)
 	var sc: float = YOUNG_WINTER_SCALE if winter else PIGLET_SCALE
 	var gap := GAP * 1.5  # the sow is long: the first one keeps more
 	for k in n:

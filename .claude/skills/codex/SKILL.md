@@ -10,10 +10,10 @@ One way to run Codex in every thread. The scripts hold the flags; this file hold
 
 ## 1. Pick the model
 
-- **Sol** (`--profile=sol`, gpt-6.2-sol, high): the daily review, and any build, review or critique F asks Codex for. The default Codex
-  model; since 2026-12-21 plans and builds run on Claude unless F says otherwise (CLAUDE.md "Model routing").
+- **Sol** (`--profile=sol`, gpt-6.2-sol, high): the default. The daily review, **building 3D models, kits and rows of street data** (F, 2026-12-26, until F says
+  otherwise), and any other build, review or critique F asks Codex for. Who does what: CLAUDE.md "Model routing".
 - **Astra** (`--profile=astra`, gpt-6.3-astra, high, never 6.2): only a whole-game bug hunt, a
-  cross-system architecture plan, or F's word. It costs about 3x Sol's share of the week.
+  cross-system architecture plan, a shape Sol failed, or F's word. It costs about 3x Sol's share of the week.
 - Fable (Claude) only for one final critique of a plan over a day or one that can't be undone.
   Never buy Codex credits. `python3 -I tools/codex_run.py usage` shows the week's use.
 
@@ -38,7 +38,8 @@ parts don't own one cause); the questions; what is already known (point at
 script prepends the hard rules (no git writes, no deletes outside the tree, `--nosave`, renderer
 steps left to Claude, findings table first, S1 needs a repro, no quotas, final message under
 about 25 KB) and the commit. Repo rules a task needs (the facade-kit rule for buildings, the
-architecture owner for a new system) go in the brief.
+architecture owner for a new system) go in the brief. **Modelling**: a closed job with one owner file; what Google's pictures show goes in as text and measures, never
+as a picture or a folder; start memory and the switch for the part are named (docs/design/street-rounds.md sections 5 and 6).
 
 ## 4. Run and wait
 
@@ -72,7 +73,7 @@ python3 -I tools/codex_run.py resume --out=$OUT --part=a   # a part cut by a con
    with a failing check first". The usual gate and audit rules apply.
 4. **Report** in plain words: found, fixed (PR links), dropped and why.
 
-The build loop when F gives a big change to Codex: Opus plans, Sol builds in a worktree, the thread runs the checks
+The build loop: Opus plans, Sol builds in a worktree, the thread reads the builder's own test, runs the checks
 and renderer steps, Opus accepts. An Astra review of the diff only on F's word or for a
 cross-system change.
 

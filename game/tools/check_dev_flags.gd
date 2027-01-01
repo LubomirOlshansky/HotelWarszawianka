@@ -127,6 +127,7 @@ func _go() -> void:
 	_race_flags_skip_title()
 	_reel_builds_at_runtime()
 	_emergency_fleet()
+	_road_moment_flags()
 	if _fails.is_empty():
 		print("check_dev_flags: OK (%d flag values in dev_flags.gd, written there only; %d of main's own, each documented; an empty list parses in %d µs; the harness loads in one place, after both parsers and only when `wants_harness()` (%d values) is true: false for an empty list and %d lists without a test flag (--nosave alone first), true for %d test flags; %d harness calls, each behind `harness != null`: %d under a test of a value that loads the harness, %d reading their own flags)" % [fields.size(), owned.size(), usec, wants.size(), lists[0], lists[1], calls[0], calls[1], calls[0] - calls[1]])
 		quit(0)
@@ -134,6 +135,20 @@ func _go() -> void:
 		for f in _fails:
 			print("check_dev_flags: FAIL " + f)
 		quit(1)
+
+
+func _road_moment_flags() -> void:
+	var game: Node = load(MAIN).new()
+	for values: Array in [["now", "now"], ["0", "0"], ["show", "loop"]]:
+		var f := DevFlags.new()
+		f.m = game
+		f.parse_with(PackedStringArray(["--boars=" + values[0], "--motorcade=" + values[1], "--nosave"]))
+		var expected_crossing: String = "" if values[0] == "show" else values[0]
+		var expected_park := 3 if values[0] == "show" else 0
+		if f.boar_crossing_flag != expected_crossing or f.boars_flag != expected_park \
+				or f.motorcade_flag != values[1] or f.wants_harness():
+			_fails.append("road-moment flags lost a mode or confused the park boars with the crossing")
+	game.free()
 
 
 ## The rain A/B flags are ordinary play runs and need no harness.
@@ -285,8 +300,8 @@ func _street_sample() -> void:
 		_fails.append("street sample does not restore the street timers and Elka share")
 	if f.barrier_day != 20261211:
 		_fails.append("street sample does not pin the speed trap and roadworks day")
-	if not f._flag_soft or f._flag_collide != &"mid":
-		_fails.append("street sample does not use soft scenery and mid collisions")
+	if not f._flag_soft or f._flag_collide != &"mid2":
+		_fails.append("street sample does not use soft scenery and the players' collisions")
 	f.parse_with(PackedStringArray(["--street-clubs", "--clock=14:00"]))
 	if not f.street_clubs or not f.street_report or f.live_clock != "14:00" or f.street_seconds != 300:
 		_fails.append("five-minute club report does not keep its requested clock")
@@ -383,9 +398,14 @@ func _barrier_flags() -> void:
 	fence.m = game
 	if fence.fence_v2:
 		_fails.append("fence v2 should be off by default")
-	fence.parse_with(PackedStringArray(["--fence-v2", "--barriers=20261111", "--barriers=typed"]))
-	if not fence.fence_v2 or fence.barrier_day != 20261111 or fence._flag_barriers != &"typed":
-		_fails.append("fence v2 must coexist with the barrier day and look")
+	var previous_answers := DevFlags.FenceAnswers._override
+	fence.parse_with(PackedStringArray(["--fence-v2", "--barriers=20261111", "--barriers=typed", "--fence-answers=off"]))
+	if not fence.fence_v2 or fence.barrier_day != 20261111 or fence._flag_barriers != &"typed" or DevFlags.FenceAnswers.enabled():
+		_fails.append("fence v2 and fence answers off must coexist with the barrier day and look")
+	fence.parse_with(PackedStringArray(["--fence-answers=on"]))
+	if not DevFlags.FenceAnswers.enabled():
+		_fails.append("--fence-answers=on must override off")
+	DevFlags.FenceAnswers._override = previous_answers
 	var cull := DevFlags.new()
 	cull.m = game
 	if cull.no_barrier_cull:

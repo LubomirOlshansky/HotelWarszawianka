@@ -5712,8 +5712,7 @@ func _spire_canopy(foot: PackedVector2Array, c: Vector2, dir: Vector2, g: float)
 
 ## Spire B and C (1.jpg, IMG_7330, 7331, 7334, Street View Ox0rdEGsur_*, CAoSFk_*): the mapped
 ## 55 m crescents in dark blue-steel mirror glass over a recessed lit ground floor behind round
-## chrome columns with a cantilevered plaza entrance canopy; pale stone top storey; thin white
-## projecting roof eave; darker roof membrane and ribbed plant screen.
+## chrome columns and a glazed plaza portal under a steel ledge.
 func _spire_wing(poly: PackedVector2Array) -> void:
 	var p := PackedVector2Array()
 	for q in poly:
@@ -5724,25 +5723,60 @@ func _spire_wing(poly: PackedVector2Array) -> void:
 	var g := _ground_under(p)
 	_g = g
 	var none := Color(0, 0, 0, 0)
-	# Recessed ground floor behind round chrome perimeter columns (Street View Ox0rdEGsur_h180, CAoSFk_h270).
-	var gf_inset := Geometry2D.offset_polygon(p, -0.85)
-	var gf_poly: PackedVector2Array = gf_inset[0] if not gf_inset.is_empty() else p
-	_prism(gf_poly, g - 0.4, g + 5.2, SPIRE_WING_LOBBY, none, M_PAVILION + 0.5, M_STONE)
-	var col_ring := Geometry2D.offset_polygon(p, -0.35)
-	var cr: PackedVector2Array = col_ring[0] if not col_ring.is_empty() else p
-	var acc := 0.0
-	for i in cr.size():
-		var a := cr[i]
-		var b := cr[(i + 1) % cr.size()]
-		var d := a.distance_to(b)
-		var step := 11.5
-		while acc < d:
-			var cp := a.lerp(b, acc / maxf(d, 0.001))
-			_prism(_circle(cp, 0.32, 4), g - 0.2, g + 5.2, SPIRE_STEEL, none, M_STEEL, M_STONE)
-			acc += step
-		acc -= d
-	# Main blue curtain-wall shaft, pale top storey, thin white eave, darker roof deck & plant screen.
-	_prism(p, g + 5.2, g + 51.0, SPIRE_WING_GLASS, none, M_SKIN + float(S_MIRROR) / 16.0, M_SKIN)
+	var top := g + 7.0
+	var east := _centre(p).x > -2700.0
+	var base := _simplify(p, 1.35)
+	var glazing := _ring_out(base, -0.84)
+	var offset := _ring_out(base, -0.26)
+	if east:
+		# The east arc borders the garage lane. Pull both lines into the envelope there.
+		var lane_glass := _ring_out(base, -1.70)
+		var lane_columns := _ring_out(base, -1.20)
+		for i in base.size():
+			if base[i].x > -2664.0 and base[i].y >= 165.0 and base[i].y < 225.0:
+				glazing[i] = lane_glass[i]
+				offset[i] = lane_columns[i]
+	var portal := _edge_facing(base, Vector2(0.65, -0.76) if east else Vector2(0.9, 0.4), 13.0 if east else 7.0)
+	var south := _edge_facing(base, Vector2(0.27, 0.96), 13.0) if east else -1
+	for i in base.size():
+		var j := (i + 1) % base.size()
+		var a := glazing[i]
+		var b := glazing[j]
+		var out := _out(base, base[i], base[j])
+		var w := kit_front_out(a, b, out)
+		if i == portal:
+			_spire_wing_portal(w, top, 4 if east else 1)
+		elif i == south:
+			_spire_wing_shutters(w, top)
+		else:
+			var foot := _ground_under(PackedVector2Array([a, b])) - 0.4
+			_kquad(0.0, w, foot, top - 0.04, 0.0, SPIRE_WING_LOBBY, M_PAVILION + 0.5)
+			var bays := maxi(1, roundi(w / 2.35))
+			for k in range(1, bays):
+				var u := k * w / bays
+				_kquad(u - 0.035, u + 0.035, foot, top - 0.04, 0.038, SPIRE_WING_STONE)
+			_kquad(0.0, w, top - 3.8, top - 3.71, 0.05, SPIRE_WING_STONE)
+		if i != portal:
+			_collide(PackedVector2Array([a, b]), false)
+	# The ledge follows the original upper footprint. Columns touch down on their own pavement.
+	kit_ledge_ring(p, top - 0.30, 0.30, SPIRE_STEEL, 0.16)
+	_soffit(p, top - 0.03, SPIRE_WING_STONE)
+	var next := 2.0
+	for i in offset.size():
+		var a := offset[i]
+		var b := offset[(i + 1) % offset.size()]
+		var length := a.distance_to(b)
+		while next < length:
+			if i != portal and i != south:
+				var at := a.lerp(b, next / length)
+				var y: float = map.terrain_height(at.x, at.y)
+				var column := _circle(at, 0.45, 8)
+				_prism(column, y - 0.18, top - 0.27, SPIRE_STEEL, none, M_STEEL, M_STONE)
+				_collide_span(column, y - 0.18, top - 0.27)
+			next += 7.0
+		next -= length
+	# Main shaft, crown and roof use the original footprint and dimensions.
+	_prism(p, top, g + 51.0, SPIRE_WING_GLASS, none, M_SKIN + float(S_MIRROR) / 16.0, M_SKIN)
 	_prism(p, g + 51.0, g + 55.0, SPIRE_WING_CROWN, SPIRE_WING_DECK, M_SKIN + float(S_FINS) / 16.0, M_STONE)
 	var eave := Geometry2D.offset_polygon(p, 1.0)
 	if not eave.is_empty():
@@ -5751,31 +5785,102 @@ func _spire_wing(poly: PackedVector2Array) -> void:
 	if not inner.is_empty():
 		_prism(inner[0], g + 55.45, g + 58.2, SPIRE_WING_STONE, SPIRE_WING_STONE.lightened(0.06), M_SKIN + float(S_FINS) / 16.0, M_STONE)
 		_roof_plant(inner[0], func(_q: Vector2) -> float: return g + 58.2, int(absf(p[0].x)) % 97, 1.0)
-	# Plaza-facing cantilevered glass entrance canopy (Ox0rdEGsur_h000/090, CAoSFk_h000/270).
-	_spire_wing_canopy(p, g)
-	_collide(p)
+	if east:
+		_spire_east_ramp()
 
 
-## Cantilevered glass entrance canopy on the concave plaza side of Spire B (facing WNW) or Spire C
-## (facing ESE), matching Street View Ox0rdEGsur_h000/090 and CAoSFk_h000/270.
-func _spire_wing_canopy(p: PackedVector2Array, g: float) -> void:
-	var c := _centre(p)
-	# Spire B sits east of the plaza (x > -2700), so its plaza entrance faces WNW toward (-2700, 175);
-	# Spire C sits NW of the plaza (x < -2700), so its plaza entrance faces ESE toward (-2700, 165).
-	var plaza_pt := Vector2(-2702.0, 176.0) if c.x > -2700.0 else Vector2(-2702.0, 162.0)
-	var best_i := 0
-	var best_d := INF
-	for i in p.size():
-		var d := p[i].distance_to(plaza_pt)
-		if d < best_d:
-			best_d = d
-			best_i = i
-	var anchor := p[best_i]
-	var out := (plaza_pt - anchor).normalized()
-	var along := Vector2(-out.y, out.x)
-	var base_box := _oriented_box(anchor + out * 1.6, along, out, 5.5, 1.8)
-	var cg: float = map.terrain_height(anchor.x, anchor.y)
-	_prism(base_box, cg + 5.1, cg + 5.38, SPIRE_STEEL, Color("#b8cdd8"), M_STONE, M_PAVILION + 0.5)
+## Four shared revolving drums at B, one on the smaller portal at C.
+func _spire_wing_portal(width: float, top: float, drums: int) -> void:
+	var units: Array[Dictionary] = []
+	for i in drums:
+		units.append({"k": "door", "w": width / drums})
+	var doors := _pavement_shop_row(0.0, width, top - 0.09, {"kit": "biuro", "units": units,
+		"stone": SPIRE_WING_STONE, "plinth": "#9b9b92", "frame": "#334959"})
+	var wall := PackedVector2Array([_w(0.0, 0.0)])
+	for door: Dictionary in doors:
+		var bay: Vector2 = door.u
+		wall.append_array(PackedVector2Array([_w(bay.x, 0.0), _w(bay.x, 0.49),
+			_w(bay.y, 0.49), _w(bay.y, 0.0)]))
+	wall.append(_w(width, 0.0))
+	_collide(wall, false)
+	var left := maxf(0.23, width * 0.07)
+	_kbox(left, width - left, -0.12, 2.03, top - 1.33, top - 1.14, Color("#8ea8b8"), M_GLASS_ROOF)
+	_kquad(left, width - left, top - 1.31, top - 1.22, 2.07, SPIRE_STEEL, M_STEEL)
+
+
+## The two south service spurs end at pale rolling shutters. The recess between them is glazed.
+func _spire_wing_shutters(width: float, top: float) -> void:
+	var foot := _ground_under(PackedVector2Array([_w(0.0, 0.0), _w(width, 0.0)])) - 0.4
+	_kquad(0.0, width, foot, top - 0.04, 0.0, SPIRE_WING_LOBBY, M_PAVILION + 0.5)
+	_kquad(0.0, width, top - 3.8, top - 3.71, 0.05, SPIRE_WING_STONE)
+	for spur: Vector2 in [Vector2(-2674.0, 228.5), Vector2(-2662.0, 225.1)]:
+		var u := clampf((spur - _o).dot(_a), 2.46, width - 2.46)
+		var a := u - 2.25
+		var b := u + 2.25
+		var at := _w(u, 0.12)
+		var y: float = map.terrain_height(at.x, at.y)
+		_kbox(a - 0.15, b + 0.15, 0.08, 0.18, y - 0.12, y + 3.64, SPIRE_WING_STONE)
+		_kquad(a, b, y, y + 3.6, 0.215, Color("#d1d3d2"))
+		_collide_span(PackedVector2Array([_w(a - 0.15, 0.18), _w(b + 0.15, 0.18)]), y - 0.12, y + 3.64, false)
+		for k in 10:
+			var h := y + 0.25 + k * 0.33
+			_kquad(a, b, h, h + 0.045, 0.25, Color("#91999c"))
+		for k in 12:
+			var p := Vector2.from_angle(TAU * k / 12.0) * 0.36
+			var q := Vector2.from_angle(TAU * (k + 1) / 12.0) * 0.36
+			_ktri(u, y + 2.1, u + p.x, y + 2.1 + p.y, u + q.x, y + 2.1 + q.y, 0.29, Color("#bb3438"))
+		_kquad(u - 0.25, u + 0.25, y + 2.04, y + 2.16, 0.326, Color("#f3eddf"))
+	var u := width * 0.48
+	var at := _w(u, 0.42)
+	var y: float = map.terrain_height(at.x, at.y)
+	_kbox(u - 0.36, u + 0.36, 0.30, 0.57, y - 0.12, y + 2.6, PAL_IRON)
+	_collide_span(_oriented_box(at, _a, _b, 0.36, 0.14), y - 0.12, y + 2.6)
+	kit_face(0.61)
+	kit_letters("24", u, y + 1.88, 0.42, Color("#83e895"), M_LAMP)
+
+
+## The east service lane stays open between the stone cheeks, with an inset strip in the grass.
+func _spire_east_ramp() -> void:
+	var road := PackedVector2Array([Vector2(-2659.2, 189.0), Vector2(-2660.2, 198.6),
+		Vector2(-2659.5, 208.4), Vector2(-2657.1, 218.4), Vector2(-2653.3, 232.0)])
+	var stone := Color("#c5af8f")
+	for i in road.size() - 1:
+		var along := (road[i + 1] - road[i]).normalized()
+		var east := Vector2(along.y, -along.x)
+		for side: float in [-1.0, 1.0]:
+			var a := road[i] + east * side * 2.60 + along * 0.09
+			var b := road[i + 1] + east * side * 2.60 - along * 0.09
+			var width := kit_front_out(a, b, -east * side)
+			# Short pieces share the pavement slope without crossing the lane at bends.
+			var pieces := ceili(width / 5.7)
+			for k in pieces:
+				var l := width * k / pieces + 0.035
+				var r := width * (k + 1) / pieces - 0.035
+				var footing := PackedVector2Array([_w(l, -0.31), _w(r, -0.31), _w(r, 0.0), _w(l, 0.0)])
+				var y := _ground_under(footing)
+				_kbox(l, r, -0.31, 0.0, y - 0.33, y + 0.58, stone)
+				_kquad(l, r, y + 0.29, y + 0.32, 0.026, stone.darkened(0.26))
+				_kquad(l + 0.04, r - 0.04, y + 0.59, y + 1.12, -0.08, Color("#789b9d"), M_GLASS)
+				_kquad(l, r, y + 1.12, y + 1.18, -0.045, SPIRE_STEEL, M_STEEL)
+				_collide_span(footing, y - 0.33, y + 1.18)
+				if side > 0.0 and i < 3:
+					_kbox(l, r, -0.73, -0.36, y - 0.15, y + 0.36, Color("#7f563b"))
+					_kbox(l + 0.12, r - 0.12, -0.71, -0.38, y + 0.35, y + 0.55, SPIRE_RUST)
+	var c := road[0]
+	var dir := (road[1] - c).normalized()
+	var east := Vector2(dir.y, -dir.x)
+	kit_front_out(c - east * 2.88, c + east * 2.88, dir)
+	var highest := -INF
+	for a: float in [0.0, 5.32]:
+		var at := _w(a + 0.22, 0.0)
+		var y: float = map.terrain_height(at.x, at.y)
+		highest = maxf(highest, y)
+		_kbox(a, a + 0.44, -0.48, 0.21, y - 0.31, y + 3.37, stone)
+		_collide_span(_oriented_box(at, _a, _b, 0.22, 0.24), y - 0.31, y + 3.37)
+		_kquad(a + 0.14, a + 0.30, y + 0.77, y + 3.13, 0.245, Color("#ffe9bb"), M_LAMP)
+	var lintel := highest + 3.33
+	_kbox(0.0, 5.76, -0.48, 0.21, lintel, lintel + 0.50, stone)
+	_kquad(0.51, 5.25, lintel + 0.10, lintel + 0.21, 0.245, Color("#ffe9bb"), M_LAMP)
 
 
 ## Continuous outer boundary of the pale granite paving covering the SSW entrance forecourt, west
@@ -5836,6 +5941,7 @@ const SPIRE_WAVE_PATHS := [
 ## Additional low clipped-shrub beds visible in ortho.jpg and Street View where OSM has no park tag
 ## (hugging the west flank of the tower, Spire C's south edge, and around the north pavilion).
 ## Each entry: [centre, rx, rz, angle_rad].
+const SPIRE_RUST := Color("#a5562f")
 const SPIRE_EXTRA_BEDS := [
 	[Vector2(-2745.0, 189.0), 4.8, 2.5, 0.35],
 	[Vector2(-2749.0, 204.0), 5.2, 2.4, -0.25],
@@ -5916,11 +6022,12 @@ func _spire_plaza() -> void:
 	_spire_bollard_row(Vector2(-2747.5, 249.2), Vector2(-2737.0, 246.8), 3)
 	_spire_bollard_row(Vector2(-2729.0, 241.0), Vector2(-2696.0, 231.6), 5)
 	_spire_bollard_row(Vector2(-2685.0, 239.2), Vector2(-2677.0, 237.0), 3)
-	# 5. Bike/scooter stand hoops near the SW forecourt corner (WriVKoastzZ_h031).
+	# Keep the southwest rack in its existing pocket, with two bicycles in the end slots.
+	var bike_axis := Vector2(0.89, -0.45).normalized()
+	var rack_axis := Vector2(0.45, 0.89).normalized()
 	for k in 4:
-		var bp := Vector2(-2753.0, 241.0) + Vector2(1.1, 2.2).normalized() * (k * 1.4)
-		var by: float = map.terrain_height(bp.x, bp.y)
-		_prism(_oriented_box(bp, Vector2(0.89, -0.45), Vector2(0.45, 0.89), 0.42, 0.06), by + 0.12, by + 0.88, PAL_DARK_STEEL, PAL_DARK_STEEL, M_STONE, M_STONE)
+		var bp := Vector2(-2753.0, 241.0) + rack_axis * (k * 1.4)
+		_spire_bike_stand(bp, bike_axis, rack_axis, k == 0 or k == 3)
 	# 6. Red benches and curved granite bench beside the big fountain pool (2.jpg, CAoSF0_h000).
 	for b: Array in SPIRE_RED_BENCHES:
 		_spire_red_bench(b[0], float(b[1]))
@@ -6054,6 +6161,47 @@ func _spire_bollard_row(a: Vector2, b: Vector2, count: int) -> void:
 		_prism(_square(p, 0.11), y + 0.05, y + 0.88, PAL_IRON, PAL_DARK_STEEL, M_STONE, M_STONE)
 
 
+## A steel hoop and a parked bicycle use the plaza's existing rack bays.
+func _spire_bike_stand(at: Vector2, along: Vector2, across: Vector2, occupied: bool) -> void:
+	kit_front_out(at - along, at + along, across)
+	var y: float = map.terrain_height(at.x, at.y)
+	for u: float in [0.59, 1.37]:
+		_kbox(u, u + 0.065, -0.035, 0.035, y + 0.07, y + 0.86, PAL_DARK_STEEL)
+		_collide_span(_oriented_box(_w(u + 0.032, 0.0), along, across, 0.032, 0.035), y + 0.07, y + 0.86)
+	_kbox(0.57, 1.46, -0.048, 0.048, y + 0.86, y + 0.93, PAL_DARK_STEEL)
+	if not occupied:
+		return
+	for u: float in [0.48, 1.51]:
+		var v := 0.19
+		for k in 8:
+			var a := Vector2.from_angle(TAU * k / 8.0)
+			var b := Vector2.from_angle(TAU * (k + 1) / 8.0)
+			var h := y + 0.49
+			for side: float in [1.0, -1.0]:
+				var n := Vector3(_b.x * side, 0.0, _b.y * side)
+				var outer_a := _spire_bike_point(u + a.x * 0.32, h + a.y * 0.32, v + side * 0.035)
+				var outer_b := _spire_bike_point(u + b.x * 0.32, h + b.y * 0.32, v + side * 0.035)
+				var inner_b := _spire_bike_point(u + b.x * 0.26, h + b.y * 0.26, v + side * 0.035)
+				var inner_a := _spire_bike_point(u + a.x * 0.26, h + a.y * 0.26, v + side * 0.035)
+				_quad(outer_a, outer_b, inner_b, inner_a, n, PAL_IRON)
+	var rear := _spire_bike_point(0.48, y + 0.49, 0.19)
+	var seat := _spire_bike_point(0.82, y + 0.90, 0.19)
+	var hub := _spire_bike_point(1.01, y + 0.50, 0.19)
+	var bar := _spire_bike_point(1.44, y + 1.06, 0.19)
+	var front := _spire_bike_point(1.51, y + 0.49, 0.19)
+	for beam: Array in [[rear, seat], [rear, hub], [seat, hub], [seat, bar], [hub, bar], [bar, front]]:
+		_beam(beam[0], beam[1], 0.065, Color("#456d69"), false)
+	_kbox(0.71, 0.91, 0.13, 0.25, y + 0.90, y + 0.97, PAL_IRON)
+	_kbox(1.40, 1.49, 0.04, 0.36, y + 1.03, y + 1.10, PAL_IRON)
+	var bike := _oriented_box(_w(1.0, 0.19), along, across, 0.83, 0.17)
+	_collide_span(bike, y + 0.16, y + 1.10)
+
+
+func _spire_bike_point(u: float, y: float, depth: float) -> Vector3:
+	var at := _w(u, depth)
+	return Vector3(at.x, y, at.y)
+
+
 ## Red street bench on Plac Europejski (PAL_SIGNAL_RED seat on dark steel legs).
 func _spire_red_bench(p: Vector2, yaw: float) -> void:
 	var u := Vector2(cos(yaw), sin(yaw))
@@ -6108,7 +6256,17 @@ func _spire_shrub_ellipse(c: Vector2, rx: float, rz: float, ang: float) -> void:
 	for k in 6:
 		var a := TAU * float(k) / 6.0
 		ring.append(c + u * cos(a) * rx + v * sin(a) * rz)
-	_spire_shrub_bed(ring, map.terrain_height(c.x, c.y))
+	var y: float = map.terrain_height(c.x, c.y)
+	var foot := _ground_under(ring)
+	_prism(ring, foot - 0.12, y + 0.35, SPIRE_GRANITE, SPIRE_GRANITE, M_STONE, M_STONE)
+	var hedge := PackedVector2Array()
+	var crown := PackedVector2Array()
+	for p in ring:
+		hedge.append(c.lerp(p, 0.88))
+		crown.append(c.lerp(p, 0.69))
+	_frustum(hedge, y + 0.31, crown, y + 0.82, SPIRE_RUST.darkened(0.19), SPIRE_RUST)
+	_collide_span(ring, foot - 0.12, y + 0.35)
+	_collide_span(hedge, y + 0.35, y + 0.74)
 
 
 ## Big round granite-kerbed grass mound on Plac Europejski north (3D Tiles top, h180, h225).
@@ -6208,7 +6366,7 @@ const SPIRE_PLAZA_BOX := Rect2(-2768.0, 110.0, 112.0, 128.0)
 
 func _spire_water() -> void:
 	_no_roof = true
-	for a in data.get("areas", []) + data.get("surfaces", []):
+	for a in data.get("areas", []) + _mapped("surfaces"):
 		var k := str(a.get("k", ""))
 		if k != "water" and k != "fountain" and k != "park":
 			continue

@@ -20,6 +20,25 @@ them with tools/sector_weight.json:
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2027-01-01, map batch 4 (PR 2341, a cloud bake of the joined branch): 15 sectors, mostly nodes and pieces, recorded only where
+they passed the limit. Every sector with street ads draws them in one mesh more; the new bins, racks and bollards are one
+batch for each kind; and ground that was just under chunked_surface.gd's LIGHT line (10,000 corners) is now over it, so a
+256 m block becomes four of 128 m (s_1_-4: ground 7 -> 13 meshes). s_-5_-2 also grew to 2596682 bytes. All 120 sectors:
+8523 -> 8919 nodes, 6662 -> 7052 pieces, and fewer bytes than the record (257.4 of 285.2 MB).
+
+2027-01-01, things in things (PR 2324, a cloud bake of the whole city on batch 3): a light sector at the edge, pieces only.
+s_3_-6 38 pieces (from 34), drawn as batches of their own in a sector with few others; its bytes stay under the record.
+
+2027-01-01, facade batches 1 to 11 (a cloud bake of the joined branch): s_0_2 93 nodes and 75 pieces (from 86 and 67), bytes
+unchanged. It weighs the same before batches 9 to 11, which add triangles to meshes that are there. All 120 sectors: 6754 pieces.
+
+2027-01-01, batch 3 (PR 2331, a cloud bake of the joined branch): a light sector at the edge, nodes and pieces only.
+s_-3_3 48 nodes and 36 pieces (from 45 and 33): new ground floors in three materials.
+
+2026-12-31, places seen from behind the car (PR 2314, a cloud bake of the whole city): s_-6_0 recorded at 103 nodes and
+86 pieces (from 97 and 78), bytes unchanged. Bar a Buu got a model of its own and Plac Europejski's offices real ground
+floors, a garage ramp and planters, each with its colliders. The other 119 sectors stay inside the record's slack.
+
 2026-12-27, house batch 2 joined on batch 1 (#2194, #2216, #2217, #2219, #2221, #2224, #2222; a cloud bake of the joined
 branch): the sectors it touched are recorded again as they bake together. All 120 sectors go 8580 -> 8578 nodes, 6703 ->
 6703 pieces, 290.3 -> 302.4 MB. The largest rises over batch 1: s_-2_1 4456291 -> 6576805 bytes (Aleje and Nowy Swiat's

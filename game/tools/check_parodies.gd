@@ -82,6 +82,8 @@ func _initialize() -> void:
 	_run()
 
 
+## Venues whose wall the game's rays don't find: no name hangs there.
+const NO_WALL := ["koszta_marszalkowska"]
 ## OP21-F2: how far a venue's wall ray must stay from a chain store's front (m): a venue sign is ~3 m wide.
 const VENUE_CLEAR := 1.5
 
@@ -142,6 +144,8 @@ func _run() -> void:
 	var wall := await _check_wall(sf)
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
+	await _check_sector_steps(sf)
+	await _check_signs_reader(sf)
 	if problems.is_empty():
 		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d, wedge %d triangles)" % [
 				sf.shops.size(), _triple_n, sf.venues.size(), sf.scooters.size(), sf.zones.size(), sf.metros.size(), sf.docks.size(), wall,
@@ -285,6 +289,24 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				ok = true
 				break
 		_expect(ok, "venue %s: no building's wall within reach of %.0f, %.0f" % [v["id"], road.x, road.y])
+	# The tired tube hashes its seed: interpolated, it differs in the last bits and the word breaks up into dots.
+	_expect(FileAccess.get_file_as_string("res://shaders/neon.gdshader").contains("varying flat vec4 info"), "neon.gdshader: the sign's seed isn't flat")
+	# The builder keeps bays and belts clear of these names by data/venue_signs.json: a name that is new, moved or longer
+	# than its row would hang behind a bay (CYGARNIA on Wilcza, 2027-01-01). Run tools/survey_venue_signs.gd again.
+	var surveyed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
+	_expect(surveyed is Dictionary, "data/venue_signs.json can't be read")
+	for v in sf.venues:
+		if not surveyed is Dictionary or not (v["facade_sign"] as Dictionary).is_empty() or v["id"] in NO_WALL:
+			continue
+		var row: Array = (surveyed as Dictionary).get(v["id"], [])
+		_expect(row.size() == 6, "venue %s: no row in data/venue_signs.json" % v["id"])
+		if row.size() != 6:
+			continue
+		var widest := 0
+		for l: String in v["lines"]:
+			widest = maxi(widest, Storefronts.line_px(l))
+		_expect(float(row[4]) >= widest * Storefronts.VENUE_PX_MIN - 0.01, "venue %s: its name is wider than its row in data/venue_signs.json" % v["id"])
+		_expect(Vector2(row[0], row[1]).distance_to(v["road"]) <= Storefronts.CORNER_FAR + 5.0, "venue %s: its row in data/venue_signs.json is for another place" % v["id"])
 	# OP21-F2: no chain store's front stands on a venue's wall stretch (the FROGS built over U WUJKA
 	# ERDALA's neon and door): a venue's wall ray within a sign's reach of a placed table front.
 	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(Storefronts.CHAIN_STORES_PATH))
@@ -625,6 +647,65 @@ func _check_wall(sf: Storefronts) -> float:
 	return off
 
 
+## A sector that comes in while driving gets its sites over some frames, one that the game waits for
+## at once; one that leaves half-way leaves nothing behind. And neither owner reads a MultiMesh back
+## the plain way when a sector comes in: that waits for the graphics chip (a jolt of 10 ms and more
+## on the phones at every sector, 2026-12-31; headless there is no chip, so the source is read).
+func _check_sector_steps(sf: Storefronts) -> void:
+	for path in ["res://scripts/storefronts.gd", "res://scripts/buses.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		_expect(not source.is_empty() and not source.contains(".get_instance_transform("), "%s reads a MultiMesh's instances back" % path)
+	var key := Vector2i.ZERO
+	var most := 0
+	for k: Vector2i in sf._by_key:
+		var n: int = (sf._by_key[k]["metros"] as Array).size()
+		if n > most:
+			most = n
+			key = k
+	var made := []
+	for now: bool in [false, true, false]:
+		var sector := Node3D.new()
+		sector.name = "s_%d_%d" % [key.x, key.y]
+		root.add_child(sector)
+		await physics_frame
+		sf.on_sector_ready(sector, now)
+		_expect((sector.get_node_or_null("StreetProps") != null) == now, "sector steps: the props %s" % ("wait although the game waits for the sector" if now else "are all made in the frame the sector comes in"))
+		if made.size() == 2:
+			sector.free()
+		var frames := 0
+		while not sf._steps.is_empty() and frames < 1000:
+			sf._physics_process(1.0 / 60.0)
+			frames += 1
+		_expect(sf._steps.is_empty(), "sector steps: %d left after 1,000 frames" % sf._steps.size())
+		_expect(not now or frames == 1, "sector steps: %d frames for a sector the game waits for" % frames)
+		if made.size() == 2:
+			return
+		var props := sector.get_node_or_null("StreetProps") as MeshInstance3D
+		made.append(props.mesh.get_aabb() if props != null else AABB())
+		sector.free()
+	_expect(most > 0 and made[0] == made[1] and (made[0] as AABB).size.length() > 1.0, "sector steps: other props in steps %s than at once %s" % made)
+
+
+## The answer with a sector's baked signs: it adds the new ones, and it may come after the sector has
+## left (a script error then, which verify.sh counts as a failure; PR #2332 had one).
+func _check_signs_reader(sf: Storefronts) -> void:
+	var adds: Array[Array] = [[Transform3D.IDENTITY, Color.WHITE, Color.WHITE]]
+	var had := PackedFloat32Array()
+	had.resize(Storefronts.SIGN_FLOATS)
+	for leaves: bool in [false, true]:
+		var mmi := MultiMeshInstance3D.new()
+		mmi.material_override = ShaderMaterial.new()
+		sf._add_signs(mmi, PackedFloat32Array(), adds)
+		var read := sf._signs_reader(mmi, adds)
+		if leaves:
+			mmi.free()
+		read.call(had.to_byte_array())
+		await process_frame
+		if not leaves:
+			_expect(mmi.multimesh.instance_count == 2, "signs: %d after the read of one and one more (want 2)" % mmi.multimesh.instance_count)
+			mmi.free()
+
+
 # 5. ------------------------------------------------------------------------------------------
 
 func _check_hooks(sf: Storefronts, dlg: Fakes.Dialogue, hud: Fakes.Hud, wallet: Wallet, eggs: EggBook) -> float:
@@ -729,7 +810,8 @@ func _frames(sf: Storefronts, seconds: float) -> void:
 
 func _check_meshes() -> Array[int]:
 	var out: Array[int] = []
-	var rows: Array = [[Props.frogs_shop(), 600, "Frogs shop"], [Props.lezak(), 120, "Leżak"], [Props.pedzik_rider(), 300, "Pędzik rider"]]
+	# The courier's wheels are rings (Models.tyre_ring): 168 triangles more than two flat squares.
+	var rows: Array = [[Props.frogs_shop(), 600, "Frogs shop"], [Props.lezak(), 120, "Leżak"], [Props.pedzik_rider(), 350, "Pędzik rider"]]
 	# Exercise the whole prop including any common treads, lift and post.
 	for form: String in ["canopy", "steps", "footway", "wedge"]:
 		var st := SurfaceTool.new()

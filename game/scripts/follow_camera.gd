@@ -94,6 +94,8 @@ const GATE_TOP := 240.0
 ## Its step along the view ray, m (2.6 m over the ground: under a roof-grid cell, map_builder.gd
 ## ROOF_CELL 4 m, so no cell on the line is stepped over).
 const GATE_STEP := 3.0
+## Crowns within this of a street-level camera are cleared out of its way (m, as far as the car: lens_clear.gdshaderinc).
+const EYE_CLEARS := 13.0
 ## It starts this far along the ray (about 5 m out over the ground): the 4 m cells beside the
 ## vehicle may hold the wall it drives along, which doesn't hide it (a car in plain sight beside
 ## a 33 m block opened the window with 2.5 m); a block standing in front still holds the ray here.
@@ -469,6 +471,33 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 	return turn_towards(yaw, heading, gain, share, dt)
 
 
+## The camera behind the car, low in the street (eye_view.gd; 2027-01-01). The view from above shows the side
+## street before the car turns, so its slow turn is calm there; from behind the same turn hung 27 to 36 degrees
+## back in a street corner, and the road after the corner was past the edge of the picture. This one goes with
+## the turn the driver steers (STREET_FOLLOW of `spin`, the car's yaw rate in degrees/s), looks STREET_LOOK s of
+## it into the bend (STREET_LOOK_MOST degrees at most), and pulls harder the further behind it is (STREET_PULL
+## per degree, up to STREET_GAIN_MOST). Turning slower than STREET_CALM degrees/s is a correction in the lane: that
+## part doesn't count, so the picture stays calm on a straight.
+## It turns faster than MAX_TURN only as far as the car itself steers: a hit that throws the car round doesn't whip it.
+const STREET_GAIN := 2.4
+const STREET_PULL := 0.05
+const STREET_GAIN_MOST := 6.0
+const STREET_FOLLOW := 0.25
+const STREET_LOOK := 0.05
+const STREET_CALM := 25.0
+const STREET_LOOK_MOST := 15.0
+const STREET_MAX_TURN := 130.0
+
+
+func follow_street(yaw: float, heading: float, spin: float, dt: float) -> float:
+	if look_to != INF and eyed():
+		return turn_towards(yaw, look_to, RACE_GAIN, 1.0, dt, 0.0, RACE_MAX_TURN)
+	var bend := signf(spin) * maxf(absf(spin) - STREET_CALM, 0.0)
+	var aim := heading + clampf(bend * STREET_LOOK, -STREET_LOOK_MOST, STREET_LOOK_MOST)
+	var gain := minf(STREET_GAIN * (1.0 + STREET_PULL * absf(wrapf(aim - yaw, -180.0, 180.0))), STREET_GAIN_MOST)
+	return turn_towards(yaw, aim, gain, 1.0, dt, bend * STREET_FOLLOW, clampf(absf(spin) * 1.25, MAX_TURN, STREET_MAX_TURN))
+
+
 ## Where a race's camera behind the car looks (degrees, as a heading), set by the race each frame; INF:
 ## the follow camera's own rule.
 var look_to := INF
@@ -645,10 +674,13 @@ const ENTRY_CLEAR := 0.35
 const ENTRY_NEAR := 0.06
 const ENTRY_SEAT := 0.2  ## how far behind the eye (m) the cabin is first seen
 const HANDOFF := 0.24
+const HANDOFF_CLEAR := 11.0  ## how near the car (m) the picture starts at the handoff: past the next house, short of the street under the frame
 ## A failed sector may keep returning to the worker queue. Bound the
 ## flight without treating a proxy as a safe destination.
 const MAX_VIEW_WAIT := 3.0
 var wait_seconds := 0.0
+var at_once := false  ## the switch was asked for without a flight (calm motion)
+var held := false  ## a switch that waits for scenery before its flight has begun
 var switching := false
 var travel := 0.0
 var destination := 0.0
@@ -676,6 +708,8 @@ func cancel() -> void:
 
 func request(view: int, instant: bool, model: String) -> void:
 	wait_seconds = 0.0
+	held = false
+	at_once = instant
 	origin_model = model
 	if not switching:
 		_arc = INF
@@ -717,6 +751,9 @@ func approach(cam: Camera3D, car: Vector3, high: Transform3D, high_fov: float, n
 	var centre := (top.origin - top.basis.z * distance).lerp(aim, a) + axes.y * offset.y * t
 	if travel < HANDOFF:
 		cam.size = height
+		# The lens takes over close to the car, in front of every house this far camera looks past. They went in one frame:
+		# the near plane comes down with the flight, so the same houses have left the picture before the change.
+		cam.near = maxf(1.0, distance - distance * pow(HANDOFF_CLEAR / distance, travel / HANDOFF))
 		cam.global_transform = Transform3D(axes, centre + axes.z * distance)
 		return
 	var depth := lerpf(21.0, offset.z, b)
@@ -906,14 +943,39 @@ static func crowned(roofs: Object, points: Array[Vector3], back: Vector3) -> boo
 ## ghost.gdshaderinc's `ghost_region` with a plain rim; `scale` is the setting's (settings.gd ghost_scale).
 ## A tree crown's own hole is a car wide, so a crown over the point hides it. The frame's edge is the
 ## caller's test; `basis` and `size` are the camera's. A pavement scene waits for it (pavement_scenes.gd): on a side street most of the way ahead
-## is behind the roofs.
-func shows(roofs: Object, basis: Basis, size: float, pos: Vector3, at: Vector3, scale: float) -> bool:
+## is behind the roofs. Behind the car or inside it (a perspective lens, eye_view.gd) the way to the eye is walked
+## instead, there is no window, and a point asked from itself (`pos` = `at`: "could anybody see it?") is seen.
+func shows(roofs: Object, cam: Camera3D, pos: Vector3, at: Vector3, scale: float) -> bool:
 	if travelling():
 		return false  # Delay pavement placement and scene sightings until the picture settles.
+	if cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		return pos == at or not screened(roofs, at + Vector3.UP, cam.global_position, true)
+	var basis := cam.global_transform.basis
+	var size := cam.size
 	var points: Array[Vector3] = [at + Vector3.UP]
 	if crowned(roofs, points, basis.z):
 		return false
 	return not covered(roofs, points, basis.z) or in_window(basis, size, pos, pos + peek_off, points[0], scale)
+
+
+## Whether a house (or, with `leaves`, a tree crown) stands between `at` and a street-level camera at `eye`. The
+## crowns nearest to the camera don't count: the view clears them.
+static func screened(roofs: Object, at: Vector3, eye: Vector3, leaves := false) -> bool:
+	var way := eye - at
+	var far := way.length()
+	if far <= GATE_NEAR:
+		return false
+	way /= far
+	var crowns := leaves and roofs.has_method(&"crown_covers")
+	var t := GATE_NEAR
+	while t < far:
+		var q := at + way * t
+		if float(roofs.roof_height(q.x, q.z)) >= q.y:
+			return true
+		if crowns and far - t > EYE_CLEARS and roofs.crown_covers(q.x, q.y, q.z):
+			return true
+		t += GATE_STEP
+	return false
 
 
 ## Whether `at` lies in the see-through window's ellipse, swept from the vehicle to the peek's point.
@@ -1022,6 +1084,8 @@ func draw_ghost(map: Node3D, cam: Camera3D, sun: DirectionalLight3D, post: Shade
 	if ghost_suspended:
 		reset_ghost()
 		ghost_suspended = false
+		if switching and not flying and not cut:
+			_open_at_once(map, cam.global_basis, seen)
 	var lift := Vector3(0.0, 3.5 if flying else 1.0, 0.0)
 	var car_view := cam.to_local(seen + lift)
 	var peek := peek_point(seen, Vector3.ZERO if flying else vel, flying, dt)
@@ -1058,6 +1122,17 @@ func draw_ghost(map: Node3D, cam: Camera3D, sun: DirectionalLight3D, post: Shade
 		var ppm := cam.get_viewport().get_visible_rect().size.y / cam.size
 		var c := cam.unproject_position(seen + lift)
 		ghost_px = Vector4(c.x, c.y - 0.2 * ghost_r * ppm, ghost_r / 0.78 * ppm, ghost_r * ppm)
+
+
+## A flight back up meets houses between the far camera and the car from its first frame: open the window already full
+## where one stands there. Eased in, it left the car behind a wall for three frames.
+func _open_at_once(roofs: Object, basis: Basis, pos: Vector3) -> void:
+	var middle: Array[Vector3] = [pos + Vector3.UP]
+	gate_hits[0] = covered(roofs, middle, basis.z)
+	crown_hits[0] = crowned(roofs, middle, basis.z)
+	gate_covered = gate_hits[0]
+	gate_open = 1.0 if gate_covered else 0.0
+	crown_open = 1.0 if crown_hits[0] else 0.0
 
 
 ## The panels painted on a wall use the same hole as the wall underneath them.

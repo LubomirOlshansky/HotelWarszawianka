@@ -805,6 +805,8 @@ func _opening_dismiss_choice() -> void:
 	if screen == null or not screen.is_visible_in_tree() or not m.get_tree().paused:
 		_opening_fail("the full-screen delivery choice did not follow the receipt")
 		return
+	# A player's press counts only after the screen's quiet second (delivery_choice.gd GRACE).
+	await m.get_tree().create_timer(float(screen.GRACE) + 0.5, true).timeout
 	screen.buttons[2].pressed.emit()
 	if m.first10._delivery_pending() or m.get_tree().paused:
 		_opening_fail("dismissal did not save the choice and return control")
@@ -1062,6 +1064,7 @@ func _view_frame(dt: float) -> void:
 		_view_start = _view_config()
 		_view_previous = m.car.global_position
 		m.traffic.profile = true
+		m._stats.counts["cars within 60 m"] = _view_near_cars
 		for key: String in m.traffic.costs:
 			m._stats.counts["traffic " + key] = func() -> int: return m.traffic.costs[key]
 		if m.streamer != null:
@@ -1112,6 +1115,16 @@ func _view_frame(dt: float) -> void:
 	for row: String in m._stats.frame_rows(800):
 		print("view frames ", row)
 	m.get_tree().quit()
+
+
+## Count the local population independently of the lens and the render submission band.
+func _view_near_cars() -> int:
+	var n := 0
+	var at := m.car.global_position
+	for d: Traffic.Driver in m.traffic.drivers():
+		if not d.ghost and d.pos.distance_squared_to(at) <= 3600.0:
+			n += 1
+	return n
 
 
 func _street_frame(dt: float) -> void:

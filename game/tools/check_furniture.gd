@@ -1,5 +1,6 @@
 extends SceneTree
 ## Checks the fixture surfaces at every tier and the city batches at a sector edge.
+## Add --unit to skip reading the sector index.
 
 const Builder := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/furniture_models.gd")
@@ -35,6 +36,8 @@ func _initialize() -> void:
 					_check_mesh(row, Models.make(kind, quality), quality)
 		_check_city_lamps(rows)
 		_check_furniture_fallback()
+		await process_frame
+		_check_street_poles()
 		_check_led_specimen()
 		_check_sign_dressing(rows[Dressing.SIGN_KIND])
 	_finish()
@@ -48,6 +51,79 @@ func _finish() -> void:
 		for error in _errors:
 			print("check_furniture: FAIL " + error)
 		quit(1)
+
+
+## A single six-sided tram shaft keeps the footing and arm in the same wall surface.
+func _check_street_poles() -> void:
+	var map := Builder.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var p := Vector2(-13.0, 6.0)
+	var foot := 2.0
+	var top := maxf(foot + Builder.TRAM_POLE_H, 10.2)
+	map._tram_pole(st, p, foot, 9.0)
+	map._tram_arm(st, p, p + Vector2.RIGHT, 9.55)
+	var arrays := st.commit_to_arrays()
+	var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var rims: Array[Dictionary] = [{}, {}]
+	var shaft_vertices := 0
+	for i in pos.size():
+		if not tags[i].is_zero_approx():
+			_errors.append("tram geometry unexpectedly needs a wall shader tag")
+			break
+		if not colours[i].is_equal_approx(Builder.TRAM_POLE_COL):
+			continue
+		shaft_vertices += 1
+		var vertex := pos[i]
+		var lower := is_equal_approx(vertex.y, foot - 0.3)
+		var radius := (Vector2(vertex.x, vertex.z) - p).length()
+		if (not lower and not is_equal_approx(vertex.y, top)) or not is_equal_approx(radius, 0.13 if lower else 0.09):
+			_errors.append("tram shaft must taper from 0.13 m to 0.09 m up to its original top")
+			break
+		rims[0 if lower else 1][vertex] = true
+	if shaft_vertices != 48 or rims[0].size() != 6 or rims[1].size() != 6 or pos.size() != 48 + 72:
+		_errors.append("tram needs one six-sided shaft with its footing and arm")
+
+	map._out = map
+	map.data = {"lamps": [620.0, 2.0], "roads": [{"name": "Nowy Świat", "p": [618.0, 2.0, 622.0, 2.0]}],
+		"signals": [620.0, 3.0, 0.0]}
+	map._build_street_furniture()
+	var meshes: Dictionary[StringName, Mesh] = {&"lantern": map._shared["lantern"], &"signal": map._shared["signal"]}
+	for kind: StringName in meshes:
+		var found := 0
+		for child: Node in map.get_children():
+			var batch := child as MultiMeshInstance3D
+			if batch != null and batch.multimesh.mesh == meshes[kind]:
+				found += 1
+				var material: Material = map._shared["metal" if kind == &"signal" else "fixture"]
+				if batch.material_override != material or batch.multimesh.instance_count != 1:
+					_errors.append("%s lost its shared material or original placement" % kind)
+		if found != 1:
+			_errors.append("%s should have a single city batch at the fixture" % kind)
+	var signal_mesh := meshes[&"signal"] as ArrayMesh
+	if signal_mesh.get_surface_count() != 1 or Builder._triangles_of(signal_mesh) > 100 \
+			or not is_equal_approx(signal_mesh.get_aabb().position.y, 0.0) or not is_equal_approx(signal_mesh.get_aabb().end.y, 3.85):
+		_errors.append("signal must keep its foot, height and one surface")
+	_check_signal_lenses(signal_mesh)
+	map.free()
+
+
+func _check_signal_lenses(mesh: ArrayMesh) -> void:
+	var arrays := mesh.surface_get_arrays(0)
+	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var expected := {Color("#c8432f"): 3.65, Color("#d3a438"): 3.35, Color("#4f9a52"): 3.05}
+	for colour: Color in expected:
+		var lens := AABB()
+		var found := false
+		for i in pos.size():
+			if colours[i].is_equal_approx(colour):
+				lens = lens.expand(pos[i]) if found else AABB(pos[i], Vector3.ZERO)
+				found = true
+		if not lens.has_volume() or lens.get_center().distance_to(Vector3(0, expected[colour], 0.35)) > 0.002:
+			_errors.append("street signal needs a coloured lens on socket %.2f" % expected[colour])
 
 
 func _check_led_specimen() -> void:
@@ -209,8 +285,8 @@ func _check_city_lamps(rows: Dictionary) -> void:
 		var expected_heads: Array[Vector3] = []
 		for node in sector.get_children():
 			var batch := node as MultiMeshInstance3D
-			if batch == null:
-				continue
+			if batch == null or batch.multimesh.mesh in [map._shared.get("parked"), map._shared.get("bollard")]:
+				continue  # the kerbside cars and the bollards come from their own lists, drawn in the same pass
 			var material := batch.material_override as ShaderMaterial
 			if batch.multimesh.instance_count != 1 or not batch.multimesh.use_custom_data \
 					or not batch.is_in_group(Builder.SMALL_CASTERS) or material == null \
@@ -330,7 +406,8 @@ func _check_sign_dressing(row: Dictionary) -> void:
 	invalid["furniture_signs"][3] = 0
 	if Builder.valid_furniture_signs(invalid):
 		_errors.append("lamp accepted in sign rows")
-	if not FileAccess.file_exists("res://map/centrum.json") or not FileAccess.file_exists("res://map/index.json"):
+	if "--unit" in OS.get_cmdline_user_args() or not FileAccess.file_exists("res://map/centrum.json") \
+			or not FileAccess.file_exists("res://map/index.json"):
 		return
 	var baked: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	if not Builder.valid_furniture_signs(baked) or not Builder._valid_furniture_supports(baked):

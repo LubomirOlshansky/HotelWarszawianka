@@ -11,6 +11,7 @@ const Neon := preload("res://scripts/neon_signs.gd")  # the dusk loop: sign size
 
 const GOLD := Color("#e8b632")
 
+const MeasuredGroundKit := preload("res://scripts/ground_kit.gd")
 var data: Dictionary
 ## Replaced zones: {"key", "zone": Array[PackedVector2Array] (drop what stands inside),
 ## "keep": Array[PackedVector2Array] (but not inside these), "box": Rect2}.
@@ -33,9 +34,6 @@ var _xm_pick := PackedByteArray()
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
 ## a site appends its own ring; filled anew by each `build`.
 var pocket_rings: Array[PackedVector2Array] = []
-## The city objects plan, step 4: the site being built, the hint its colliders hand map_builder's
-## `_solid` (game/tools/check_colliders.gd names the site in a finding).
-var _r2 := {}
 ## Circles ([centre, radius]) no tree may grow in: a landmark's overhang (Powiśle's saucer).
 var tree_free: Array = []
 ## Laser-scanned trees a landmark re-sizes ([centre, near, top, radius, kind], world x, z, metres
@@ -48,6 +46,9 @@ var tree_set: Array = []
 var parked_free: Array = []
 ## Plans ([ring, its box], world x, z) where mapped street furniture would be inside a new wall.
 var prop_free: Array = []
+## Mapped tram islands whose road-side railings belong to a landmark, keyed by the
+## first vertex of the unchanged platform outline.
+var platform_railings: Dictionary[Vector2, bool] = {}
 ## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
 ## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
@@ -88,6 +89,14 @@ func _tallest_at(at: Vector2) -> PackedVector2Array:
 			best = q
 			top = float(b["h"])
 	return best
+
+
+## The map's own rows under `key` ("roads", "carriage", "surfaces", "paths"). In the streamed city the
+## landmarks' `data` holds only what setup_streamed hands over; the rest is in the sector being built
+## (map.data). Read from `data` it was silently empty: the square by the Rotunda was paved across
+## Nowogrodzka and the Spire's fountain had no basin, in the game only (2027-01-01).
+func _mapped(key: String) -> Array:
+	return data[key] if data.has(key) else map.data.get(key, [])
 
 
 func _landmark(name: String) -> PackedVector2Array:
@@ -171,6 +180,11 @@ func _xmas_end(box: Rect2) -> void:
 ## Car collision along a ring at street level (like map_builder's buildings). A
 ## shared party wall can be left open by walking its exterior from seam to seam.
 func _collide(ring: PackedVector2Array, closed := true) -> void:
+	if closed:
+		_solids.append(ring)
+		if _close_low and not _over_tunnel(ring):
+			_collide_tall(ring)  # a raised house stands on a slope: straight from corner to corner misses its middle
+			return
 	for i in ring.size() if closed else ring.size() - 1:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -201,6 +215,37 @@ func _collide(ring: PackedVector2Array, closed := true) -> void:
 			g0 = g1
 
 
+## Trace the measured retail row along the piers and the recessed glass.
+func _measured_shop_row(left: float, right: float, foot: float, top: float, levels: Array[float],
+		spec: Dictionary) -> void:
+	var kit := MeasuredGroundKit.on(self)
+	var records: Array[Dictionary] = kit.kit_ground_row(left, right, foot, top, levels, spec)
+	var wall := PackedVector2Array([_w(left, 0.0)])
+	for opening: Dictionary in records:
+		var span: Vector2 = opening.u
+		wall.append_array(PackedVector2Array([_w(span.x, 0.0), _w(span.x, -0.32),
+			_w(span.y, -0.32), _w(span.y, 0.0)]))
+	wall.append(_w(right, 0.0))
+	_collide(wall, false)
+
+
+## Set each modern bay's threshold at its own pavement sample in the current facade frame.
+func _pavement_shop_row(left: float, right: float, top: float, spec: Dictionary) -> Array[Dictionary]:
+	var kit := MeasuredGroundKit.on(self)
+	var units: Array[Dictionary] = kit.kit_ground_units(right - left, spec)
+	var levels: Array[float] = []
+	var x := left
+	var foot := _ground_under(PackedVector2Array([_w(left, _face), _w(right, _face)]))
+	for unit: Dictionary in units:
+		var width := float(unit.w)
+		var at := _w(x + width * 0.5, _face)
+		var y: float = map.terrain_height(at.x, at.y)
+		levels.append(y)
+		foot = minf(foot, y)
+		x += width
+	return kit.kit_ground_row(left, right, foot - 0.4, top, levels, spec.merged({"units": units}, true))
+
+
 ## The foot of a landmark's collision ring: a metre under the ground, but never down into a
 ## tunnel's traffic (the Copernicus Science Centre stands over Tunel Wisłostrady: its ring's
 ## edges from the river side's lower ground reached the buses' roofs, check_drive 2026-11-01).
@@ -212,6 +257,8 @@ func _collide_foot(p: Vector2) -> float:
 
 ## Loop 3b: car collision along a ring between two heights.
 func _collide_span(ring: PackedVector2Array, y0: float, y1: float, closed := true) -> void:
+	if closed:
+		_solids.append(ring)
 	for i in ring.size() if closed else ring.size() - 1:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -259,6 +306,18 @@ func _collide_tall(ring: PackedVector2Array) -> void:
 	_collide_span(ring, low - 1.0, high + 6.0)
 
 
+func _over_tunnel(ring: PackedVector2Array) -> bool:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			if not is_nan(map.tunnel_floor_under(p.x, p.y)):
+				return true
+	return false
+
+
 ## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
 ## ground under it, so nothing invisible stands above it.
 func _collide_low(ring: PackedVector2Array, h: float) -> void:
@@ -267,10 +326,216 @@ func _collide_low(ring: PackedVector2Array, h: float) -> void:
 
 
 func _ground_under(poly: PackedVector2Array) -> float:
+	var at := _stood_ground(poly, str(_r2.get("site", "")))
+	if at.y > 0.0:
+		_plinths.append([poly, at.x, at.x + at.y])
+	return at.x + at.y
+
+
+## The lowest ground under `poly` and how far over it the site `key` stands. It builds nothing and takes the site by
+## name: a question asked between sites (landmarks.gd `_eaves_of`) got the last built site's rule, so walls depended
+## on which sector was built before (check_sector_order.gd, 2027-01-01).
+func _stood_ground(poly: PackedVector2Array, key: String) -> Vector2:
 	var g := INF
 	for q in poly:
 		g = minf(g, map.terrain_height(q.x, q.y))
-	return g if g < INF else 0.0
+	if g == INF:
+		return Vector2.ZERO
+	return Vector2(g, _stand_lift(poly, Vector2.ZERO, g) if stand_sites().has(key) else 0.0)
+
+
+## The hand-built sites that stand on their pavement instead of the lowest corner of their outline ({key: true},
+## game/data/stand_sites.json, chosen by tools/pick_stand_sites.py from what check_entrances.gd measures): on a slope
+## their ground floor lay in the ground (2026-12-31). The outlines of the site being built that were raised wait in
+## `_plinths` ([outline, lowest ground, new level]) for `_build_plinths`, which closes the low side under them.
+static var _stand_sites: Dictionary = {}
+static var _stand_read := false
+const CLOSE_SPAN := 0.8  ## the shortest piece of a low wall that counts
+const CLOSE_SITES: Array[String] = ["palac_blekitny", "karowa_14_16", "wielopolskich", "ambasada_wegier", "church_barbara",
+		"urzad_miasta", "spire", "prezydencki", "jablonowskich",
+		"jagiellonska_lyceum", "inflancka_pools", "the_form"]
+var _plinths: Array = []
+## The closed rings a car can't enter in the site being built: a foot is laid under these alone.
+var _solids: Array[PackedVector2Array] = []
+
+
+static func stand_sites() -> Dictionary:
+	if not _stand_read:
+		_stand_read = true
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/stand_sites.json"))
+		if parsed is Dictionary:
+			for key: String in parsed["sites"]:
+				_stand_sites[key] = true
+	return _stand_sites
+
+
+## Raises every hand-built site: how tools/pick_stand_sites.py finds out which of them it helps. The rows of
+## street_fronts.json and the photo fronts have their own rule (`_mf_site`, fronts.gd).
+static func stand_every_site(all: Array) -> void:
+	stand_sites()
+	for site: Dictionary in all:
+		var key := str(site["key"])
+		if not (key.begins_with("sf_") or key.begins_with("blk_") or key.begins_with("pf_")):
+			_stand_sites[key] = true
+
+
+## A stone foot under every raised outline of the site just built, a hand's breadth inside its walls. Some sites
+## take their level from their whole plot: there the foot stands under the houses alone, since one under the yard
+## was a slab that a car drove into from its high side (asbud, 85 m of it, 2026-12-31).
+func _build_plinths() -> void:
+	var done := {}
+	for p: Array in _plinths:
+		var poly: PackedVector2Array = p[0]
+		if poly.size() < 3 or done.has(poly[0]):
+			continue
+		done[poly[0]] = true
+		var held := 0.0
+		var houses: Array[PackedVector2Array] = []
+		for ring in _solids:
+			for piece in Geometry2D.intersect_polygons(ring, poly):
+				var area := absf(_ring_area2(piece))
+				if area > 4.0:
+					held += area
+					houses.append(piece)
+		if held >= 0.8 * absf(_ring_area2(poly)):
+			houses = [poly]
+		for house in houses:
+			_build_foot(house, float(p[1]), float(p[2]))
+	_plinths.clear()
+	if _close_low:
+		_close_low_walls()
+	_solids.clear()
+
+
+func _build_foot(house: PackedVector2Array, low: float, level: float) -> void:
+	var foot := Geometry2D.offset_polygon(house, -0.08)
+	if foot.size() != 1:
+		return
+	_mode = M_STONE
+	_prism(kit_ccw(foot[0]), low - 0.8, level + 0.02, STAND_STONE, STAND_STONE)
+	# Under an arcade or a wall on posts the foot stands free: where any side of it is higher than a kerb (asked every
+	# 4 m), a car stops at all of it, since from its flush side it would drive on into the slab.
+	var ring: PackedVector2Array = foot[0]
+	for i in ring.size():
+		var from := ring[i]
+		var to := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(from.distance_to(to) / 4.0))
+		for k in n + 1:
+			var at := from.lerp(to, float(k) / n)
+			if level - float(map.terrain_height(at.x, at.y)) > 0.35:
+				_collide_span(ring, low - 0.8, level + 1.0)
+				return
+	# Or where the ground dips inside it, in a court the outline closes.
+	var box := Rect2(ring[0], Vector2.ZERO)
+	for at in ring:
+		box = box.expand(at)
+	for i in ceili(box.size.x / 4.0):
+		for j in ceili(box.size.y / 4.0):
+			var at := box.position + Vector2(i + 0.5, j + 0.5) * 4.0
+			if level - float(map.terrain_height(at.x, at.y)) > 0.35 and Geometry2D.is_point_in_polygon(at, ring):
+				_collide_span(ring, low - 0.8, level + 1.0)
+				return
+
+
+## Sites whose drawn low walls stop a car wherever they stand outside the site's own colliders: a pedestal, a terrace,
+## a stair's cheek. The raised sites are all among them, since the lift brings such pieces out of the ground.
+static func closes_low_walls(key: String) -> bool:
+	stand_sites()
+	return _stand_sites.has(key) or CLOSE_SITES.has(key)
+
+
+## The upright triangles between a kerb and a bumper that lie outside every ring in `_solids`, made solid as drawn.
+func _close_low_walls() -> void:
+	var out := PackedVector3Array()
+	for i in range(0, _low_walls.size(), 3):
+		var a := _low_walls[i]
+		var b := _low_walls[i + 1]
+		var c := _low_walls[i + 2]
+		var low := minf(a.y, minf(b.y, c.y))
+		var high := maxf(a.y, maxf(b.y, c.y))
+		var free := false
+		for edge: Array in [[a, b], [b, c], [c, a]]:
+			var from := Vector2(edge[0].x, edge[0].z)
+			var to := Vector2(edge[1].x, edge[1].z)
+			var length := from.distance_to(to)
+			if free or length < CLOSE_SPAN:
+				continue  # a post, a pot, a letter
+			# Every 4 m: a long wall's middle can be over other ground, or inside, where its ends are not.
+			var n := ceili(length / 4.0)
+			for k in n:
+				var at := from.lerp(to, (k + 0.5) / n)
+				var ground: float = map.terrain_height(at.x, at.y)
+				if low < ground + 1.2 and high > ground + 0.35 and not _held(at):
+					free = true
+					break
+		if free:
+			out.append_array([a, b, c])
+	if not out.is_empty():
+		map._solid(&"landmark", out, _r2)
+	_low_walls.clear()
+
+
+## Whether a point is behind a collider ring of this site, or so near it that the ring stops the car.
+func _held(at: Vector2) -> bool:
+	for ring in _solids:
+		if Geometry2D.is_point_in_polygon(at, ring) or _ring_gap(at, ring) < 0.5:
+			return true
+	return false
+
+
+static func _ring_gap(at: Vector2, ring: PackedVector2Array) -> float:
+	var gap := INF
+	for i in ring.size():
+		gap = minf(gap, at.distance_to(Geometry2D.get_closest_point_to_segment(at, ring[i], ring[(i + 1) % ring.size()])))
+	return gap
+
+
+static func _ring_area2(ring: PackedVector2Array) -> float:
+	var sum := 0.0
+	for i in ring.size():
+		sum += ring[i].cross(ring[(i + 1) % ring.size()])
+	return sum * 0.5
+
+
+const STAND_STONE := Color("#8d8a84")
+
+
+## The least a house has to stand under its pavement before it is lifted (m), and the most it may be.
+const STAND_LEAST := 0.15
+const STAND_MOST := 5.0
+
+
+## How far over `_g` (a house's lowest corner) its pavement lies along `line` (plan points in order): the level
+## that 85 % of the line's length is at or under, as map_builder.gd `_pavement_levels` has it for the plain
+## houses. `out` is the side the street is on; without it `line` is a whole outline and its outside counts. 0 where the two agree, and
+## where they differ by more than a storey and a half (a house over a cutting).
+func _stand_lift(line: PackedVector2Array, out := Vector2.ZERO, low := _g) -> float:
+	var samples: Array[Vector2] = []
+	var total := 0.0
+	var ring := out == Vector2.ZERO
+	for i in line.size() if ring else line.size() - 1:
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		var length := a.distance_to(b)
+		if length < 0.3:
+			continue
+		var t := (b - a) / length
+		var side := Vector2(-t.y, t.x) if ring else out
+		if ring and Geometry2D.is_point_in_polygon((a + b) * 0.5 + side * 0.2, line):
+			side = -side
+		var steps := maxi(1, ceili(length / 4.0))
+		for k in steps:
+			var p := a.lerp(b, (k + 0.5) / steps) + side * 1.2
+			samples.append(Vector2(map.terrain_height(p.x, p.y), length / steps))
+			total += length / steps
+	samples.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+	var sum := 0.0
+	for q in samples:
+		sum += q.y
+		if sum >= total * 0.85:
+			var lift := q.x - low
+			return lift if lift >= STAND_LEAST and lift <= STAND_MOST else 0.0
+	return 0.0
 
 
 # --- The Palace's venues (F, 2026-11-07: "add the entertainment the Palace has, Bar Studio and the others")

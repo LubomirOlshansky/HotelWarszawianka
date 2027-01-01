@@ -115,6 +115,7 @@ const RALLY_POSTS := Rect2(-420.0, -1150.0, 260.0, 280.0)
 ## Street name plates: the box they are looked for in and how far past the kerb the pole stands.
 const PLATE_AREA := Rect2(-300.0, -1150.0, 1150.0, 1000.0)
 const PLATE_OUT := 0.9
+const PLATE_WHOLE: Array[String] = ["Nowy Świat", "Krakowskie Przedmieście", "Nowy Zjazd"]
 ## Teatr Ateneum's portico: the middle of its east wall on Jaracza and the wall's outward direction.
 const ATENEUM_AT := Vector2(586.0, -378.35)
 const ATENEUM_OUT := Vector2(0.789, 0.614)
@@ -199,7 +200,7 @@ func build() -> void:
 		vehicle = ctx.get("vehicle", Callable())
 	log_on = log_on or bool((ctx.get("logs", {}) as Dictionary).get("tamka", false))
 	var cells := {}
-	await _bollards(cells)
+	await _bollards()
 	await LoadYield.tick("tamka bollards")
 	_park(cells)
 	await LoadYield.tick("tamka park")
@@ -234,9 +235,11 @@ func build() -> void:
 		print("tamka: %d bollards, %d plates, walk %.0f m" % [bollards, plates, _cum[_cum.size() - 1]])
 
 
-## Bollards along both kerbs of every Tamka carriageway BOLLARD_MIN_W wide or more, BOLLARD_STEP
-## apart, not across another road's mouth, a zebra or the other carriageway.
-func _bollards(cells: Dictionary) -> void:
+## Karowa's bollards for the rally (RALLY_POSTS), by the rule of all these streets: both kerbs of a
+## carriageway BOLLARD_MIN_W wide or more, BOLLARD_STEP apart, not across another road's mouth, a zebra
+## or the other carriageway. The other streets' fall when hit, so the map builds them
+## (tools/bake_powisle_bollards.py, road_posts.gd).
+func _bollards() -> void:
 	var data: Dictionary = map.data
 	var own := []
 	var others := []
@@ -290,8 +293,8 @@ func _bollards(cells: Dictionary) -> void:
 		for k in n:
 			for sgn: float in [-1.0, 1.0]:
 				var at: Vector2 = a + dir * (BOLLARD_STEP * (k + 0.5)) + side * sgn * (w * 0.5 + BOLLARD_OUT)
-				if not BOLLARD_NONE.has_point(at) and _clear(at, strips):
-					_bollard(_cell(cells, at) if not RALLY_POSTS.has_point(at) else rally, at)
+				if RALLY_POSTS.has_point(at) and not BOLLARD_NONE.has_point(at) and _clear(at, strips):
+					_bollard(rally, at)
 	var posts := MeshInstance3D.new()
 	posts.name = "KarowaPosts"
 	posts.mesh = rally.commit()
@@ -362,15 +365,16 @@ func _plates(cells: Dictionary) -> void:
 		var g: float = map.ground_height(at.x, at.y)
 		var dx := Vector3(d.x, 0.0, d.y)
 		var xf := Transform3D(Basis(dx, Vector3.UP, dx.cross(Vector3.UP)), Vector3(at.x, g, at.y))
-		Props.add_street_plates(_cell(cells, at), xf, str(sp["along"]), str(sp["across"]))
+		Props.add_street_plates(_cell(cells, at), xf, str(sp["along"]), str(sp["across"]), not bool(ctx.get("low", false)))
 		plates += 1
 
 
 ## The name a plate carries: the street without the first names OpenStreetMap gives some, "al."
-## and "pl." for avenues and squares, "Wyb." for the embankment.
+## and "pl." for avenues and squares, "Wyb." for the embankment; names whose first word is part of
+## them (PLATE_WHOLE) stay whole.
 static func plate_name(name: String) -> String:
 	var parts := name.split(" ")
-	if parts.size() < 2:
+	if parts.size() < 2 or PLATE_WHOLE.has(name):
 		return name
 	var last: String = parts[parts.size() - 1]
 	match parts[0]:

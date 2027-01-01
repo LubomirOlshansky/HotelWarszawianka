@@ -40,6 +40,8 @@ extends Node
 const Chatter := preload("res://scripts/chatter.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+## map_builder.gd's SECTOR (m); check_buses.gd compares the two.
+const SECTOR := 512.0
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 
 const TICK := 0.5
@@ -79,6 +81,8 @@ const RACE_MAX := 360.0
 ## within STOP_RANGE of the view get figures; the day's hours; the stop bubble's reach and gaps.
 const STOP_SIDE := Vector2(1.5, 10.0)
 const STOPS_NEAR := 4
+const WAIT_SPAN := 3.4
+const WAIT_ROWS := Vector2(0.4, -0.15)
 const STOP_RANGE := 170.0
 const DAY_FROM := 6.0
 const DAY_TO := 22.0
@@ -107,7 +111,7 @@ const SERVE_PULL := 0.9
 const BOARDED_BACK := 40.0
 ## A session's figures: the pedestrian slots (the first WAIT_SLOTS wait, the rest are passengers
 ## stepping off), how many step off, how many board, the walking pace (m/s), how far they walk.
-const WAIT_SLOTS := 10
+const WAIT_SLOTS := Pedestrians.SHELTERED
 const ALIGHT := Vector2i(1, 3)
 const BOARD_MAX := 2
 const WALK_PACE := 1.5
@@ -182,7 +186,8 @@ var _dist_cache := {}
 var _palm := Vector2(-213.9, 238.5)
 var _palm_node := -1
 var _forced := false
-var _shelter_mesh: Mesh
+## The city's shelters by sector (the index's `shelter_footprints`), until their sector is in.
+var _shelters := {}
 
 
 func setup(data: Dictionary) -> void:
@@ -193,8 +198,13 @@ func setup(data: Dictionary) -> void:
 	graph.streets_changed.connect(func() -> void: _dist_cache.clear())
 	if data.has("shelters"):
 		add_shelters(data["shelters"])
-	if map != null and map.get("_shared") is Dictionary:
-		_shelter_mesh = (map.get("_shared") as Dictionary).get("shelter")
+	var all: Array = data.get("shelter_footprints", [])
+	for i in range(0, all.size() - 2, 3):
+		var at := Vector2(float(all[i]), float(all[i + 1]))
+		var key := Vector2i((at / SECTOR).floor())
+		if not _shelters.has(key):
+			_shelters[key] = []
+		(_shelters[key] as Array).append(at)
 	# The sectors in already (main.gd builds this after the first ones came in).
 	var held := map.get_node_or_null("Sectors") if map != null else null
 	if held != null:
@@ -258,6 +268,20 @@ static func stop_people(key: int, hour: float) -> int:
 	rng.seed = hash(key * 31 + int(hour))
 	var rush := (hour >= 7.0 and hour < 9.5) or (hour >= 15.5 and hour < 18.5)
 	return (3 if rush else 2) + rng.randi_range(0, 2)
+
+
+## Where the k-th of a stop's `full` waiting people stands under the shelter (map_builder's
+## "shelter"): m along it, spread over WAIT_SPAN between its end frames, and m from its middle
+## toward the road, every other one a row back. Both rows stay behind the front posts (0.78 m out)
+## and before the bench (0.43 m back), so nobody stands in the red frame, and from a car coming up
+## the road they don't hide each other.
+static func wait_along(k: int, full: int) -> float:
+	var gap := minf(1.3, WAIT_SPAN / float(maxi(full - 1, 1)))
+	return (float(k) - 0.5 * float(full - 1)) * gap
+
+
+static func wait_depth(k: int) -> float:
+	return WAIT_ROWS.x if k % 2 == 0 else WAIT_ROWS.y
 
 
 ## G8: how long a served stop's stand lasts (s, DWELL.x to DWELL.y), seeded by the stop and the bus.
@@ -408,54 +432,20 @@ func add_shelters(list: Array) -> void:
 		_add_stop(Vector2(float(list[i]), float(list[i + 1])))
 
 
-## A sector came in (main.gd `_on_sector_ready`): its shelters become stops. From the sector's
-## file where the game has it (the editor's runtime and --prebuilt paths: only its "shelters"
-## list is read), else from the shelters' MultiMesh instances in the prebuilt sector (the
-## exported game: shelters are not in the index; a one-off read of a few instances per sector).
+## A sector came in (main.gd `_on_sector_ready`): its shelters become stops. The places are the
+## index's. The sector's own shelters are on the graphics chip only, and reading them back made the
+## game wait for it each time a sector came in.
 func on_sector_ready(root: Node3D) -> void:
 	if graph == null or _roots.has(root.name):
 		return
 	_roots[root.name] = true
 	var n0 := stops.size()
-	var name := str(root.name)
-	var parts := name.split("_")
-	var path := "res://map/sectors/%s_%s.json" % [parts[1], parts[2]] if parts.size() >= 3 else ""
-	if path != "" and FileAccess.file_exists(path):
-		add_shelters(shelters_in(FileAccess.get_file_as_string(path)))
-	else:
-		for n in root.find_children("*", "MultiMeshInstance3D", true, false):
-			var mm := (n as MultiMeshInstance3D).multimesh
-			if mm == null or mm.mesh == null:
-				continue
-			if mm.mesh != _shelter_mesh and not mm.mesh.resource_path.ends_with("/shelter.res"):
-				continue
-			# The sector may not be in the tree yet: its own transforms, up to the root's.
-			var xf := Transform3D.IDENTITY
-			var up: Node = n
-			while up != null:
-				if up is Node3D:
-					xf = (up as Node3D).transform * xf
-				if up == root:
-					break
-				up = up.get_parent()
-			for i in mm.instance_count:
-				var o := xf * mm.get_instance_transform(i).origin
-				_add_stop(Vector2(o.x, o.z))
+	var parts := str(root.name).split("_")
+	if parts.size() >= 3:
+		for p: Vector2 in _shelters.get(Vector2i(int(parts[1]), int(parts[2])), []):
+			_add_stop(p)
 	if log_on and stops.size() > n0:
-		print("buses: sector %s: %d bus stops (%d in all)" % [name, stops.size() - n0, stops.size()])
-
-
-## The "shelters" list of a sector file's text, without parsing the rest of it.
-static func shelters_in(text: String) -> Array:
-	var at := text.find("\"shelters\"")
-	if at < 0:
-		return []
-	var open := text.find("[", at)
-	var close := text.find("]", open)
-	if open < 0 or close < 0:
-		return []
-	var v = JSON.parse_string(text.substr(open, close - open + 1))
-	return v if v is Array else []
+		print("buses: sector %s: %d bus stops (%d in all)" % [root.name, stops.size() - n0, stops.size()])
 
 
 func _add_stop(p: Vector2) -> void:
@@ -936,11 +926,10 @@ func _stop_figures(hour: float) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(st["key"])
 		var full := int(p[2])
-		var gap := minf(1.3, 3.6 / float(maxi(full, 1)))
 		var list: Array = []
 		for k in int(p[1]):
 			# The layout is the full crowd's: the people who boarded are the last ones, so the rest stay put.
-			var q := at + side * rng.randf_range(0.35, 0.9) + along * (float(k) - 0.5 * (float(full) - 1.0)) * gap
+			var q := at + side * (wait_depth(k) + rng.randf_range(-0.05, 0.05)) + along * wait_along(k, full)
 			var y: float = map.ground_height(q.x, q.y) if map != null else 0.0
 			var shirt := Color(Pedestrians.SHIRTS[rng.randi() % Pedestrians.SHIRTS.size()])
 			var yaw := atan2(-side.x, -side.y) + rng.randf_range(-0.5, 0.5)

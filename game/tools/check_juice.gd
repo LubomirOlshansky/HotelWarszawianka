@@ -16,6 +16,11 @@ extends SceneTree
 ##      0 or less shows nothing; calm mode keeps it still;
 ##   J7 every district bed in sfx.gd names a real district and a loop that sfx.gd plays.
 ##   J8 tier sweeps, one burst per episode, Calm camera, and no global time-scale writes.
+##   J9 tram rails (rail_feel.gd): a double track crossed square is four knocks (each axle, each
+##      track) and four buzzes, on a slant too; beside the rails, over or under them on another
+##      level, at a crawl, after a tow and with the car parked there is none; along a rail a few
+##      soft touches; a stay on a track's own bed buzzes for BED_HAND_S and then only rocks the
+##      body; the car's speed never changes.
 ##   godot --headless --path game --fixed-fps 60 --quit-after 2000 --script res://tools/check_juice.gd -- --nosave
 
 const Haptics := preload("res://scripts/haptics.gd")
@@ -29,6 +34,65 @@ const CollideRules := Car.CollideRules
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Feedback := CollideRules.Feedback
 const DT := 1.0 / 60.0
+const RailFeel := preload("res://scripts/rail_feel.gd")
+const Fakes := preload("res://tools/fakes.gd")
+
+
+## J9's car: what rail_feel.gd reads of car.gd, and the rocks it was given.
+class RailCar extends CharacterBody3D:
+	var parked := false
+	var in_water := false
+	var rocks := 0
+	func rail_knock(_pitch: float, _roll: float) -> void:
+		rocks += 1
+
+
+## J9: drives a car from `from` to `to` at `v` m/s over `tracks`, -> [knocks, touches, trembles, rocks, buzzes].
+func _over_rails(tracks: Array, from: Vector2, to: Vector2, v: float, y := 0.0, parked := false) -> Array:
+	var car := RailCar.new()
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	root.add_child(car)
+	car.parked = parked
+	var feel: Node = RailFeel.build(root, car, map, null, {"trams": tracks})
+	feel.set_physics_process(false)
+	var way := (to - from).normalized()
+	car.basis = Basis(Vector3.UP, atan2(-way.x, -way.y))
+	var buzzes := Haptics.count
+	for i in ceili(from.distance_to(to) / (v * DT)):
+		car.position = Vector3(from.x, y, from.y) + Vector3(way.x, 0.0, way.y) * v * DT * i
+		# The buzz's own gap runs on the real clock, which this loop outruns.
+		Haptics._last_end_usec = 0
+		Haptics._last_usec = -Haptics.GAP_USEC
+		feel.step(DT)
+	var out := [feel.knocks, feel.touches, feel.trembles, car.rocks, Haptics.count - buzzes]
+	for n: Node in [feel, car, map]:
+		n.free()
+	return out
+
+
+func _check_rails(fails: Array[String]) -> void:
+	# Two tracks 3.4 m apart, running north, in the street.
+	var pair := [{"p": [0.0, -60.0, 0.0, 0.0, 0.0, 60.0]}, {"p": [3.4, -60.0, 3.4, 60.0]}]
+	var bed := [{"p": [0.0, -60.0, 0.0, 60.0], "bed": [[20.0, 120.0]]}]
+	for v: float in [4.0, 14.0, 30.0]:
+		for slant: float in [0.0, 12.0]:
+			var got := _over_rails(pair, Vector2(-12.0, -slant), Vector2(15.4, slant), v)
+			if got[0] != 4 or got[4] != 4 or got[2] != 0:
+				fails.append("J9 a double track at %.0f m/s, slant %.0f: %d knocks, %d buzzes, %d trembles" % [v, slant, got[0], got[4], got[2]])
+	for quiet: Array in [["beside the rails", _over_rails(pair, Vector2(-4.0, -50.0), Vector2(-4.0, 50.0), 14.0)],
+			["on a bridge over them", _over_rails(pair, Vector2(-12.0, 0.0), Vector2(15.4, 0.0), 14.0, 5.0)],
+			["at a crawl", _over_rails(pair, Vector2(-3.0, 0.0), Vector2(3.0, 0.0), 1.0)],
+			["towed over them", _over_rails(pair, Vector2(-12.0, 0.0), Vector2(15.4, 0.0), 6.0 / DT)],
+			["parked", _over_rails(pair, Vector2(-12.0, 0.0), Vector2(15.4, 0.0), 14.0, 0.0, true)]]:
+		if quiet[1] != [0, 0, 0, 0, 0]:
+			fails.append("J9 the car %s felt rails: %s" % quiet)
+	var along := _over_rails(pair, Vector2(-0.6, -50.0), Vector2(0.6, 50.0), 14.0)
+	if along[0] != 0 or along[1] < 1 or along[1] > 6:
+		fails.append("J9 along a rail: %s" % [along])
+	var stay := _over_rails(bed, Vector2(0.0, -30.0), Vector2(0.0, 58.0), 10.0)
+	if stay[2] < 3 or stay[2] > ceili(RailFeel.BED_HAND_S / RailFeel.BED_GAP) or stay[3] < 2 * stay[2]:
+		fails.append("J9 a stay on a track's bed: %s" % [stay])
 
 
 func _initialize() -> void:
@@ -117,6 +181,7 @@ func _initialize() -> void:
 	var fx := CrashFx.new()
 	root.add_child.call_deferred(fx)
 	await process_frame
+	_check_rails(fails)
 	var at := Vector3(10.0, 0.6, -5.0)
 	var normal := Vector3(1.0, 0.0, 0.0)
 	fx.crash(at, normal, Vector3(-8.0, 0.0, -11.0), Feedback.CRASH, 0.0, true)
@@ -301,6 +366,17 @@ func _check_shake(fails: Array[String]) -> void:
 		Access.calm = true
 		if CrashFx.impact_share(tier, Vector2.RIGHT, 0.0) != Vector2.ZERO:
 			fails.append("J8 Calm moved the camera at tier %d" % tier)
+		Access.calm = false
+	# The lens behind the car and inside it: thrown on the way the car was going, level, home in time.
+	for tier: Feedback in [Feedback.KNOCK, Feedback.CRASH, Feedback.BIG]:
+		var out := CrashFx.lens_throw(tier, Vector3(0.0, 0.5, 1.0), CrashFx.LENS_RISE)
+		if out.z >= 0.0 or out.y != 0.0 or out.length() > 0.5 \
+				or CrashFx.lens_throw(tier, Vector3.BACK, 0.0) != Vector3.ZERO \
+				or CrashFx.lens_throw(tier, Vector3.BACK, CrashFx.LENS_TIME[tier]) != Vector3.ZERO:
+			fails.append("J8 tier %d threw the lens behind the car the wrong way or left it there" % tier)
+		Access.calm = true
+		if CrashFx.lens_throw(tier, Vector3.BACK, CrashFx.LENS_RISE) != Vector3.ZERO:
+			fails.append("J8 Calm moved the lens at tier %d" % tier)
 		Access.calm = false
 	if CollideRules.FEEDBACK_PUNCH_TIME > 0.05 or CollideRules.FEEDBACK[Feedback.KNOCK]["punch"] != 0.0:
 		fails.append("J8 the accent exceeded 50 ms or played below crash")

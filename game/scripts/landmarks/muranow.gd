@@ -4139,27 +4139,32 @@ func _intraco_prime_ground(ring: PackedVector2Array, base: PackedVector2Array,
 
 # --- The Jana Pawła II pavilions and Nowolipie 17B -----------------------------------------
 
-const ZAGLEBIE_ORIGIN := Vector2(-2119.5, -1028.4)
-const ZAGLEBIE_AXIS := Vector2(0.472, 0.882)
-const ZAGLEBIE_WALL := Color("#663137")
-const ZAGLEBIE_ROOF := Color("#71917d")
+const Zaglebie := preload("res://scripts/zaglebie.gd")
+const ZAGLEBIE_ORIGIN := Zaglebie.ROW_FRONT
+const ZAGLEBIE_AXIS := Zaglebie.ROW_AXIS
+const ZAGLEBIE_WALL := Color("#8e4a3a")
+const ZAGLEBIE_ROOF := Color("#6f8f7c")
 const ZAGLEBIE_TERRACE := Color("#363937")
-const ZAGLEBIE_FRAME := Color("#292824")
-const ZAGLEBIE_AWNING := Color("#8c4347")
-const ZAGLEBIE_GLASS := Color("#3e4140")
-# North to south: start and end along the street, depth inland, ridge above the pavement.
+const ZAGLEBIE_FRAME := Color("#463429")
+const ZAGLEBIE_AWNING := Color("#692a34")
+const ZAGLEBIE_GREEN := Color("#294c43")
+# North to south: unchanged start, end and depth, with the mapped height restored.
 const ZAGLEBIE_PITCHES := [
-	Vector4(16.3, 20.3, 11.45, 3.75),
-	Vector4(23.2, 28.9, 11.65, 4.15),
-	Vector4(32.2, 38.3, 11.65, 4.35),
-	Vector4(41.7, 47.7, 11.70, 4.25),
-	Vector4(50.9, 56.9, 11.90, 4.30),
-	Vector4(60.1, 66.1, 11.75, 4.15),
-	Vector4(69.7, 76.0, 11.10, 4.30),
+	Vector4(16.3, 20.3, 11.45, 7.6),
+	Vector4(23.2, 28.9, 11.65, 7.6),
+	Vector4(32.2, 38.3, 11.65, 7.6),
+	Vector4(41.7, 47.7, 11.70, 7.6),
+	Vector4(50.9, 56.9, 11.90, 7.6),
+	Vector4(60.1, 66.1, 11.75, 7.6),
+	Vector4(69.7, 76.0, 11.10, 7.6),
 ]
 const ZAGLEBIE_END := 77.85
-const ZAGLEBIE_EAVE := 2.95
-const ZAGLEBIE_COVER := 2.65
+const ZAGLEBIE_EAVE := 6.0
+const ZAGLEBIE_LINK := 4.6
+const ZAGLEBIE_NAMES := {
+	"zag_krol": "KRÓL", "zag_stambul": "STAMBUŁ", "zag_pasza": "PASZA", "zag_erdal": "ERDAL",
+	"zag_rozen": "ZAKWAS", "zag_lapko": "ŁAPKO", "zag_tandem": "TANDEM", "zag_pitapan": "PITA PAN",
+}
 
 const NOWOLIPIE17B_HEIGHT := 14.2
 const NOWOLIPIE17B_WALL := Color("#d8ccb2")
@@ -4169,117 +4174,213 @@ const NOWOLIPIE17B_FRAME := Color("#eeeadf")
 const NOWOLIPIE17B_PLINTH := Color("#939087")
 
 
-## The fitted roof rectangles sit inside the shared OSM envelope. The links keep a wall at the
-## existing pavement anchors, where the storefront system finds its fascia planes.
+## The two-storey pavilions behind their shop openings, on the measured street line (`ROW_FORWARD`
+## in front of the map's outlines); the retail base still covers the outlines to their back.
 func _build_zaglebie_row(site: Dictionary) -> void:
 	kit_front(ZAGLEBIE_ORIGIN, ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS)
-	# The datum is the median ground along the front: the origin's single sample can sit low, and
-	# the terrain has 3 m spikes at three of the row's outline edges (a DTM artefact), which a max
-	# would lift the whole row onto. The walls run down to `foot` (the lowest ground).
-	var hs: Array[float] = []
-	for k in 14:
-		var q := ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS * (ZAGLEBIE_END * float(k) / 13.0)
-		hs.append(map.terrain_height(q.x, q.y))
-	hs.sort()
-	_g = hs[hs.size() / 2] + 0.1
+	var heights: Array[float] = []
+	for i in 14:
+		heights.append(_zaglebie_grade(ZAGLEBIE_END * float(i) / 13.0))
+	heights.sort()
+	_g = heights[heights.size() / 2]
 	_mode = M_STONE
-	# The northern turn is set back from the avenue and has a long transverse rear wing.
-	var north := PackedVector2Array([
-		_w(-5.35, -11.45), _w(16.3, -11.45), _w(16.3, 0.0),
-		_w(-1.75, 0.0), _w(-1.75, -3.2), _w(-5.35, -3.2),
-	])
-	var foot := _ground_under(north)
+	var foot := heights[0]
 	for part: PackedVector2Array in site["zone"]:
 		foot = minf(foot, _ground_under(part))
-	foot -= 0.25
-	_prism(kit_ccw(north), foot, _g + ZAGLEBIE_EAVE, ZAGLEBIE_WALL, ZAGLEBIE_TERRACE)
-	_collide(north)
-	_gable(-5.35, 16.3, -9.80, 1.65, _g + ZAGLEBIE_EAVE, 0.88,
-			ZAGLEBIE_WALL, ZAGLEBIE_ROOF.darkened(0.13))
-	_frustum(_lrect(Rect2(-5.35, -8.15, 5.35, 4.95)), _g + ZAGLEBIE_EAVE,
-			_lrect(Rect2(-4.35, -6.6, 3.35, 1.85)), _g + 3.55, ZAGLEBIE_ROOF, ZAGLEBIE_ROOF)
-	for section: Vector4 in [Vector4(0.0, 4.95, 8.15, 3.9), Vector4(5.1, 9.95, 8.15, 4.2),
-			Vector4(10.1, 16.05, 8.15, 4.0)]:
-		_zaglebie_pitch(section, 0.20)
+	foot -= 0.30
+	# The back and end walls of the retail base. The ground kit draws the avenue wall.
+	var back := -Zaglebie.ROW_FORWARD
+	var base := _lpoly([[-1.75, 0.0], [-1.75, back - 3.2], [-5.35, back - 3.2], [-5.35, back - 11.45],
+			[2.0, back - 11.45], [2.0, back - 14.1], [9.6, back - 14.1], [12.4, back - 17.33],
+			[ZAGLEBIE_END, back - 17.33], [ZAGLEBIE_END, 0.0]])
+	for i in base.size() - 1:
+		var a := base[i]
+		var b := base[i + 1]
+		var out := _out(base, a, b)
+		_wall(a, b, foot, _g + ZAGLEBIE_LINK, out, ZAGLEBIE_WALL)
+		if i in [2, 8]:
+			var width := kit_front_out(a, b, out)
+			kit_night("retail_podium", ZAGLEBIE_EAVE)
+			for u: float in _spread(0.3, width - 0.3, ceili(width / 3.8)):
+				var grade := _zaglebie_grade(u)
+				kit_shop_pane(u, grade + 0.52, grade + 2.71, 0.89,
+						ZAGLEBIE_FRAME, PAL_GLASS_DARK, Color.TRANSPARENT, true)
+	_collide(base, false)
+	kit_front(ZAGLEBIE_ORIGIN, ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS)
+	# The lower roofs are visible between the eaves. The long rear cover has no street detail.
+	_cap(_urect(-1.75, ZAGLEBIE_END, back - 11.44, -0.03), _g + ZAGLEBIE_LINK, ZAGLEBIE_TERRACE)
+	_cap(_urect(-5.35, -1.75, back - 11.44, back - 3.21), _g + ZAGLEBIE_LINK, ZAGLEBIE_TERRACE)
+	var rear := base.slice(4, 9)
+	rear.append(_w(ZAGLEBIE_END, back - 11.44))
+	_cap(rear, _g + ZAGLEBIE_LINK, ZAGLEBIE_TERRACE)
+	var pitches: Array = [Vector4(-1.75, 6.1, 10.9, 7.6), Vector4(7.25, 15.25, 11.2, 7.6)]
+	pitches.append_array(ZAGLEBIE_PITCHES)
+	for i in pitches.size():
+		_zaglebie_pitch(pitches[i], i)
 
-	var end := 16.3
-	for p: Vector4 in ZAGLEBIE_PITCHES:
-		if p.x - end > 0.05:
-			_zaglebie_link(end, p.x, foot)
-		var ring := _lrect(Rect2(p.x, -p.z, p.y - p.x, p.z))
-		_prism(ring, foot, _g + ZAGLEBIE_EAVE, ZAGLEBIE_WALL, Color.TRANSPARENT)
-		_collide(ring)
-		_zaglebie_pitch(p, 0.0)
-		end = p.y
-	_zaglebie_link(end, ZAGLEBIE_END, foot)
-
-	var terrace := kit_ccw(PackedVector2Array([
-		_w(2.0, -11.25), _w(77.9, -11.0), _w(77.9, -17.33),
-		_w(12.4, -17.33), _w(9.6, -14.1), _w(2.0, -14.1),
-	]))
-	var top := _g + ZAGLEBIE_COVER
-	_prism(terrace, top - 0.19, top, ZAGLEBIE_TERRACE.darkened(0.22), ZAGLEBIE_TERRACE)
-	_wall(_w(12.4, -17.30), _w(77.9, -17.30), foot, top - 0.19, -_b,
-			ZAGLEBIE_TERRACE.darkened(0.12))
-	for u: float in [10.3, 30.3, 49.3, 67.8, 77.65]:
-		_lbox(u, -11.75, 0.08, 0.08, foot, top - 0.19, ZAGLEBIE_FRAME)
-	# Small pale rooflights repeat in paired groups along the terrace.
-	for i in 20:
-		var u := 14.8 + i * 3.05
-		var rows := 2 if i % 5 in [1, 4] else 4
-		for j in rows:
-			_cap_piece(_rect(u, -12.62 - j * 1.17, 0.43, 0.38), top + 0.04,
-					Color("#aaa9a0").darkened(0.15 * float((i + j) % 4)))
-
-	# The existing door leaves sit at u 7.5, 23.5, 39.5, 55.4 and 71.5.
-	var bays := [Vector2(-1.48, 2.22), Vector2(2.50, 8.36), Vector2(8.70, 16.10),
-		Vector2(16.40, 24.74), Vector2(25.05, 31.60), Vector2(32.00, 40.83),
-		Vector2(41.15, 48.48), Vector2(48.80, 56.61), Vector2(56.92, 65.10),
-		Vector2(65.42, 72.53), Vector2(72.85, 77.55)]
-	kit_night("retail_podium")
-	for i in bays.size():
-		var bay: Vector2 = bays[i]
-		var variation := float(i % 3)
-		var fascia := _g + 2.66 + variation * 0.04
-		var awning := ZAGLEBIE_AWNING.darkened(variation * 0.11)
-		kit_shopfront((bay.x + bay.y) * 0.5, _g + 0.10, fascia, (bay.y - bay.x) * 0.5,
-				ZAGLEBIE_FRAME, ZAGLEBIE_GLASS, ZAGLEBIE_WALL.darkened(0.18 + variation * 0.08), awning)
-		kit_edge_line(Vector2(bay.x + 0.20, fascia - 0.22), Vector2(bay.y - 0.20, fascia - 0.22),
-				Color("#ead0a6"), 0.065)
-		var mullion := lerpf(bay.x, bay.y, 0.35)
-		kit_face(0.055)
-		kit_lesenes(mullion, mullion, _g + 0.56, fascia - 0.09, 1, ZAGLEBIE_FRAME, 0.08)
-		kit_face(0.0)
+	var signs_by_id := {}
+	var origin: Array = data.get("origin", [52.234, 21.024])
+	for shop: Dictionary in Zaglebie.SHOPS + Zaglebie.SIGNS:
+		signs_by_id[shop.id] = shop
+	var start := -1.75
+	for id: String in ZAGLEBIE_NAMES_IN_ORDER:
+		var span: Vector2 = Zaglebie.SHOP_LIMITS[id]
+		_zaglebie_filler(start, span.x, foot)
+		var sign_at: Dictionary = Zaglebie.facade_sign(origin, id)
+		var door := _local(sign_at.base).x
+		_zaglebie_shop(span, door, foot, signs_by_id[id], sign_at)
+		start = span.y
+	_zaglebie_filler(start, ZAGLEBIE_END, foot)
+	_zaglebie_stair(26.85, 31.75)
+	_zaglebie_stair(62.25, 57.35)
+	_zaglebie_terrace(10.63, 13.65)
+	_zaglebie_terrace(42.8, 46.2)
 
 
-## Ridges run inland. Short hips clip the ends of the long roof slopes.
-func _zaglebie_pitch(section: Vector4, inset: float) -> void:
-	var middle := (section.x + section.y) * 0.5
-	var front := -inset
-	var back := -section.z
-	_frustum(_lrect(Rect2(section.x, back, section.y - section.x, front - back)),
-			_g + ZAGLEBIE_EAVE, _lrect(Rect2(middle - 0.11, back + 0.85, 0.22, front - back - 1.80)),
-			_g + section.w, ZAGLEBIE_ROOF, ZAGLEBIE_ROOF.lightened(0.14))
-	# The narrow ribs follow the slope between the long eaves and the raised ridge.
-	var rise := section.w - ZAGLEBIE_EAVE
-	var half_width := (section.y - section.x) * 0.5 - 0.11
+const ZAGLEBIE_NAMES_IN_ORDER := ["zag_krol", "zag_lapko", "zag_stambul", "zag_pasza",
+	"zag_tandem", "zag_erdal", "zag_pitapan", "zag_rozen"]
+
+
+func _zaglebie_grade(u: float, v := 0.0) -> float:
+	var p := _w(u, v)
+	return map.terrain_height(p.x, p.y)
+
+
+## A closed link still has a glazed bay at street level.
+func _zaglebie_filler(left: float, right: float, foot: float) -> void:
+	var n := maxi(1, ceili((right - left) / 5.6))
+	for i in n:
+		var a := lerpf(left, right, float(i) / n)
+		var b := lerpf(left, right, float(i + 1) / n)
+		var mid := (a + b) * 0.5
+		var grade := _zaglebie_grade(mid)
+		var units: Array[Dictionary] = [{"k": "shop", "at": mid - a, "w": (b - a) * 0.72, "paint": ZAGLEBIE_FRAME}]
+		_zaglebie_ground(a, b, foot, grade + 3.2, [grade], units)
+
+
+func _zaglebie_ground(left: float, right: float, foot: float, top: float, levels: Array[float], units: Array[Dictionary]) -> void:
+	kit_night("retail_podium", ZAGLEBIE_EAVE)
+	_measured_shop_row(left, right, foot, top, levels,
+			{"kit": "pawilon", "stone": ZAGLEBIE_WALL, "plinth": PAL_DARK_GRANITE, "units": units, "seed": 5})
+	kit_wall(left, right, top, maxf(top + 0.05, _g + ZAGLEBIE_LINK), ZAGLEBIE_WALL, 0.0)
+
+
+## The quest anchor projects straight onto a glazed door. Its adjacent display uses the kit's spit.
+func _zaglebie_shop(span: Vector2, door: float, foot: float, shop: Dictionary, sign_at: Dictionary) -> void:
+	var grade := _zaglebie_grade(door)
+	var display := Vector2(door + 0.92, span.y - 0.16)
+	if display.y - display.x < door - span.x - 1.08:
+		display = Vector2(span.x + 0.16, door - 0.92)
+	var mid := (display.x + display.y) * 0.5
+	var units: Array[Dictionary] = [
+		{"k": "door", "at": door - span.x, "w": 1.36, "glazed": true, "paint": ZAGLEBIE_FRAME},
+		{"k": "shop", "at": mid - span.x, "w": display.y - display.x, "trade": "kebab" if shop.id in ["zag_krol", "zag_stambul", "zag_pasza", "zag_rozen"] else "",
+			"paint": ZAGLEBIE_FRAME, "transom": false},
+	]
+	var levels: Array[float] = [grade, _zaglebie_grade(mid)]
+	_zaglebie_ground(span.x, span.y, foot, maxf(levels[0], levels[1]) + 3.2, levels, units)
+	if shop.id in ["zag_krol", "zag_pasza", "zag_rozen"]:
+		var board := lerpf(display.x, display.y, 0.73)
+		var y := levels[1] + 1.32
+		_kquad(board - 0.32, board + 0.32, y, y + 0.58, -0.19, ZAGLEBIE_FRAME)
+		for i in 3:
+			var line := y + 0.13 + i * 0.135
+			_kquad(board - 0.22, board + 0.18, line, line + 0.055, -0.16, PAL_CREAM_STONE, M_LAMP)
+	var cloth := ZAGLEBIE_AWNING.darkened(float(posmod(hash(shop.id), 3)) * 0.055)
+	var mount := Zaglebie.facade_sign_height(sign_at, map.terrain_height)
+	var lip := mount + 0.39
+	kit_sloped_canopy(span.x + 0.12, span.y - 0.12, lip, sign_at.proud, cloth, ZAGLEBIE_WALL)
+	_kquad(span.x + 0.12, span.y - 0.12, mount - 0.08, lip, sign_at.proud, cloth)
+	kit_face(sign_at.proud)
+	kit_letters(ZAGLEBIE_NAMES[shop.id], door, mount, 0.38, PAL_CREAM_STONE.lerp(shop.tube, 0.22), M_LAMP)
+	kit_face(0.0)
+	kit_edge_line(Vector2(span.x + 0.18, lip - 0.05), Vector2(span.y - 0.18, lip - 0.05),
+			Color("#e8c590"), 0.055)
+	_zaglebie_blade(span.y - 0.36, grade + 3.48, cloth)
+
+
+## A lettered blade above the awning, legible on approach from either end of the avenue.
+func _zaglebie_blade(u: float, y: float, cloth: Color) -> void:
+	_kbox(u - 0.06, u + 0.06, -0.02, 1.48, y + 0.55, y + 0.64, PAL_IRON)
+	_kbox(u - 0.075, u + 0.075, 0.20, 1.56, y, y + 0.59, cloth)
+	var origin := _o
+	var along := _a
+	var out := _b
 	for side: float in [-1.0, 1.0]:
-		var normal := (Vector3(_a.x, 0.0, _a.y) * side * rise + Vector3.UP * half_width).normalized()
-		for i in 6:
-			var v := lerpf(back + 1.1, front - 1.2, float(i) / 5.0)
-			var a := _w(middle + side * (0.11 + half_width * 0.025), v)
-			var b := _w(middle + side * (0.11 + half_width * 0.975), v)
-			var offset := Vector3(_b.x, 0.0, _b.y) * 0.048
-			var high := Vector3(a.x, _g + section.w - rise * 0.025 + 0.036, a.y)
-			var low := Vector3(b.x, _g + ZAGLEBIE_EAVE + rise * 0.025 + 0.036, b.y)
-			_quad(high, low, low + offset, high + offset, normal, ZAGLEBIE_ROOF.darkened(0.23))
+		_o = origin + along * u
+		_a = out * side
+		_b = -along * side
+		kit_face(0.079)
+		kit_letters("KEBAB", 0.88 * side, y + 0.10, 0.35, PAL_CREAM_STONE, M_LAMP)
+	_o = origin
+	_a = along
+	_b = out
+	kit_face(0.0)
 
 
-## Low connecting shop bays leave breaks between the pitched roofs behind the shop line.
-func _zaglebie_link(from: float, to: float, foot: float) -> void:
-	var ring := _lrect(Rect2(from, -11.5, to - from, 11.5))
-	_prism(ring, foot, _g + ZAGLEBIE_EAVE - 0.18, ZAGLEBIE_WALL, ZAGLEBIE_TERRACE)
-	_collide(ring)
+## The four hipped slopes rise to a flat lantern. Brick shoulders widen down toward the links.
+func _zaglebie_pitch(section: Vector4, index: int) -> void:
+	var mid := (section.x + section.y) * 0.5
+	var half := (section.y - section.x) * 0.5
+	var low := _g + ZAGLEBIE_LINK
+	var eave := _g + ZAGLEBIE_EAVE
+	var body := _urect(section.x, section.y, -section.z, 0.0)
+	_frustum(_urect(section.x - 0.46, section.y + 0.46, -section.z, 0.0), low, body, eave, ZAGLEBIE_WALL)
+	var lantern := _rect(mid, -section.z * 0.48, half * 0.55, section.z * 0.26)
+	_frustum(_urect(section.x - 0.36, section.y + 0.36, -section.z - 0.34, 0.46), eave,
+			lantern, _g + section.w - 0.37, ZAGLEBIE_ROOF)
+	_prism(lantern, _g + section.w - 0.37, _g + section.w - 0.09, ZAGLEBIE_GREEN, Color.TRANSPARENT)
+	_ring_slab(lantern, _g + section.w - 0.09, _g + section.w, 0.13, ZAGLEBIE_ROOF.lightened(0.1))
+	var sill := eave - 2.0
+	_kbox(mid - 1.75, mid + 1.75, -0.06, 0.4, sill, sill + 1.7, ZAGLEBIE_GREEN)
+	kit_face(0.4)
+	match index % 4:
+		0:
+			_kquad(mid - 1.61, mid + 1.61, sill + 0.13, sill + 1.57, 0.43, Color("#aa3c73"))
+			kit_face(0.43)
+			kit_letters("PASAŻ", mid, sill + 0.56, 0.55, PAL_CREAM_STONE, M_LAMP)
+		1:
+			_kquad(mid - 1.61, mid + 1.61, sill + 0.13, sill + 1.57, 0.43, PAL_IRON)
+			kit_face(0.43)
+			kit_letters("EUR 4.31", mid, sill + 0.60, 0.38, Color("#89eb79"), M_LAMP)
+		2:
+			kit_ribbon(mid - 1.55, mid + 1.55, sill + 0.14, 1.42, 1.58, ZAGLEBIE_GREEN, PAL_GLASS_DARK)
+		3:
+			_kquad(mid - 1.61, mid + 1.61, sill + 0.13, sill + 1.57, 0.43, PAL_WHITE_STONE)
+			_kquad(mid - 1.40, mid - 0.76, sill + 0.35, sill + 1.32, 0.47, ZAGLEBIE_AWNING)
+			kit_face(0.43)
+			kit_letters("MENU", mid + 0.25, sill + 0.56, 0.40, ZAGLEBIE_GREEN)
+	kit_face(0.0)
+
+
+func _zaglebie_stair(from: float, to: float) -> void:
+	var grade := _zaglebie_grade(from, 0.94)
+	var land := grade + 3.20
+	var flight := kit_stair_flight(_w(from, 0.94), _w(to, 0.94), grade, land, 1.06,
+			17, PAL_TIMBER, StairSide.CLOSED, StairSide.CLOSED, 0.95,
+			PAL_OAK, grade - 0.18, 3)
+	var sign_dir := signf(to - from)
+	for t: Array in flight.treads:
+		var a := from + sign_dir * float(t[0])
+		var b := from + sign_dir * float(t[1])
+		_collide_span(_urect(minf(a, b), maxf(a, b), 0.41, 1.47), grade - 0.18, t[2])
+	_kbox(to - 0.55, to + 0.55, 0.20, 0.41, land - 0.11, land, PAL_TIMBER)
+	_kbox(to - 0.68, to + 0.68, -1.36, -0.04, _g + ZAGLEBIE_LINK, land + 2.27, ZAGLEBIE_WALL)
+	kit_shop_pane(to, land, land + 2.06, 0.51, PAL_OAK, PAL_GLASS_DARK, Color.TRANSPARENT, true)
+
+
+## Leave the door approaches and the kerbside parking free of terrace furniture.
+func _zaglebie_terrace(left: float, right: float) -> void:
+	var grade := minf(_zaglebie_grade(left, 2.21), _zaglebie_grade(right, 2.21))
+	kit_face(2.18)
+	kit_railing(left, right, grade, grade + 0.81, PAL_IRON, 0.29, 0.06)
+	kit_face(0.0)
+	_collide_low(_urect(left, right, 2.18, 2.24), 0.81)
+	for u: float in _spread(left + 0.56, right - 0.56, 3):
+		var h := _zaglebie_grade(u, 1.42)
+		_lbox(u, 1.42, 0.10, 0.10, h, h + 0.71, PAL_IRON)
+		_lbox(u, 1.42, 0.34, 0.32, h + 0.71, h + 0.79, PAL_OAK)
+		_collide_low(_rect(u, 1.42, 0.34, 0.32), 0.79)
 
 
 ## The avenue wall is straight through the intermediate OSM survey vertices. The other edges
@@ -4292,7 +4393,9 @@ func _build_nowolipie17b(site: Dictionary) -> void:
 	var top := _g + NOWOLIPIE17B_HEIGHT
 	_prism(ring, _g - 0.55, top, NOWOLIPIE17B_WALL, NOWOLIPIE17B_ROOF)
 	_collide(ring)
-	kit_front(ZAGLEBIE_ORIGIN, ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS)
+	# The roof parts are measured from the map's own line, behind the pavilions' street front.
+	var line := ZAGLEBIE_ORIGIN - Zaglebie.FRONT_OUT * Zaglebie.ROW_FORWARD
+	kit_front(line, line + ZAGLEBIE_AXIS)
 	for u: float in [20.7, 37.5, 54.7, 72.2]:
 		var cross := kit_ccw(PackedVector2Array([
 			_w(u - 0.5, -19.45), _w(u + 0.5, -19.45), _w(u + 0.5, -21.85),

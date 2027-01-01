@@ -32,6 +32,7 @@ barrierrules         quick
 barriertiers         smoke
 beach                local     slow
 bikeriders           quick
+blankwalls           smoke
 blockeaves           quick
 boarrush quick
 boatrace             quick
@@ -130,6 +131,7 @@ firstflight          smoke
 firstlife            runs
 fixedfps             quick
 fixes                quick
+floorlevel           smoke
 footroad             quick
 fountainshow         quick
 freecam              quick
@@ -183,6 +185,7 @@ lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
 lanelines            quick
+laneworks            quick
 language             smoke
 life                 quick
 life-soak            local     slow
@@ -271,9 +274,11 @@ police-runs          local     slow
 police-soak          local     slow
 portbridge           roads
 postpasses           quick
+powislebollards      quick
 prebuilt             smoke
 prlists              quick
 promo                quick
+proproom             smoke
 qualitykeep          quick
 quaywalls            smoke
 questbook            quick
@@ -289,7 +294,7 @@ raceplanner          quick
 racereport           quick
 racesignals          quick
 radio                quick
-railcovers           quick
+railcovers           smoke
 railcut              smoke
 railnet              smoke     slow
 railsignals          smoke
@@ -313,6 +318,7 @@ riverrace            smoke
 roadarrow            quick
 roadlayers           quick
 roadlife             quick
+roadposts            smoke
 roadprofiles         smoke
 roads                roads
 roadtruth            quick
@@ -322,6 +328,7 @@ roofdress            quick
 safedelete           quick
 save                 quick
 sectororder          local     slow
+sectorseams          smoke
 sectorweight         smoke
 settings             quick
 sfx                  quick
@@ -357,11 +364,13 @@ streaming            local     slow
 streampick           quick
 streamquit           smoke
 streamrace           smoke
+streetads            quick
 streetdetails        quick
 streetmesh           roads
 streetpass           quick
 streetrecords        quick
 streets              roads
+streetskits          quick
 strikerlift          quick
 stuckoffer           quick
 stuckspots           roads
@@ -394,6 +403,7 @@ trains               quick
 tramfleet            quick
 tramstops            quick
 treepaths            smoke
+treeroom             smoke
 trees                quick
 trendjob             quick
 trzy-mosty           local     slow
@@ -414,6 +424,7 @@ wetstreaks           quick
 wheelspray           quick
 windscreen           quick
 workerbuild          smoke
+workskit             quick
 yardfinder           quick
 zaglebie             quick
 zamekramps           quick

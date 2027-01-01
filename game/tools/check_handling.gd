@@ -161,11 +161,11 @@ func _next_traffic() -> bool:
 	_tcase += 1
 	if _tcase >= TRAFFIC.size() * 2 + 2:
 		_judge_traffic()
-		if not _tfirst.has("mid/fixed wall") or _tfirst["mid/fixed wall"] != _tfirst.get("mid2/fixed wall") \
-				or _tend["mid/fixed wall"] != _tend["mid2/fixed wall"]:
-			_problems.append("the fixed wall changed between Mid and Mid2")
+		if not _tfirst.has("mid/fixed wall") or not _tfirst.has("mid2/fixed wall") \
+				or _tfirst["mid2/fixed wall"]["share"] >= _tfirst["mid/fixed wall"]["share"]:
+			_problems.append("head-on into a wall Mid2 keeps as much speed as Mid (it would skid off sideways)")
 		else:
-			print("  fixed wall: Mid and Mid2 match on first contact and at the end")
+			print("  fixed wall: Mid2 loses more than Mid on first contact")
 		_finish()
 		return false
 	var wall := _tcase >= TRAFFIC.size() * 2

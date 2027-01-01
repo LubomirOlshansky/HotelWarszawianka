@@ -5079,7 +5079,7 @@ func _bbc_palomka(g: float, hu: float, hv: float) -> void:
 	_lbox(-hu - 0.9, -3.6, 0.45, 0.06, y, y + 1.0, Color("#26282a"), M_STONE, Color("#26282a"))
 	# Leżaki scattered on the lawn past the end deck, off the paths (F, 2026-12-10), feet to the river, each
 	# on its own ground sample. palomka_plan seats a guest on most of them.
-	for c: Vector2 in palomka_lezaki(data, [_o, _a, _b], hu):
+	for c: Vector2 in palomka_lezaki({"paths": _mapped("paths")}, [_o, _a, _b], hu):
 		var gp := _w(c.x, c.y)
 		_bulwar_lezak(c.x, c.y, map.terrain_height(gp.x, gp.y), BULWAR_CANVAS[absi(int(c.x * 3.0 + c.y)) % BULWAR_CANVAS.size()], 1.0)
 	# PALOMKA on a short post at the terrace's south-east edge, facing the camera.

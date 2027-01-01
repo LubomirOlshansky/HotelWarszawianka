@@ -35,6 +35,17 @@ const HIGH_BACK := 11.5
 const HIGH_UP := 6.5
 const HIGH_DOWN := 17.0
 const HIGH_FOV := 50.0
+## Its place while the car backs up (F, 2026-12-31): x metres behind, y over it, z degrees down. The usual one shows
+## 2 m of road behind the bumper, this one about 6. It takes REVERSE_AFTER s of backing up on the brake pedal faster
+## than REVERSE_FROM m/s, so a bounce off a wall doesn't move the lens, and it ends REVERSE_END s after the car goes forward (a knock from
+## behind is shorter).
+const REVERSE := Vector3(16.0, 8.0, 23.0)
+const REVERSE_FROM := 1.0
+const REVERSE_AFTER := 0.5
+const REVERSE_END := 0.2
+const REVERSE_TOP := 11.5  ## metres over the car's middle where the lens would stand with no room behind at all
+const REVERSE_ASIDE := 4.0  ## metres it wants to a wall beside it, where the house would be a blank half of the picture
+const REVERSE_RATE := 5.0  ## how fast the lens goes there and back: about 1 s
 ## Under a deck too low for it (its slab DECK_SLAB m thick, DECK_ROOM m clear over the camera) it comes
 ## down to the low camera's place. The decks are not solid, so the walls' ray can't tell it.
 ## A deck under DECK_LEAST m over the car is the road it drives on.
@@ -61,6 +72,10 @@ const CABIN_TILT := Basis(Vector3.RIGHT, deg_to_rad(-CABIN_DOWN))
 const TUNNEL_EXIT_S := 0.35
 ## The solid classes (solidity.gd) that push the chase camera in: what the eye can't stand inside. A
 ## fence, a lamp or a parked car in between only passes by.
+const PAST_SIDE := 3.0  ## _past_houses: how far beside the car (m) the picture is kept free
+const PAST_CAR := 4.0  ## and how near the car (m) it always draws
+const PAST_GAP := 1.0
+const PAST_FOV := 90.0  ## the widest lens (degrees) it may take to stand past the house
 const WALLS: Array[StringName] = [&"building", &"lod2", &"small_building", &"landmark", &"tunnel", &"portal", &"pier", &"struct_wall", &"pocket", &"garage_door"]
 ## The camera's gap to a wall and how fast it backs off again (m/s).
 const WALL_GAP := 0.4
@@ -111,6 +126,12 @@ var _prepared := {}  ## overhead shader -> lean shader readied by `prepare`
 var _lean := false  ## the current picture uses the prepared shaders
 var _fading: Array[ShaderMaterial] = []  ## the city's crowns, trunks, lamps and benches
 var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
+var _backing := 0.0  ## seconds the car has been backing up
+var _onward := 0.0  ## seconds it has been going forward
+var _reverse := 0.0  ## 0 the high camera's usual place, 1 at REVERSE
+var _reverse_speed := 0.0
+var _climb := 1.0  ## the share of its climb over a wall that a roof over the car leaves it
+var _aside := Vector3.ZERO  ## how far it stands off that wall meanwhile
 var _y := INF
 var _far_shadow := 900.0
 var _cabin: Cabin
@@ -210,7 +231,7 @@ func tunnel_fallback(map: Object, at: Vector3, heading: float, dt: float, force 
 	var held := _tunnel_hold > 0.0
 	_tunnel_hold = maxf(_tunnel_hold - dt, 0.0)
 	if force or _tunnel_asked % TUNNEL_EVERY == 0 or (held and _tunnel_hold == 0.0):
-		var away := Vector3(sin(heading), 0.0, cos(heading)) * HIGH_BACK
+		var away := Vector3(sin(heading), 0.0, cos(heading)) * _place_now().x
 		for k: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
 			var p := at + away * k
 			if map.in_tunnel(p.x, p.z, at.y):
@@ -244,6 +265,8 @@ func spot(cam: Camera3D, p: Vector3) -> Vector2:
 
 ## The orthographic camera back (the start of every camera update).
 func release(cam: Camera3D, sun: DirectionalLight3D, replacing := false) -> void:
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		cam.near = 1.0  # the flight's first part moves it (FollowCamera.approach); left there it would cut tall houses
 	if not on:
 		return
 	on = false
@@ -463,9 +486,18 @@ func prepare(map: Object, starts_low: bool) -> void:
 	print("view from behind: shaders ready in %d ms" % (Time.get_ticks_msec() - t0))
 
 
+## A first launch asks for them early too, as the warm-up starts: the workers then compile them while the build
+## goes on, and `prepare` at its end finds them done. At the end alone they were two frames of 7.2 and 5.3 s on
+## the Nothing Phone and 6.1 and 5.2 s on the A56 (2026-12-31). The first frame asks for the shaders from above.
+func prepare_beside(map: Object, starts_low: bool) -> void:
+	if LoadYield.beside():
+		await LoadYield.step("the first look")
+		await prepare(map, starts_low)
+
+
 ## The ground and the houses take their shaders for this view once those are ready, and give them back with the lens.
 func _dress(map: Object) -> void:
-	if _prepared.is_empty() or on == _dressed:
+	if _prepared.is_empty() or on == _dressed or (on and not LoadYield.settled()):
 		return
 	_dressed = on
 	var changed := 0
@@ -484,11 +516,12 @@ func _dress(map: Object) -> void:
 
 ## Whether a deck over the car, over the high camera or between them is too low for the camera.
 func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
-	var away := Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw))) * HIGH_BACK
+	var stand := _place_now()
+	var away := Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw))) * stand.x
 	for k: float in [0.0, 0.5, 1.0]:
 		var p := at + away * k
 		for top: float in map._decks_at(p.x, p.z):
-			if top > at.y + DECK_LEAST and top - DECK_SLAB < at.y + HIGH_UP + DECK_ROOM:
+			if top > at.y + DECK_LEAST and top - DECK_SLAB < at.y + stand.y + DECK_ROOM:
 				return true
 	return false
 
@@ -546,6 +579,33 @@ func _update_duck(map: Object, at: Vector3, yaw: float, turn: float, velocity: V
 	_step_duck(_deck_hold > 0.0, dt, fresh)
 
 
+## Where the high camera wants to stand now: metres behind the car, over it, and degrees down.
+func _place_now() -> Vector3:
+	return Vector3(HIGH_BACK, HIGH_UP, HIGH_DOWN).lerp(REVERSE, _reverse)
+
+
+## Moves the high camera towards REVERSE while the car backs up. Standing still keeps the view it has. A critically damped
+## spring, so turning round halfway has no jerk. Under a low deck the lens is down behind the car already.
+func _step_reverse(car: Car, dt: float, fresh: bool) -> void:
+	_onward = _onward + dt if car.forward_speed > 0.3 else 0.0
+	if fresh or _onward > REVERSE_END:
+		_backing = 0.0
+	elif car.forward_speed < -REVERSE_FROM and car.brakes_on:
+		_backing += dt
+	elif _backing < REVERSE_AFTER:
+		_backing = 0.0
+	if fresh:
+		_reverse = 0.0
+		_reverse_speed = 0.0
+		return
+	var goal := float(_backing >= REVERSE_AFTER and not _low)
+	var off := _reverse - goal
+	var pull := (_reverse_speed + REVERSE_RATE * off) * dt
+	var fade := exp(-REVERSE_RATE * dt)
+	_reverse_speed = (_reverse_speed - REVERSE_RATE * pull) * fade
+	_reverse = clampf(goal + (off + pull) * fade, 0.0, 1.0)
+
+
 var _high_near := HIGH_NEAR
 
 
@@ -559,13 +619,15 @@ func _behind_pose(cam: Camera3D, car: Car, yaw: float, dt: float, high: bool, ma
 	var left := rad_to_deg(angle_difference(deg_to_rad(yaw), car.get_global_transform_interpolated().basis.get_euler().y))
 	var spin := rad_to_deg(car.yaw_rate)
 	if high:
+		_step_reverse(car, dt, fresh)
 		_update_duck(map, at, yaw, _turn_ahead(rate, left, spin, DECK_LOOK), car.vel, dt, fresh)
 	else:
 		_duck = 1.0
+	var stand := _place_now()
 	_y = at.y if fresh else lerpf(_y, at.y, 1.0 - exp(-HEIGHT_RATE * dt))
 	var from := Vector3(at.x, _y + RAY_HEIGHT, at.z)
-	var back := lerpf(HIGH_BACK, BACK, _duck)
-	var lift := lerpf(HIGH_UP, UP, _duck) - RAY_HEIGHT
+	var back := lerpf(stand.x, BACK, _duck)
+	var lift := lerpf(stand.y, UP, _duck) - RAY_HEIGHT
 	var reach := _chase_reach(yaw, back, lift)
 	var room := _room(cam, car, from, reach, back)
 	if fresh:
@@ -589,14 +651,33 @@ func _behind_pose(cam: Camera3D, car: Car, yaw: float, dt: float, high: bool, ma
 		else:
 			_back = move_toward(_back, room, BACK_OFF / back * dt)
 		_back = clampf(_back, 0.0, room)
-	var lens := from + reach * _back
+	var path := reach * _back
+	var tilt := 0.0
+	if high and _reverse > 0.0 and _back < 1.0:
+		# A wall behind the car: the lens climbs instead of coming down on the roof, which hid what the car backs up to.
+		var up := path + Vector3.UP * (1.0 - _back) * REVERSE_TOP * _reverse
+		var turn := up
+		# Beside a wall it stands off, sideways only: what is behind the car stays in sight.
+		var side := Vector3(cos(deg_to_rad(yaw)), 0.0, -sin(deg_to_rad(yaw)))
+		var off := side * side.dot(_wall_plane.normal) * clampf(REVERSE_ASIDE - _wall_plane.distance_to(from + up), 0.0, REVERSE_ASIDE)
+		_aside = _aside.lerp(off, 1.0 - exp(-REVERSE_RATE * dt))
+		up += _aside * minf((1.0 - _back) * 2.0, 1.0) * _reverse
+		_climb = move_toward(_climb, float(_room(cam, car, from, up, maxf(up.length(), 1.0)) >= 1.0), dt * 2.0)
+		up = path.lerp(up, _climb)
+		turn = path.lerp(turn, _climb)
+		tilt = atan2(turn.y, Vector2(turn.x, turn.z).length()) - atan2(reach.y, Vector2(reach.x, reach.z).length())
+		path = up
+	else:
+		_climb = 1.0
+		_aside = Vector3.ZERO
+	var lens := from + path
 	if high and map != null:
 		# Test the lens itself every frame. A missed probe, low slab or hitch
 		# can demand more clearance than the easing has had time to give.
 		for top: float in map._decks_at(lens.x, lens.z):
 			if top > at.y + DECK_LEAST:
 				lens.y = minf(lens.y, top - DECK_SLAB - DECK_CLEAR)
-		if lens.y < from.y + reach.y * _back:
+		if lens.y < from.y + path.y:
 			# The lowered sight line can meet a wall the higher ray cleared.
 			var lowered := lens - from
 			var clear := _room(cam, car, from, lowered, back * _back) if _back > 0.0 else 1.0
@@ -605,7 +686,10 @@ func _behind_pose(cam: Camera3D, car: Car, yaw: float, dt: float, high: bool, ma
 			lens = from + lowered * clear
 			lens.y = minf(lens.y, ceiling)
 	_high_near = clampf(lens.distance_to(from) - HIGH_CLEAR, 0.3, HIGH_NEAR)
-	var basis := Basis.from_euler(Vector3(deg_to_rad(-lerpf(HIGH_DOWN, DOWN, _duck)), deg_to_rad(yaw), 0.0))
+	if tilt > 0.0:
+		# High over the car beside a house, a cut-off near side would open the house up.
+		_high_near = lerpf(_high_near, 0.3, minf(tilt * 2.0, 1.0))
+	var basis := Basis.from_euler(Vector3(deg_to_rad(-lerpf(stand.z, DOWN, _duck)) - tilt, deg_to_rad(yaw), 0.0))
 	return Transform3D(basis, lens)
 
 
@@ -827,6 +911,10 @@ func switch_view(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: C
 			f.set_mode(f.origin_view, f.overhead_view())
 			f.cancel()
 	var blocked := _low or _back < 0.999 or dt > 0.1
+	# The scenery came in while the view stood still: the flight starts now, where it used to be skipped for a jump.
+	if ready and f.held and not blocked and not f.at_once:
+		f.cut = false
+	f.held = not ready and f.travel == f.stop_at(f.origin_view)
 	if blocked or not ready:
 		f.cut = true
 	# A turn can expose another destination sector after the handoff.
@@ -847,7 +935,7 @@ func switch_view(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: C
 		else:
 			_rear_entry(car)
 			inside = f.enter(cam, high, seat, _body_pose, _cabin.eye, _entry, fov, _high_near)
-		if _safe_frame(cam, car, map, at, stream):
+		if _safe_frame(cam, car, map, at, stream, clampf(inverse_lerp(f.BEHIND, f.HANDOFF, f.travel), -1.0, 1.0)):
 			if inside:
 				_mode = FollowCamera.VIEW_CABIN
 				_reveal_seat(car, dt)
@@ -930,7 +1018,8 @@ func _install_high(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, quality:
 
 
 ## Test the actual swept direction as well as the ordinary chase ray.
-func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: Node) -> bool:
+## `left`: how much of the lens's way down to Behind is still ahead (1 to 0), below 0 on the way into the cabin.
+func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: Node, left: float) -> bool:
 	if stream != null and not stream.resident(cam.get_frustum()):
 		return false
 	var reach := cam.global_position - (at + Vector3.UP * RAY_HEIGHT)
@@ -939,8 +1028,13 @@ func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: N
 	var back := Vector2(reach.x, reach.z).length()
 	if back < 1.0:
 		return true
-	if _room(cam, car, at + Vector3.UP * RAY_HEIGHT, reach, back) < 0.999:
-		return false
+	# Above the handoff the far camera draws nothing nearer than FollowCamera.HANDOFF_CLEAR, so no house is in its way.
+	if on:
+		var room := _room(cam, car, at + Vector3.UP * RAY_HEIGHT, reach, back)
+		if room < 0.999 and left < 0.0:
+			return false
+		if left >= 0.0:
+			_past_houses(cam, map, reach, reach.length() * (1.0 - room) if room < 0.999 else 0.0, smoothstep(0.0, 0.4, left))
 	for k: float in [0.25, 0.5, 0.75, 1.0]:
 		var p := at + reach * k
 		if map.in_tunnel(p.x, p.z, at.y):
@@ -949,6 +1043,35 @@ func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: N
 			if deck > at.y + DECK_LEAST and deck < p.y + RAY_HEIGHT + DECK_SLAB + DECK_ROOM:
 				return false
 	return true
+
+
+## On a narrow street the lens comes down through a house: draw only what stands past that house, seen from the lens. Where
+## the flight was cut instead, 16 of 100 street spots in the centre ended it with a jump (1 January 2027). The physics
+## wall is lower than the house, so the roofs say where it ends; three lines, or a slanting wall hides half the car.
+func _past_houses(cam: Camera3D, map: Object, reach: Vector3, wall: float, share: float) -> void:
+	var far := reach.length()
+	var past := wall
+	if map.has_method(&"roof_height"):
+		for side: float in [-PAST_SIDE, 0.0, PAST_SIDE]:
+			var from := cam.global_position + cam.global_basis.x * side
+			var d := far - PAST_CAR
+			while d > past:
+				var p := from - reach * (d / far)
+				if map.roof_height(p.x, p.z) > p.y:
+					past = d
+					break
+				d -= 1.0
+	if past <= 0.0:
+		return
+	# Step past the house and widen the lens, so that the car keeps its size: a near plane alone also cut the street
+	# under the picture, and a strip of sky showed there. What is left beyond the widest lens goes by the near plane.
+	# The roof cells are coarse and the last pose is a free one: hand over to it gently.
+	past = minf(past + PAST_GAP, far - PAST_CAR) * share
+	var half := far * tan(deg_to_rad(cam.fov) * 0.5)
+	var step := clampf(past, 0.0, maxf(far - half / tan(deg_to_rad(PAST_FOV) * 0.5), 0.0))
+	cam.global_position -= reach * (step / far)
+	cam.fov = rad_to_deg(2.0 * atan(half / (far - step)))
+	cam.near = maxf(minf(cam.near, 1.0), past - step)
 
 
 ## Resolve the same final shot, tilt and yaw for the button, lens and statistics.
@@ -1021,7 +1144,8 @@ func drive(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 	else:
 		var turn := f.turn
 		f.turn = _street_turn
-		f.street_yaw = f.follow_yaw(f.street_yaw, heading, absf(car.forward_speed), false, false, 0.0, 0.0, dt)
+		f.street_yaw = f.follow_street(f.street_yaw, heading,
+				rad_to_deg(car.yaw_rate) if car.forward_speed > 0.0 else 0.0, dt)  # backing up, the calm old turn
 		_street_turn = f.turn
 		f.turn = turn
 	if f.switching:
