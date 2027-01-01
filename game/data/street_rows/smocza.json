@@ -1,0 +1,129 @@
+{
+  "street": "Smocza",
+  "walls": [
+    {
+      "id": "smocza_02", "a": [-2537.0, -1144.6], "b": [-2496.6, -1062.9], "len": 91.1, "kit": "blok", "seed": 3202,
+      "base": "#b0a194", "plinth": "#6c625c", "frame": "#cfc8ba", "courses": 0,
+      "units": [
+        {"k": "window", "at": 2.8, "w": 1.7, "sill": 1.2},
+        {"k": "window", "at": 5.85, "w": 1.75, "sill": 1.2},
+        {"k": "window", "at": 8.85, "w": 1.55, "sill": 1.2},
+        {"k": "door", "at": 12.0, "w": 1.45, "paint": "#625d56"},
+        {"k": "window", "at": 15.25, "w": 2.1, "sill": 1.2},
+        {"k": "window", "at": 18.4, "w": 1.65, "sill": 1.2},
+        {"k": "window", "at": 21.45, "w": 1.7, "sill": 1.2},
+        {"k": "window", "at": 24.55, "w": 1.85, "sill": 1.2},
+        {"k": "window", "at": 27.55, "w": 1.65, "sill": 1.2},
+        {"k": "door", "at": 30.7, "w": 1.45, "paint": "#56524b"},
+        {"k": "window", "at": 33.85, "w": 1.95, "sill": 1.2},
+        {"k": "window", "at": 37.0, "w": 1.75, "sill": 1.2},
+        {"k": "window", "at": 41.15, "w": 1.4, "sill": 1.15},
+        {"k": "window", "at": 43.2, "w": 1.45, "sill": 1.15},
+        {"k": "window", "at": 47.85, "w": 1.85, "sill": 1.2},
+        {"k": "window", "at": 50.45, "w": 2.05, "sill": 1.2},
+        {"k": "window", "at": 57.55, "w": 1.55, "sill": 1.2},
+        {"k": "window", "at": 60.0, "w": 1.5, "sill": 1.2},
+        {"k": "window", "at": 66.2, "w": 1.65, "sill": 1.15},
+        {"k": "window", "at": 68.45, "w": 1.55, "sill": 1.15}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-04, strip 02_1; apartment footprint",
+      "sure": "low",
+      "note": "Post-war apartment wing. The strip starts around 40 m and shows several grouped windows above a dark plinth. A car, trees and a sign obscure parts of that section. The two stair doors and the window rhythm before 40 m are inferred. The dark far end has no clear openings on the wall plane."
+    },
+    {
+      "id": "smocza_09", "a": [-2619.9, -1266.1], "b": [-2629.0, -1284.7], "len": 20.7, "kit": "blok", "seed": 3209,
+      "base": "#c2bfaa", "plinth": "#8e574a", "frame": "#dfdcd2", "courses": 0,
+      "units": [
+        {"k": "window", "at": 2.25, "w": 3.05, "sill": 1.5},
+        {"k": "window", "at": 6.25, "w": 1.8, "sill": 1.5},
+        {"k": "window", "at": 8.9, "w": 1.55, "sill": 1.5},
+        {"k": "window", "at": 12.8, "w": 1.2, "sill": 1.5},
+        {"k": "window", "at": 15.8, "w": 1.65, "sill": 1.5},
+        {"k": "window", "at": 18.8, "w": 1.65, "sill": 1.5}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-04, strip 09_1; adjoining panels in 10_1 and 11_1",
+      "sure": "medium",
+      "note": "Cream post-war block with salmon pilasters and a red basement plinth. Three clear bays precede a partial bay behind a tree. The last two openings extend the residential pattern past the photo cutoff."
+    },
+    {
+      "id": "smocza_10", "a": [-2612.5, -1250.9], "b": [-2619.9, -1266.1], "len": 16.9, "kit": "blok", "seed": 3210,
+      "base": "#c2bfaa", "plinth": "#8e574a", "frame": "#dfdcd2", "courses": 0,
+      "units": [
+        {"k": "window", "at": 2.55, "w": 2.8, "sill": 1.5},
+        {"k": "window", "at": 7.05, "w": 1.8, "sill": 1.5},
+        {"k": "window", "at": 9.75, "w": 1.4, "sill": 1.5},
+        {"k": "window", "at": 13.9, "w": 1.2, "sill": 1.25}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-04, strip 10_1; Smocza 11 address",
+      "sure": "medium",
+      "note": "Same cream block beyond the footprint join. The window order follows the strip, with a lower window close to the right end. The red street fixture hides part of the third bay. The address point identifies the block and the photographed frontage has grass along its base."
+    },
+    {
+      "id": "smocza_11", "a": [-2607.4, -1242.2], "b": [-2611.8, -1251.2], "len": 10.0, "kit": "blok", "seed": 3211,
+      "base": "#c2bfaa", "plinth": "#8e574a", "frame": "#dfdcd2", "courses": 0,
+      "units": [
+        {"k": "window", "at": 2.4, "w": 3.7, "sill": 1.3, "dark": true},
+        {"k": "window", "at": 8.95, "w": 0.9, "sill": 1.15}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-04, strip 11_1; adjoining panels in 09_1 and 10_1",
+      "sure": "medium",
+      "note": "Glazing behind a raised balcony rail on the left and a narrow window on the right. The broad window stands in for the glazed balcony bay, whose divisions are partly hidden by trunks and branches."
+    },
+    {
+      "id": "smocza_12", "a": [-2528.4, -1050.3], "b": [-2566.9, -1128.5], "len": 87.2, "kit": "mdm", "seed": 3212,
+      "base": "#d1cbbb", "plinth": "#a49780", "frame": "#e8e4d9", "courses": 0.42,
+      "units": [
+        {"k": "window", "at": 4.35, "w": 1.4, "sill": 1.5},
+        {"k": "window", "at": 7.15, "w": 0.95, "sill": 1.5},
+        {"k": "window", "at": 9.8, "w": 1.05, "sill": 1.5},
+        {"k": "window", "at": 13.8, "w": 2.6, "sill": 1.5},
+        {"k": "window", "at": 16.85, "w": 1.25, "sill": 1.5},
+        {"k": "window", "at": 19.7, "w": 1.3, "sill": 1.5},
+        {"k": "window", "at": 22.85, "w": 2.4, "sill": 1.5},
+        {"k": "window", "at": 26.1, "w": 1.35, "sill": 1.5},
+        {"k": "window", "at": 29.25, "w": 1.4, "sill": 1.5},
+        {"k": "window", "at": 32.45, "w": 2.4, "sill": 1.5},
+        {"k": "window", "at": 35.45, "w": 1.25, "sill": 1.5},
+        {"k": "window", "at": 38.15, "w": 1.25, "sill": 1.5},
+        {"k": "window", "at": 40.65, "w": 1.35, "sill": 1.5},
+        {"k": "window", "at": 43.8, "w": 1.2, "sill": 1.5},
+        {"k": "window", "at": 45.95, "w": 1.45, "sill": 1.5},
+        {"k": "window", "at": 48.15, "w": 1.4, "sill": 1.5},
+        {"k": "window", "at": 51.9, "w": 1.4, "sill": 1.5},
+        {"k": "window", "at": 54.95, "w": 2.25, "sill": 1.5},
+        {"k": "window", "at": 57.85, "w": 2.3, "sill": 1.5},
+        {"k": "window", "at": 60.75, "w": 1.45, "sill": 1.5},
+        {"k": "window", "at": 65.25, "w": 1.3, "sill": 1.5},
+        {"k": "window", "at": 67.9, "w": 2.15, "sill": 1.5},
+        {"k": "window", "at": 70.65, "w": 1.35, "sill": 1.5},
+        {"k": "window", "at": 73.5, "w": 1.45, "sill": 1.5},
+        {"k": "window", "at": 76.45, "w": 2.2, "sill": 1.5},
+        {"k": "window", "at": 79.5, "w": 1.4, "sill": 1.5},
+        {"k": "window", "at": 82.4, "w": 1.4, "sill": 1.5},
+        {"k": "window", "at": 85.35, "w": 2.0, "sill": 1.5}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-04, strips 12_1–2; Nowolipki 24 footprint",
+      "sure": "medium",
+      "note": "Long early post-war residential frontage with light coursing, raised windows and air vents along the plinth. The overlapping strips show groups of narrow and paired sashes, partly hidden behind shrubs and parked cars. Several middle bays and the run beyond 71 m follow the visible window rhythm. Both views show a planted setback along the wall."
+    }
+  ],
+  "skipped": [
+    {"id": "smocza_01", "why": "No evidence. No strip or mapped shop."},
+    {"id": "smocza_03", "why": "No evidence. No strip or mapped shop."},
+    {"id": "smocza_04", "why": "No evidence. No strip or mapped shop."},
+    {"id": "smocza_05", "why": "No evidence. No strip or mapped shop."},
+    {"id": "smocza_06", "why": "No evidence. The address gives no openings and there is no strip or mapped shop."},
+    {"id": "smocza_07", "why": "No evidence. The address gives no openings and there is no strip or mapped shop."},
+    {"id": "smocza_08", "why": "No evidence. No strip or mapped shop."}
+  ]
+}

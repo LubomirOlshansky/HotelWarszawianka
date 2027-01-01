@@ -1,0 +1,167 @@
+{
+  "street": "Miedziana",
+  "walls": [
+    {
+      "id": "miedziana_03", "a": [-2302.1, 418.5], "b": [-2294.7, 443.8], "len": 26.4, "kit": "kamienica", "seed": 2603,
+      "base": "#c3c2be", "plinth": "#8c8a85", "frame": "#deddd8", "courses": 0.42,
+      "units": [
+        {"k": "window", "at": 0.95, "w": 1.3},
+        {"k": "window", "at": 3.4, "w": 1.15},
+        {"k": "shop", "at": 5.75, "w": 1.35, "trade": "krawiec", "paint": "#514645", "blade": "scissors"},
+        {"k": "window", "at": 7.85, "w": 1.05, "sill": 1.05},
+        {"k": "gate", "at": 10.65, "w": 3.1, "arch": true, "paint": "#43443f", "number": "16"},
+        {"k": "window", "at": 13.25, "w": 1.05, "sill": 1.0},
+        {"k": "window", "at": 14.95, "w": 1.05, "sill": 1.0},
+        {"k": "door", "at": 16.4, "w": 1.1, "glazed": true, "paint": "#62615d"},
+        {"k": "window", "at": 17.85, "w": 1.05, "sill": 1.1}
+      ],
+      "signs": [{"over": [4.3, 7.3], "text": "IGŁA I NIĆ", "style": "dark red letters"}],
+      "awnings": [],
+      "src": "Mapillary 2021-06, strips 1–3 and map address",
+      "sure": "medium",
+      "note": "No. 16 has a pale scored base and a broad segmental passage. Strip 2 sets the horizontal positions. Strip 1 reveals the low glazed opening beyond the two tall windows on the right, taken as a door. The fur-trade lettering in strip 2 supports one clothing repair bay. Cars hide the feet of the left bays. The wall beyond the dark downpipe has a different finish, so its openings and red sign were left out."
+    },
+    {
+      "id": "miedziana_04", "a": [-2291.0, 453.9], "b": [-2285.0, 471.0], "len": 18.1, "kit": "blok", "seed": 2604,
+      "base": "#abaeaa", "plinth": "#787b76", "frame": "#777d77", "courses": 0,
+      "units": [
+        {"k": "window", "at": 5.95, "w": 1.6, "dark": true},
+        {"k": "window", "at": 7.95, "w": 1.75, "dark": true},
+        {"k": "door", "at": 10.1, "w": 1.55, "glazed": true, "paint": "#484b46"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-06, strip 1 and apartment footprint",
+      "sure": "low",
+      "note": "A very oblique strip shows a post-war block with a dark recess below the balconies. The glazing and one entrance in that recess are approximate. A tree conceals the left foot of the building, and the paler walls farther right are seen past the recess."
+    },
+    {
+      "id": "miedziana_05", "a": [-2271.7, 516.9], "b": [-2269.2, 525.9], "len": 9.3, "kit": "kamienica", "seed": 2605,
+      "base": "#b5b1a5", "plinth": "#77736c", "frame": "#a7a194", "courses": 0,
+      "units": [
+        {"k": "window", "at": 0.75, "w": 1.0, "dark": true},
+        {"k": "door", "at": 3.95, "w": 1.55, "glazed": true, "paint": "#45443e"},
+        {"k": "window", "at": 7.15, "w": 1.4, "sill": 0.9, "dark": true}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-04, strip 1",
+      "sure": "medium",
+      "note": "Smooth plaster and a dark base under the balcony. The centre opening is a gridded door at pavement level. The right opening ends at the top of the plinth. The car hides the bottom of the clipped bay at the left edge."
+    },
+    {
+      "id": "miedziana_06", "a": [-2270.6, 526.4], "b": [-2266.9, 539.1], "len": 13.2, "kit": "kamienica", "seed": 2606,
+      "base": "#b1ada2", "plinth": "#827d73", "frame": "#a19c90", "courses": 0,
+      "units": [
+        {"k": "gate", "at": 1.35, "w": 2.15, "arch": true, "closed": "#514b43"},
+        {"k": "window", "at": 4.3, "w": 1.4, "arch": true, "dark": true},
+        {"k": "window", "at": 7.5, "w": 1.45, "sill": 1.05, "arch": true, "dark": true},
+        {"k": "door", "at": 10.7, "w": 1.5, "arch": true, "glazed": true, "paint": "#4b4941"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-04, strip 1",
+      "sure": "medium",
+      "note": "The broad left arch is clipped at the end of the strip. The two middle arches are barred, with the sill visible on the second. The opening at the right appears to reach the base, but a tree and the angle make its use as an entrance uncertain."
+    },
+    {
+      "id": "miedziana_07", "a": [-2265.5, 543.9], "b": [-2263.1, 552.5], "len": 8.9, "kit": "kamienica", "seed": 2607,
+      "base": "#8c8780", "plinth": "#79746a", "frame": "#d1cbc0", "courses": 0.42,
+      "units": [
+        {"k": "window", "at": 2.1, "w": 1.25, "sill": 1.35},
+        {"k": "window", "at": 5.15, "w": 1.15, "sill": 1.35},
+        {"k": "window", "at": 8.05, "w": 1.1, "sill": 1.35}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-04, strip 1",
+      "sure": "high",
+      "note": "Three pale residential windows in a weathered, horizontally scored wall, with small cellar vents below. The last window is clipped by the end of the segment."
+    },
+    {
+      "id": "miedziana_08", "a": [-2262.2, 556.7], "b": [-2253.3, 586.9], "len": 31.5, "kit": "kamienica", "seed": 2608,
+      "base": "#807d76", "plinth": "#938d82", "frame": "#c7c2b6", "courses": 0.42,
+      "units": [
+        {"k": "window", "at": 2.1, "w": 1.65, "sill": 1.45},
+        {"k": "window", "at": 5.25, "w": 1.5, "sill": 1.45},
+        {"k": "window", "at": 8.65, "w": 1.55, "sill": 1.4},
+        {"k": "window", "at": 12.25, "w": 1.7, "sill": 1.4},
+        {"k": "window", "at": 16.15, "w": 1.75, "sill": 1.4},
+        {"k": "window", "at": 22.25, "w": 1.35, "dark": true},
+        {"k": "door", "at": 26.15, "w": 1.3, "glazed": true, "paint": "#474640"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-04, strips 1–2 and map address",
+      "sure": "medium",
+      "note": "At No. 8 strip 2 gives five raised windows above cellar vents. Past the heavy pier there is taller dark glazing with small lettering. Its alignment shifts between views and the lower part is partly screened. Only two bays are carried over from that part, with a tentative glazed door and no assigned trade."
+    },
+    {
+      "id": "miedziana_10", "a": [-2230.6, 667.2], "b": [-2226.8, 680.2], "len": 13.5, "kit": "blok", "seed": 2610,
+      "base": "#aaa69d", "plinth": "#686861", "frame": "#6b6961", "courses": 0,
+      "units": [
+        {"k": "window", "at": 2.15, "w": 1.6},
+        {"k": "window", "at": 5.2, "w": 1.75},
+        {"k": "door", "at": 8.2, "w": 1.55, "glazed": true, "paint": "#57534b", "number": "66"},
+        {"k": "shop", "at": 11.6, "w": 2.85, "trade": "kawa", "glazed": true, "paint": "#5c4941", "blade": "cup"}
+      ],
+      "signs": [{"over": [9.45, 13.28], "text": "Z FILIŻANKI", "style": "black letters, lit"}],
+      "awnings": [],
+      "src": "Map café point and Twarda address, checked against Mapillary 2022-09 and 2022-10, strips 1–3",
+      "sure": "low",
+      "note": "The café point is well inside the footprint. The oblique strips look down the junction and show deli glazing, but do not establish that it belongs to this wall or show the mapped café. The café is placed near the projected point. The stair door, two residential windows and colours are estimates."
+    },
+    {
+      "id": "miedziana_12", "a": [-2246.0, 682.4], "b": [-2248.3, 673.9], "len": 8.8, "kit": "blok", "seed": 2612,
+      "base": "#87776c", "plinth": "#62554e", "frame": "#504940", "courses": 0,
+      "units": [
+        {"k": "shop", "at": 3.0, "w": 3.45, "trade": "spozywczy", "glazed": true, "paint": "#475b46", "blade": "apple"},
+        {"k": "window", "at": 6.85, "w": 1.95, "sill": 0.8, "dark": true}
+      ],
+      "signs": [{"over": [0.65, 5.2], "text": "PO ZAKUPY", "style": "green box, white letters"}],
+      "awnings": [],
+      "src": "Mapillary 2021-03, 2021-04 and 2022-10, strips 1–3, and map convenience point",
+      "sure": "medium",
+      "note": "No. 3A. A dark double shop door stands in brown cladding below a continuous slab. A green display bay and a wide brown pier are clearest in strip 2. The view shifts the apparent door position by metres. The shop stays on its visible face instead of sitting on the corner where the map point projects."
+    },
+    {
+      "id": "miedziana_13", "a": [-2232.3, 722.3], "b": [-2237.2, 704.3], "len": 18.7, "kit": "blok", "seed": 2613,
+      "base": "#c0c1bb", "plinth": "#4a5450", "frame": "#8c948a", "courses": 0,
+      "units": [
+        {"k": "shop", "at": 3.35, "w": 5.9, "trade": "piekarnia", "glazed": true, "paint": "#606c62", "blade": "pretzel"},
+        {"k": "door", "at": 8.45, "w": 1.55, "glazed": true, "paint": "#686655"},
+        {"k": "window", "at": 11.45, "w": 2.95, "sill": 0.95}
+      ],
+      "signs": [{"over": [1.0, 12.65], "text": "RÓG BUŁKI", "style": "navy letters"}],
+      "awnings": [],
+      "src": "Mapillary 2022-10 and 2021-04, strips 1–3, and map bakery point",
+      "sure": "high",
+      "note": "No. 1B. Strip 1 gives the broad bakery display, recessed glazed door and narrower display. Strip 2 confirms their order. The white fascia and dark green-grey plinth turn the corner, which is beyond the last bay. The deli and grocery signs in strip 3 do not establish additional tenants on this face."
+    },
+    {
+      "id": "miedziana_14", "a": [-2227.2, 741.0], "b": [-2232.3, 722.3], "len": 19.4, "kit": "blok", "seed": 2614,
+      "base": "#b4ada0", "plinth": "#6f6b60", "frame": "#746b5f", "courses": 0,
+      "units": [
+        {"k": "shop", "at": 3.1, "w": 3.1, "trade": "kebab", "glazed": true, "paint": "#68483d"},
+        {"k": "shop", "at": 7.4, "w": 3.4, "trade": "restauracja", "glazed": true, "paint": "#526061"},
+        {"k": "door", "at": 10.7, "w": 1.6, "glazed": true, "paint": "#5a544b", "number": "1A"},
+        {"k": "window", "at": 13.75, "w": 1.65},
+        {"k": "window", "at": 17.1, "w": 1.85}
+      ],
+      "signs": [
+        {"over": [1.3, 4.9], "text": "PITA Z OGNIA", "style": "dark red box, cream letters"},
+        {"over": [5.6, 9.2], "text": "NA KĘS", "style": "navy box, white letters"}
+      ],
+      "awnings": [],
+      "src": "Map address and food points, no strip",
+      "sure": "low",
+      "note": "No. 1A. The kebab and fast-food points at 3.1 m coincide and are one bay. The separate fast-food point at 7.4 m gives the second bay. The stair door, residential windows and muted finish are inferred from the adjoining apartment frontage."
+    }
+  ],
+  "skipped": [
+    {"id": "miedziana_01", "why": "The two strips show a largely infilled frontage behind a canopy frame, with no usable open bays on the target face."},
+    {"id": "miedziana_02", "why": "no evidence"},
+    {"id": "miedziana_09", "why": "no evidence"},
+    {"id": "miedziana_11", "why": "no evidence"}
+  ]
+}
