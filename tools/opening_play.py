@@ -93,6 +93,7 @@ class Player:
         self.quest_from = 0.0
         self.headings: list[float] = []
         self.zl = 0
+        self.looked = False  # the choice has been on the screen for a while: a press in its first moment picks nothing
         self.marks: dict[str, float] = {}
 
     def reach(self, stage: str, t: float) -> None:
@@ -169,6 +170,9 @@ class Player:
                 raise Stop(f"the choice is up without its button for the {pick}")
         if g["zl"] != self.zl:
             raise Stop(f"the first delivery was paid twice ({self.zl} zł, then {g['zl']} zł)")
+        if not self.looked:
+            self.looked = True
+            return {"do": "wait", "s": 1.5}
         self.reach("picked", t)
         return {"do": "tap", "x": go[self.pick]["at"][0], "y": go[self.pick]["at"][1]}
 
@@ -259,6 +263,7 @@ def _good(pick: str) -> list[dict]:
             _answer(25, x=80.0, z=60.0, heading_deg=90.0),
             _answer(35, x=80.0, z=120.0, heading_deg=90.0, zl=50, first_win=PAID),
             _answer(40, both, x=80.0, z=120.0, zl=50, first_win=PAID, pedals=False, paused=True),
+            _answer(41, both, x=80.0, z=120.0, zl=50, first_win=PAID, pedals=False, paused=True),
             _answer(42, x=80.0, z=120.0, zl=50, first_win=PAID, activity=tag),
             _answer(52, x=80.0, z=200.0, zl=50, first_win=PAID, activity=tag)]
 
@@ -287,8 +292,8 @@ def selftest() -> int:
               ("no pay", 4, {"zl": 0}, "without its pay"),
               ("a skipped delivery", 4, {"first_win": 2}, "without its pay"),
               ("paid twice", 5, {"zl": 100}, "paid twice"),
-              ("another job takes the slot", 6, {"activity": "taxi"}, "is on"),
-              ("the quest ends at once", 7, {"activity": ""}, "stopped by itself")]
+              ("another job takes the slot", 7, {"activity": "taxi"}, "is on"),
+              ("the quest ends at once", 8, {"activity": ""}, "stopped by itself")]
     for name, i, change, say in faults:
         run = _good("story")
         run[i]["game"].update(change)
