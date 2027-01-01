@@ -834,7 +834,11 @@ func _ready() -> void:
 		_pause.release(PauseReasons.LOAD)
 		_warm_under_title(false)
 		LoadYield.launch_mark = Time.get_ticks_msec()
-	view.visible = true
+	# Without a title a card can open in the build's last frames (--garage): then the city shows when it goes.
+	_city_was_visible = true
+	_city_sv_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	if not _pause.covered():
+		view.visible = true
 	_preloaded.clear()
 	_put_at_resume()
 	print("city built in %d ms, %s" % [Time.get_ticks_msec() - t0, _scene_stats()])
