@@ -30,6 +30,8 @@ import json
 import math
 import pathlib
 import sys
+import tempfile
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -61,11 +63,11 @@ def words(key: str) -> list[str]:
 
 
 def button(answer: dict, texts: list[str]) -> dict | None:
-    """The button on the screen whose words hold one of `texts`."""
-    for item in answer["screen"]:
-        if item["button"] and not item["off"] and any(t.lower() in item["text"].lower() for t in texts):
-            return item
-    return None
+    """Find a unique, complete action label, excluding the reward beside it."""
+    actions = {text.strip().casefold() for text in texts}
+    matches = [item for item in answer["screen"] if item["button"] and not item["off"]
+               and item["text"].partition("   ·   ")[0].strip().casefold() in actions]
+    return matches[0] if len(matches) == 1 else None
 
 
 def ways_on(answer: dict) -> list[dict]:
@@ -93,6 +95,7 @@ class Player:
         self.quest_from = 0.0
         self.headings: list[float] = []
         self.zl = 0
+        self.kebabs_before = 0
         self.looked = False  # the choice has been on the screen for a while: a press in its first moment picks nothing
         self.marks: dict[str, float] = {}
 
@@ -100,11 +103,13 @@ class Player:
         self.stage, self.since, self.idle = stage, t, 0.0
         self.marks[stage] = t
 
-    def follow_car(self, g: dict, passed: float) -> None:
+    def follow_car(self, g: dict, passed: float) -> float:
         """Metres driven under the thumbs, and the time spent driving without getting anywhere."""
         now = (g["x"], g["z"])
+        moved = 0.0
         if self.at is not None and self.drove:
-            self.metres += math.dist(self.at, now)
+            moved = math.dist(self.at, now)
+            self.metres += moved
             self.headings.append(g["heading_deg"])
         self.at = now
         if self.anchor is None or math.dist(self.anchor, now) > STALL_M:
@@ -113,6 +118,7 @@ class Player:
             self.stall += passed
         if self.stall > STALL_S:
             raise Stop(f"{self.stall:.0f} s of driving and still at --at={now[0]},{now[1]} {g.get('street', '')}")
+        return moved
 
     def turned(self) -> float:
         first = self.headings[0] if self.headings else 0.0
@@ -126,7 +132,6 @@ class Player:
             raise Stop(f"not the player's rules: collisions '{g['collide']}', breakable fences {g['soft']}")
         if g["camera_owner"] == "player" and (g["camera"] != "high" or g["camera_set"] != "high"):
             raise Stop(f"the view from behind is not on: drawn {g['camera']}, set {g['camera_set']}")
-        self.behind += g["camera_owner"] == "player"
 
     def read(self, a: dict) -> dict | None:
         """Checks one answer and names the next move; None when the run is done."""
@@ -136,20 +141,24 @@ class Player:
             raise Stop("the game printed an error: " + a["errors"][0])
         if t - self.since > LIMITS[self.stage]:
             raise Stop(f"{LIMITS[self.stage]:.0f} s after '{self.stage}' the next step had not come")
-        self.follow_car(g, passed)
+        moved = self.follow_car(g, passed)
         driving = g["pedals"] and not g["paused"] and not g["title"]
         if driving:
             self.check_drive(g)
+            if g["camera_owner"] == "player" and moved > 0.0:
+                self.behind += 1
             if self.stage == "title":
                 self.zl = g["zl"]
+                self.kebabs_before = g["kebabs_paid"]
                 self.reach("drive", t)
         if self.stage == "drive" and g["first_win"]:
             if g["first_win"] != PAID or g["zl"] <= self.zl:
                 raise Stop(f"the first delivery ended without its pay ({self.zl} zł before, {g['zl']} zł now)")
+            self.check_settlement(g)
             if self.metres < MOVED_M or self.turned() < TURNED_DEG:
                 raise Stop(f"paid, but the player drove {self.metres:.0f} m and turned {self.turned():.0f}°")
             if self.behind < 3:
-                raise Stop(f"paid, but the player had the view from behind in only {self.behind} looks")
+                raise Stop(f"paid, but the player had the view from behind in only {self.behind} moving drive replies")
             self.zl = g["zl"]
             self.reach("paid", t)
         move = self.choice(a, g, t)
@@ -162,12 +171,17 @@ class Player:
 
     def choice(self, a: dict, g: dict, t: float) -> dict | None:
         """The screen with the two quests: both buttons there, one of them pressed."""
+        if self.stage != "paid":
+            return None
         go = {pick: button(a, words(key)) for pick, (key, _tag) in QUESTS.items()}
-        if self.stage != "paid" or not any(go.values()):
+        if not any(go.values()):
             return None
         for pick, item in go.items():
             if item is None:
                 raise Stop(f"the choice is up without its button for the {pick}")
+        if go["story"]["at"] == go["boars"]["at"]:
+            raise Stop("the two quests share one choice button")
+        self.check_settlement(g)
         if g["zl"] != self.zl:
             raise Stop(f"the first delivery was paid twice ({self.zl} zł, then {g['zl']} zł)")
         if not self.looked:
@@ -175,6 +189,13 @@ class Player:
             return {"do": "wait", "s": 1.5}
         self.reach("picked", t)
         return {"do": "tap", "x": go[self.pick]["at"][0], "y": go[self.pick]["at"][1]}
+
+    def check_settlement(self, g: dict) -> None:
+        paid = g["kebabs_paid"] - self.kebabs_before
+        if paid > 1:
+            raise Stop(f"the first delivery was paid twice or more ({paid} kebab payments)")
+        if paid != 1:
+            raise Stop("the first delivery ended without a kebab payment")
 
     def quest(self, a: dict, driving: bool, t: float) -> dict | None:
         """The next move outside the choice; None when the player drives on in the picked quest."""
@@ -214,9 +235,10 @@ def play(pick: str) -> int:
     moves = 0
     quiet = io.StringIO()
     why = ""
+    process = None
     try:
         with contextlib.redirect_stdout(quiet):
-            playtest.start(run, {}, [])
+            process = playtest.start(run, {}, [])
             answer = json.loads((run / "moves.jsonl").read_text().splitlines()[-1])["answer"]
             while (move := player.read(answer)) is not None:
                 moves += 1
@@ -227,10 +249,18 @@ def play(pick: str) -> int:
         why = str(stop)
         with contextlib.suppress(SystemExit), contextlib.redirect_stdout(quiet):
             playtest.move(run, {"do": "wait", "s": 0.1, "shot": True})
-    except SystemExit:
-        why = quiet.getvalue().strip().splitlines()[-1]
-    with contextlib.suppress(SystemExit), contextlib.redirect_stdout(quiet):
-        playtest.quit_run(run)
+    except SystemExit as stop:
+        lines = quiet.getvalue().strip().splitlines()
+        why = lines[-1] if lines else f"playtest exited with status {stop.code}"
+    finally:
+        if process is not None:
+            shutdown = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(shutdown):
+                    playtest.quit_run(run, process)
+            except SystemExit:
+                lines = shutdown.getvalue().strip().splitlines()
+                why = why or ("shutdown: " + lines[-1] if lines else "shutdown: the game did not acknowledge quit")
     late = playtest.errors(run)
     if not why and late:
         why = "the game printed an error while closing: " + late[0]
@@ -249,10 +279,12 @@ def play(pick: str) -> int:
 def _answer(t: float, screen: tuple = (), **game: object) -> dict:
     g = {"title": False, "paused": False, "pedals": True, "physics": True, "collide": "mid", "soft": True,
          "camera": "high", "camera_set": "high", "camera_owner": "player", "zl": 0, "first_win": 0, "activity": "",
+         "kebabs_paid": int(game.get("first_win") == PAID),
          "answers": [], "card": "", "goal_source": "target", "x": 0.0, "z": 0.0, "heading_deg": 0.0}
     g.update(game)
     return {"t": t, "errors": [], "stuck": [], "game": g,
-            "screen": [{"text": words(k)[1], "button": True, "off": False, "at": [100, 100]} for k in screen]}
+            "screen": [{"text": words(k)[1], "button": True, "off": False, "at": [100 + i * 100, 100]}
+                       for i, k in enumerate(screen)]}
 
 
 def _good(pick: str) -> list[dict]:
@@ -303,6 +335,22 @@ def selftest() -> int:
     run[5]["screen"].pop()
     if "without its button" not in (got := _verdict("story", run)):
         bad.append(f"one button of two: {got}")
+    # The boar label is a complete action, even though it is also the start of the story label.
+    polish = _answer(40, ("story_go", "boars_go"), zl=50, first_win=PAID)
+    for i, key in enumerate(("story_go", "boars_go")):
+        polish["screen"][i].update(text=words(key)[0], at=[100 + i * 100, 100])
+    polish["screen"][1]["text"] += "   ·   do 60 zł"
+    polish_player = Player("boars")
+    polish_player.stage, polish_player.looked, polish_player.zl = "paid", True, 50
+    if polish_player.choice(polish, polish["game"], 40) != {"do": "tap", "x": 200, "y": 100}:
+        bad.append("the Polish boar choice should tap the boar button")
+    run = _good("story")
+    for i, a in enumerate(run):
+        a["game"]["kebabs_paid"] = 0 if i < 4 else 2
+        if i >= 4:
+            a["game"]["zl"] = 100
+    if "paid twice" not in (got := _verdict("story", run)):
+        bad.append(f"duplicate payment before the first paid reply: {got}")
     # The false pass of the first draft (Astra, 2026-12-31): the car never moves, the money goes up by itself.
     run = [dict(a, game=dict(a["game"], x=0.0, z=0.0, heading_deg=0.0)) for a in _good("story")]
     if "the player drove 0 m" not in (got := _verdict("story", run)):
@@ -310,6 +358,70 @@ def selftest() -> int:
     run = [dict(a, game=dict(a["game"], camera="classic", camera_owner="mission")) for a in _good("story")]
     if "view from behind in only" not in (got := _verdict("story", run)):
         bad.append(f"a scene's camera all the way: {got}")
+    run = _good("story")
+    run[2:2] = [_answer(6, goal_source=""), _answer(7, goal_source=""), _answer(8)]
+    for a in run[5:]:
+        a["game"].update(camera="classic", camera_owner="mission")
+    if "view from behind in only" not in (got := _verdict("story", run)):
+        bad.append(f"Behind only while stationary: {got}")
+    for status, reply, expected in ((0, {"ended": "bye"}, 0), (7, {"ended": "bye"}, 1),
+                                    (0, {"ended": "looked"}, 1), (0, SystemExit(2), 1)):
+        run_path = mock.MagicMock()
+        (run_path / "opening-story" / "moves.jsonl").read_text.return_value = '{"answer": {}}'
+        process = mock.Mock()
+        process.wait.return_value = status
+        process.poll.return_value = status
+        with (mock.patch.object(playtest, "RUNS", run_path),
+              mock.patch.object(playtest, "start", return_value=process),
+              mock.patch.object(playtest, "running", return_value=0),
+              mock.patch.object(playtest, "move", return_value=reply,
+                                side_effect=reply if isinstance(reply, SystemExit) else None),
+              mock.patch.object(playtest, "report"), mock.patch.object(playtest, "errors", return_value=[]),
+              mock.patch.object(Player, "read", return_value=None),
+              contextlib.redirect_stdout(io.StringIO())):
+            result = play("story")
+        if result != expected:
+            bad.append(f"shutdown with {reply!r} and exit {status}: expected verdict {expected}, got {result}")
+    motion = [{"frame": frame, "shot": f"frame-{frame}.png"} for frame in range(12, 16)]
+    with (mock.patch.object(sys, "argv", ["playtest.py", "drive", "2", "--frames=4"]),
+          mock.patch.object(playtest, "move", return_value={"ended": "time is up", "motion": motion}) as drive):
+        if playtest.main() != 0 or drive.call_count != 1 or drive.call_args.args[1].get("frames") != 4:
+            bad.append("camera capture must request all four frames in one uninterrupted drive")
+        motion[-1]["frame"] += 1
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                playtest.main()
+            except SystemExit as stop:
+                if stop.code != 1:
+                    bad.append("a gap in the captured motion should fail the move")
+            else:
+                bad.append("a gap in the captured motion passed")
+    scratch = ROOT / "build"
+    scratch.mkdir(exist_ok=True)
+    fixture = pathlib.Path(tempfile.mkdtemp(prefix="check-playtest-userdata-", dir=scratch))
+    try:
+        report = fixture / "bench_result.txt"
+        report.write_text("normal benchmark\n")
+        for platform, key in (("linux", "XDG_DATA_HOME"), ("darwin", "HOME")):
+            run = fixture / platform
+
+            def launch_benchmark(*args, env=None, **kwargs):
+                data = pathlib.Path((env or playtest.os.environ)[key])
+                assert data.is_relative_to(fixture), "fake benchmark must only write inside its fixture"
+                (data / "bench_result.txt").write_text("playtest benchmark\n")
+                return mock.Mock(pid=0)
+
+            with (mock.patch.object(playtest, "RUNS", fixture),
+                  mock.patch.object(sys, "platform", platform),
+                  mock.patch.object(playtest.os, "environ", {key: str(fixture), "DISPLAY": ":test", "GODOT": "godot"}),
+                  mock.patch.object(playtest.subprocess, "Popen", side_effect=launch_benchmark) as launch,
+                  mock.patch.object(playtest, "wait_for"), mock.patch.object(playtest, "show")):
+                playtest.start(run, {"--full-city": ""}, ["--bench-button"])
+            data = pathlib.Path(launch.call_args.kwargs.get("env", {}).get(key, str(fixture)))
+            if not data.is_relative_to(run) or report.read_text() != "normal benchmark\n":
+                bad.append(f"{platform}: playtest can use the regular benchmark's data folder")
+    finally:
+        playtest.safe_rmtree(fixture, scratch)
     # Standing against a wall while the goal changes; nothing on the screen at all.
     run = [_answer(5.0 * i, goal_source="target" if i % 2 else "main_line", x=float(i % 3)) for i in range(20)]
     if "s of driving and still" not in (got := _verdict("story", run)):
@@ -317,7 +429,7 @@ def selftest() -> int:
     run = [_answer(0)] + [_answer(2.0 * i, goal_source="", pedals=False) for i in range(1, 30)]
     if "nothing to press" not in (got := _verdict("story", run)):
         bad.append(f"an empty screen: {got}")
-    print("opening-play selftest: " + ("OK (2 good runs, 14 faults named)" if not bad else "FAIL " + "; ".join(bad)))
+    print("opening-play selftest: " + ("OK" if not bad else "FAIL " + "; ".join(bad)))
     return 1 if bad else 0
 
 
