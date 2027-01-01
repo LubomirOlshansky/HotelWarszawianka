@@ -21,7 +21,8 @@ var _canonical: Dictionary[StringName, Mesh] = {}
 var meshes: Dictionary[StringName, Mesh] = {}
 var _at := Vector3.INF
 var _safe := INF
-var _reach := 0.0
+## Below 0: the view from above. 0: the street shape on every batch, none near.
+var _reach := -1.0
 var _level := -1
 var _limbs := false
 
@@ -66,13 +67,16 @@ func _apply(node: MultiMeshInstance3D, batch: Batch) -> void:
 			batch.near = _reach > 0.0 and _in_range(batch)
 			if batch.near:
 				mesh = meshes[&"near_high" if _level >= Tiers.HIGH else &"near_low"]
-			elif _reach > 0.0:
+			elif _reach >= 0.0:
 				mesh = meshes[&"far_limbs" if _limbs else &"far"]
 		&"broadleaf_shadow":
 			# The same mesh as the crown it stands for: the round one cut saw-teeth into the new crown's faces.
 			batch.near = _reach > 0.0 and _in_range(batch)
 			if batch.near:
 				mesh = meshes[&"near_high" if _level >= Tiers.HIGH else &"near_low"]
+			elif _reach >= 0.0:
+				# A bare tree then casts its trunk alone. Branches would cost the shadow pass as much as the crowns.
+				mesh = meshes[&"far"]
 		&"trunk":
 			batch.near = _reach > 0.0 and _level > Tiers.LOW and _in_range(batch)
 			if batch.near:

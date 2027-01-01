@@ -163,15 +163,22 @@ func _check_blocks_crown(problems: Array[String]) -> void:
 ## These thresholds belong to the actual camera handoff, including the extra reach inside.
 func _check_street_profiles(problems: Array[String]) -> void:
 	var screen := Vector2(2400, 1080)
-	var reaches := [30.0, 35.0, 45.0, 60.0, 80.0]
+	var reaches := [0.0, 0.0, 0.0, 60.0, 80.0]  # a rich batch is some 400 trees: too much for the phones' own levels
+	var was := Tiers.android
+	Tiers.android = false
 	for q in reaches.size():
 		for mode: ViewGraphics.View in [ViewGraphics.View.BEHIND, ViewGraphics.View.INSIDE]:
 			var street := ViewGraphics.resolve(q, false, false, mode, Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5)
 			var classic := ViewGraphics.resolve(q, false, false, mode, Camera3D.PROJECTION_ORTHOGONAL, screen, 480.0, 0.5)
 			var blocks := ViewGraphics.resolve(Tiers.LOW, true, false, mode, Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5)
-			if street.trees != reaches[q] + (5.0 if mode == ViewGraphics.View.INSIDE else 0.0) \
-					or classic.trees != 0.0 or blocks.trees != 0.0:
+			if street.trees != reaches[q] + (5.0 if mode == ViewGraphics.View.INSIDE and reaches[q] > 0.0 else 0.0) \
+					or classic.trees >= 0.0 or blocks.trees >= 0.0:
 				problems.append("wrong street tree ranges on tier %d, view %s" % [q, ViewGraphics.View.keys()[mode]])
+			Tiers.android = true
+			if ViewGraphics.resolve(q, false, false, mode, Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5).trees != 0.0:
+				problems.append("Android got the rich crowns on tier %d: 1.5 ms on the Galaxy A56" % q)
+			Tiers.android = false
+	Tiers.android = was
 
 
 ## Inspect the same surfaces placed at runtime, including the markers the foliage shader reads.
@@ -284,10 +291,20 @@ func _check_street_tree_batches(prebuilt: bool, problems: Array[String]) -> void
 		problems.append("High did not replace the nearby crown with the richer variant")
 	if shade.multimesh.mesh != original.mesh:
 		problems.append("a near crown and its shadow must be one shape, or the shadow cuts saw-teeth into it")
+	# No near batch (Medium, High, and every level on Android): the street shape may not cost more than the ordinary crown.
+	for fall: float in [0.0, 0.6]:
+		map.lens_trees(edge, 0.0, fall)
+		if original.mesh != meshes[&"far_limbs" if fall > 0.0 else &"far"] or trunk.multimesh.mesh != trunk_mesh:
+			problems.append("High without near crowns needs the street shape and the original trunk (fall %.1f)" % fall)
+		if shade.multimesh.mesh != meshes[&"far"] or MapBuilder._triangles_of(shade.multimesh.mesh) > MapBuilder._triangles_of(shade_mesh):
+			problems.append("the street crown's shadow must have its shape, within the ordinary shadow's triangles")
 	Tiers.level = Tiers.LOW
-	map.lens_trees(edge, 30.0, 0.6)
-	if original.mesh != meshes[&"near_low"] or trunk.multimesh.mesh != trunk_mesh:
-		problems.append("Low needs the small crown and the original trunk")
+	map.lens_trees(edge, 0.0, 0.0)
+	if original.mesh != meshes[&"far"] or trunk.multimesh.mesh != trunk_mesh:
+		problems.append("Low in summer needs the limb-free street crown and the original trunk")
+	map.lens_trees(edge, 0.0, 0.6)
+	if original.mesh != canonical or shade.multimesh.mesh != shade_mesh:
+		problems.append("Low draws no branches: with leaves falling it needs the ordinary crown and its haze")
 	for node: MultiMeshInstance3D in unchanged:
 		if node.multimesh.mesh != unchanged[node]:
 			problems.append("a conifer crown was swapped")
@@ -306,10 +323,11 @@ func _check_street_tree_batches(prebuilt: bool, problems: Array[String]) -> void
 		custom.append(map._tree_custom(MapBuilder.TreeKind.LIME, 0.5))
 	var knocked := map._tile_multimesh(original.mesh, spots, colours, custom, range(spots.size()))
 	crown.multimesh = knocked
-	map.lens_trees(edge + Vector3.RIGHT * 90.0, 30.0, 0.6)
-	if knocked.mesh != meshes[&"far_limbs"] or original.mesh != meshes[&"near_low"]:
-		problems.append("Low winter must keep distant branches and only swap the live MultiMesh")
-	map.lens_trees(edge, 0.0, 0.6)
+	Tiers.level = Tiers.MEDIUM
+	map.lens_trees(edge + Vector3.RIGHT * 90.0, 0.0, 0.6)
+	if knocked.mesh != meshes[&"far_limbs"] or original.mesh != canonical:
+		problems.append("a swap must reach only the live MultiMesh")
+	map.lens_trees(edge, -1.0, 0.6)
 	if knocked.mesh != canonical or trunk.multimesh.mesh != trunk_mesh or shade.multimesh.mesh != shade_mesh:
 		problems.append("Classic did not restore the canonical mesh references")
 	map.remove_child(sector)

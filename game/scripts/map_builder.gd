@@ -18388,10 +18388,13 @@ func _prepare_street_meshes() -> void:
 	}
 
 
-## Lens distances apply to ordinary batches only. Summer has no bare kind even with the earliest seed.
+## Lens distances apply to ordinary batches only. Summer has no bare kind even with the earliest seed, so no level pays for
+## branches then. Low draws no branches at any time (`tree_limbs`): with leaves falling it keeps the ordinary crown, whose
+## haze of twigs stands for them.
 func lens_trees(at: Vector3, reach: float, fall: float) -> void:
-	var limbs := Tiers.level >= Tiers.HIGH or fall > 0.0
-	_street_trees.update(at, reach, Tiers.level, limbs)
+	if Tiers.level == Tiers.LOW and fall > 0.0:
+		reach = -1.0
+	_street_trees.update(at, reach, Tiers.level, fall > 0.0)
 
 
 

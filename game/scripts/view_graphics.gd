@@ -25,7 +25,7 @@ class Profile:
 	var outline := 0.0
 	var lens_weather := false
 	var benches := 0.0
-	var trees := 0.0
+	var trees := -1.0
 	var fine_visibility := Fine.BY_ZOOM
 	var enhanced := false
 
@@ -66,7 +66,9 @@ static func resolve(level: int, blocks: bool, strong: bool, mode: View, projecti
 		profile.outline *= float(Tiers.value(level, "lens_outline", 1.0, blocks))
 		profile.lens_weather = bool(Tiers.value(level, "lens_weather", false, blocks))
 		profile.benches = float(Tiers.value(level, "lens_benches", 0.0, blocks))
-		profile.trees = float(Tiers.value(level, "lens_trees", 0.0, blocks))
+		profile.trees = float(Tiers.value(level, "lens_trees", -1.0, blocks))
+		if Tiers.android:
+			profile.trees = minf(profile.trees, 0.0)  # the rich crowns cost its phones 1.5 ms and more
 		if profile.trees > 0.0 and mode == View.INSIDE:
 			profile.trees += 5.0
 	return profile
@@ -156,7 +158,7 @@ func update_city(map: Node3D, camera: Camera3D) -> void:
 	map.lens_benches(camera.global_position, _profile.benches)
 	var street := _profile.view != View.CLASSIC and not _closed_course
 	var fall := _weather.trees_now.y if _weather != null else Weather.AUTUMN_TREES.y
-	map.lens_trees(camera.global_position, _profile.trees if street else 0.0, fall)
+	map.lens_trees(camera.global_position, _profile.trees if street else -1.0, fall)
 	map.update_fine(0.0 if _profile.fine_visibility == Fine.SHOW else overhead_size(camera))
 
 

@@ -1,7 +1,7 @@
 - Behind and Inside soften jagged edges. On stronger devices, choosing Blocks, Low or Medium by hand gives those views a sharper picture, and Blocks and Low follow your frame-rate setting.
 - From Behind and Inside, cars and walkers stay in view farther down the road. Benches and static crowds follow the street view’s detail level, and rally parking stays visible to the near edge of each lot.
 - Blocks street views have quieter grain and edges, clearer lane paint and windows, and solid tree crowns when seen from below.
-- Layered crowns make leafy trees easier to read from Behind and Inside. As the leaves fall, branches take over the silhouette.
+- From Behind and Inside, trees are shaded for the view from below. As the leaves fall, real branches take over the silhouette from Medium up. On strong devices that are not Android, Best also gives nearby trees layered crowns.
 - Tram poles, traffic signals and the Royal Route’s lanterns have finer shapes in every view.
 
 ## Backlog
@@ -16,6 +16,8 @@
 - found: on a doorway close ahead (Tamka) the headlight draws a hard-edged, cut disc from Behind
 - found: parked cars' wheels read as thin black strips from Behind (Świętokrzyska)
 
+- found: layered near crowns for single trees (not whole batches) would be cheap enough for every phone
+
 ## Evidence
 
 - The enhanced street image applies to hand-picked Blocks, Low and Medium. It stays available at the player's 30 fps setting. At 60 fps, reported moderate heat (in any view) or a sustained slow moving window (behind the car or inside) restores the ordinary budget for the session.
@@ -25,4 +27,5 @@
 - Max on the same route averaged 5.84 → 6.13 nearby cars. The isolated pair took 3.800 → 3.650 ms of script time per frame (−3.9%). Two earlier pairs run alongside other Godot checks had a median increase of 5.5%.
 - Both crowd trials passed the 0.1 ms per-tick limit on the committed city sites. Across two runs, the largest measured increase was 0.066 ms at Ultra and 0.036 ms at Max. The mean active site counts rose from 17.4 to 22.2 and 28.8 respectively.
 - The Blocks crown uses 32 triangles and one surface. The shader source control-flow counts held at 130 for buildings, 137 for ground, 37 for foliage, and 36 for Blocks storefronts. Orthographic shaders select the original palette. Blocks and High from above match main in pictures of the same places, apart from the thinner poles.
-- Nearby tree meshes reuse the existing city batches, with the original crown meshes in Classic and shadow. Close to a lens the crown's shadow twin takes the crown's own mesh: with the old round one the shadow cut saw-teeth into the new faces, and a bare tree threw a full crown's shadow. Low and Medium omit seasonal limbs from distant trees in full summer. The fixture meshes use their original batches and the tram tubes stay in the city wall surface.
+- Tree meshes reuse the existing city batches, with the original meshes in Classic. The crown's shadow twin takes the crown's shape: with another one the shadow cut saw-teeth into the faces, and a bare tree threw a full crown's shadow. Low keeps the ordinary crown while leaves fall, since it draws no branches. The fixture meshes use their original batches and the tram tubes stay in the city wall surface.
+- The layered near crowns first ran from Low up. A batch is 256 m wide, so they reached some 400 trees at once: +1.58 ms at the median on the Galaxy A56 (High) and +2.73 ms on the Nothing Phone 1 (Low), all of it from the crowns (tested part by part with `--gfx=lens_trees=`). Now Medium and High draw the plain shape with street shading: in two test streets exactly main's triangles in autumn and winter, 41,000 to 66,000 fewer in full summer. `check_trees` holds the street shape to the ordinary crown's budget.
