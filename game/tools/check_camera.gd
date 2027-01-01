@@ -117,6 +117,40 @@ func _drive(cam: FollowCamera, kmh: float, secs: float, top_down := false) -> fl
 	return zoom
 
 
+## The camera behind the car (`follow_street`) keeps the road after a street corner in the picture, stays calm in a
+## lane, and a hit that throws the car round doesn't whip it.
+func _street_turns() -> void:
+	var dt := 1.0 / 60.0
+	for spin: float in [40.0, 70.0, 110.0]:
+		var cam := FollowCamera.new()
+		var yaw := 0.0
+		var heading := 0.0
+		var late := 0.0
+		var past := 0.0
+		for i in 240:
+			var rate := spin if heading < 90.0 else 0.0
+			heading = minf(heading + rate * dt, 90.0)
+			yaw = cam.follow_street(yaw, heading, rate, dt)
+			late = maxf(late, heading - yaw)
+			past = maxf(past, yaw - 90.0)
+		_expect(late < 15.0, "behind the car: a corner at %.0f degrees/s leaves the camera %.1f degrees back" % [spin, late])
+		_expect(past < 3.0 and absf(yaw - 90.0) < 1.5, "behind the car: it stops behind the car, %.1f degrees past" % past)
+	var calm := FollowCamera.new()
+	var thrown := FollowCamera.new()
+	var old := FollowCamera.new()
+	var at := Vector3.ZERO
+	var most := Vector3.ZERO
+	for i in 180:
+		var phase := TAU * 1.2 * i * dt
+		var was := at
+		at.x = calm.follow_street(at.x, 2.5 * sin(phase), 2.5 * TAU * 1.2 * cos(phase), dt)
+		at.y = old.follow_yaw(at.y, 2.5 * sin(phase), 10.0, false, false, 0.0, 0.0, dt)
+		at.z = thrown.follow_street(at.z, 120.0, 0.0, dt)
+		most = most.max((at - was).abs() / dt)
+	_expect(most.x < most.y * 1.5, "behind the car: a thumb's small corrections turn the picture at %.1f degrees/s (%.1f from above)" % [most.x, most.y])
+	_expect(most.z <= FollowCamera.MAX_TURN + 0.1, "behind the car: a hit turns the picture at most %.0f degrees/s" % most.z)
+
+
 func _init() -> void:
 	Engine.physics_ticks_per_second = PHYSICS_FPS
 	if "--steady-only" in OS.get_cmdline_user_args() or "--mount-only" in OS.get_cmdline_user_args():
@@ -142,6 +176,8 @@ func _init() -> void:
 	_expect(is_equal_approx(cam.pitch_now(-40.0), -40.0), "classic keeps the player's angle")
 	var stopped_yaw := cam.follow_yaw(45.0, 90.0, 0.0, false, false, 0.0, FollowCamera.FULL_SPEED, 1.0 / 30.0)
 	_expect(is_equal_approx(stopped_yaw, 45.0), "switching to classic at a stop releases the old mode's turn")
+
+	_street_turns()
 
 	# The boats and the benches (`widens`) keep the old zoom: a quarter of the view at top speed, the
 	# share of it below. The plain drive's own small one is `_pull_back`.
@@ -848,6 +884,62 @@ func _entry_tilted(cam: Camera3D) -> void:
 	_expect(cam.global_basis.is_conformal() and cam.global_basis.z.angle_to(turn.z) < 0.1, "the flight keeps its aim on a car thrown by a hit")
 
 
+class RoofRow extends Fakes.FlatMap:
+	func roof_height(_x: float, z: float) -> float:
+		return 20.0 if z > 8.0 and z < 30.0 else -1000.0
+
+
+## Coming down through a house on a narrow street, the lens draws from that house's wall on and always shows the car.
+func _narrow_street(cam: Camera3D) -> void:
+	var at := Vector3(0.0, 12.0, 18.0)
+	var row := RoofRow.new()
+	cam.set_perspective(60.0, 2.5, 200.0)
+	cam.look_at_from_position(at, Vector3.ZERO)
+	EyeView.new()._past_houses(cam, row, at, 0.0, 1.0)
+	var wall := at.length() * (at.z - 8.0) / at.z
+	var drawn := at.length() - cam.global_position.length() + cam.near
+	_expect(drawn > wall - 1.0 and drawn <= at.length() - EyeView.PAST_CAR + 1.0, "a house between the lens and the car is left out, drawn from %.1f m of %.1f" % [drawn, at.length()])
+	var seen := tan(deg_to_rad(cam.fov * 0.5)) * cam.global_position.length()
+	_expect(is_equal_approx(seen, tan(deg_to_rad(30.0)) * at.length()) and cam.fov <= EyeView.PAST_FOV + 0.01, "the car keeps its size past the house (%.2f m, %.0f degrees)" % [seen, cam.fov])
+	cam.set_perspective(60.0, 2.5, 200.0)
+	cam.near = 2.5
+	cam.look_at_from_position(Vector3(0.0, 6.0, 7.0), Vector3.ZERO)
+	EyeView.new()._past_houses(cam, row, Vector3(0.0, 6.0, 7.0), 0.0, 1.0)
+	_expect(is_equal_approx(cam.near, 2.5) and is_equal_approx(cam.fov, 60.0), "an open street keeps its whole picture")
+	row.free()
+
+
+## The flight's far camera looks past houses that the lens behind the car never sees. They leave over several frames: at
+## the last far frame nothing nearer the car than the lens is drawn, and back above the near plane is home again.
+func _handoff_clears(cam: Camera3D, sun: DirectionalLight3D) -> void:
+	var f := FollowCamera.new()
+	var high := Transform3D(Basis(Vector3.RIGHT, -0.4), Vector3(0.0, 6.5, 11.5))
+	var gone := 0.0
+	var steepest := 0.0
+	var frames := int(f.HANDOFF * 60.0)
+	for i in range(1, frames + 1):
+		cam.set_orthogonal(60.0, 1.0, 900.0)
+		cam.global_transform = Transform3D(Basis(Vector3.RIGHT, -0.8), Vector3(0.0, 350.0, 350.0))
+		f.travel = minf(i / 60.0, f.HANDOFF - 0.001)
+		f.approach(cam, Vector3.ZERO, high, 60.0, 2.5)
+		var left := (FollowCamera.CAMERA_DISTANCE - cam.near) / FollowCamera.CAMERA_DISTANCE
+		_expect(left < 1.0 - gone, "the near plane only comes closer to the car on the way down")
+		steepest = maxf(steepest, 1.0 - gone - left)
+		gone = 1.0 - left
+	_expect(cam.near > FollowCamera.CAMERA_DISTANCE - 15.0 and cam.near < FollowCamera.CAMERA_DISTANCE - 7.0, "the far camera's last frame starts past the next house and short of the car, near %.0f" % cam.near)
+	_expect(steepest < 0.3, "no single frame drops more than a third of the houses' depth, %.2f" % steepest)
+	# On the way back up the window in a house is open from the first far frame, and stays shut in an open street.
+	var back := Basis(Vector3.RIGHT, -0.8)
+	var street := Street.new()
+	f._open_at_once(street, back, Vector3(20.0, 0.0, -75.0))
+	_expect(f.gate_shown() == 1.0, "a flight back up shows the car through the house at once")
+	f._open_at_once(street, back, Vector3(-80.0, 0.0, 0.0))
+	_expect(f.gate_shown() == 0.0, "and opens no window in an open street")
+	street.free()
+	EyeView.new().release(cam, sun)
+	_expect(is_equal_approx(cam.near, 1.0), "back above, the near plane is home, %.1f" % cam.near)
+
+
 ## Whether an upper or lower edge of the lens's near plane is on the seats' side of the glass.
 func _through(cam: Camera3D, body: Node3D, pane: Plane) -> bool:
 	var local := body.global_transform.affine_inverse() * cam.global_transform
@@ -944,6 +1036,8 @@ func _steady_flights(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Dec
 	print("flight: %d frames, %d cabin outside frames, reversal error %.3f mm, full leg %.3f s" % [total, outside, reverse_error * 1000.0, elapsed])
 	_expect(floating == 0, "the cabin is never seen from the rear seats, where its floor is missing (%d frames)" % floating)
 	_entry_tilted(cam)
+	_narrow_street(cam)
+	_handoff_clears(cam, sun)
 	_expect(hollow == 0, "the car is never drawn once the picture's edge is through its rear glass (%d frames)" % hollow)
 	_expect(outside == 0 and repeats > 0 and reverse_error < 0.001 and elapsed <= 0.45 + 1.0 / 30.0,
 			"flights stay below the roof and reverse on the same path")
@@ -1337,7 +1431,25 @@ func _flights(game: LookGame, town: Decks) -> void:
 	stream._state[key]["s"] = SectorStreamer.IN
 	game._update_camera(1.0 / 15.0)
 	stream.update(game.cam_focus, game.car.global_position, cam)
-	_expect(not f.switching and game.eyes.on and stream.forced == 0, "late scenery cuts to the resident lens")
+	_expect(f.switching and not f.cut and f.travel < 0.1, "late scenery starts the flight when it is in, without a jump")
+	for i in 9:
+		game._update_camera(1.0 / 15.0)
+		stream.update(game.cam_focus, game.car.global_position, cam)
+	_expect(not f.switching and game.eyes.on and stream.forced == 0, "and the flight lands behind the car")
+	# Calm motion asked for no flight: late scenery must still cut.
+	var calm := Main.Access.calm
+	game._set_view(f.VIEW_NORMAL, false, true, "hud")
+	for i in 12:
+		game._update_camera(1.0 / 15.0)
+	Main.Access.calm = true
+	stream._state[key]["s"] = SectorStreamer.WANTED
+	game._set_view(f.VIEW_HIGH, false, true, "hud")
+	game._update_camera(1.0 / 15.0)
+	_expect(f.switching and f.held and not game.eyes.on, "a calm switch waits for late scenery too")
+	stream._state[key]["s"] = SectorStreamer.IN
+	game._update_camera(1.0 / 15.0)
+	_expect(not f.switching and game.eyes.on, "a calm switch cuts when late scenery is in, it does not fly")
+	Main.Access.calm = calm
 	# Turn through a junction at 15 FPS. A portal takes over during the next
 	# switch and neither event may synchronously load a sector.
 	game._set_view(f.VIEW_NORMAL, false, true, "hud")

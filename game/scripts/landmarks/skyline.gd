@@ -6366,7 +6366,7 @@ const SPIRE_PLAZA_BOX := Rect2(-2768.0, 110.0, 112.0, 128.0)
 
 func _spire_water() -> void:
 	_no_roof = true
-	for a in data.get("areas", []) + data.get("surfaces", []):
+	for a in data.get("areas", []) + _mapped("surfaces"):
 		var k := str(a.get("k", ""))
 		if k != "water" and k != "fountain" and k != "park":
 			continue
