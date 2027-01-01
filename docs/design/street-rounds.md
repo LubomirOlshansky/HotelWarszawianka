@@ -215,3 +215,15 @@ fascias and the link, thickens the vine curtains, fits the gallery glazing
 flush, gives KADR two windows facing lit MANGUSTA glazing and lights HOP DO
 MISKI and the glass beneath. Repeat the views on both city paths by day and
 night after the city bake, checking the soffit edge and corner lettering.
+
+### Pasaż Wiecha, Round 4
+
+The ten Behind views in `refs/round4/` show a toothed daylight shadow along
+the gallery ledge. The pavilion now has a flush 0.40 m charcoal fascia.
+The longest blank stretches in these views are the Scena Relax foyer near the
+north mouth (about 30 m before the old KADR bays) and the north side of the
+Złota 11 kebab hatch (about 13 m). The first gains shop bays and a poster
+case. The second gains a warm display. Check both from Behind with the lit
+Widok and Chmielna fascia words, HOP DO MISKI and the windows below it.
+Flat-ground counts are 24,738 of 27,500 triangles for DTC and 7,161 of
+7,500 for Wiecha. Scena Relax uses 364 of 600.

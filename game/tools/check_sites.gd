@@ -65,8 +65,9 @@ const WSPOLNA_FRONT_PARTS := [
 ]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
-	"dtc": 27500,  # Round 3 adds two display rows per store and denser ivy.
-	"wiecha": 7500,  # Round 3 fits the ribbon's panes and mullions into the wall.
+	"dtc": 27500,
+	"wiecha": 7500,
+	"scena_relax": 600,
 		"marsz138": 6500,
 		"marsz140": 11399,  # Round 2 frontage: 10,857 measured, with up to 5% headroom.
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
@@ -2923,6 +2924,11 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"dtc", "wiecha":
 			marks.build(rec, Rect2(), key)
 			_check_wiecha_lane(key, map._wall_faces, walls0)
+			if key == "wiecha":
+				_check_wiecha_fascia(rec)
+		"scena_relax":
+			marks.build(rec, Rect2(), key)
+			_check_wiecha_lane(key, map._wall_faces, walls0)
 		"wolf_marszalkowska", "pko_marszalkowska", "dom_schichta":
 			marks.build(rec, Rect2(), key)
 		"marszalkowska_87", "marszalkowska_85", "wspolna_47", "marsz138", "marsz140":
@@ -3348,9 +3354,9 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: %d triangles without a landmark material code" % [key, plain])
 	if walls < 4:
 		problems.append("%s: no car walls" % key)
-	if key == "desa_unicum" and s.has("quiet"):
+	if key in ["desa_unicum", "scena_relax"] and s.has("quiet"):
 		if wrong_id:
-			problems.append("desa_unicum: quiet site adds a landmark card")
+			problems.append("%s: quiet site adds a landmark card" % key)
 		return
 	if key in ["marsz138", "marsz140"]:
 		_expect_ok(s.has("quiet") and not wrong_id and cells == 0, "%s stays off the picking grid" % key)
@@ -3377,6 +3383,20 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		# These two existing descriptions use the full info card. Here the site and
 		# picking checks verify that each still resolves to its established card.
 		_check_card(key, card)
+
+
+## On the flat stub the fascia runs from 3.8 to 4.2 m. Local boards and brackets
+## can have horizontal faces there, but no gallery-length cap or soffit.
+func _check_wiecha_fascia(rec: Recorder) -> void:
+	for i in range(0, rec.pos.size(), 3):
+		var a := rec.pos[i]
+		var b := rec.pos[i + 1]
+		var c := rec.pos[i + 2]
+		if (is_equal_approx(a.y, 3.8) or is_equal_approx(a.y, 4.2)) \
+				and is_equal_approx(a.y, b.y) and is_equal_approx(a.y, c.y) \
+				and a.distance_to(b) > 5.0 and (b - a).cross(c - a).length() > 1.0:
+			problems.append("wiecha: a projecting slab interrupts the flush gallery fascia")
+			return
 
 
 ## Keep the passage's middle six metres and the cross street between Sawa and Junior free

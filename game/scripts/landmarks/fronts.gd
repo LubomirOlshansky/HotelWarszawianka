@@ -2362,13 +2362,16 @@ func _build_scena_relax(site: Dictionary) -> void:
 		for r in 5:
 			for c in 3:
 				if RELAX_GLYPHS[l][r * 3 + c] == "1":
-					_lbox(mid + (l - 2) * 4.3 + (c - 1) * 1.05, 0.74, 0.52, 0.03, g + 11.9 - r * 1.05, g + 12.95 - r * 1.05, RELAX_RED, M_LAMP)
+					var u := mid + (l - 2) * 4.3 + (c - 1) * 1.05
+					_kquad(u - 0.52, u + 0.52, g + 11.9 - r * 1.05, g + 12.95 - r * 1.05,
+							0.77, RELAX_RED, M_LAMP)
 	for k in 7:
 		_lbox(1.2 + k * (width - 2.4) / 6.0, 0.15, 0.12, 0.12, g, g + 3.9, concrete.darkened(0.2))
 	_collide_raw(site)
 
 
-## The dark west foyer wall at the north mouth of Pasaż Wiecha gets two lit displays.
+## The west wall reads from north to south. Put the shop by the mouth of the passage
+## and the poster case farther along the stretch behind the first café tables.
 func _relax_passage_windows(ring: PackedVector2Array, g: float) -> void:
 	for i in ring.size():
 		var a := ring[i]
@@ -2376,24 +2379,35 @@ func _relax_passage_windows(ring: PackedVector2Array, g: float) -> void:
 		var out := _out(ring, a, b)
 		if out.dot(Vector2(-0.937, 0.349)) < 0.9 or a.distance_to(b) < 20.0:
 			continue
-		var end := kit_front_out(a, b, out) - 0.45
-		var start := end - 7.1
-		var sill := maxf(_street_pavement(start), _street_pavement(end)) + 0.48
+		kit_front_out(a, b, out)
+		var start := 3.15
+		var end := 10.85
+		var trim := Color("#222830")
 		var head := g + 2.92
-		_kquad(start, end, sill - 0.10, g + 3.83, 0.075, Color("#222830"))
 		for pane in 2:
-			var u := start + 0.18 + pane * 3.46
-			var tint := Color("#b8adb0") if pane == 0 else Color("#b68a68")
-			_kquad(u, u + 3.28, sill, head, 0.125, tint, M_MEMBRANE + 0.5)
-			_kquad(u + 0.12, u + 3.16, sill + 0.18, sill + 0.29, 0.18, Color("#393538"))
-			for card in 3:
-				var x := u + 0.40 + 0.94 * card
-				_kquad(x, x + 0.62, sill + 0.29, sill + 1.25 + 0.18 * (card % 2), 0.18,
-						tint.darkened(0.23 + 0.11 * card), M_MEMBRANE)
-			_kquad(u + 0.05, u + 3.23, head - 0.16, head - 0.07, 0.18, Color("#ecd2a4"), M_MEMBRANE + 0.5)
-		_kquad(start + 0.05, end - 0.05, g + 3.01, g + 3.83, 0.125, Color("#384a59"))
-		kit_face(0.18)
-		kit_letters("KADR", (start + end) * 0.5, g + 3.02, 0.55, Color("#f5e9d2"), M_LAMP)
+			var u := start + 1.9 + pane * 3.9
+			var sill := maxf(_street_pavement(u - 1.75), _street_pavement(u + 1.75)) + 0.48
+			kit_face(0.06)
+			kit_display_window(u, sill, head, 1.75, trim, Color("#b68a68"), true, true)
+			kit_face(0.10)
+			kit_display_shelves(u, sill, 1.75, Color("#393538"), Color("#be9471"))
+		_kquad(start, end, g + 3.00, g + 3.83, 0.125, Color("#384a59"))
+		kit_face(0.125)
+		kit_letters("KADR", (start + end) * 0.5, g + 3.14, 0.55, Color("#f5e9d2"), M_LAMP)
+
+		var door := 1.55
+		var door_sill := _street_pavement(door)
+		_kquad(door - 0.72, door + 0.72, door_sill - 0.12, door_sill + 2.40, 0.06, trim)
+		_kquad(door - 0.58, door + 0.58, door_sill - 0.10, door_sill + 2.25, 0.11, Color("#656963"))
+		_kquad(door + 0.33, door + 0.47, door_sill + 1.03, door_sill + 1.10, 0.16, Color("#c5bab0"))
+
+		var poster := 20.0
+		var base := _street_pavement(poster) + 0.88
+		_kquad(poster - 0.81, poster + 0.81, base, base + 1.95, 0.08, trim)
+		_kquad(poster - 0.71, poster + 0.71, base + 0.10, base + 1.85, 0.12, Color("#b68656"), M_MEMBRANE)
+		_kquad(poster - 0.53, poster + 0.41, base + 0.26, base + 1.26, 0.16, Color("#6b3743"))
+		kit_face(0.12)
+		kit_letters("KINO", poster, base + 1.40, 0.30, Color("#2b242b"), M_MEMBRANE)
 
 
 ## F's ask (2026-11-07, eleven photos: three drone views and a courtyard of the estate, five of the

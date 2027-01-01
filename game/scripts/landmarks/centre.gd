@@ -5952,7 +5952,7 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 		var width := span.y - span.x
 		var count := maxi(1, ceili(width / (3.25 if passage else 2.5)))
 		var opaque := finish in ["frost", "recess", "posters", "heart", "wave"]
-		var pattern := -1 if opaque and finish != "wave" else roundi(u0) + figure
+		var pattern := -1 if finish in ["frost", "recess", "heart"] else roundi(u0) + figure
 		var sill := _dtc_display(span.x, span.y, top, tint, count, pattern, lit_display or passage)
 		if passage:
 			_dtc_rear_glass(span, sill, top, count, finish, span.x > at)
@@ -5987,12 +5987,19 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 		kit_ledge(u0, u1, top, sign_top - top, band, 0.19)
 	else:
 		kit_proud_block(u0, u1, 0.20, top, sign_top, band, -1)
+	var sign_span := Vector2(u0, u1)
+	var sign_height := float(spec.get("sign_h", 0.68))
+	if spec.has("sign_at") and not lines.is_empty():
+		# Keep the whole word on the visible end of the board, including at a clipped return.
+		var half := minf((u1 - u0) * 0.5, PixelFont.width(str(lines[0])) * sign_height / 12.6 + 0.12)
+		var centre := clampf(lerpf(u0, u1, float(spec["sign_at"])), u0 + half, u1 - half)
+		sign_span = Vector2(centre - half, centre + half)
 	if passage:
 		if finish == "recess":
 			_dtc_rear_blades(u0, u1, threshold, str(lines[0]))
 		elif not lines.is_empty():
 			var on_glass := finish == "letters"
-			var cap := float(spec.get("sign_h", 0.68))
+			var cap := sign_height
 			var mid := (u0 + u1) * 0.5
 			if finish == "wave":
 				kit_face(0.09)
@@ -6001,7 +6008,8 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 				var y := top - cap - 0.15 if on_glass else top + 0.05
 				var head := top - 0.02 if on_glass else sign_top
 				var depth := 0.10 if on_glass else 0.24
-				_centre_front_word(str(lines[0]), Vector2(u0, u1), Vector2(y, head), depth, ink, cap)
+				_centre_front_word(str(lines[0]), sign_span, Vector2(y, head), depth, ink, cap, M_LAMP,
+						spec.has("sign_at"))
 			if spec.has("end_sign"):
 				var end := minf(9.6, (u1 - u0) * 0.34)
 				var board := Vector2(u1 - end - 0.5, u1 - 0.5) if spec["end_sign"] == "north" \
@@ -6015,8 +6023,9 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 	elif str(spec.get("face")) == "south" and not lines.is_empty():
 		# The mapped jog can put the door on a different piece of the return.
 		var word := str(lines[0])
-		if u1 - u0 >= PixelFont.width(word) * 0.45 / 6.3:
-			_centre_front_word(word, Vector2(u0, u1), Vector2(top, sign_top), 0.24, ink, 0.62)
+		if sign_span.y - sign_span.x >= PixelFont.width(word) * 0.45 / 6.3:
+			_centre_front_word(word, sign_span, Vector2(top, sign_top), 0.24, ink,
+					minf(0.62, sign_height), M_LAMP, spec.has("sign_at"))
 	elif door and not lines.is_empty():
 		kit_face(0.20)
 		var line_h := minf(1.0 if warm else 0.72, (sign_top - top - 0.09) / lines.size())
@@ -6434,8 +6443,7 @@ func _dtc_rear_banner(span: Vector2, heights: Array, depth: float, g: float) -> 
 	var oat := Color("#f3d99f")
 	var red := Color("#792e33")
 	_kquad(span.x, span.y, low, high, depth, Color("#363438"))
-	var lit := M_MEMBRANE + 0.5
-	_kquad(span.x + 0.15, span.y - 0.15, low + 0.15, high - 0.15, depth + 0.03, oat, lit)
+	_kquad(span.x + 0.15, span.y - 0.15, low + 0.15, high - 0.15, depth + 0.03, oat, M_LAMP)
 	var shapes := [
 		[Vector2(-2.85, 3.62), Vector2(-0.83, 4.79), Vector2(0.30, 4.76), Vector2(0.60, 4.02), Vector2(-1.34, 3.32)],
 		[Vector2(0.07, 4.08), Vector2(0.72, 5.46), Vector2(1.10, 5.13), Vector2(1.83, 4.79), Vector2(1.64, 4.45), Vector2(0.77, 4.44)],
@@ -6444,7 +6452,7 @@ func _dtc_rear_banner(span: Vector2, heights: Array, depth: float, g: float) -> 
 		[Vector2(0.00, 4.38), Vector2(0.51, 4.15), Vector2(1.34, 3.38), Vector2(2.45, 3.53), Vector2(2.56, 3.19), Vector2(1.12, 2.99), Vector2(0.33, 3.54)],
 		[Vector2(0.21, 2.40), Vector2(2.57, 2.40), Vector2(2.82, 1.56), Vector2(-0.08, 1.56)],
 	]
-	_mode = lit
+	_mode = M_MEMBRANE
 	for j in shapes.size():
 		var polygon := PackedVector2Array(shapes[j])
 		var triangles := Geometry2D.triangulate_polygon(polygon)
@@ -6458,8 +6466,8 @@ func _dtc_rear_banner(span: Vector2, heights: Array, depth: float, g: float) -> 
 			_tri(points[0], points[1], points[2], Vector3(_b.x, 0.0, _b.y), red,
 					Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
 	_mode = M_STONE
-	_kquad(mid + 0.08, mid + 2.65, low + 2.32, low + 2.49, depth + 0.212, Color("#c77541"), lit)
-	_centre_front_word("HOP DO MISKI!", span, Vector2(low + 0.34, low + 1.34), depth + 0.07, red, 0.72, lit)
+	_kquad(mid + 0.08, mid + 2.65, low + 2.32, low + 2.49, depth + 0.212, Color("#c77541"), M_MEMBRANE)
+	_centre_front_word("HOP DO MISKI!", span, Vector2(low + 0.34, low + 1.34), depth + 0.07, red, 0.72, M_MEMBRANE)
 
 
 ## Pale stones at the side of the lane, clear of the stair doors and the driving line.
@@ -8411,7 +8419,7 @@ const WIECHA_AT := [Vector2(-863.2, 178.7), Vector2(-826.1, 226.8), Vector2(-827
 		Vector2(-803.6, 317.4)]
 const WIECHA_LOW := 3.8        # the shop storey's top
 const WIECHA_FASCIA := 0.4     # the dark fascia over the shopfronts
-const WIECHA_OVER := 0.9       # how far the fascia reaches out
+const WIECHA_BOARD_FACE := 0.07
 const WIECHA_STRIP := Vector2(4.9, 6.1)   # the upper band's strip window (over the ground)
 const WIECHA_TOP := 7.2
 const WIECHA_SHOP := Color("#2b3035")
@@ -8454,15 +8462,9 @@ func _build_wiecha(site: Dictionary) -> void:
 		_g = _ground_under(outline)
 		var g := _g
 		_wiecha_ground(outline, idx, g)
-		# The fascia over the shopfronts, reaching out WIECHA_OVER m: its face, its top round the
-		# upper band, its underside.
-		var over := _largest(Geometry2D.offset_polygon(outline, WIECHA_OVER, Geometry2D.JOIN_MITER))
-		if over.size() >= 3:
-			var y := g + WIECHA_LOW
-			_prism(over, y, y + WIECHA_FASCIA, WIECHA_FRAME, none, M_STONE)
-			_mode = M_STONE
-			_cap_holes(over, [outline], y + WIECHA_FASCIA, WIECHA_FRAME.lightened(0.12))
-			_soffit(over, y, WIECHA_FRAME.lightened(0.2))
+		# Keep the fascia in the gallery wall plane. The old projecting slab left a
+		# sun-shadow edge across the ledge that broke into teeth at driving distance.
+		_prism(outline, g + WIECHA_LOW, g + WIECHA_LOW + WIECHA_FASCIA, WIECHA_FRAME, none, M_STONE)
 		# Złota 11 and Widok 26 have raw grey stone and concrete bands.
 		var roof_y := g + WIECHA_TOP
 		var cap := WIECHA_STONE if idx in [WIECHA_KEBAB_AT, WIECHA_WIDOK] else WIECHA_WHITE
@@ -8476,8 +8478,7 @@ func _build_wiecha(site: Dictionary) -> void:
 	_mode = M_STONE
 
 
-## Put glass and mullions in the wall opening. The old 6 cm skin and its 3 cm
-## proud mullions cast fine shadows across the concrete directly below the ribbon.
+## Put glass and mullions in the wall opening, flush with the fascia and concrete.
 func _wiecha_gallery(outline: PackedVector2Array, g: float) -> void:
 	var low := g + WIECHA_STRIP.x
 	var high := g + WIECHA_STRIP.y
@@ -8804,7 +8805,7 @@ func _wiecha_unit(span: Vector2, g: float, kind: String, word: String, stone: Co
 			_wiecha_board(span, g, word, frame)
 		else:
 			_centre_front_word(word, span, Vector2(g + WIECHA_LOW, g + WIECHA_LOW + WIECHA_FASCIA),
-					WIECHA_OVER + 0.055, Color("#f4f1e7"), 0.40)
+					0.0, Color("#f4f1e7"), 0.40)
 	if kind == "loft":
 		_wiecha_loft(span, g)
 	if kind == "blue":
@@ -8817,6 +8818,7 @@ func _wiecha_unit(span: Vector2, g: float, kind: String, word: String, stone: Co
 		_wiecha_round_sign(span.y - 1.0, g + 3.18, 0.49, Color("#327653"), Color("#f4efe0"))
 	if kind == "pizza":
 		var at := span.x + 0.76
+		_kbox(at - 0.06, at + 0.06, -0.03, 1.00, g + 3.70, g + 3.82, WIECHA_FRAME)
 		_kbox(at - 0.06, at + 0.06, 0.89, 1.00, g + 2.25, g + 4.93, WIECHA_FRAME)
 		for k in 3:
 			_wiecha_round_sign(at, g + 2.62 + k * 0.94, 0.39, frame.lightened(k * 0.10), Color("#f9d9a3"))
@@ -8849,6 +8851,16 @@ func _wiecha_hatch(span: Vector2, mid: float, top: float, g: float, kind: String
 			WIECHA_FRAME, [], DTC_WARM_GLASS, 0.10, 0.1, true)
 	_kbox(at - width * 0.5 - 0.07, at + width * 0.5 + 0.07, -0.16, 0.35, sill - 0.12, sill, Color("#9d9385"))
 	kit_face(0.0)
+	# The north half of the kebab lease is a long solid wall beside the hatch.
+	var blank := Vector2(span.x, at - width * 0.5)
+	if kind == "kebab" and blank.y - blank.x > 5.0:
+		var u := (blank.x + blank.y) * 0.5
+		var window_sill := _street_pavement(u) + 0.58
+		kit_face(0.06)
+		kit_display_window(u, window_sill, top, 1.62, WIECHA_FRAME, WIECHA_HATCH, true, true)
+		kit_face(0.10)
+		kit_display_shelves(u, window_sill, 1.62, Color("#574239"), Color("#ca9e69"))
+		kit_face(0.0)
 
 
 ## A tall iron rail only at the loft. The other upper windows keep their low continuous line.
@@ -8897,7 +8909,7 @@ func _wiecha_life(outline: PackedVector2Array, idx: int, g: float) -> void:
 		if width >= 6.0:
 			var word: String = WIECHA_FOOD[i % WIECHA_FOOD.size()] if idx == WIECHA_WIDOK \
 					else WIECHA_WORDS[(idx * 3 + i) % WIECHA_WORDS.size()]
-			_dtc_words([word], _w(width * 0.5, WIECHA_OVER + 0.035), _b, g + WIECHA_LOW,
+			_dtc_words([word], _w(width * 0.5, 0.035), _b, g + WIECHA_LOW,
 					g + WIECHA_LOW + WIECHA_FASCIA, minf(6.0, width), 0.38, Color("#eee9dd"))
 	_mode = M_STONE
 
@@ -8905,8 +8917,8 @@ func _wiecha_life(outline: PackedVector2Array, idx: int, g: float) -> void:
 ## A lit fascia on the overhang, with a 0.70 m face and its letters 0.11 m out.
 func _wiecha_board(span: Vector2, g: float, word: String, colour: Color) -> void:
 	var y := g + WIECHA_LOW - 0.27
-	_kbox(span.x, span.y, WIECHA_OVER - 0.015, WIECHA_OVER + 0.07, y, y + 0.70, colour)
-	_centre_front_word(word, span, Vector2(y, y + 0.70), WIECHA_OVER + 0.07,
+	_kbox(span.x, span.y, -0.015, WIECHA_BOARD_FACE, y, y + 0.70, colour)
+	_centre_front_word(word, span, Vector2(y, y + 0.70), WIECHA_BOARD_FACE,
 			Color("#ffe8c8"), 0.49, M_LAMP, true)
 
 

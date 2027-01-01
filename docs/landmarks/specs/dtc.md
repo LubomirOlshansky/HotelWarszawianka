@@ -173,8 +173,9 @@ south end of the recessed slab, where its return meets the backing squarely.
 The west-to-east crossing between Sawa and Junior uses the mapped break around
 s 42–68. The toy and gift front at s 26–40 sits on Sawa's mapped slab. The shoe and
 clothes run crosses from the north end of Wars to the existing recessed Wars–Sawa
-link. The link carries SZAFISKO on its glass and the north-mouth glazing carries
-MANGUSTA. Signs on the south returns identify the shop even across a mapped jog.
+link. The link's SZAFISKO fascia reads toward Chmielna. POPIEL and DOKŁADKA
+face Widok on the maroon and navy returns. All three signs use lit letters
+and are placed toward the passage approach. MANGUSTA faces the north mouth.
 
 | s (m) | Ground floor | Upper detail |
 | --- | --- | --- |
@@ -183,7 +184,7 @@ MANGUSTA. Signs on the south returns identify the shop even across a mapped jog.
 | −92 to −64 | BUCIK and SZAFISKO | Shop glazing continues on the recessed link |
 | −50 to −38 | MOJITKA, three figures on a low stage | Curtain wall |
 | −38 to −27 | Recessed TAK MAKS doors between vertical blades | Orange and white panes |
-| −13 to +12 | PÓŁ CENY, centred lit word on a black fascia, black glass, three posters and a red entrance | Orange and yellow panes and a framed advert |
+| −13 to +12 | PÓŁ CENY, lit black fascia, warm displays behind three posters and a red entrance | Orange and yellow panes and the backlit HOP DO MISKI board |
 | +26 to +40 | LATAJĄCY KOT, white film, red heart and greeting | Curtain wall |
 | +72 to +112 | MANGUSTA, steel letters and white waves | Green panes |
 
@@ -248,7 +249,7 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 | --- | --- | --- | --- | --- |
 | lobby | four-row blocks above the passage shops | Own colour, softly lit | Dusk through dawn | Existing pavilion glass and diffuse glow modes |
 | lobby | the lower panes under the cantilever and their slatted ceiling | Warm glass behind fixed groups of panes | Dusk through dawn | `kit_curtain_grid`, `_dtc_ceiling` |
-| displays and boards | west banners and PÓŁ CENY's passage windows and dog board | Colour retained in backings, figures and prints | Dusk through dawn | M_MEMBRANE and neon atlas |
+| displays and boards | west banners and PÓŁ CENY's passage windows and dog board | Warm shop glass, backlit oat board and muted red print | Dusk through dawn | Existing pavilion glass, M_LAMP, M_MEMBRANE and neon atlas |
 | LED wall | Wars's corner facing Marszałkowska and Widok | Blue river, moon and bridge | Day and night | Existing `dtc_screen` |
 | letters | shop names and the hanging cube under the cantilever | Bright tenant lettering | Dusk through dawn | `kit_letters`, M_LAMP |
 | letters | JUNIOREK, SAWKA, WARSIK over each south end | Warm white | All night | Neon atlas (`_dtc_sign`) |
@@ -259,7 +260,7 @@ white arcade ceiling and the wet pavement under the cantilever carry the shops' 
 ## 7. Detail level and budget
 
 L2. Round 3 raises the flat-ground budget from 23,984 to 27,500 triangles
-for the banner emblems and denser stair ivy. The mesh check measures 24,696 triangles.
+for the banner emblems and denser stair ivy. Round 4 measures 24,738 triangles.
 They share the existing building surface.
 The existing LED wall uses its one draw across both faces of the corner.
 
