@@ -65,3 +65,9 @@ okrz 814.9,-1935,-53; zura -308.9,527.8,-72; mok -261,1700,-1.
 | 4 | modelled shop glass flat blue by day, white by night | the largest gain, from one function: dark low, sky high, goods, posts |
 | 5 | clean upper windows, one endless shop | a shop's edges must follow the pane, or its board looks cut |
 | 6 | the critic's list after 1 to 5 (6.0 to 7.9 of 12) | blocks of paint for letters look like a fault: real short words or nothing |
+| 7 | display windows two floors tall were white sheets at night | glass that leaves the function early misses the fix: look at every early `return` for the same material |
+| 8 | the second critic's list: flat upper windows, the same goods in every pane, one clean wall | a cut at a fixed height splits some window in two; decide by the pane's own top edge |
+
+Blind scores, mean of 20 pairs: the 16 views after batch 5, 6.0 to 7.9; 12 streets picked at random after batch 7, 5.6 to 7.5, all 20 pairs
+better. What is left, by reach: windows stamped in a perfect grid, big blank walls at eye level, thin openings on modelled blocks, era
+told by colour more than by form. Those need geometry or data, not this shader, which is at 383 of 386.

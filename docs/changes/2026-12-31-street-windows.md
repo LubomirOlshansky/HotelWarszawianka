@@ -18,6 +18,7 @@
 - Shop windows show frames, goods and the sky by day and the inside of the shop at night, where they were flat blue and white cards.
 - Small shops have painted boards with a trade you can read: SKLEP, LODY, PIZZA, BUTY.
 - Awnings hang above a walker's head.
+- Upstairs there are curtains and blinds, and lit rooms are brighter under their ceilings.
 
 ## Backlog
 - fixed: walls with no house type (parts of houses, yard houses) drew flat dark rectangles for windows; they take a house type's drawing now. Their share of lit rooms at night is the house type's own; before, any untyped wall over 35 m was lit like an office
@@ -49,6 +50,6 @@
 - fixed: a raised house's stone foot could be driven through where it stands over 0.35 m out of the ground (`_build_plinths`)
 - found: `gfk_polonia` and `central_point` stay on their old level: raised, parts of them stood without a collider
 - fixed: road asphalt spans up to 10 m in one flat piece, so where the ground bulges the bare pavement under it stood up to 0.2 m higher and showed as pale patches from behind the car, and asphalt covered cycle lanes the same way. Through the street lens the bare ground's depth lies 0.15 m lower and paint gets 9 cm over the asphalt (`GROUND_SINK`, `PAINT_LIFT`); from above nothing changes
-- fixed: raising houses to their pavement brought yards, terraces and porches up to a bumper's height without a collider; the foot stands under the houses alone and stops a car, and low walls are solid as drawn (`_close_low_walls` in `landmarks/common.gd`). `senatorska_srebrny` went back to its old level
+- fixed: raising houses to their pavement brought yards, terraces and porches up to a bumper's height without a collider; the foot stands under the houses alone and stops a car, and low walls are solid as drawn (`_close_low_walls` in `landmarks/common.gd`). `senatorska_srebrny`, `plaza_przystan` and `tarasy` went back to their old level
 - fixed: awnings on low ground floors hung 1.2 to 1.6 m over the pavement (`AWNING_CLEAR` in `house_entrances.gd`, held by `check_house_types`)
 - found: `bar_a_boo`, `brzozowa_ogrody` and `kredytowa_3a` have 3 to 14 m2 of drawn ground or shell without a collider, 30 to 211 m from a street
