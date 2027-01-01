@@ -50,18 +50,20 @@ func _street_shop(u: float, hw: float, label: String, frame: Color, letters: Col
 	for s: float in [-1.0, 1.0]:
 		var centre := u + s * (hw - pane_hw)
 		kit_display_window(centre, _street_pavement(centre) + 0.19, head, pane_hw, frame, PAL_GLASS_DARK, true)
-	_street_fascia(u, hw, head + 0.05, label, frame, letters, draw_letters)
+	if not label.is_empty():
+		_street_fascia(u, hw, head + 0.05, label, frame, letters, draw_letters)
 	if awning.a > 0.0:
 		kit_shop_awning(u, head + 0.045, hw, awning)
 
 
 ## A projecting sign band and its built letters, sized to clear both ends of the panel.
+## The taller transoms at no. 140 allow metre-high panels and larger letters.
 func _street_fascia(u: float, hw: float, bottom: float, label: String, panel: Color, letters: Color,
-		draw_letters := Callable()) -> void:
+		draw_letters := Callable(), height := 0.56, max_letter_h := 0.35) -> void:
 	var face := _face
-	_kbox(u - hw - 0.09, u + hw + 0.09, face + 0.01, face + 0.15, bottom, bottom + 0.56, panel)
+	_kbox(u - hw - 0.09, u + hw + 0.09, face + 0.01, face + 0.15, bottom, bottom + height, panel)
 	kit_face(face + 0.15)
-	var letter_h := minf(0.35, (hw * 2.0 - 0.26) * 7.0 / float(PixelFont.width(label)))
+	var letter_h := minf(max_letter_h, (hw * 2.0 - 0.26) * 7.0 / float(PixelFont.width(label)))
 	if draw_letters.is_valid():
 		draw_letters.call(label, u, bottom + 0.11, letter_h, letters)
 	else:

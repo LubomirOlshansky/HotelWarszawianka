@@ -706,6 +706,7 @@ const BUDGET := {
 	"roma_office": 5000, "nowogrodzka_urzad": 5000, "nowogrodzka_palac": 5000,
 	"marsz136": 3240,  # 2026-12-31: framed shop bays, built signs and pavement detail (+20%).
 	"marsz138": 6500,  # Two porticos, the theatre marquee and shops at the first left turn.
+	"marsz140": 9000,  # 158 m of recessed shops, four porticos and a roof terrace in the opening view.
 	"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,  # Aleje offices, 2026-12-26
 	"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 	"swieto30": 5600,  # Pavilion, totem and street frontage (first_route.gd)
