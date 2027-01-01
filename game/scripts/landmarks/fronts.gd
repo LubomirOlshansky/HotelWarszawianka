@@ -96,11 +96,16 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"24881929", "24881931", "24881932", "24881933", "24881936", "23555922", "422341753",  # University houses round the yard: built whole (krakowskie_rows.gd).
+	"137087743",  # Bednarska 2: built whole (krakowskie_rows.gd).
+	"50228695",  # Czackiego 3/5, Dom Technika NOT: built whole (czackiego_rows.gd).
 	"30621661",  # Kaskada: glass, stone screens and turret are built whole in daszynski.gd
 	"151852496", "151852497",  # Plac Zamkowy by Piwna: the coloured fronts, built whole (zamkowy_rows.gd).
 	"157249691",  # Kopernika 8/18: built whole with its balconies (landmarks/okolnik.gd).
 	"28108685",  # Al. Jerozolimskie 32: built whole with no. 30 (aleje_mid.gd).
 	"34627283", "34627284", "34627285",  # Plac Mirowski 10 and 14: built whole with their ribbon windows (street_fronts/mirowska.json).
+	"29021434", "29021436", "29021440", "29021444", "29021448", "29021449", "29021451",
+	"19286168", "324334230", "30611696",  # Chmielna, Złota and Emilii Plater (street_fronts/chmielna_plater.json).
 	"977512065",  # Fabryka Norblina's food hall is built whole in norblin.gd
 	"238169923",  # The PEPEO ŻUBR tower: shaft, glass side and base are built whole in pepeo_tower.gd
 	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
@@ -210,6 +215,9 @@ const OFFICE_BLOCKS := ["238772839", "105154470", "947207791", "947207792"]
 ## Built whole by jerozolimskie.gd: Aleje Jerozolimskie 57, 53 and 49.
 const JZ_BLOCKS := ["44190665", "28513067", "1630491"]
 
+## Whole buildings modelled in nowogrodzka_offices.gd.
+const NOWOGRODZKA_BLOCKS := ["32132419", "118252374", "28823435"]
+
 
 func _find_blocks(tower_uses: Dictionary) -> void:
 	if not FileAccess.file_exists(BLOCKS_DIR + "/index.json"):
@@ -217,15 +225,25 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 	var list = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS_DIR + "/index.json"))
 	if not list is Array:
 		return
+	# Keep the blocks available to older sector indexes that lack the new sites' outline parts.
+	var replaced := {}
+	for site: Dictionary in sites:
+		if site.has("replaces_block"):
+			replaced[site["replaces_block"]] = true
+	var built := {}   # blocks a street set builds whole (a house's `blocks`)
+	for doc: Dictionary in _sf_docs():
+		for house: Dictionary in doc.get("houses", []):
+			for id: String in house.get("blocks", []):
+				built[id] = true
 	for d: Dictionary in list:
 		var q := _pts(d["outline"])
-		if q.size() < 3:
+		if q.size() < 3 or built.has(str(d["id"])):
 			continue
-		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
-				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK] \
-				or str(d["id"]) in JZ_BLOCKS:
+		var id := str(d["id"])
+		if replaced.has(id) or id in DE_BLOCKS or id in LM_BLOCKS \
+				or id in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK, ZAMOYSKI_BLOCK] or id in JZ_BLOCKS or id in NOWOGRODZKA_BLOCKS:
 			continue
-		var key := "blk_" + str(d["id"])
+		var key := "blk_" + id
 		var zone: Array = [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))]
 		for e: Array in d.get("extra", []):
 			var c := Vector2(e[0], e[1])
@@ -234,7 +252,6 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 		if not sites.is_empty() and sites[-1]["key"] == key:
 			sites[-1]["ring"] = q
 			sites[-1]["raw"] = q
-			var id := str(d["id"])
 			sites[-1]["block"] = id
 			sites[-1]["use"] = tower_uses.get(id, "office" if id in OFFICE_BLOCKS else "")
 			if d.get("lawn", false):
@@ -282,6 +299,8 @@ func _build_block(site: Dictionary) -> void:
 	var d = JSON.parse_string(data.slice(4, 4 + head_size).get_string_from_utf8())
 	var at := 4 + head_size
 	_g = _ground_under(site["raw"])
+	_block_lift = _stand_lift(PackedVector2Array(site["raw"]))
+	_block_top = maxf(float(d["top"]), 1.0)
 	var seed := fposmod(float(str(site["block"]).hash() % 1000) / 1000.0, 1.0) * 0.98 + 0.01
 	if site.has("lawn"):
 		_block_lawn(site)
@@ -303,6 +322,7 @@ func _build_block(site: Dictionary) -> void:
 	var piure_wins: Array = []
 	# The measured roof over the model's walls (block_fit.gd), when this block keeps one.
 	var fit: BlockFit.Block = fit_block(site)
+	var stood_out := PackedVector3Array()  # what the lift brought up to a bumper outside the outline
 	if fit != null:
 		_fit_open(site, fit, d, data, at)
 	var wall_col := {}  # plaster colour -> area, for the pieces that close a gap under the roof
@@ -318,7 +338,7 @@ func _build_block(site: Dictionary) -> void:
 			var q: Array[Vector3] = []
 			for k in 3:
 				var o := at + i * 18 + k * 6
-				q.append(Vector3(data.decode_s16(o) * 0.01 + ox, data.decode_s16(o + 2) * 0.01 + _g, data.decode_s16(o + 4) * 0.01 + oz))
+				q.append(Vector3(data.decode_s16(o) * 0.01 + ox, _block_y(data.decode_s16(o + 2) * 0.01), data.decode_s16(o + 4) * 0.01 + oz))
 			var n := (q[1] - q[0]).cross(q[2] - q[0])
 			if n.length_squared() < 1e-8:
 				continue
@@ -327,6 +347,8 @@ func _build_block(site: Dictionary) -> void:
 				n = -n
 			if fit != null and not _fit_tri(fit, q, n):
 				continue
+			if _block_lift > 0.0 and absf(n.y) < 0.3 and _meets_bumper(q, site["raw"]):
+				stood_out.append_array(q)
 			if fit != null and absf(n.y) < 0.3 and role != "glass":
 				wall_col[col] = float(wall_col.get(col, 0.0)) + (q[1] - q[0]).cross(q[2] - q[0]).length()
 			if wins and absf(n.y) < 0.3:
@@ -340,15 +362,15 @@ func _build_block(site: Dictionary) -> void:
 				_tri(q[0], q[1], q[2], n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), 0.0)
 				continue
 			var t := Vector2(-n.z, n.x).normalized()
-			var ua := Vector2(Vector2(q[0].x, q[0].z).dot(t), q[0].y - _g)
-			var ub := Vector2(Vector2(q[1].x, q[1].z).dot(t), q[1].y - _g)
-			var uc := Vector2(Vector2(q[2].x, q[2].z).dot(t), q[2].y - _g)
+			var ua := Vector2(Vector2(q[0].x, q[0].z).dot(t), q[0].y - _g - _block_lift)
+			var ub := Vector2(Vector2(q[1].x, q[1].z).dot(t), q[1].y - _g - _block_lift)
+			var uc := Vector2(Vector2(q[2].x, q[2].z).dot(t), q[2].y - _g - _block_lift)
 			if role == "facade" and plain.has(facade_i):
 				_mode = M_STONE  # its own modelled windows only (index.json `plain`)
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 			elif role == "facade":
 				_mode = -seed if office else seed
-				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, top, false)
+				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, top - _block_lift, false)
 			else:
 				_mode = pack_pane(pane_class, data[panes + i] / 256.0, fposmod(data[panes + i] * 0.618034, 1.0)) if role == "glass" else M_STONE
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
@@ -363,12 +385,39 @@ func _build_block(site: Dictionary) -> void:
 	_collide_raw(site)
 	if fit != null:
 		_collide_out(site, fit)
+	if not stood_out.is_empty():
+		map._solid(&"landmark", stood_out, _r2)
+
+
+## Whether an upright triangle stands at a bumper's height outside the outline's own collider: a porch or a terrace
+## that lay in the ground before the block was raised to its pavement, and that a car would now drive into.
+func _meets_bumper(q: Array[Vector3], ring: PackedVector2Array) -> bool:
+	var mid := (q[0] + q[1] + q[2]) / 3.0
+	var ground: float = map.ground_height(mid.x, mid.z)
+	if minf(q[0].y, minf(q[1].y, q[2].y)) > ground + BUMPER or maxf(q[0].y, maxf(q[1].y, q[2].y)) < ground + 0.35:
+		return false
+	return not Geometry2D.is_point_in_polygon(Vector2(mid.x, mid.z), ring)
 
 
 ## How far (m) past a block's outline one of LoD2's walls stands before the outline's own collider
 ## leaves a car room in front of it, and how high over the ground a car is stopped.
 const OUT_WALL := 0.5
 const BUMPER := 1.2
+
+
+## How far the block being built stands over its lowest corner (`_stand_lift`), and its model's height.
+var _block_lift := 0.0
+var _block_top := 1.0
+
+
+## The height of a block model's point `h` over its own foot. The model was drawn on flat ground and stood
+## on the lowest corner of its outline, so on a slope its ground floor lay under the pavement (Marszałkowska 76
+## on Hoża: 1.7 m). Its storeys now start at the pavement and close up a little so that the roof stays
+## where it was measured; the foot of its walls stays in the ground.
+func _block_y(h: float) -> float:
+	if _block_lift == 0.0 or h < 0.1:
+		return _g + h
+	return _g + h + _block_lift * (1.0 - clampf(h / _block_top, 0.0, 1.0))
 
 
 ## LoD2's walls are no longer drawn or solid once the block's model has them (map_builder.gd
@@ -403,7 +452,7 @@ func _fit_open(site: Dictionary, fit: BlockFit.Block, d: Dictionary, data: Packe
 			var q: Array[Vector3] = []
 			for k in 3:
 				var o := at + i * 18 + k * 6
-				q.append(Vector3(data.decode_s16(o) * 0.01 + float(d["ox"]), data.decode_s16(o + 2) * 0.01 + _g,
+				q.append(Vector3(data.decode_s16(o) * 0.01 + float(d["ox"]), _block_y(data.decode_s16(o + 2) * 0.01),
 						data.decode_s16(o + 4) * 0.01 + float(d["oz"])))
 			var c := (q[1] - q[0]).cross(q[2] - q[0])
 			if c.length_squared() < 1e-8:
@@ -474,8 +523,8 @@ func _glaze_block(id: String, ox: float, oz: float, seed: float, pane_class: int
 	for i in range(0, list.size() - 7, 8):
 		var a := Vector2(float(list[i]) + ox, float(list[i + 1]) + oz)
 		var b := Vector2(float(list[i + 2]) + ox, float(list[i + 3]) + oz)
-		var y0 := _g + float(list[i + 4])
-		var y1 := _g + float(list[i + 5])
+		var y0 := _block_y(float(list[i + 4]))
+		var y1 := _block_y(float(list[i + 5]))
 		if fit != null:
 			y1 = minf(fit.cap(Vector3(a.x, y1, a.y)), fit.cap(Vector3(b.x, y1, b.y)))
 			if y1 - y0 < 0.3:
@@ -1168,6 +1217,9 @@ func _wd_zebra(c: Vector2, y: float) -> void:
 ## Kamienica Wedla, from F's three photos: LoD2's mass; the Górskiego and Szpitalna fronts; at the
 ## corner a pediment, the bays of two storeys, a tall zinc roof between two turrets and the zebra.
 func _build_wedel(site: Dictionary) -> void:
+	if site.get("replace_skin", false):
+		_sf_build_card_profile(site)
+		return
 	_g = _ground_under(_pts(WD_OUTLINE))
 	var g := _g
 	_wd_front(WD_EAST, WD_CORNER, 12)
@@ -1418,6 +1470,11 @@ func _find_photo_fronts() -> void:
 			replaced[site["replaces_photo_front"]] = true
 		for id: String in site.get("replaces_photo_fronts", []):
 			replaced[id] = true
+	# The street sets are placed after these fronts, so their rows are asked here.
+	for doc: Dictionary in _sf_docs():
+		for house: Dictionary in doc.get("houses", []):
+			for id: String in house.get("replaces_photo_fronts", []):
+				replaced[id] = true
 	for d: Dictionary in list:
 		# Whole-building sites that already supply their own frontages (Teatr Powszechny, Centrum Praha, Dom Poselski).
 		if replaced.has(str(d["id"])) or str(d["id"]) in ["b12747", "b12642", "b7893"]:
@@ -1425,7 +1482,16 @@ func _find_photo_fronts() -> void:
 		var key := "pf_" + str(d["id"])
 		_add_site(key, [_pts(d["outline"])])
 		if not sites.is_empty() and sites[-1]["key"] == key:
-			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": Color(d["wall"]), "roof": Color(d["roof"]), "tiles": true}
+			# The walls off the street in the plain low house's drawing (no shops), as the fronts of `_pf_painted`.
+			var drawn := HouseTypes.encode(HouseTypes.ROWS, fposmod(float(d["outline"][0]) * 0.618, 1.0)) \
+					if d["style"] in ["classic", "plain"] else M_MONUMENT
+			var skin := {"mode": drawn, "wall": Color(d["wall"]), "roof": Color(d["roof"]), "tiles": d.get("tiles", true)}
+			var roof_zones: Array[Dictionary] = []
+			for field: Dictionary in d.get("roof_zones", []):
+				roof_zones.append({"ring": _pts(field["ring"]), "roof": Color(field["roof"])})
+			if not roof_zones.is_empty():
+				skin["roof_zones"] = roof_zones
+			sites[-1]["skin"] = skin
 			sites[-1]["fronts"] = d
 			sites[-1]["quiet"] = true
 
@@ -1437,6 +1503,8 @@ func _build_photo_fronts(site: Dictionary) -> void:
 	if str(d["id"]) != "145110262":  # No. 26 has a whole front of its own
 		for f: Dictionary in d["fronts"]:
 			_pf_front(f, d)
+	for field: Dictionary in d.get("roof_details", []):
+		_pf_roof_detail(field)
 	for face: Dictionary in d.get("shop_glazing", []):
 		var a := Vector2(face["a"][0], face["a"][1])
 		var b := Vector2(face["b"][0], face["b"][1])
@@ -1455,29 +1523,65 @@ func _build_photo_fronts(site: Dictionary) -> void:
 			_pf_ujazdowskie28()
 
 
+## Photo fronts can place roof detail against an existing LoD2 pitch. Each row
+## gives the height in game metres at its inset and the roof pitch in that frame.
+func _pf_roof_detail(field: Dictionary) -> void:
+	var a := Vector2(field["a"][0], field["a"][1])
+	var b := Vector2(field["b"][0], field["b"][1])
+	var width := kit_front(a, b)
+	var level: float = field["level"]
+	var pitch: float = field["pitch"]
+	var inset: float = field["inset"]
+	var rise_along: float = field.get("rise_along", 0.0)
+	var colour := Color(field["colour"])
+	var size := Vector2(field["size"][0], field["size"][1])
+	for t: float in field["axes"]:
+		var u := width * t
+		var roof_y := level + rise_along * t
+		if field["kind"] == "peak":
+			kit_peak_dormer(_w(u, -inset), _b * signf(pitch), roof_y - 0.07, size.x, size.y,
+					absf(pitch), colour, PAL_GLASS_DARK)
+		else:
+			kit_pitch_rooflight(Vector3(u, roof_y, -inset), size, Vector2(rise_along / width, -pitch),
+					colour, PAL_GLASS_NAVY)
+
+
 ## The street fronts pipeline (F, 2026-12-05; docs/design/street-fronts.md): houses an agent read
 ## from street photos, one file a street set in game/data/street_fronts/. Each house is drawn whole
 ## by `_mf_site` (common.gd) from its own `look`: the mapped parts it covers (outline `p`, height
 ## `h`, foot `mh`, copied from the map when the set was read, so both city paths find them without
 ## the map's building list), and the look's colours as "#rrggbb", `rail` and `bars` as the kit's
-## enum names, `fronts` as [[dx, dz], style]. A site "sf_<id>", quiet (no card).
+## enum names, `fronts` as [[dx, dz], style]. A site "sf_<id>", quiet (no card), unless `card` names the
+## landmark whose site it builds. `blocks` lists the street blocks (street_blocks) it takes the place of.
 const SF_DIR := "res://data/street_fronts"
 
 
-func _find_street_fronts() -> void:
+## The street sets, read once: `_find_blocks` needs the kit houses they replace before the houses are placed.
+var _sf_read: Array = []
+
+
+func _sf_docs() -> Array:
 	var dir := DirAccess.open(SF_DIR)
-	if dir == null:
-		return
+	if dir == null or not _sf_read.is_empty():
+		return _sf_read
 	var files := dir.get_files()
 	files.sort()   # the site order must not depend on the file system
 	for file: String in files:
 		if not file.ends_with(".json"):
 			continue
 		var doc = JSON.parse_string(FileAccess.get_file_as_string(SF_DIR + "/" + file))
-		if not doc is Dictionary:
+		if doc is Dictionary:
+			_sf_read.append(doc)
+		else:
 			push_error("street fronts: %s does not parse" % file)
-			continue
+	return _sf_read
+
+
+func _find_street_fronts() -> void:
+	for doc: Dictionary in _sf_docs():
 		for house: Dictionary in doc.get("houses", []):
+			if not house.get("read", true) and not house.has("budget"):
+				continue  # Survey placeholders leave the mapped building in place.
 			var key := "sf_" + str(house["id"])
 			var zone: Array = []
 			var parts: Array = []
@@ -1502,14 +1606,82 @@ func _find_street_fronts() -> void:
 			for at: Array in house.get("probes", []):
 				probes.append(_circle(Vector2(at[0], at[1]), 0.65, 4))
 			zone.append_array(probes)
-			_add_site(key, zone)
-			if not sites.is_empty() and sites[-1]["key"] == key:
-				sites[-1]["parts"] = parts
-				sites[-1]["look"] = _sf_look(house["look"])
-				sites[-1]["quiet"] = true
-				sites[-1]["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
-				sites[-1]["budget"] = int(house.get("budget", 0))
-				sites[-1]["shape"] = str(house.get("shape", ""))
+			var site: Dictionary = {}
+			if house.has("card"):   # a landmark with a card (SKINS `model`): its site is there already
+				for s: Dictionary in sites:
+					if s["key"] == house["card"]:
+						site = s
+						if house.get("replace_skin", false):
+							site["replace_skin"] = true
+							site.erase("skin")
+							(site["zone"] as Array).assign(zone)
+							site["box"] = _box_of(zone)
+						else:
+							(site["zone"] as Array).append_array(probes)
+						break
+			else:
+				_add_site(key, zone)
+				if not sites.is_empty() and sites[-1]["key"] == key:
+					site = sites[-1]
+					site["quiet"] = true
+			if house.get("open_plot", false) and not site.is_empty():
+				# An obsolete map outline on an open parcel still needs its replacement zone.
+				site["gone"] = true
+				continue
+			if not site.is_empty():
+				site["sf_id"] = key
+				site["parts"] = parts
+				site["probes"] = house.get("probes", [])
+				site["look"] = _sf_look(house["look"])
+				site["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
+				site["budget"] = int(house.get("budget", 0))
+				site["shape"] = str(house.get("shape", ""))
+
+
+## Route a legacy card's explicit build branch through the street-front builder.
+func _sf_build_card_profile(site: Dictionary) -> void:
+	# Landmarks holds this script in the resource cache before sector building starts.
+	var script := ResourceLoader.get_cached_ref("res://scripts/landmarks/front_profiles.gd") as GDScript
+	var profile = script.new()
+	var shared: Script = get_script().get_base_script()
+	var names: Array[StringName] = []
+	for prop: Dictionary in shared.get_script_property_list():
+		if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var key: StringName = prop["name"]
+			names.append(key)
+			var value: Variant = get(key)
+			profile.set(key, value)
+			if typeof(value) >= TYPE_PACKED_BYTE_ARRAY:
+				set(key, type_convert(null, typeof(value)))
+	profile._build_profiled_front(site)
+	for key in names:
+		set(key, profile.get(key))
+	var look: Dictionary = site["look"]
+	for turning: Array in look.get("turnings", []):
+		var centre := Vector2(turning[0], turning[1])
+		var levels: Array = turning[2]
+		var lower: Array = levels[0]
+		var ring := _circle(centre, float(lower[1]), 10)
+		for upper: Array in levels.slice(1):
+			var next := _circle(centre, float(upper[1]), 10)
+			_frustum(ring, _g + float(lower[0]), next, _g + float(upper[0]), Color(upper[2]))
+			ring = next
+			lower = upper
+		_cap(ring, _g + float(lower[0]), Color(lower[2]))
+	for face: Dictionary in look.get("facades", []):
+		if not face.has("pier_bands"):
+			continue
+		var spec: Array = face["pier_bands"]
+		var start := Vector2(spec[0][0], spec[0][1])
+		var end := Vector2(spec[1][0], spec[1][1])
+		var width := kit_front(start, end)
+		var bays: Array = face["shops"]["widths"]
+		var total: float = bays.reduce(func(sum, bay): return sum + float(bay), 0.0)
+		var pier := 0.30
+		for bay: float in bays:
+			kit_bands(pier - 0.13, pier + 0.16, _g + 0.24, _g + float(spec[2]), float(spec[3]), look["base"][0])
+			pier += (width - 0.6) * bay / total
+		kit_bands(pier - 0.13, pier + 0.13, _g + 0.24, _g + float(spec[2]), float(spec[3]), look["base"][0])
 
 
 ## A look as the JSON writes it, in the types `_mf_site` reads.
@@ -1543,6 +1715,8 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		look["gate"] = [float(j["gate"][0]), float(j["gate"][1])]
 	if j.has("roof_shape"):
 		look["roof_shape"] = str(j["roof_shape"])
+	if j.has("roof_under"):
+		look["roof_under"] = [float(j["roof_under"][0]), Color(j["roof_under"][1])]
 	if j.has("panel"):
 		look["panel"] = [Color(j["panel"][0]), int(j["panel"][1]), int(j["panel"][2])]
 	if j.has("eaves"):
@@ -1559,7 +1733,10 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	_sf_dress(j, look)
-	for k: String in ["facades", "attic", "rooflights", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard"]:
+	for k: String in ["villa", "turnings", "own", "craft_signs"]:
+		if j.has(k):
+			look[k] = j[k]
+	for k: String in ["facades", "attic", "roof_step", "rooflights", "roof_parts", "volume_looks", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown", "curtain_wall"]:
 		if j.has(k):
 			look[k] = j[k]
 			look["profiled"] = true
@@ -1602,8 +1779,11 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	_o = from + _b * float(f.get("out", 0.0))  # LoD2's own wall can lean out past the front: `out` clears it
 	var width := from.distance_to(to)
 	var mid := width * 0.5
+	var low := _g
+	var lift := _stand_lift(PackedVector2Array([from, to]), _b)
+	_g += lift  # this front's own pavement; put back at its end
 	var g := _g
-	var h: float = f["h"]
+	var h: float = float(f["h"]) - lift
 	var gf: float = d["gf"]
 	var bays: int = f["bays"]
 	var floors: int = f["floors"]
@@ -1614,20 +1794,30 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	var trim := Color(d["trim"])
 	var style: String = d["style"]
 	var glass := Color("#2c3640")
-	_lbox(mid, 0.12, mid, 0.16, g - 0.3, g + gf, base)
+	_lbox(mid, 0.12, mid, 0.16, low - 0.3, g + gf, base)
 	_lbox(mid, 0.12, mid, 0.16, g + gf, g + h, wall)
 	_lbox(mid, 0.34, mid, 0.08, g + gf - 0.25, g + gf, trim)
 	var shops: bool = d.get("shops", false)
 	var displays := PackedInt32Array(f.get("display_bays", []))
-	for k in bays:  # street level
+	# The house shader draws a plain or classic front's windows, doors and shops (real depth, frames, lit
+	# rooms) on this front's own bays and floors, for two quads instead of a dozen boxes a bay.
+	var painted := style in ["classic", "plain"]
+	var own_ground := not displays.is_empty() or d.has("shop_glazing")
+	for k in (bays if own_ground or not painted else 0):  # street level
 		var u := (k + 0.5) * bay
 		# `shops`: the ground floor is shops and cafés, every window lit warm at night (Krakowskie
 		# Przedmieście's row, F's night photos 2026-11-26); otherwise lit by chance.
 		var mode := M_PAVILION if shops or k in displays else _lit(u, 1.0)
 		_lbox(u, 0.32, bay * 0.36, 0.03, g + 0.7, g + gf - 0.8, glass, mode)
 	_pf_extras(f, d, width, h, gf, fh, bay, bays, floors, trim)
+	if painted:
+		_pf_painted(width, h, gf, fh, bays, wall, base, style, own_ground)
 	for i in floors:
 		var y := g + gf + 0.7 + i * fh
+		if painted:
+			if style == "classic" and i == 1:
+				_lbox(mid, 0.36, mid, 0.07, y - 0.5, y - 0.36, trim)
+			continue
 		match style:
 			"ribbon":
 				_lbox(mid, 0.32, mid - 0.4, 0.03, y, y + fh * 0.58, glass, _lit(mid, y))
@@ -1654,6 +1844,31 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 		_lbox(mid, 0.62, mid + 0.3, 0.44, g + h - 0.5, g + h, trim)
 	else:
 		_lbox(mid, 0.3, mid, 0.14, g + h - 0.3, g + h, trim)
+	_g = low
+
+
+## The front's wall in a house type's drawing (building.gdshader house_facade, UV2.x as HouseTypes.encode): the
+## UVs are the type's own metres, stretched so that its axes fall on this front's bays and its floors on this
+## front's floors. The attic over the top floor stays a bare wall: UV.y stops short of the next window.
+func _pf_painted(width: float, h: float, gf: float, fh: float, bays: int, wall: Color, base: Color, style: String, own_ground: bool) -> void:
+	var code := HouseTypes.encode(1 if style == "classic" else 3, _hash01(_o.y, width))
+	var grid := HouseTypes.facade_grid(code)
+	var pa := _w(0.0, 0.30)
+	var pb := _w(width, 0.30)
+	var n := Vector3(_b.x, 0.0, _b.y)
+	var first := floorf(_hash01(width, _o.y) * 12.0)  # another run of doors and shops for each front
+	var u0 := first * grid.z
+	var u1 := (first + bays) * grid.z
+	var keep := _mode
+	_mode = code
+	var y_top := h - 0.05
+	var floors_top := gf - 0.25 + floorf((h - gf) / fh) * fh
+	var rows: Array = [] if own_ground else [[0.0, gf - 0.25, 0.0, grid.x, base]]
+	rows.append([gf - 0.25, minf(floors_top, y_top), grid.x, grid.x + (minf(floors_top, y_top) - gf + 0.25) / fh * grid.y, wall])
+	for r: Array in rows:
+		_quad(Vector3(pa.x, _g + r[0], pa.y), Vector3(pb.x, _g + r[0], pb.y), Vector3(pb.x, _g + r[1], pb.y), Vector3(pa.x, _g + r[1], pa.y),
+				n, r[4], Vector2(u0, r[2]), Vector2(u1, r[2]), Vector2(u1, r[3]), Vector2(u0, r[3]), h + 60.0)
+	_mode = keep
 
 
 ## A photo front's optional extras (Krakowskie Przedmieście's tenements, F's night photos and

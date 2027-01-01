@@ -6,11 +6,27 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_heli_switch.gd
 const Heli := preload("res://scripts/heli.gd")
 const Main := preload("res://scripts/main.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const DT := 1.0 / 60.0
 const LIMIT_UP := 3.5
 const LIMIT_DOWN := 4.0
+
+
+class FlightHome extends "res://scripts/tajny_klient.gd":
+	var palm_queries := 0
+
+	func _kerb_at(_id: String) -> Dictionary:
+		return {"ring": Vector3.ZERO, "heading": Vector2.RIGHT}
+
+	func _find_palm_kerb() -> Dictionary:
+		palm_queries += 1
+		return {}
+
+	func _open_window() -> void:
+		pass
 
 
 func _init() -> void:
@@ -77,6 +93,7 @@ func _run() -> void:
 	_map_jump(bad)
 	_notebook_height(bad)
 	_vehicle_handoff(bad)
+	_guided_landing_recovery(bad)
 	await _opening_skip_takeoff(bad)
 	if bad.is_empty():
 		print("check_heli_switch: OK")
@@ -85,6 +102,53 @@ func _run() -> void:
 		for b in bad:
 			print("check_heli_switch: " + b)
 		quit(1)
+
+
+## A resumed flight has no Palm kerb. If landing fails, look for a grid before awarding a result.
+func _guided_landing_recovery(bad: Array[String]) -> void:
+	var heli := Heli.new()
+	root.add_child(heli)
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	var dialogue := Main.Dialogue.new()
+	root.add_child(dialogue)
+	var opening := FlightHome.new()
+	opening.hud = hud
+	opening.heli = heli
+	opening.dialogue_node = dialogue
+	opening.wallet = Main.Wallet.new()
+	opening.wallet.persistent = false
+	opening.saved = opening.Saved.BOUGHT
+	opening._save_cp(opening.Cp.TASTED)
+	opening._porsza = Node3D.new()
+	root.add_child(opening._porsza)
+	opening.phase = opening.Phase.RUN
+	opening.stage = opening.Stage.FLIGHT
+	opening._target = Vector3.ZERO
+	var down := [false]
+	opening.step_down = func() -> void: down[0] = true
+	opening._flight.start(heli, [Vector3(0, 0, 60)])
+	hud.set_guided(true)
+	opening._flight.leg = opening.FirstFlight.Leg.LAND
+	opening._flight.tries = 1
+	heli.landing = true
+	opening._fly_tick(DT, [Vector3.ZERO, 0.0, true])
+	if down[0] or not hud.guided or hud.status_title.is_empty() or hud.hint_en.is_empty():
+		bad.append("the loan ended before the last touchdown was checked")
+	heli.landing = false
+	opening._fly_tick(DT, [Vector3.ZERO, 0.0, true])
+	if not down[0] or hud.guided or heli.guide.is_valid():
+		bad.append("a refused last touchdown left the pilot circling in the loan helicopter")
+	if opening.palm_queries != 1:
+		bad.append("a resumed flight did not look for a race grid at the Palm")
+	if not opening.idle() or opening.won or opening.wallet.intro[opening.CP_KEY] != opening.Cp.TASTED:
+		bad.append("landing failure with no race grid advanced the tasting checkpoint or awarded a result")
+	opening._porsza.free()
+	opening.wallet.free()
+	opening.free()
+	dialogue.free()
+	hud.free()
+	heli.free()
 
 
 ## On the same HUD, HELI goes from locked to taking off after Tajny is skipped and Bartek deferred.
@@ -109,16 +173,15 @@ func _opening_skip_takeoff(bad: Array[String]) -> void:
 	guide.wallet = game.wallet
 	guide.hud = hud
 	guide.setup(false)
-	var opening := Main.TajnyKlient.new()
+	var opening: Node = load("res://scripts/tajny_klient.gd").new()
 	opening.active = true
 	guide.link_tajny(opening)
-	var stories := Main.StoryQuests.new()
+	var stories := StoryQuests.new()
 	stories.wallet = game.wallet
 	stories.hud = hud
 	stories.opening_available = Main.First10.phone_available.bind(game.wallet)
 	stories.tester_skip = func() -> bool: return true
 	stories.bind_opening(opening.call_now)
-	hud.heli_call = Callable()  # the bare opening has no HUD or lines to ring with (check_tajny.gd rings it)
 	stories.add({"id": "tesla", "call": func() -> bool: return true})
 	hud.vehicle_pressed.connect(game._toggle_vehicle)
 	hud._on_vehicle_pressed()

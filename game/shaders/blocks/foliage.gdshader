@@ -7,6 +7,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
 #include "res://shaders/blocks/blocks.gdshaderinc"
+#include "res://shaders/lens_clear.gdshaderinc"
 
 uniform float sway = 1.0;           // 0 on the trunks
 uniform vec3 tint = vec3(1.0);
@@ -14,6 +15,7 @@ global uniform vec4 tree_season;
 uniform sampler2D tree_look : filter_nearest;
 uniform vec3 car_view = vec3(0.0, 0.0, -100000.0);
 uniform float fade_radius = 6.0;
+uniform float lens_fade = 0.0;      // behind the car: the trees in its way go whole, as in foliage.gdshader
 const vec3 TWIG = vec3(0.47, 0.37, 0.30);
 varying vec3 world_pos;
 varying vec3 world_n;
@@ -45,6 +47,9 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	at.xz = from_grid(floor(to_grid(at.xz)) + 0.5);
 	vec3 off = VERTEX * vec3(s, up, s);
+	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
+		off *= lens_keep((VIEW_MATRIX * vec4(at, 1.0)).xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+	}
 	off.xz = from_grid(off.xz);
 	world_pos = tunnel_hide(off, at) + at;
 	world_n = NORMAL;
@@ -55,17 +60,18 @@ void vertex() {
 
 void fragment() {
 	float d = length(VERTEX.xy - car_view.xy);
-	if (VERTEX.z > car_view.z + 0.5 && d < fade_radius
-			&& block_dither(FRAGCOORD.xy) < smoothstep(fade_radius, fade_radius * 0.5, d) * 0.92) {
+	// The view from above only: a lens in the car has no car before it, and the hole dotted the trunks ahead.
+	bool hole = PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
+	if (hole && block_dither(FRAGCOORD.xy) < smoothstep(fade_radius, fade_radius * 0.5, d) * 0.92) {
 		discard;
 	}
 	vec3 inside = world_pos - world_n * 0.05;
 	vec3 cell = floor(vec3(to_grid(inside.xz), inside.y).xzy / TEXEL);
-	vec3 col = srgb_to_linear(paint) * block_grain(cell, sway > 0.0 ? 0.5 : 0.25);
+	vec3 col = srgb_to_linear(paint) * block_grain(cell, sway > 0.0 ? BLOCK_LOOK(0.50, 0.28) : BLOCK_LOOK(0.25, 0.16));
 	if (tree_season.w > 0.001 && world_n.y > 0.5) {
 		col = mix(col, SNOW, step(block_hash(cell + 3.0), tree_season.w * 1.2));
 	}
-	vec3 lit = col * block_light(world_n);
+	vec3 lit = col * block_light(world_n, BLOCK_LOOK(0.14, 0.20));
 	if (lights_on > 0.001) {
 		lit += col * lamp_light(world_pos.xz) * lights_on;
 	}

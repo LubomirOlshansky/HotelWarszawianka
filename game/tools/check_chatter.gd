@@ -18,11 +18,13 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_chatter.gd
 
 const Chatter := preload("res://scripts/chatter.gd")
+const Access := preload("res://scripts/access.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Rides := preload("res://scripts/rides.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const DT := 0.1
 ## Under Chatter.STREET_KMH: slow enough for the street to talk.
 const SLOW_KMH := 10.0
@@ -37,15 +39,11 @@ func _expect(ok: bool, what: String) -> void:
 
 
 ## A traffic car for dialogue.gd's shouts (traffic.gd Driver's fields it reads).
-class FakeDriver extends RefCounted:
-	var node: Node = null
-	var ghost := false
-	var active := true
-	var slot := 3
-	var lorry := false
-	var kind := 0
-	var pos := Vector3(4, 0, 0)
-	var size := Vector3(1.8, 1.5, 4.2)
+class FakeDriver extends Traffic.Driver:
+	func _init() -> void:
+		active = true
+		slot = 3
+		pos = Vector3(4, 0, 0)
 
 
 var bubbles: Control
@@ -79,6 +77,7 @@ func _initialize() -> void:
 	_pinned()
 	_free_slow()
 	_fast()
+	_knock_then_struggle()
 	_cards()
 	_new_player()
 	_levels()
@@ -290,6 +289,20 @@ func _fast() -> void:
 	_expect(bubbles.count() == 2, "quest + police with an ambient up: %d on screen (want 2)" % bubbles.count())
 	_expect(not bubbles.is_talking(amb), "the ambient bubble did not make room for the quest line")
 	print("60 km/h, 30 s: 0 city lines; quest and police show and make room (2 on screen)")
+	var street := Chatter.new()
+	street.street_view = true
+	var director := Messages.new()
+	for kmh: float in [15.0, 15.01, 40.0, 40.01]:
+		street.sense(false, kmh, false)
+		director.tick(60.0, Messages.FREE, kmh)
+		var verdict := director.request({"channel": "bubble", "street": true, "priority": Messages.AMBIENT,
+				"text_pl": "Jeszcze kebab!", "text_en": "One more kebab!"})
+		_expect(street.allows(Chatter.AMBIENT) == (verdict == Messages.SHOW), "street policy and budget disagree at %.2f" % kmh)
+		_expect((verdict == Messages.SHOW) == (kmh <= 40.0), "wrong street limit at %.2f" % kmh)
+		director.clear()
+	_expect(is_equal_approx(Chatter.pass_lead(40.0 / 3.6, Messages.SPEECH_IN + Messages.SPEECH_OUT), 38.0), "40 km/h needs 38 m ahead")
+	_expect(Chatter.pass_lead(80.0 / 3.6, Messages.SPEECH_IN + Messages.SPEECH_OUT) > Chatter.PASS_RANGE,
+			"an oncoming speaker cannot use the stationary closing distance")
 
 
 ## Build 20 plan v3: no reaction or ambient line in a new player's first driving seconds, a quest's
@@ -307,6 +320,26 @@ func _new_player() -> void:
 	bubbles.chatter.clock += 30.0
 	bubbles.chatter.hit(30.0)
 	_expect(bubbles.allows(Chatter.REACTION, "bump"), "past the new-player quiet: no shout")
+
+
+## A knock ends slow, touching and on the gas: that is "struggling", and it used to silence the very driver
+## who was hit. The first knock is answered and read to its end; pushing on is not.
+func _knock_then_struggle() -> void:
+	var c := Chatter.new()
+	c.street_view = true
+	c.clock = 100.0
+	c.hit(30.0)
+	c.sense(true, 3.0, false)
+	_expect(c.allows(Chatter.REACTION, 0, "bump"), "street view: a knock that left the car pressing drew no answer")
+	c.admitted(Chatter.REACTION, "bump")
+	c.clock += 2.5
+	c.sense(true, 0.0, false)
+	_expect(c.street_open(Chatter.REACTION, "bump", true), "street view: struggling cut an answer short")
+	_expect(not c.street_open(Chatter.AMBIENT, "", true), "street view: an ambient line spoke on over a struggling car")
+	c.clock += 60.0
+	c.sense(true, 0.0, false)
+	c.hit(30.0)
+	_expect(not c.allows(Chatter.REACTION, 0, "bump"), "street view: pushing on from a struggle drew a shout")
 
 
 func _cards() -> void:
@@ -339,6 +372,19 @@ func _levels() -> void:
 		_expect(absf(bubbles.chatter.gap() - want[level]) < 0.01, "level %d: gap %.1f (want %.1f)" % [level, bubbles.chatter.gap(), want[level]])
 		_expect(shortest >= want[level] - DT * 0.5, "level %d: two bubbles %.1f s apart (want ≥ %.1f)" % [level, shortest, want[level]])
 		print("level %s: %d bubbles in 60 s, shortest gap %.1f s" % [Chatter.LEVEL_NAMES[level], news.size(), shortest])
+	var street := Chatter.new()
+	street.street_view = true
+	for kmh: float in [15.0, 15.01, 40.0]:
+		street.clock += 30.0
+		street.sense(false, kmh, false)
+		var gap := 5.0 if kmh <= 15.0 else 15.0
+		_expect(street.allows(Chatter.AMBIENT), "street voice unavailable at %.2f km/h" % kmh)
+		street.admitted(Chatter.AMBIENT, "")
+		street.clock += gap - 0.01
+		_expect(not street.allows(Chatter.AMBIENT), "street gap is too short at %.2f km/h" % kmh)
+		street.clock += 0.02
+		_expect(street.allows(Chatter.AMBIENT) and not street.allows(Chatter.AMBIENT, 1),
+				"street gap did not reopen with an empty screen")
 
 
 ## F 2026-11-05: a line stays up as long as it takes to read, so longer text lives longer.
@@ -348,6 +394,10 @@ func _reading_time() -> void:
 	_expect(short >= Chatter.READ_MIN, "reading time: a short line %.1f s (want ≥ %.1f)" % [short, Chatter.READ_MIN])
 	_expect(long > short + 3.0, "reading time: a long line %.1f s is not clearly longer than a short one %.1f s" % [long, short])
 	_expect(Chatter.read_time("x".repeat(2000)) <= Chatter.READ_MAX * 1.26, "reading time: no cap")
+	var scale_ := Access.text_scale
+	_expect(is_equal_approx(Chatter.street_read("Hej", false), 3.0 * scale_), "parked paper reading floor")
+	_expect(is_equal_approx(Chatter.street_read("a".repeat(100), false), 4.5 * scale_), "parked paper reading cap")
+	_expect(is_equal_approx(Chatter.street_read("Hej", true), 2.5 * scale_), "passing paper reading time")
 
 
 func _ride_toasts() -> void:

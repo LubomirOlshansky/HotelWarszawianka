@@ -14,7 +14,9 @@ extends SceneTree
 ##     CISZA!, any other skips to the card; the camera, the pause and the HUD are as they were after each; the officers'
 ##     take has no jump in it.
 ##   godot --headless --path game --script res://tools/check_speaker_lift.gd -- --nosave
+const Access := preload("res://scripts/access.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const DialogueTable := preload("res://scripts/dialogue.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
@@ -34,6 +36,12 @@ const SCRATCH := "user://check_speaker_lift.cfg"
 
 var _track: WeakRef    ## the last run's playing track
 var bad: Array[String] = []
+class Words extends Fakes.Dialogue:
+	func line(group: String, tag := "", prefer := false) -> Array:
+		super(group, tag, prefer)
+		return DialogueTable.words(group, tag)
+
+
 var _hud: Fakes.Hud
 var _wallet: Wallet
 var _dialogue: Fakes.Dialogue
@@ -179,7 +187,7 @@ func _make() -> void:
 	_hud = Fakes.Hud.new()
 	_wallet = Wallet.new()
 	_wallet.path = SCRATCH
-	_dialogue = Fakes.Dialogue.new()
+	_dialogue = Words.new()
 	_heli = Heli.new()
 	_heli.bounds = Rect2(-9000, -9000, 18000, 18000)
 	var map := Fakes.FlatMap.new()
@@ -239,8 +247,8 @@ func _fly(to: Vector2, secs: float, climb := 0.0, side := 0.0, done := Callable(
 
 func _hook() -> void:
 	var home := SpeakerLift.HOME
-	while ResourceLoader.load_threaded_get_status(SpeakerLift.ART) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		OS.delay_msec(5)  # the game's seconds here take no time: the disk's do
+	# Headless no mesh may load on a worker: "Initializing already initialized RID" failed other pull requests (threaded_art.gd).
+	_ok(ResourceLoader.load_threaded_get_status(SpeakerLift.ART) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "headless the art loads on a worker thread")
 	_ok(_fly(home, 20.0, 0.0, 0.0, func() -> bool: return Vector2(_heli.global_position.x, _heli.global_position.z).distance_to(home) < 2.0), "the helicopter does not reach the yard")
 	_ok(_lift._music == null, "the music plays before the rope is tight")
 	_ok(_fly(home, 20.0, -1.0, 0.0, func() -> bool: return _lift.stage == SpeakerLift.Stage.CARRY), "low over the stack the rope does not hook on")
@@ -291,6 +299,7 @@ func _untouched() -> void:
 	s.by_hand = true
 	_ok(paused and _pause.held(PauseReasons.LIVE) and not _hud.visible, "the game runs on under the scene")
 	_ok(_cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "the scene does not take the camera")
+	_calm(s)
 	var parts: Array[int] = []
 	var secs := 0.0
 	var before := -1
@@ -309,14 +318,39 @@ func _untouched() -> void:
 	_after_scene("untouched")
 
 
+## Calm (no flashing, no shaking): over half a second of one shot the lights burn steady and the hand holds still.
+func _calm(s: RaveScene) -> void:
+	var part := s.part
+	var t := s.t
+	var was := Access.calm
+	for calm: bool in [true, false]:
+		Access.calm = calm
+		for p: int in [RaveScene.Part.PARTY, RaveScene.Part.LIGHT]:
+			s.part = p
+			s.t = 0.0
+			var seen := {}
+			for i in 30:
+				s._age += DT
+				s._beats += DT * 2.2
+				s._pose_boat()
+				s._pose_lights()
+				seen["%s %.3f" % [s._beacons.map(func(b: Node3D) -> bool: return b.visible), s._stage_light.light_energy]] = true
+			_ok((seen.size() == 1) == calm, "Calm %s, part %d: %d looks of the lights in half a second" % ["on" if calm else "off", p, seen.size()])
+	Access.calm = was
+	s.part = part
+	s.t = t
+
+
 func _after_scene(how: String) -> void:
 	_ok(_lift.scene == null and not paused and _hud.visible, "%s: the scene, its pause or the hidden HUD is left" % how)
 	_ok(_cam.projection == Camera3D.PROJECTION_ORTHOGONAL and _cam.size == 77.0 and _cam.position == Vector3(1, 2, 3) and _cam.environment == null, "%s: the camera is not as it was" % how)
 	_ok(not Sfx.ducked("scene"), "%s: the city stays silent" % how)
 
 
-## JESZCZE RAZ: a tap in time, then a skip; no money.
+## Replay scene: a tap in time, then a skip; no money or extra flight.
 func _scene_again() -> void:
+	_ok(_hud.button_words_en.has("REPLAY SCENE") and not _hud.button_words_en.has("FLY AGAIN"),
+			"a three-star run can replay the scene without suggesting another flight")
 	var zl := _wallet.zl
 	for way: String in ["tap", "skip"]:
 		_hud.press(1)
@@ -378,7 +412,17 @@ func _wild_run() -> void:
 		_lift.scene.by_hand = true
 		_lift.scene.step(1.0)
 		_lift.scene._pressed(false)
-	_hud.press(0)
+	var zl := _wallet.zl
+	var done := int(_wallet.jobs["speaker_lift"])
+	var serial := _lift.run_serial
+	_ok(_hud.button_words_en.has("FLY AGAIN") and "fly gently" in _hud.body_en and "sound check" in _hud.body_en,
+			"a one-star card names both missing stars and offers a new flight")
+	_hud.press(2)
+	_ok(_lift.stage == SpeakerLift.Stage.FLY and _lift.phase == Activity.Phase.RUN and _lift.run_serial == serial + 1
+			and _lift.last.is_empty() and not _lift.checked and _lift.has_target() and _heli.sling == 0.0,
+			"Fly again starts a fresh pickup through the activity")
+	_ok(_wallet.zl == zl and int(_wallet.jobs["speaker_lift"]) == done, "the retry does not pay until delivery")
+	_lift.drop(true)
 
 
 func _given_up() -> void:

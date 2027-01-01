@@ -28,7 +28,6 @@ const Hud := preload("res://scripts/hud.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const Lang := preload("res://scripts/lang.gd")
-const Shots := preload("res://scripts/camera_shots.gd")
 
 
 ## The launch flags `TimeOfDay.start` reads.
@@ -82,20 +81,7 @@ func _game_clock() -> void:
 	_expect(t.game_clock and t.mode == TimeOfDay.LIVE and int(c["weekday"]) == 5 and absf(float(c["hour"]) - t.look_hour(TimeOfDay.DAY)) < 0.01,
 			"the game clock did not start on Friday in the day: %s" % [c])
 	_expect(t.look_mode() == TimeOfDay.DAY and t.sun.shadow_enabled, "the game clock's start is not the day's light")
-	# F 2026-11-20: the opening's morning ends on the clock's own 11:00 start, no jump after the car appears.
 	_expect(absf(float(c["hour"]) - TimeOfDay.DAY_START_HOUR) < 0.01, "a new game's clock does not start at DAY_START_HOUR: %s" % [c])
-	_expect(t.wake(Shots.OPEN_TIME), "the opening's morning did not start on the game clock")
-	# F, build 21: the shadows are in their place when the flight lands; nothing turns the sun after
-	# the hand-over (it blended from the fixed Day look to the clock's sun over 1.5 s).
-	t._frame(Shots.OPEN_TIME - 0.05)
-	var landing_sun := t.sun.rotation_degrees
-	t._frame(0.15)
-	_expect(not t.waking() and t._t >= 1.0, "a blend still runs after the opening's morning ended")
-	_expect(landing_sun.distance_to(t.sun.rotation_degrees) < 0.001,
-			"the sun turns after the landing: %s at the landing, %s after" % [landing_sun, t.sun.rotation_degrees])
-	var after := float(t.local_clock()["hour"])
-	_expect(not t.waking() and absf(after - TimeOfDay.DAY_START_HOUR) < (Shots.OPEN_TIME + 1.0) * t.speed / 3600.0,
-			"the clock is at %.2f after the morning, not about %.0f:00 (a jump when the car appears)" % [after, TimeOfDay.DAY_START_HOUR])
 	_expect(is_equal_approx(t.speed, Pacer.num("time", "speed")) and t.speed >= 10.0, "the clock does not run fast (time.speed)")
 	var h0 := float(t.local_clock()["hour"])
 	t._frame(10.0)
@@ -176,9 +162,10 @@ func _game_clock() -> void:
 	root.add_child(main.hud)
 	main.hud.full_map = fm
 	main.tod = t
-	main.stories = StoryQuests.new()
-	main.stories.clock = func() -> Array: return [t.local_clock()["hour"], t.local_clock()["weekday"]]
-	main.stories.defs = [{"id": "watch_test", "pl": "Wieczór", "en": "Evening", "who": ["Ada", "Ada"],
+	var stories := StoryQuests.new()
+	main.stories = stories
+	stories.clock = func() -> Array: return [t.local_clock()["hour"], t.local_clock()["weekday"]]
+	stories.defs = [{"id": "watch_test", "pl": "Wieczór", "en": "Evening", "who": ["Ada", "Ada"],
 			"at": Vector2(100, 0), "hours": Vector2(17, 22)}]
 	main._fill_map_list(main._quest_entries())
 	main._wire_full_map()
@@ -259,6 +246,7 @@ func _solar_motion() -> void:
 		_expect(rad_to_deg(t.hold_angle()) <= TimeOfDay.SUN_HOLD_MAX_DEG + 0.0001,
 				"the sun's hold on a %d map lets a shadow edge hop more than the ceiling" % size)
 	t.shadow_map_size = map_size
+	_behind_map(t)
 	var frame_motion := start.distance_to(end) / frames
 	var moved := 0
 	var biggest_step := 0.0
@@ -313,6 +301,43 @@ func _solar_motion() -> void:
 	_expect(absf(absf(sun.rotation_degrees.y) - 180.0) < 0.001, "yaw took the long route across north")
 	t.free()
 	sun.free()
+	_look_ease()
+
+
+## The light and grade ease between the once-a-second predictions (F, build 21: a 1 Hz brightness
+## pulse at low sun in winter). In the golden hour the sun's energy must take many small steps within
+## one tick, never one whole-tick jump, and a refresh (rain, a quality change) must keep the eased value.
+func _look_ease() -> void:
+	var t := TimeOfDay.new()
+	var sun := DirectionalLight3D.new()
+	root.add_child(t)
+	root.add_child(sun)
+	t.setup(Environment.new(), sun, ShaderMaterial.new(), -50.0)
+	t.start_clock(20261218, TimeOfDay.DAY, 13.0)
+	t._frame(0.01)
+	var tick := t._look_every
+	var seen: Array[float] = []
+	var first := sun.light_energy
+	var last := first
+	var biggest := 0.0
+	for i in 40:
+		t._frame(tick / 40.0)
+		var e := sun.light_energy
+		if seen.is_empty() or not is_equal_approx(e, seen[-1]):
+			seen.append(e)
+		biggest = maxf(biggest, absf(e - last))
+		last = e
+	var total := absf(last - first)
+	_expect(total > 0.0003, "the golden-hour test span moved the sun's energy by only %.5f: pick a steeper hour" % total)
+	_expect(seen.size() >= 10, "the sun's energy changed on %d of 40 frames in a tick: the look still jumps once a tick" % seen.size())
+	_expect(biggest <= total * 0.35, "the sun's energy took a %.5f step of the tick's %.5f: the look still jumps" % [biggest, total])
+	var shown := sun.light_energy
+	t.set_weather(0.0)
+	t.refresh()
+	_expect(absf(sun.light_energy - shown) <= total * 0.1, "a refresh snapped the eased look back to the tick's start")
+	print("look ease: %d distinct energies in one tick, largest step %.5f of %.5f" % [seen.size(), biggest, total])
+	t.free()
+	sun.free()
 
 
 ## A launch at night (2026-12-21): the warm-up puts the light on before the nodes that show it exist, so
@@ -342,26 +367,6 @@ func _launch_lights(t: TimeOfDay) -> void:
 	t.game_clock = false
 	launch.start_time = TimeOfDay.DAY
 	t.start(launch)
-
-
-## A skipped flight: the clock's look is in before the camera reaches the car (F, build 21).
-func _opening_skip() -> void:
-	var t := TimeOfDay.new()
-	root.add_child(t)
-	var sun := DirectionalLight3D.new()
-	root.add_child(sun)
-	t.setup(Environment.new(), sun, ShaderMaterial.new(), -50.0)
-	t.start_clock(20261120)
-	var target := sun.rotation_degrees
-	_expect(t.wake(Shots.OPEN_TIME), "the opening's morning did not start on the game clock")
-	t._frame(3.0)
-	t.end_wake()
-	_expect(TimeOfDay.WAKE_SKIP <= Shots.SKIP_TIME + 0.001, "a skip's light blend (%.2f s) outlasts the camera's way to the car (%.2f s)" % [TimeOfDay.WAKE_SKIP, Shots.SKIP_TIME])
-	t._frame(Shots.SKIP_TIME + 0.01)
-	_expect(t._t >= 1.0 and target.distance_to(sun.rotation_degrees) < 0.001,
-			"after a skip the sun is at %s, not the clock's %s, when the car is handed over" % [sun.rotation_degrees, target])
-	t.free()
-	sun.free()
 
 
 func _run() -> void:
@@ -424,7 +429,6 @@ func _run() -> void:
 	hud.free()
 	_game_clock()
 	_solar_motion()
-	_opening_skip()
 	for e: String in Pacer.errors:
 		_expect(false, "pacer: " + e)
 	if _problems == 0:
@@ -433,3 +437,21 @@ func _run() -> void:
 	else:
 		print("check_game_time: %d problems" % _problems)
 		quit(1)
+
+
+## The view from behind the car has its own shadow map at High, a level picked in that view keeps it, and
+## the view from above gets its own back.
+func _behind_map(t: TimeOfDay) -> void:
+	var was := t.shadow_map_size
+	for quality in Main.Tiers.QUALITY.size():
+		var above := int(Main.Tiers.value(quality, "shadow_size"))
+		var behind := int(Main.Tiers.value(quality, "lens_shadow_size", above))
+		t.apply_level(quality)
+		_expect(t.shadow_map_size == above, "level %d from above: a %d shadow map" % [quality, t.shadow_map_size])
+		t.see_from_behind(true)
+		_expect(t.shadow_map_size == behind and behind <= above, "level %d from behind: a %d shadow map" % [quality, t.shadow_map_size])
+		t.apply_level(quality)
+		_expect(t.shadow_map_size == behind, "level %d picked behind the car lost that view's shadow map" % quality)
+		t.see_from_behind(false)
+		_expect(t.shadow_map_size == above, "level %d kept the small shadow map from above" % quality)
+	t.shadow_map_size = was

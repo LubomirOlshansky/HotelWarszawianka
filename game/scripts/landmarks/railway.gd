@@ -90,7 +90,6 @@ const CEN_SOFFIT := Color("#9a968c")    # the shells' underside: the ceiling, li
 const CEN_PILLAR := Color("#bdb8ad")
 ## The shells' grid (local metres): the pillars stand on every other node along u (10 m apart
 ## from -65.4) on the rows v -20.5 and 21.2; the ends are the shell tier's mapped edges.
-const CEN_SHELL_U0 := -65.4
 const CEN_SHELL_V := [-28.0, -20.5, -13.55, -6.6, 0.35, 7.3, 14.25, 21.2, 28.9]
 const CEN_SHELL_ENDS := Vector2(-68.5, 68.7)
 const CEN_LOW := 12.0    # the underside at the pillar rows: the pillars' heads (photo 1)
@@ -3353,25 +3352,27 @@ func _build_wkd_ochota(_site: Dictionary) -> void:
 	for s: float in [-0.5, 0.5]:
 		_lbox(4.0 + s, 0.0, 0.04, 0.04, ground, pt + 1.0, WKD_BOARD, M_STONE, none)
 	# The stair up from the platform's west end to Al. Jerozolimskie and Towarowa: a flight of
-	# 0.17 m steps between two low walls, rising west to the street.
+	# 0.17 m steps between two low walls, rising west under the slab. It ends short of Towarowa's
+	# kerb: a flight that started at the platform's end stood in the carriageway (2027-01-01).
 	var street: float = map.terrain_height(_w(-36.0, 3.0).x, _w(-36.0, 3.0).y)
 	var rise := maxf(street - pt, 1.0)
 	var steps := clampi(ceili(rise / 0.17), 6, 40)
 	var tread := 0.3
-	var u0 := -WKD_OCH_HU - 1.5
+	var u1 := -WKD_OCH_HU - 1.5
+	var u0 := u1 + steps * tread
 	for s in steps:
 		var y1 := pt + rise * float(s + 1) / steps
 		var ua := u0 - s * tread
 		var ring := PackedVector2Array([_w(ua, -1.2), _w(ua - tread, -1.2), _w(ua - tread, 1.2), _w(ua, 1.2)])
+		y1 = minf(y1, under - 0.05)
 		_prism(ring, ground, y1, WKD_OCH_GREY.darkened(0.15), WKD_OCH_GREY.lightened(0.1), M_STONE, M_STONE)
-	var u1 := u0 - steps * tread
 	for v: float in [-1.35, 1.35]:
 		var wall := PackedVector2Array([_w(u0, v - 0.15), _w(u1, v - 0.15), _w(u1, v + 0.15), _w(u0, v + 0.15)])
-		_prism(wall, ground, pt + rise + 1.0, WKD_OCH_GREY, WKD_OCH_GREY.lightened(0.08), M_STONE, M_STONE)
+		_prism(wall, ground, under - 0.05, WKD_OCH_GREY, WKD_OCH_GREY.lightened(0.08), M_STONE, M_STONE)
 	# A totem with the logo at the stair head.
-	_lbox(u1 - 0.6, 1.9, 0.12, 0.12, ground, pt + rise + 2.6, WKD_BOARD, M_STONE, WKD_BOARD)
+	_lbox(u1 - 0.4, -0.95, 0.12, 0.12, ground, pt + rise + 2.6, WKD_BOARD, M_STONE, WKD_BOARD)
 	var face := _b if _b.dot(BEHIND_FACE) > 0.0 else -_b
-	_wkd_logo(_w(u1 - 0.6, 1.9) + face * 0.12, pt + rise + 2.1, face, 0.45)
+	_wkd_logo(_w(u1 - 0.4, -0.95) + face * 0.12, pt + rise + 2.1, face, 0.45)
 
 
 ## The kiosk row on the slab (the 2026-12-06 photo notes: dark flat roofs, glass shopfronts, white

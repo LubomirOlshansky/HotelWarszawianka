@@ -49,6 +49,8 @@ const Access := preload("res://scripts/access.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 
+signal caption_displayed(item: Dictionary)
+signal caption_discarded(item: Dictionary)
 signal started(item: Dictionary)
 signal ended(item: Dictionary)
 signal attention_changed
@@ -293,6 +295,8 @@ func _record(q: Dictionary, seen: bool) -> void:
 func _missed(q: Dictionary) -> void:
 	if not q.seen and q.get("held_for_reading", false):
 		_record(q, false)
+	if not q.seen and caption_discarded.has_connections():
+		caption_discarded.emit(q)
 
 
 ## Works out the context from what runs now: a scripted moment (`focus`), a race, a police chase
@@ -417,6 +421,10 @@ func set_nav_turn_busy(busy: bool) -> void:
 	if busy:
 		_nav_turn_at = clock
 	nav_turn_busy = busy
+	if busy:
+		for i in range(_active.size() - 1, -1, -1):
+			if _active[i].get("street", false):
+				_retire(_active[i])
 	_update_attention()
 
 
@@ -514,6 +522,9 @@ func _update_attention() -> void:
 func contends(a: Dictionary, b: Dictionary) -> bool:
 	if a.channel in LINE and b.channel in LINE:
 		return true
+	if a.get("street", false) or b.get("street", false):
+		return (a.channel in LINE or a.channel in ["bubble", "coach"]) \
+				and (b.channel in LINE or b.channel in ["bubble", "coach"])
 	return attention != STOPPED and (a.channel in LINE or a.channel == "bubble") and (b.channel in LINE or b.channel == "bubble") \
 			and not (a.channel == "bubble" and b.channel == "bubble" and context == CHASE)
 
@@ -548,11 +559,13 @@ func _step_aside(live: Dictionary, q: Dictionary) -> void:
 		_missed(live)
 
 
-## Reading admission combines the opening's single slot with the current caption budget.
-func attention_ok() -> bool:
+## Reading admission combines the opening's single slot with the current caption budget. `quest_word`: words the
+## quest can't do without need a calm moment, not room in the last minute's reading (QUEST_LINE costs none).
+func attention_ok(quest_word := false) -> bool:
 	if _exclusive_opening() and (_decision_up or not _active.is_empty()):
 		return false
-	return attention == STOPPED or spent + _reserved < int(BUDGET[attention])
+	var room := int(BUDGET[attention])
+	return attention == STOPPED or (room > 0 if quest_word else spent + _reserved < room)
 
 
 ## A ringing card waits for free play outside the opening holds and live turns. Callers own
@@ -670,7 +683,7 @@ func request(req: Dictionary) -> int:
 	_words(q)
 	if req.get("probe", false):
 		var rule := _rule(q)
-		if rule == SHOW and req.occupied:
+		if rule == SHOW and req.get("occupied", false):
 			rule = DEFER
 		return DROP if rule == DEFER and rank == AMBIENT else rule
 	var result := _submit(q)
@@ -804,9 +817,23 @@ func _fits(q: Dictionary, words: int) -> bool:
 	return limit > 0 and (attention == STOPPED or q.words <= BURST) and spent + _reserved + words <= limit
 
 
+## Roadside speech has one chance to start, including at a stop. Leave the
+## slot alone until the current caption's fade ends or a required line takes it.
+func street_slot_open() -> bool:
+	return not street_interrupted() and _active.is_empty()
+
+
+func street_interrupted() -> bool:
+	return nav_turn_busy or airborne or _decision_up or (decision_up.is_valid() and bool(decision_up.call()))
+
+
 ## One moving caption. At a stop the independent rectangles may be used together. A protected
 ## broadcast keeps its whole reading window even when tune emits a synchronous station label.
 func _rule(q: Dictionary) -> int:
+	if q.get("street", false) and not street_slot_open():
+		return DROP
+	if q.has("availability") and not q.availability.call():
+		return DROP
 	# A queued caption may cross a stop or a language switch. Reprice it
 	# only on those changes, before testing the burst and minute limits.
 	if q.get("language", Lang.code) != Lang.code or (q.has("compact") and q.compact != (attention != STOPPED)):
@@ -860,7 +887,7 @@ func _rule(q: Dictionary) -> int:
 		if q.channel == "panel" and live.channel == "bubble":
 			continue
 		if live.slot == q.slot:
-			if q.channel == "bubble" and (attention == STOPPED or context == CHASE):
+			if q.channel == "bubble" and (attention == STOPPED or context == CHASE) and not live.get("street", false):
 				continue
 			if q.channel == "panel" and context == CHASE:
 				continue
@@ -1029,6 +1056,8 @@ func _start(q: Dictionary) -> void:
 func displayed(q: Dictionary) -> void:
 	if q.is_empty() or q.seen or _index_same(_active, q) < 0:
 		return
+	if q.has("availability") and not q.availability.call():
+		return
 	q.seen = true
 	_record(q, true)
 	q.visible_at = clock
@@ -1038,6 +1067,9 @@ func displayed(q: Dictionary) -> void:
 		spent += int(q.cost)
 		_charges.append({"until": clock + WINDOW, "words": q.cost})
 		_expires_at = minf(_expires_at, clock + WINDOW)
+
+	if caption_displayed.has_connections():
+		caption_displayed.emit(q)
 
 
 func _retire(q: Dictionary, gap := true) -> void:

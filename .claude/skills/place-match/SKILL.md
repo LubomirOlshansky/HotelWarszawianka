@@ -22,14 +22,9 @@ KEY.txt is the file behind F's numbered picture (still-reel step 4), so the numb
 add what it leaves out**: every house over 0.5 % of the frame, yard houses, walls, towers behind roofs. The sheets show each
 thing twice at the same spot, magnified: real left, game right.
 
-**Reuse the real view.** Each run of `tools/tiles3d/render.mjs` opens a paid 3D Tiles session. F pays for what the work needs (2026-12-23), so render when
-a view is missing, but not the same view twice.
-
-- First look for a saved view: `refs/NAME/3dtiles/NAME_frame.png`, then the third panel of `/mnt/project-files/place-reels/real-view/NAME.jpg`
-  (full size, 1080 x 1920). `--match`, `--real` and `--triple` only read a picture, they open no session. To cut the panel out:
-  `ffmpeg -i real-view/NAME.jpg -vf crop=1080:1920:2208:130 refs/NAME/3dtiles/NAME_frame.png`
-- F's camera never moves, so one session per place is enough for all passes and rounds. A second one only when the frame itself changes.
-- No saved view and the run is refused: say so in the thread, work from dated street photos and the city's aerial photo, and say so under "Evidence".
+**The real view**: a saved one first, `refs/NAME/3dtiles/NAME_frame.png`, then the third panel of `/mnt/project-files/place-reels/real-view/NAME.jpg`, cut out with
+`ffmpeg -i real-view/NAME.jpg -vf crop=1080:1920:2208:130 refs/NAME/3dtiles/NAME_frame.png`. F's camera never moves, so one render is enough for all rounds. No view and the run
+is refused: say so, work from dated street photos and the aerial photo, and write that under "Evidence".
 
 1. Open every sheet (six things on each). Fill in every row of `match.md`: shape, front (count windows a floor and floors), roof, colour, what stands
    beside it. 0 wrong, 1 differs, 2 right. A row without a mark is not looked at. "Right by eye" from an earlier day is no mark.
@@ -70,6 +65,11 @@ in the same file, or "none here, really".
 - **People who belong to the game, not the place**: a quest client waits on the road on purpose (Fabian in the middle of Nowy Świat, 2.5 m tall and waving).
   Look for them in every still and take; they may not be in the picture.
 - Something smaller than about 8 px and not next to the action is skipped, and the row says so.
+
+## Pass C: the driver's look
+
+Passes A and B judge one still camera. Where players drive, the pictures from the lane count first (Behind, both ways, day and night): rows 2 to 8 of
+`docs/design/street-level-checklist.md`. A reel place nobody drives past skips this pass and says so.
 
 ## When to stop
 

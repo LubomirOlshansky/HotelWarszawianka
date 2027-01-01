@@ -66,6 +66,10 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0051](decisions/0051-glass-ledger-and-glass-mode.md) | One glass profile ledger, and a glass_mode global per tier | graphics | 2026-12-21 | accepted |
 | [ADR-0052](decisions/0052-android-backs-up-the-save-only.md) | Android backs up the save and the settings, by an include list | platform | 2026-12-22 | proposed (lands with #1859) |
 | [ADR-0053](decisions/0053-culling-tiles.md) | The city is cut into 128 m tiles and 256 m batches, and its meshes share their corners | performance | 2026-12-22 | accepted |
+| [ADR-0054](decisions/0054-no-script-rings.md) | Scripts never hold each other's parse trees | performance | 2026-12-27 | proposed (lands with #2228) |
+| [ADR-0055](decisions/0055-periodic-tick-turns.md) | Deferrable periodic work takes turns by process frame | performance | 2026-12-31 | accepted |
+| [ADR-0056](decisions/0056-old-adreno-copy-follows-the-city.md) | The old Adrenos' shader copies follow the city's data and are proven on a phone | graphics | 2026-12-31 | accepted |
+| [ADR-0057](decisions/0057-shaders-ship-translated.md) | Android ships its shaders translated, from a list the game writes itself | platform | 2026-12-31 | accepted |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

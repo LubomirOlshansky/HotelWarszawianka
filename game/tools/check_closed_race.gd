@@ -19,6 +19,10 @@ extends SceneTree
 ## - C5b they race one another (race_craft.gd): over a few races places change on the road, on every course, one-lane
 ##   streets too; no two rivals stand in each other, none is off the road, and a car that stands on the line is
 ##   driven round;
+## - C5d they drive one race (race_grade.gd): the field keeps together in pace whoever leads, no rival drives over PACE_MOST
+##   of its own, stands on a free road or turns on the spot, and the rival on the clock is the cast's own pace;
+## - C5f a rival the player pushes from behind stays on the gas (coasting, it stopped the player with it);
+## - C5e the race fits its player: a good driver wins it with a rival close behind, a middling one has rivals near and is not last;
 ## - C5c the player's car stands in the street with six rivals behind it, parked, across or askew: they all get by and home;
 ## - C8 the cast (race_cast.gd): every driver has a club racer, a car that fits its street, and a character of known
 ##   traits; every course's field is of the cast;
@@ -40,6 +44,8 @@ extends SceneTree
 const EyeView := preload("res://scripts/eye_view.gd")
 const StreetLevel := preload("res://scripts/street_level.gd")
 const CourseScene := preload("res://scripts/closed_course_scene.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+const FineParts := preload("res://scripts/fine_parts.gd")
 const RaceThings := preload("res://scripts/race_things.gd")
 const ShowCars := preload("res://scripts/show_cars.gd")
 const Barrier := preload("res://scripts/course_rail.gd")
@@ -96,6 +102,9 @@ var _graph: LaneGraph
 var _problems := 0
 var _notes := PackedStringArray()
 
+## The rivals' pace a race starts from (race_grade.gd): a first race's, or what the race before left.
+var _grade := Session.RaceGrade.START
+
 
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
@@ -127,7 +136,7 @@ func _run() -> void:
 		if stands != "":
 			for spot in stands.split(","):
 				var r := race(c, 6, "stand:" + spot, 0, 1)
-				print("%s %s: %d of 6 home, last %.0f s, by it after %.0f, into it %.1f m2, piled %.1f s, stood %s" % [c.id, spot, r["home"], r["last"], r["by"], r["deep"], r["piled"], r["jam"]])
+				print("%s %s: %d of 6 home, last %.0f s, by it after %.0f, into it %.1f m2, piled %.1f s, dead %s, stood %s" % [c.id, spot, r["home"], r["last"], r["by"], r["deep"], r["piled"], r["dead at"], r["jam"]])
 			continue
 		_lies(c, row)
 		if c.error != "":
@@ -139,10 +148,12 @@ func _run() -> void:
 		_ruler(c)
 		_races(c)
 		_fights(c)
+		_fits(c)
 		_blocked(c)
 	if not bench and stands == "":  # `-- --exits`: C6 alone, 10 s
 		await _exits()
 		_caches()
+		_held_pace()
 		_cast()
 	_bench.close()
 	if _problems == 0:
@@ -605,6 +616,29 @@ class TreeScene extends "res://scripts/closed_course_scene.gd":
 		trees[i] = at
 
 
+## C3b, the graphics level: the set's thin parts are pieces of their own, without shadows and
+## drawn only as near as `lens_fine` says; no level draws anything of the set nearer than the level below it, and the set follows a step of Auto's.
+func _detail(c: ClosedCourse, scene: CourseScene) -> void:
+	_expect(not scene._fine.is_empty(), "C3b %s: the set has no thin parts of its own" % c.id)
+	_expect(scene._unmade.is_empty() and FineParts.tools.is_empty(), "C3b %s: the set's building was not closed" % c.id)
+	for n in scene._fine:
+		_expect(n.mesh != null and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "C3b %s: a thin part casts a shadow or has no mesh" % c.id)
+	var was := Tiers.level
+	var last: Dictionary[String, float] = {}
+	for level in Tiers.QUALITY.size():
+		Tiers.level = level
+		scene._process(0.0)
+		for key: String in ["lens_fine", "lens_street", "lens_people", "lens_parked"]:
+			_expect(CourseScene.reach(key) >= float(last.get(key, 1.0)), "C3b: %s reaches less at %s than one level down" % [key, Tiers.QUALITY[level]["name"]])
+			last[key] = CourseScene.reach(key)
+		for n in scene._fine:
+			_expect(n.visibility_range_end > last["lens_fine"] and n.visibility_range_end < last["lens_fine"] + FineParts.CELL * 2.0,
+					"C3b %s: a thin part is drawn to %.0f m at %s" % [c.id, n.visibility_range_end, Tiers.QUALITY[level]["name"]])
+	_expect(is_equal_approx(last["lens_fine"], 150.0), "C3b: Max's thin parts must use the 150 m street reach")
+	Tiers.level = was
+	scene._process(0.0)
+
+
 ## C3b, the town's trees: with the race on, a crown beside the course is scaled to nothing and one far away is
 ## left; off again, both are as before.
 func _trees(c: ClosedCourse) -> void:
@@ -619,7 +653,7 @@ func _trees(c: ClosedCourse) -> void:
 	for n: Node in [map, solids, scene]:
 		root.add_child(n)
 	scene.build(c, map, Models.material(), solids)
-	# From above the lens is farther than STREET_SEEN: a run it doesn't draw is a wall nobody sees.
+	# From above the lens is farther than the graphics level's reach: a run it doesn't draw is a wall nobody sees.
 	for above: bool in [true, false]:
 		scene.seen_from(above)
 		for tree in scene._crowns:
@@ -627,6 +661,7 @@ func _trees(c: ClosedCourse) -> void:
 		for run in scene._runs:
 			_expect((run.visibility_range_end == 0.0) == above, "C3b %s: the street seen %s is drawn to %.0f m" % [c.id, "from above" if above else "from behind",
 					run.visibility_range_end])
+	_detail(c, scene)
 	var near := c.rail_left[0]
 	var far := near
 	for p: Vector2 in c.rail_left:
@@ -797,6 +832,45 @@ func _fights(c: ClosedCourse) -> void:
 	_notes.append("%d places changed in 2 races" % changed)
 
 
+## C5d: the most of its own pace a rival drives at, the most the field's paces differ (once it has settled, SETTLED s), the longest one
+## stands with nothing in front of it (s), the most a nose turns in a metre driven (rad), and how far the rival on
+## the clock may be from the first of the field with nobody to race (shares of its time).
+const PACE_MOST := 1.2
+const PACE_APART := 0.25
+const SETTLED := 20.0
+const STANDS := 1.0
+const SPIN := 0.35
+## The most speed a rival loses in one frame (m/s), and the seconds after the start in which C5f's rival is pushed.
+const DEAD := 2.0
+const PUSHED := Vector2(2.0, 5.0)
+const REF := Vector2(0.92, 1.12)
+## C5e: the first rival home and the player are this near (a share of the race).
+const NEAR := 0.08
+
+
+func _fits(c: ClosedCourse) -> void:
+	for kind: String in ["average", "pro", "none"]:
+		var r := race(c, 3, kind, 0, 1)
+		var how := "%s, player \"%s\"" % [c.id, kind]
+		_expect(r["home"] == 3, "C5d %s: %d of 3 rivals home" % [how, r["home"]])
+		_expect(r["pace"] <= PACE_MOST, "C5d %s: a rival drove at %.2f of its pace" % [how, r["pace"]])
+		_expect(r["apart"] <= PACE_APART, "C5d %s: the rivals' paces were %.2f apart" % [how, r["apart"]])
+		_expect(r["stood"] <= STANDS, "C5d %s: a rival stood %.1f s on a free road" % [how, r["stood"]])
+		_expect(r["dead"] <= DEAD, "C5d %s: a rival stopped dead: %s" % [how, r["dead at"]])
+		_expect(r["spin"] <= SPIN, "C5d %s: a rival's nose turned %.2f rad in a metre" % [how, r["spin"]])
+		if kind == "none":
+			_expect(r["pushed"].y > r["pushed"].x + 3.0, "C5f %s: a rival pushed from behind went from %.1f to %.1f m/s" % [how, r["pushed"].x, r["pushed"].y])
+			var by: float = r["first"] / r["ref"]
+			_expect(by > REF.x and by < REF.y, "C5d %s: the first rival alone took %.2f of the clock's rival's time" % [how, by])
+			continue
+		_expect(absf(r["first"] / r["player"] - 1.0) < NEAR, "C5e %s: home in %.0f s, the first rival in %.0f" % [how, r["player"], r["first"]])
+		if kind == "pro":
+			_expect(r["place"] == 1, "C5e %s: place %d" % [how, r["place"]])
+		else:
+			_expect(r["place"] <= 3, "C5e %s: last" % how)
+			_notes.append("a middling driver comes %d. in %.0f s, the rivals in %.0f to %.0f" % [r["place"], r["player"], r["first"], r["last"]])
+
+
 ## C5c: the player's car stands in the road with six rivals behind it: parked in the middle of the street, across it,
 ## and askew with room on one side. Everybody gets by and home, nobody waits for ever, and where a car fits beside it
 ## nobody drives through it (across a street that it fills they have to push past).
@@ -812,6 +886,36 @@ func _blocked(c: ClosedCourse) -> void:
 		_expect(r["deep"] < INTO or not how[3], "C5c %s: a rival drove %.1f m2 into the player's car at %s" % [c.id, r["deep"], spot])
 		_expect(r["piled"] < PILE, "C5c %s: two rivals stood in each other for %.1f s, the player's car at %s" % [c.id, r["piled"], spot])
 	_notes.append("6 rivals got by the player's car parked, across and askew in the road")
+
+
+## C5g: the field's pace stands from HOLD of the race on, for good: a player who turns back past it doesn't move it.
+func _held_pace() -> void:
+	const LONG := 1000.0
+	var ring := PackedVector2Array()
+	var metres := PackedFloat32Array()
+	for k in 100:
+		ring.append(Vector2.from_angle(TAU * k / 100.0) * LONG / TAU)
+		metres.append(LONG * k / 100.0)
+	var kept: float = Session.RaceGrade.last
+	var grade := Session.RaceGrade.new()
+	for lap in 2:  # (the second race moves again)
+		Session.RaceGrade.last = Session.RaceGrade.START
+		grade.lay(ring, metres, LONG, 1)
+		var clock := 0.0
+		var at := 0.0
+		while at < LONG * (Session.RaceGrade.HOLD + 0.02):
+			at += 24.0 * DT
+			clock += DT
+			grade.tick(clock, DT, LONG - at, 24.0)
+		var stands: float = grade.now
+		_expect(stands != Session.RaceGrade.START, "C5g: the pace never moved in race %d" % (lap + 1))
+		for step: float in [-20.0, 5.0]:
+			for k in roundi(15.0 / DT):
+				at += step * DT
+				clock += DT
+				grade.tick(clock, DT, LONG - at, absf(step))
+		_expect(at < LONG * Session.RaceGrade.HOLD and grade.now == stands, "C5g: the pace moved from %.3f to %.3f after the player turned back" % [stands, grade.now])
+	Session.RaceGrade.last = kept
 
 
 func _cast() -> void:
@@ -854,6 +958,7 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 	traffic.density = ClosedRace.Settings.TRAFFIC[level]
 	traffic._rng.seed = 2026 + draw
 	var s := Session.new()
+	Session.RaceGrade.last = _grade  # (each race by itself, whatever ran before)
 	s.lay(c, traffic, _bench.planner, _bench.cuts)
 	var spots := c.grid(field + 1)
 	var nodes: Array[Node3D] = []
@@ -890,7 +995,7 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 	s.prepare()
 	traffic.turned_back.connect(func(d) -> void: s.turned_back(d))
 	traffic.hop_refused.connect(func(d) -> void: s.hop_refused(d))
-	var out := {"home": 0, "strayed": 0, "town_shut": 0, "town": 0, "leads": 0, "player": -1.0, "reset": 0, "passes": 0, "beside": 0.0, "rubs": 0.0, "off": 0.0, "fight": 0.0, "mistakes": 0, "jam": {}, "deep": 0.0, "by": 0.0, "piled": 0.0}
+	var out := {"home": 0, "strayed": 0, "town_shut": 0, "town": 0, "leads": 0, "player": -1.0, "reset": 0, "passes": 0, "beside": 0.0, "rubs": 0.0, "off": 0.0, "fight": 0.0, "mistakes": 0, "jam": {}, "deep": 0.0, "by": 0.0, "piled": 0.0, "pace": 0.0, "apart": 0.0, "stood": 0.0, "spin": 0.0, "dead": 0.0, "pushed": Vector2.ZERO, "dead at": "", "ref": s.grade.ref(c.length * c.laps)}
 	var over := {}  # who was in front of whom
 	var t := -2.0
 	var tick := 0.0
@@ -932,13 +1037,24 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 			most = maxi(most, Time.get_ticks_usec() - u0)
 		traffic._process(DT)
 		t += DT
-		if ghost != null and not me.home and me.leg == c.legs() - 1 and ghost.arrived:
+		if ghost != null and not out.has("away") and (me.home or me.leg == c.legs() - 1 and ghost.arrived):
 			# The traffic stops its cars at the mouth of the junction, short of the line: over it from there.
-			s._come_home(me)
+			out["away"] = true
+			if not me.home:
+				s._come_home(me)
 			traffic.race_to(ghost, c.leg_node(0), _graph.distances_to(c.leg_node(0), INF, false))  # out of the others' way
 		if t > 0.0:
 			_watch_fight(s, me, over, out)
 			_watch_pile(s, out)
+			_watch_drive(s, out)
+			if kind == "none" and t < PUSHED.y + DT:
+				# C5f: the player's nose in the leader's tail from the line on, a knock every frame.
+				var d = s.entrants[0].racer.d
+				if t < PUSHED.x:
+					out["pushed"].x = d.v
+				else:
+					d.hit_flash = 0.4 if t < PUSHED.y else 0.0
+					out["pushed"].y = d.v
 			if "--trace" in OS.get_cmdline_user_args() and fmod(t, 1.0) < DT:
 				var row := "%3.0f" % t
 				for x in s.entrants:
@@ -1024,6 +1140,31 @@ func _watch_fight(s: Session, me: Session.Entrant, over: Dictionary, out: Dictio
 	out["beside"] += DT * float(beside)
 	out["rubs"] += DT * float(rub)
 	out["fight"] += DT * float(near)
+
+
+## How the rivals drive: the pace they are asked for, a stand on a free road, a turn on the spot.
+func _watch_drive(s: Session, out: Dictionary) -> void:
+	var least := INF
+	var most := 0.0
+	for x in s.entrants:
+		if x.racer == null or x.home or s.clock < 5.0:
+			continue
+		var d = x.racer.d
+		var was: Array = out.get("was " + x.name, [d.pos, d.yaw, 0.0, d.v])
+		var still: float = was[2] + DT if x.car.v < 1.0 and d.daze <= 0.0 and d.craft_gap > 8.0 else 0.0
+		var moved: float = d.pos.distance_to(was[0])
+		out["stood"] = maxf(out["stood"], still)
+		if d.daze <= 0.0 and was[3] - d.v > out["dead"]:
+			out["dead"] = was[3] - d.v
+			out["dead at"] = "%s at %.1f s, %.0f m, %.1f to %.1f m/s, craft gap %.1f, lead %s, mode %d" % [x.name, s.clock, x.car.m, was[3], d.v, d.craft_gap, "none" if x.car.lead == null else "%.1f m/s %.2f m aside of %.2f" % [x.car.lead.v, absf(x.car.lead.lat - x.car.lat), (x.car.lead.size.x + x.car.size.x) * 0.5], x.car.mode]
+		if moved > 0.05:
+			out["spin"] = maxf(out["spin"], absf(angle_difference(was[1], d.yaw)) / moved)
+		out["was " + x.name] = [d.pos, d.yaw, still, d.v]
+		least = minf(least, x.pace)
+		most = maxf(most, x.pace)
+	out["pace"] = maxf(out["pace"], most)
+	if s.clock > SETTLED and least < INF:
+		out["apart"] = maxf(out["apart"], most - least)
 
 
 ## The seconds two rivals stand in each other, those that are home too.
@@ -1115,11 +1256,13 @@ func _ctx(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Polic
 ## a rematch in the other view (the town stays shut in between).
 func _views(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Police, car: RaceCar) -> void:
 	var a := ClosedRace.new()
-	_expect(a.install(_ctx(hud, wallet, world, traffic, police, car)), "C6b: the activity is not there")
+	var ctx := _ctx(hud, wallet, world, traffic, police, car)
+	var loan := RaceBench.ViewLoan.new()
+	loan.attach(ctx, root)
+	_expect(a.install(ctx), "C6b: the activity is not there")
 	world.add_child(a)
 	a.setup(world)
 	a.set_process(false)
-	a.settings = ClosedRace.Settings.new()
 	a._course_id = "koszyki_loop"
 	a.start()
 	for above: bool in [false, true, false]:
@@ -1127,10 +1270,20 @@ func _views(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Pol
 		a._begin()
 		_step(a, func() -> bool: return a.stage != ClosedRace.Stage.FADE_OUT)
 		_expect(not a._scene._runs.is_empty() and not a._scene._crowns.is_empty(), "C6b: koszyki_loop has no street level")
+		_expect(loan.preserves(FollowCamera.VIEW_NORMAL if above else FollowCamera.VIEW_HIGH),
+				"a race rematch borrows the requested view and preserves Inside and its Rising return")
+		var things: Node3D = a._scene.things
+		_expect(things != null and things.hits == 0 and things.masts.all(func(m) -> bool: return not m.down),
+				"C6b: a rematch starts with fallen props")
+		if things != null and not things.masts.is_empty():
+			things._hit(things.masts[0], Vector2(0, 5))
 		for run: MeshInstance3D in a._scene._runs:
 			_expect((run.visibility_range_end == 0.0) == above, "C6b: the street is not drawn for the race seen from %s" % ("above" if above else "behind"))
 	a.finish()
+	_expect(loan.preserves(-1), "Koszyki restores the saved seat after rematches")
 	a.free()
+	loan.hud.free()
+	loan.free()
 
 
 func _exits() -> void:
@@ -1219,11 +1372,50 @@ func _exits() -> void:
 			_expect(bus.route == open_way, "C6 %s: the bus still goes by the shut town's streets" % how)
 			_expect(told[0] == (0 if how == "quit_fade" else 2), "C6 %s: the keepers of distances were told %d times" % [how, told[0]])
 			a.free()
+	_clear_race_relocation(traffic, cam, car, c)
 	_views(hud, wallet, world, traffic, police, car)
 	_spots(traffic, police, wallet, hud, car, world)
 	for n: Node in [traffic, cam, police, wallet, hud, car, world]:
 		n.free()
 	_notes.append("9 ways out, the town as it was · the street drawn in both views")
+
+
+## A town rival left inside the course waits to be sent away until it is outside the clear street lens.
+func _clear_race_relocation(traffic: Traffic, cam: Camera3D, car: RaceCar, course: ClosedCourse) -> void:
+	var edge := course.shut[0]
+	var driver := traffic.add_car(edge, 0, (_graph.e_s0[edge] + _graph.e_s1[edge]) * 0.5, 0, Color.WHITE)
+	var node := Node3D.new()
+	root.add_child(node)
+	driver.node = node
+	_graph.close_streets(course.shut)
+	var race := ClosedRace.new()
+	race.traffic = traffic
+	race.graph = _graph
+	race.car = car
+	var was := Tiers.level
+	var projection := cam.projection
+	var pose := cam.global_transform
+	Tiers.level = Tiers.HIGH
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.global_transform = Transform3D(Basis.IDENTITY, driver.pos + Vector3(0.0, 1.0, 150.0))
+	traffic.street_view = true
+	traffic._update_view()
+	driver.visible = false
+	race._send_off(false)
+	_expect(driver.edge == edge, "C6: a town rival jumped away in the clear street lens")
+	cam.position.z -= 175.0
+	traffic._update_view()
+	race._send_off(false)
+	_expect(not _graph.closed.has(driver.edge), "C6: a town rival blocked the course after leaving the lens")
+	traffic.remove(driver)
+	node.free()
+	race.free()
+	_graph.open_streets()
+	traffic.street_view = false
+	Tiers.level = was
+	cam.projection = projection
+	cam.global_transform = pose
+	traffic._update_view()
 
 
 func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D, world: Node3D) -> void:
@@ -1270,14 +1462,30 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		a._idle_tick(1.0)
 		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: it shows before the opening is done" % id)
 		settled[0] = true
+		var public_row := id == "koszyki_loop"
+		_expect(a.quest_entries().any(func(e: Dictionary) -> bool: return e.at == at) == public_row
+				and hud.markers.owned("closed_race").any(func(m: Dictionary) -> bool: return m.at == at) == public_row,
+				"C7 %s: opening the map before the next frame must publish the newly unlocked start" % id)
 		a._idle_tick(1.0)
-		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and a._board == null and hud.pill != ClosedRace.SPOT_PILL,
-				"C7 %s: a player meets the start though DEV's Races on the map is off" % id)
+		_expect(a.quest_entries().any(func(e: Dictionary) -> bool: return e.at == at) == public_row
+				and hud.markers.owned("closed_race").any(func(m: Dictionary) -> bool: return m.at == at) == public_row
+				and (a._board != null) == public_row and (hud.pill == ClosedRace.SPOT_PILL) == public_row,
+				"C7 %s: only Koszyki opens with DEV's race switch off" % id)
 		a.settings.race_spots = true
+		here[0] = Vector3(at.x + 65.0, 0.0, at.y)
+		a._idle_tick(1.0)
+		# Near it, not in it yet: the circle and the board stand.
+		here[0] = Vector3(at.x + 30.0, 0.0, at.y)
 		here[1] = 40.0
 		a._idle_tick(1.0)
 		_expect(a.quest_entries().size() == rows.size() and hud.markers.owned("closed_race").size() == rows.size(), "C7 %s: no flag or no row" % id)
-		_expect(a._board != null and a._mark.visible and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: driving past: no board, or the button came" % id)
+		_expect(a._board != null and a._mark.visible and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: driving up: no board, or the button came" % id)
+		here[0] = Vector3(at.x, 0.0, at.y)
+		a._idle_tick(1.0)
+		_expect(a.phase == ClosedRace.Phase.OFFER and hud.card_is(a), "C7 %s: driven into at 40 km/h, the circle asks nothing" % id)
+		a.card_pressed(1)
+		a._idle_tick(1.0)
+		_expect(a.idle() and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: turned down, it asks the passing car again" % id)
 		hud.quest_on = func() -> bool: return true
 		a._idle_tick(1.0)
 		_expect(a._board == null and not a._mark.visible, "C7 %s: the board and the circle stand during a mission" % id)
@@ -1285,8 +1493,25 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		here[1] = 0.0
 		a._idle_tick(1.0)
 		_expect(hud.pill == ClosedRace.SPOT_PILL, "C7 %s: no button for a car that stands there" % id)
+		var blocked := [true]
+		director.player_world_block = func(_closing: Node, _air: bool) -> String: return "a call or mission is up" if blocked[0] else ""
+		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
+		_expect(a.idle() and not hud.card_is(a), "C7 %s: a stale button bypasses a call or mission" % id)
+		blocked[0] = false
+		here[0] = Vector3(at.x + 10.0, 0.0, at.y)
+		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
+		_expect(a.idle() and not hud.card_is(a), "C7 %s: a stale button works outside the circle" % id)
+		here[0] = Vector3(at.x, 0.0, at.y)
+		a._idle_tick(1.0)
 		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
 		_expect(a.phase == ClosedRace.Phase.OFFER and hud.card_is(a), "C7 %s: the button brings no card" % id)
+		here[0] = Vector3(at.x + 60.0, 0.0, at.y)
+		a.card_pressed(0)
+		_expect(a.idle() and not hud.card_is(a), "C7 %s: a stale TAKE starts after driving away between frames" % id)
+		here[0] = Vector3(at.x, 0.0, at.y)
+		a._idle_tick(1.0)
+		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
+		_expect(a.phase == ClosedRace.Phase.OFFER, "C7 %s: no offer after returning" % id)
 		here[0] = Vector3(at.x + 60.0, 0.0, at.y)
 		a._process(DT)
 		_expect(a.idle() and not hud.card_is(a), "C7 %s: the card stays when the car drives away" % id)
@@ -1298,22 +1523,38 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		a._idle_tick(1.0)
 		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
 		a.card_pressed(0)
+		_expect(not public_row or (hud.race_view and a.quest_name().size() == 2), "C7 %s: the fade exposes free-roam controls or has no quest name" % id)
 		_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
 		_expect(a.course.id == id and a._board == null, "C7 %s: another course, or the board stands on it" % id)
 		a._result(false)
+		_expect(hud.body.contains("TY ") and hud.body_en.contains("YOU "), "C7 %s: the result table does not localize the player's name" % id)
 		if c.view >= 0:
 			_expect(views == [c.view], "C7 %s: the race's camera is not lent: %s" % [id, views])
 			_expect(a.attempt_name() == "closed_race_%s" % id, "C7 %s: the stats' name %s" % [id, a.attempt_name()])
 			a.card_pressed(1)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
 			_expect(views == [c.view, a._race_view()] and a._race_view() < ClosedRace.FollowCamera.VIEW_CHASE and a.attempt_name().ends_with("_above"), "C7 %s: the other view: %s" % [id, views])
+			_expect(not public_row or hud.race_view, "C7 %s: free-roam controls return on the rematch from above" % id)
 			a._result(false)
 			a.card_pressed(1)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
 			a._result(false)
 		a.card_pressed(2 if c.view >= 0 else 1)
-		_expect(a.idle() and (views.is_empty() or views[-1] == -1), "C7 %s: OK keeps the race's camera: %s" % [id, views])
+		_expect(a.idle() and not hud.race_view and (views.is_empty() or views[-1] == -1), "C7 %s: OK keeps the race's camera or HUD: %s" % [id, views])
 		_expect(_graph.closed.is_empty(), "C7 %s: the streets stay shut" % id)
+		# The player's own choice (START, SHOW ON MAP): driving in is the yes, at any speed.
+		here[0] = Vector3(at.x + 30.0, 0.0, at.y)
+		here[1] = 90.0
+		a._idle_tick(1.0)
+		a.starts.aim(at)
+		here[0] = Vector3(at.x, 0.0, at.y)
+		a._idle_tick(1.0)
+		_expect(a.phase == ClosedRace.Phase.RUN and a._course_id == id, "C7 %s: a chosen start does not begin at 90 km/h" % id)
+		if public_row:
+			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.COUNT)
+			_expect(director.abort() and a.idle() and not hud.race_view and _graph.closed.is_empty(), "C7 %s: QUIT during the countdown does not return to free driving" % id)
+		else:
+			a.finish("quit")
 		a.free()
 	_notes.append("%d start(s) in the street" % rows.size())
 

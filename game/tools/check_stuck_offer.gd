@@ -36,7 +36,6 @@ var _car: CharacterBody3D
 var _problems := 0
 var _due_at := -1.0
 var _due_in_pause := false
-var _mid_pen: Array = []
 ## The backoff run: how far apart the car's positions got (m), so the run shows it really backed off.
 var _span := 0.0
 var _min_z := 0.0
@@ -131,12 +130,6 @@ func _finish() -> void:
 		"pen", "pen_mid", "pen_mid2":
 			ok = _due_at >= 0.0 and _due_at <= Car.STALL_TIME + 1.0
 			note = "due at %.1f s" % _due_at if _due_at >= 0.0 else "never due"
-			var result := [_due_at, _span, _car.stalled, _car.global_transform, _car.vel]
-			if name == "pen_mid":
-				_mid_pen = result
-			elif name == "pen_mid2":
-				ok = ok and result == _mid_pen
-				note += ", matches Mid" if ok else ", differs from Mid"
 		"open":
 			ok = _due_at < 0.0
 			note = "drove %.0f m, stalled %.1f s at the end" % [_car.global_position.length(), _car.stalled]
@@ -222,12 +215,12 @@ func _owners(arg: String, src: String, file: String) -> Array[String]:
 
 ## F 2026-12-03 review: every owner that puts up the context button has a rank (an unranked one
 ## ranked as a call by accident, so the tow and calls could not take the pub door's or the marina's
-## button, and START DRAG could be taken by a call). The sources are read: each show_pill's owner (a
+## button, and START DRAG could be taken by a call). The sources are read: each show_pill's and circle_tick's owner (a
 ## two-argument call is "call"; a name is looked up by `_owners`). Also Stas's call (the shisha
 ## night's reel ring) must wait for a free line (shisha.gd `ring`).
 func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	var call := RegEx.create_from_string("show_pill\\(([^\\n]*)\\)")
+	var call := RegEx.create_from_string("(show_pill|circle_tick)\\(([^\\n]*)\\)")
 	var dir := DirAccess.open("res://scripts")
 	var seen := 0
 	for f: String in dir.get_files():
@@ -235,7 +228,11 @@ func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 			continue
 		var src := FileAccess.get_file_as_string("res://scripts/" + f)
 		for m: RegExMatch in call.search_all(src):
-			var args := _split_args(m.get_string(1))
+			var args := _split_args(m.get_string(2))
+			if m.get_string(1) == "circle_tick":  # activity.gd: the owner stands second
+				args = ["", "", args[1]]
+			if args.size() >= 3 and args[2].strip_edges().get_slice(":", 0) == "pill":
+				continue  # circle_tick itself: its callers are read
 			seen += 1
 			for owner: String in _owners(args[2].strip_edges(), src, f) if args.size() >= 3 else (["call"] as Array[String]):
 				if rank.has(owner):

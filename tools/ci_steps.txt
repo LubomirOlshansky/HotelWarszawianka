@@ -4,16 +4,15 @@
 # file and runs the steps in this order; tools/ci_tier.py reads it and picks the groups a pull
 # request runs from the paths it changed; pushes to main run every group but `local`.
 #
-#   quick      no map needed, not even the sector split (game/map/index.json): the quick job has
-#              only what is committed; every code and content change (~8 min together)
-#   smoke      the prebuilt city (the phone's path) and the short map checks (~25 min)
-#   smokelong  smoke's three long steps, a shard of their own (finite, lanedrive, drift-quest; ~31 min)
+#   quick      three jobs on code and content changes, using only committed files
+#   smoke      the prebuilt city (the phone's path) and the short map checks
+#   smokelong  finite, lanedrive and drift-quest, balanced together with smoke across three jobs
 #   roads      road rules and the runtime drive (full set only)
-#   water      the runtime water check, a shard of its own (full set only)
+#   water      the runtime water check (full set only, sharded with landmarks)
 #   ground     drape and ground (full set only)
 #   landmarks  the landmark check (joins a landmark change; full set otherwise)
 #   through    drawn walls a car drives through, the whole map in four steps (joins a landmark change; ~15 min)
-#   runs       the runtime game runs (full set only; each rebuilds the city, ~7 min in CI)
+#   runs       the whole-game runs (full set only; plain and firstlife rebuild the city, up to 15 min each)
 #   local      no pull request runs them: the long autopilot runs, the soaks and the streaming walk.
 #              The nightly (.github/workflows/nightly.yml) runs them on Linux in shards
 #              (tools/ci_tier.py --nightly) and the Mac's tools/verify.sh at the build gate.
@@ -41,6 +40,7 @@ boot-run             smoke
 buses                quick
 busroutes            quick
 bustours             quick
+cabin                quick
 callcards            quick
 calls-soak           local     slow
 camera               quick
@@ -65,6 +65,8 @@ chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
 citynow              quick
+citypack             quick
+citytangents         smoke
 cityzfight           smoke     slow
 classic              local     slow
 closedrace quick
@@ -112,6 +114,7 @@ dziki                quick
 edge                 quick
 eggs                 quick
 endcard              quick
+entrances            quick
 errortrap            quick
 eventday             quick
 evtow                quick
@@ -119,6 +122,7 @@ facadekit            quick
 fakes                quick
 fans                 quick
 feedback             quick
+filmstreet quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
@@ -126,11 +130,14 @@ firstflight          smoke
 firstlife            runs
 fixedfps             quick
 fixes                quick
+floorlevel           smoke
 footroad             quick
 fountainshow         quick
 freecam              quick
 frontbodies          smoke     slow
-fronts               quick
+fronts1              quick
+fronts2              quick
+fronts3              quick
 fuelstations         quick
 furniture            quick
 gamepad              quick
@@ -156,6 +163,7 @@ heliswitch           quick
 heliview             quick
 hints                quick
 housetypes           quick
+housezones           quick
 hud                  quick
 jobplay              quick
 jobs2                quick
@@ -176,6 +184,7 @@ lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
 lanelines            quick
+laneworks            quick
 language             smoke
 life                 quick
 life-soak            local     slow
@@ -194,6 +203,9 @@ meet                 quick
 meshq1               quick
 meshq2               quick
 meshq3               quick
+meshq4               quick
+meshq5               quick
+meshq6               quick
 messages             quick
 metropol             quick
 mixer                quick
@@ -201,8 +213,10 @@ models               quick
 monumentmesh         quick
 monuments            quick
 napkin               quick
-nightkit             quick
+nightkit1            quick
+nightkit2            quick
 nightsync            quick
+nighttour quick
 objects              quick
 objecttypes          quick
 offerpairs-moments   smoke     slow
@@ -212,6 +226,7 @@ oldtownroofs         smoke
 oldtram              quick
 opening              quick
 opening-drive        smoke     slow
+opening-play         smokelong slow
 openpassages         quick
 osmroofs             quick
 outline              roads
@@ -236,6 +251,8 @@ panelrule            quick
 panelstates          smoke
 parkdetails          quick
 parkedthin           quick
+parkingclear         smoke
+parkingmoves         quick
 parkmesh             quick
 parodies             quick
 pause                quick
@@ -274,7 +291,7 @@ raceplanner          quick
 racereport           quick
 racesignals          quick
 radio                quick
-railcovers           quick
+railcovers           smoke
 railcut              smoke
 railnet              smoke     slow
 railsignals          smoke
@@ -294,6 +311,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+riverrace            smoke
 roadarrow            quick
 roadlayers           quick
 roadlife             quick
@@ -328,6 +346,7 @@ spec                 quick
 spiremotion          quick
 splash               local     slow
 stairs               quick
+startcircle          quick
 stats                quick
 steering             quick
 stopassist           smoke
@@ -337,12 +356,15 @@ storyarc             quick
 storygoals           quick
 storypins            quick
 streaming            local     slow
+streampick           quick
 streamquit           smoke
 streamrace           smoke
 streetdetails        quick
 streetmesh           roads
 streetpass           quick
+streetrecords        quick
 streets              roads
+streetskits          quick
 strikerlift          quick
 stuckoffer           quick
 stuckspots           roads
@@ -392,7 +414,10 @@ wedding              quick
 weddingquest         quick
 wellness             quick
 wetstreaks           quick
+wheelspray           quick
+windscreen           quick
 workerbuild          smoke
+workskit             quick
 yardfinder           quick
 zaglebie             quick
 zamekramps           quick

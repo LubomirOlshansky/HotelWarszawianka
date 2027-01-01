@@ -105,6 +105,7 @@ func _go() -> void:
 	_e5_quit()
 	_e6_holds()
 	_e8_tracks()
+	_next_star()
 	_warmup()
 	_e7_lines()
 	if fails.is_empty():
@@ -494,6 +495,7 @@ func _e3_qualifying() -> void:
 	ev._card_button("start")
 	ev.run_over(ev.q_line + 10, true)
 	_expect("to_final" in ev._ui.card_ids(), "E3: a run over the cut offers DO FINAŁU (%s)" % ev._ui.card_ids())
+	_expect(ev._rematch() and (ev.wallet as EventWallet).saves > 0, "E3: leaving at that card loses the final")
 	ev._card_button("to_final")
 	_expect(ev.stage == DriftEvent.Stage.FINAL and int(ev.wallet.keep.get(DriftEvent.FINAL_KEY, 0)) == 1, "E3: DO FINAŁU opens the final and remembers it")
 	_free(ev)
@@ -572,7 +574,7 @@ func _e4_final() -> void:
 	QuestBook.mark_done((ev.wallet as EventWallet).intro, DriftEvent.ID)
 	ev._idle_tick(0.1)
 	var pr := DriftLine.word("practice")
-	_expect(str(ev.story["pl"]) == str(pr[0]) and str(ev.invites[DriftEvent.ID][0]) == str(pr[0]) and _is_line(ev.story["hello"], "practice"),
+	_expect(str(ev.story["pl"]) == str(pr[0]) and str(ev.invites[DriftEvent.ID][0]) == str(pr[0]) and _is_line([str(ev.story["hello"][0]).get_slice("\n", 0)], "practice"),
 			"E4: a fresh event on a won wallet: %s, invite %s, hello %s" % [ev.story["pl"], ev.invites[DriftEvent.ID], ev.story["hello"]])
 	_free(ev)
 	# ...and a final lost before: the rematch's hello.
@@ -712,6 +714,23 @@ func _e8_tracks() -> void:
 	_expect(ev.stage == DriftEvent.Stage.FINAL and ev.line.key == "osemka" and ev.drive.duel != null and ev.finals_lost() == 1, "E8: REWANŻ from the tracks is the final on Ósemka (%s, %d lost)" % [ev.line.key, ev.finals_lost()])
 	_expect(not ev.won(), "E8: practising closes the quest")
 	_free(ev)
+	# ✕ in the chooser, then in again on the same run of the game: nothing of the last visit is left.
+	ev = _inside()
+	ev._open_final()
+	ev.final_result(1000, 20000)
+	ev.wallet.keep[DriftStars.run_key("wisla")] = 9000
+	ev.wallet.keep[DriftEvent.QUALI_KEY] = 1000
+	ev._ui.press_card("tracks")
+	ev._ui.sheet.choose("wisla")
+	ev._ui.press_card("start")
+	ev._card_button("tracks")
+	ev.quali_runs = 2
+	ev._leave()
+	_expect(not ev._ui.result_up(), "E8: the chooser stays open after the stadium is left")
+	ev._enter_stadium()
+	_expect(ev.stage == DriftEvent.Stage.FINAL and not ev._ui.sheet.visible and "start" in ev._ui.card_ids(), "E8: the chooser lies over the rematch's card (%s)" % ev._ui.card_ids())
+	_expect(ev.quali_runs == 0 and ev.line.key == "osemka" and ev.best == ev._best_run() and ev.best != 9000, "E8: the next visit starts with the last one's runs or best (%d, %d)" % [ev.quali_runs, ev.best])
+	_free(ev)
 	# ✕ on a track after a short qualifying is out, as from its card.
 	ev = _inside()
 	ev._warm_over()
@@ -720,6 +739,39 @@ func _e8_tracks() -> void:
 	ev._ui.press_card("tracks")
 	ev._leave()
 	_expect(ev.outcome == "out" and (ev.wallet as EventWallet).money == DriftEvent.OUT_ZL and not ev.won(), "E8: ✕ on the tracks: %s, %d zł" % [ev.outcome, (ev.wallet as EventWallet).money])
+	_free(ev)
+
+
+## A stadium winner sees the chooser's next unearned goal on Darek's map pin, QUESTS and his offer.
+func _next_star() -> void:
+	var ev := _event({"at": Vector3.ZERO, "kmh": 0.0}, {"qdone_bokiem": 1})
+	ev.story = ev.story_def()
+	var keep: Dictionary = ev.wallet.keep
+	var ids := DriftLine.ids()
+	for id: String in ids:
+		keep[DriftStars.stars_key(id)] = 7
+	var id := "agrafka"
+	keep[DriftStars.stars_key(id)] = 5
+	ev._refresh_story()
+	var ln := DriftLine.load_track(id)
+	var goal: Array = ev.DriftPicker.goal_words(ln.goals[1], ln.rival)
+	var pin: Array = ev.story["blurb"]
+	var offer: Array = ev._offer_card()["body"]
+	var invite: Array = ev._call_card()["about"]
+	for i in 2:
+		_expect(str(ln.title[i]) in str(pin[i]) and str(goal[i]) in str(pin[i]) and pin[i] in offer[i] and pin[i] in invite[i],
+				"E9: Darek and the map agree on Agrafka's remaining star")
+	var facts := QuestBook.story_facts([ev.story], [22.0, 1], ev.wallet.intro)
+	var rows := QuestBook.tabs({"stories": facts})
+	var at := QuestBook.find(rows, "race_bokiem")
+	for tab: Dictionary in rows:
+		if tab["key"] == at[0]:
+			_expect(tab["items"][at[1]]["sub"] == pin, "E9: QUESTS names the same goal")
+	keep[DriftStars.stars_key(id)] = 7
+	ev._refresh_story()
+	_expect(ev._practice_progress()["tally"][1] == "4 tracks · 12/12 stars" and
+			not ev._practice_progress().has("next") and not str(ev._call_card()["about"][1]).contains(str(goal[1])),
+			"E9: an earned star retires the invitation goal")
 	_free(ev)
 
 
@@ -758,7 +810,7 @@ func _warmup() -> void:
 	for i in 30:
 		_step(ev)
 	var spun: Array[String] = ["spin"]
-	var speaking := ev._ui.saying()
+	var speaking: bool = ev._ui.saying()
 	ev._tick_more(DT, spun)
 	for i in 60 * 6:
 		_step(ev)

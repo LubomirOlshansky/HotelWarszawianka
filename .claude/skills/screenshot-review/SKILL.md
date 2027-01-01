@@ -41,6 +41,21 @@ Y empty = ground, the last three optional) writes palace_0030.png, arcade_0030.p
   2868x1320 is 956x440 pt), any other window is taken as a phone 390 pt tall, so these shots
   show real HUD sizes. `game/tools/check_hud.gd` measures them (44 pt, 11 pt, overlaps).
 
+## The view that was really on
+
+A saved or asked-for view is not proof: a mission, tunnel, race, flight, photo mode or the opening
+can hold the camera. A driving view is judged only when the run shows which one was drawn.
+
+- Views: `--camview=7` Behind, `--camview=6` Inside, `--camview=0` Classic.
+- A timed run: `--view-bench=behind|inside|classic|switch` (one value a run). Its `view result` line holds
+  `camera`, `owner` and `other_camera_frames`; `tools/view_pairs.py` refuses a pair where they are wrong.
+- A played run: `game:` in `tools/playtest.py` holds `camera` (drawn), `camera_owner` and `camera_set`
+  (the saved choice; `--camview=` changes only the drawn one). `high` is Behind, `cabin` is Inside.
+- **Motion needs frames in a row.** One still hides shaking, a jump between sectors and a camera
+  passing through a wall. Take a drive with a bend, a kerb and hard braking, 2-3 s at
+  `--fixed-fps 60`, and look at the frames in order. `--cam-log` prints the camera's turn rate.
+  Then the same at 30: a fixed step shows the path, not the phone's uneven frames, so say that.
+
 ## The turntable: the first look at a model
 
 For one landmark or model, start with `tools/turntable.sh KEY` (about a minute, one PNG sheet:

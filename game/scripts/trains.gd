@@ -494,7 +494,7 @@ func _height(i: int, s: float) -> float:
 		h.resize(n)
 		for k in n:
 			var q := _point(i, minf(k * HEIGHT_STEP, _len[i]))
-			h[k] = map.deck_height(_deck[i], q.x, q.y)
+			h[k] = map.rail_height(_deck[i], q.x, q.y)
 		_heights[i] = h
 	var f := clampf(s / HEIGHT_STEP, 0.0, h.size() - 1.0001)
 	return lerpf(h[int(f)], h[int(f) + 1], f - int(f))

@@ -12,17 +12,20 @@ What may go, and only when nothing in it changed for the days given (RULES, work
   app        test apps in /private/tmp/aw-and (.apk, .aab, .app and their .idsig)            7 days
   xcode      Xcode's build cache of our app (DerivedData/NocnaWarszawa-*, AroundWarsaw-*)    7 days
   worktree   a linked worktree under /private/tmp, ~/Developer or .claude/worktrees with     7 days
-             nothing uncommitted or untracked, no merge or rebase open, its commit on GitHub,
+             nothing uncommitted or untracked, no file that git was told not to look at, no
+             merge or rebase open, its commit on GitHub,
              and only derived files (DERIVED) among the ignored ones. `git worktree remove`
              without --force takes it. Its branch and every fetched commit stay in the main
              checkout, so no fetch is needed first. Only with --worktrees; else only listed.
 Never: the main checkout, NEVER's names, anything a running program has open, a link, a path in the
-keep file. Everything else is not looked at for deleting: saves, keys, film masters (build/handoff),
+keep file, and all of a folder that is reached through a link. Everything else is not looked at for deleting: saves, keys, film masters (build/handoff),
 Documents, iCloud, store builds (aw-release), other sessions' scratch, a plain folder that was once
 a worktree (--inventory shows it, a person decides), and Xcode's XcodeDistPipeline.* folders: on
 2026-12-26 they held the only symbol files of the shipped iPhone builds, and other projects' too.
 
-It does nothing while a build, a film, a bake or a phone run is going (BUSY). Every delete goes
+It does nothing while a build, a film, a bake or a phone run is going (BUSY). A run can take minutes,
+so each item is judged again right before it goes (stays_because): the same file, still old, still
+not open. Every delete goes
 through tools/safe_rm.py's rules, and what they refuse is only listed for a person to decide (so are
 all worktrees in ~/Developer, which safe_rm takes as no root).
 
@@ -40,6 +43,7 @@ Usage (macOS; python3 -I tools/mac_cleanup.py ...):
                        lists. Install again after a change here: a checkout can't change the job.
   --uninstall          take the daily job away
   --selftest           the rules on a throwaway tree (verify step safedelete)
+  --selftest=android-template  only the Android template backup rules, without Git fixtures
 
 Keep file: ~/Library/Application Support/AroundWarsaw/cleanup-keep.txt, one absolute path a line;
 that path and all below it stay. Log: ~/Library/Logs/AroundWarsaw/cleanup.log.
@@ -71,8 +75,10 @@ NEVER = ("nocnawarszawa", "nocnawarszawa-playtest", "night-main", "reel-final*",
 CROWD = ("shader", "gradle")  # hundreds of small ones: one line for each kind in the list
 SCRATCH = "claude-*"  # /private/tmp/claude-501: the sessions' own scratch
 # Ignored files a worktree may hold and still go: the bakes, caches and exports make them again.
+# Older exports put template backups directly under build/ instead of build/android/.
 DERIVED = ("game/.godot/*", "game/map/*", "game/android/build/*", "game/android/.build_version",
-           "build/ios/*", "build/android/*", "*/__pycache__/*", "__pycache__/*", "*.pyc", "*.log",
+           "build/ios/*", "build/android/*", "build/android-template.??????/build/*",
+           "*/__pycache__/*", "__pycache__/*", "*.pyc", "*.log",
            ".DS_Store", "*/.DS_Store")
 # ... but never these, wherever they lie.
 PRECIOUS = ("*.xcarchive*", "*.dsym*", "*.keystore", "*.jks", "*.p8", "*.p12", "*.mobileprovision",
@@ -110,10 +116,11 @@ class Places:
 
 
 class Item:
-    def __init__(self, kind: str, path: Path, root: Path, size: int = 0, age: float = 0.0,
-                 why_kept: str = "") -> None:
-        self.kind, self.path, self.root = kind, path, root
-        self.size, self.age, self.why_kept = size, age, why_kept
+    def __init__(self, kind: str, path: Path, root: Path, days: float) -> None:
+        self.kind, self.path, self.root, self.days = kind, path, root, days
+        self.ident = identity(path)
+        self.size, self.age = measured(path)
+        self.why_kept = ""
 
 
 def run(cmd: list, cwd: Path | None = None) -> subprocess.CompletedProcess:
@@ -148,18 +155,38 @@ def measure(path: Path) -> tuple:
     return size, newest
 
 
+def measured(path: Path) -> tuple:
+    """(bytes on disk, days since the newest change)."""
+    size, newest = measure(path)
+    return size, (time.time() - newest) / DAY
+
+
+def identity(path: Path) -> tuple:
+    """Which file or folder lies there now; a rebuild at the same path is another one. () = none."""
+    try:
+        st = os.lstat(path)
+        return st.st_dev, st.st_ino
+    except OSError:
+        return ()
+
+
 def inside(path: str, folder: str) -> bool:
     return path == folder or path.startswith(folder.rstrip("/") + "/")
 
 
-def open_paths() -> list | None:
-    """Every path a running program has open or works in; None when that can't be told."""
+def open_paths() -> set | None:
+    """Every path a running program has open or works in, and the folders above each; None when that
+    can't be told."""
     try:
         out = run(["lsof", "-w", "-Fn"]).stdout
     except OSError:
         return None
     paths = [line[1:] for line in out.splitlines() if line.startswith("n/")]
-    return paths or None
+    return with_parents(paths) if paths else None
+
+
+def with_parents(paths: list) -> set:
+    return {str(p) for o in set(paths) for p in (Path(o), *Path(o).parents)}
 
 
 def busy() -> str:
@@ -211,6 +238,9 @@ def worktree_problem(tree: Path) -> str:
     rows = [r for r in status.stdout.split("\0") if r]
     if any(not r.startswith("!! ") for r in rows):
         return "uncommitted or untracked files"
+    index = git(tree, "ls-files", "-v", "-z")
+    if index.returncode or any(r[0].islower() or r[0] == "S" for r in index.stdout.split("\0") if r):
+        return "git was told not to look at some files (assume-unchanged, skip-worktree), so edits may hide"
     gitdir = Path(git(tree, "rev-parse", "--absolute-git-dir").stdout.strip())
     if any((gitdir / n).exists() for n in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
                                            "rebase-merge", "rebase-apply", "BISECT_LOG")):
@@ -235,51 +265,50 @@ def worktrees(places: Places) -> list:
         root = next((r for r in places.worktree_roots() if inside(str(path), str(r))), None)
         if root is None or not path.is_dir() or path == places.main:
             continue
-        size, newest = measure(path)
-        item = Item("worktree", path, root, size, (time.time() - newest) / DAY)
+        item = Item("worktree", path, root, WORKTREE_DAYS)
         first = path.relative_to(root).parts[0]
         if any(fnmatch.fnmatch(path.name.lower(), n) for n in NEVER) or fnmatch.fnmatch(first, SCRATCH):
             item.why_kept = "on the never list"
         elif raw in locked:
             item.why_kept = "locked"
-        elif item.age < WORKTREE_DAYS:
-            item.why_kept = f"used in the last {WORKTREE_DAYS} days"
-        else:
-            item.why_kept = worktree_problem(path)
         items.append(item)
     return items
 
 
-def find(places: Places, opened: list | None) -> list:
+def find(places: Places, opened: set | None) -> list:
     """All candidates; why_kept is empty for those that may go."""
     items = []
     for kind, folder, patterns, days in places.rules():
         if not folder.is_dir():
             continue
         for entry in sorted(folder.iterdir()):
-            if entry.is_symlink() or not any(fnmatch.fnmatchcase(entry.name, p) for p in patterns):
-                continue
-            size, newest = measure(entry)
-            item = Item(kind, entry, folder, size, (time.time() - newest) / DAY)
-            if item.age < days:
-                item.why_kept = f"changed in the last {days} day{'s' if days > 1 else ''}"
-            items.append(item)
+            if not entry.is_symlink() and any(fnmatch.fnmatchcase(entry.name, p) for p in patterns):
+                items.append(Item(kind, entry, folder, days))
     items += worktrees(places)
     keep = keep_list(places)
-    in_use = {str(p) for o in set(opened or []) for p in (Path(o), *Path(o).parents)}
     for item in items:
-        if item.why_kept:
-            continue
-        real = str(item.path)
-        if any(inside(real, k) or inside(k, real) for k in keep):
-            item.why_kept = "in the keep file"
-        elif opened is None:
-            item.why_kept = "can't tell whether a program uses it"
-        elif real in in_use:
-            item.why_kept = "a program has it open"
-        else:
-            item.why_kept = guard(places, item)
+        item.why_kept = item.why_kept or stays_because(places, item, keep, opened)
     return items
+
+
+def stays_because(places: Places, item: Item, keep: list, opened: set | None) -> str:
+    """Why an item must stay as things are now, or ''. For the list, and again before the delete."""
+    real = str(item.path)
+    if os.path.realpath(real) != real:
+        return "reached through a link"  # its folder was moved elsewhere: not ours to follow
+    if item.age < item.days:
+        return f"changed in the last {item.days} day{'s' if item.days > 1 else ''}"
+    if any(inside(real, k) or inside(k, real) for k in keep):
+        return "in the keep file"
+    if opened is None:
+        return "can't tell whether a program uses it"
+    if real in opened:
+        return "a program has it open"
+    if item.kind == "worktree":
+        why = worktree_problem(item.path)
+        if why:
+            return why
+    return guard(places, item)
 
 
 def guard(places: Places, item: Item) -> str:
@@ -289,42 +318,61 @@ def guard(places: Places, item: Item) -> str:
     return f"the delete guard refuses it, a person decides: {why}" if why else ""
 
 
-def remove(places: Places, item: Item) -> str:
-    """Delete one item; '' or why it failed. The guard and a worktree are asked again right before."""
+class OpenNow:
+    """What is open right now. Asking takes a second or so, so the thousands of small ones (CROWD)
+    share an answer that is at most 10 seconds old; everything else gets its own."""
+
+    def __init__(self, ask=open_paths) -> None:
+        self.ask, self.at, self.answer = ask, float("-inf"), None
+
+    def __call__(self, kind: str) -> set | None:
+        if kind not in CROWD or time.monotonic() - self.at > 10:
+            self.answer, self.at = self.ask(), time.monotonic()
+        return self.answer
+
+
+def remove(places: Places, item: Item, open_now: OpenNow) -> tuple:
+    """Delete one item: ("deleted", ""), ("stays", why) or ("FAILED", why)."""
+    opened = open_now(item.kind)
+    if identity(item.path) != item.ident:
+        return "stays", "gone or replaced since it was listed"
+    item.size, item.age = measured(item.path)
+    why = stays_because(places, item, keep_list(places), opened)
+    if why:
+        return "stays", why
     try:
-        refused = guard(places, item)
-        if refused:
-            return refused
         if item.kind != "worktree":
             safe_rmtree(item.path, str(item.root), home=str(places.home), repo=str(places.main))
-            return ""
-        why = worktree_problem(item.path)
-        if why:
-            return why
+            return "deleted", ""
         done = run(["git", "-C", str(places.main), "worktree", "remove", str(item.path)])
-        return "" if done.returncode == 0 else done.stderr.strip()[:200]
+        return ("deleted", "") if done.returncode == 0 else ("FAILED", done.stderr.strip()[:200])
     except (OSError, UnsafeDelete) as err:
-        return str(err)[:200]
+        return "FAILED", str(err)[:200]
 
 
 def gb(size: float) -> str:
     return f"{size / 1e9:.2f} GB"
 
 
-def report(places: Places, items: list, delete: bool, with_worktrees: bool = False) -> int:
+def report(places: Places, items: list, delete: bool, with_worktrees: bool = False,
+           open_now: OpenNow | None = None) -> int:
     free = shutil.disk_usage(places.home).free
     print(f"mac_cleanup {time.strftime('%Y-%m-%d %H:%M')} {'DELETE' if delete else 'LIST ONLY'}, "
           f"{gb(free)} free")
+    open_now = open_now or OpenNow()
     going = [i for i in items if not i.why_kept]
     failed = gone = 0
     crowd: dict = {}
     for i in sorted(going, key=lambda i: -i.size):
         result = "would go"
         if delete and (with_worktrees or i.kind != "worktree"):
-            why = remove(places, i)
-            result = f"FAILED: {why}" if why else "deleted"
-            failed += bool(why)
-            gone += not why
+            result, why = remove(places, i, open_now)
+            failed += result == "FAILED"
+            gone += result == "deleted"
+            if result == "stays":
+                i.why_kept = why  # listed below with the others
+                continue
+            result += f": {why}" if why else ""
         if i.kind in CROWD and not result.startswith("FAILED"):
             crowd.setdefault((result, i.kind), []).append(i)
             continue
@@ -336,6 +384,9 @@ def report(places: Places, items: list, delete: bool, with_worktrees: bool = Fal
             print(f"  stays: {gb(i.size)}  {i.kind}  {i.path}  ({i.why_kept})")
     for (result, kind), some in crowd.items():
         print(f"  {result}: {gb(sum(i.size for i in some))}  {kind}  {len(some)} in {some[0].root}")
+    big = sorted((i for i in items if i.why_kept), key=lambda i: -i.size)[:3]
+    if big:
+        print("  biggest that stay: " + "; ".join(f"{i.path.name} {gb(i.size)} ({i.why_kept})" for i in big))
     total = sum(i.size for i in going)
     if delete:
         now = shutil.disk_usage(places.home).free
@@ -396,8 +447,38 @@ def uninstall(places: Places) -> int:
     return 0
 
 
-def selftest() -> int:
+def selftest_android_template() -> list[str]:
+    """Android template backups are rebuildable, except for precious files."""
+    tree = Path(tempfile.mkdtemp())
+    backups = ("build/android/template.ABC123", "build/android-template.ABC123")
+    bad = []
+    try:
+        for backup in backups:
+            (tree / backup / "build").mkdir(parents=True)
+            (tree / backup / "build/build.gradle").write_text("fixture")
+            if ignored_problem(tree, [backup]):
+                bad.append(f"Android template backup may go: {backup}")
+            (tree / backup / "build/settings.env").write_text("fixture")
+            if not ignored_problem(tree, [backup]).endswith("/settings.env"):
+                bad.append(f"precious file in Android template backup stays: {backup}")
+    finally:
+        safe_rmtree(tree, tree.parent)
+    return bad
+
+
+def selftest(rules: str = "all") -> int:
     """The rules, run as from a git hook: GIT_DIR names a bystander repository that must not change."""
+    bad = selftest_android_template()
+    if rules == "all":
+        bad.extend(selftest_git())
+    for name in bad:
+        print(f"mac_cleanup selftest: FAIL {name}")
+    if not bad:
+        print("mac_cleanup selftest: OK")
+    return 1 if bad else 0
+
+
+def selftest_git() -> list[str]:
     before = os.environ.get("GIT_DIR")
     with tempfile.TemporaryDirectory() as t:
         run(["git", "init", "-q", t])
@@ -420,11 +501,7 @@ def selftest() -> int:
                 os.environ["GIT_DIR"] = before
         if not was[0].strip() or state() != was:
             bad.append("the repository in GIT_DIR stays as it was")
-    for name in bad:
-        print(f"mac_cleanup selftest: FAIL {name}")
-    if not bad:
-        print("mac_cleanup selftest: OK")
-    return 1 if bad else 0
+    return bad
 
 
 def selftest_rules() -> list:
@@ -473,6 +550,7 @@ def selftest_rules() -> list:
             "key": tree("aw-key", ("build/ios/a.p8",)), "refs": tree("aw-refs", ("refs/p.jpg",)),
             "unknown build file": tree("aw-odd", ("build/odd/x.bin",)),
             "env file": tree("aw-env", ("local.env",)),
+            "hidden edit": tree("aw-hidden"), "skipped edit": tree("aw-skipped"),
             "guard refuses": tree("aw-dev", root=home / "Developer"), "never list": tree("aw-4p"), "locked": tree("aw-lock"), "keep file": tree("aw-keep"),
             "release": tree("aw-release-trial"), "scratch": tree("wt", root=tmp / "claude-501/s"),
             "open": tree("aw-open"), "outside our places": tree("aw-doc", root=home),
@@ -481,6 +559,9 @@ def selftest_rules() -> list:
         (stay["unpushed"] / "b.txt").write_text("b")
         g(stay["unpushed"], "add", "-A")
         g(stay["unpushed"], "commit", "-qm", "b")
+        for name, flag in (("hidden edit", "--assume-unchanged"), ("skipped edit", "--skip-worktree")):
+            g(stay[name], "update-index", flag, "a.txt")
+            (stay[name] / "a.txt").write_text("changed")
         g(main, "worktree", "lock", str(stay["locked"]))
         apps = tmp / "aw-and"
         (home / ".gradle/daemon/8.11").mkdir(parents=True)
@@ -504,7 +585,8 @@ def selftest_rules() -> list:
         (apps / "half.app").mkdir()
         (apps / "half.app/bin").write_text("x")  # an old folder with one new file inside
         os.utime(apps / "half.app", (old, old))
-        opened = [str(stay["open"] / "a.txt")]
+        opened = with_parents([str(stay["open"] / "a.txt")])
+        open_now = OpenNow(lambda: opened)
 
         want = {clean, apps / "old.apk", apps / "old.app", user_temp / "instruments1.ktrace",
                 user_temp / "x.metallib.dSYM",
@@ -514,21 +596,50 @@ def selftest_rules() -> list:
         expect(f"goes: {sorted(p.name for p in going ^ want)}", going == want)
         expect("listing deletes nothing", all(p.exists() for p in want))
         expect("no lsof = nothing goes", all(i.why_kept for i in find(places, None)))
-        report(places, items, True)
+
+        # The world moves on between the list and the delete.
+        def later(path: Path) -> Item:
+            path.write_text("x")
+            os.utime(path, (old, old))
+            item = Item("app", path, apps, 7)
+            expect(f"may go at first: {path.name}", not stays_because(places, item, [], opened))
+            return item
+
+        used, rebuilt, swapped = (later(apps / f"{n}.apk") for n in ("used", "rebuilt", "swapped"))
+        rebuilt.path.write_text("new")
+        (apps / "other").write_text("x")
+        os.utime(apps / "other", (old, old))
+        os.replace(apps / "other", swapped.path)  # another file, and an old one
+        for item, now in ((used, with_parents([str(used.path)])), (rebuilt, opened), (swapped, opened)):
+            expect(f"stays, judged again: {item.path.name}",
+                   remove(places, item, OpenNow(lambda now=now: now))[0] == "stays" and item.path.exists())
+            item.path.unlink(missing_ok=True)
+
+        # A clean-up folder that was moved to another disk and linked back.
+        moved = base / "disk2"
+        os.rename(apps, moved)
+        apps.symlink_to(moved)
+        expect("a linked folder is not followed",
+               not [i for i in find(places, opened) if i.kind == "app" and not i.why_kept])
+        apps.unlink()
+        os.rename(moved, apps)
+        report(places, items, True, open_now=open_now)
         expect("a worktree needs --worktrees", clean.exists() and not (apps / "old.apk").exists())
         for i in items:
             if not i.why_kept:
-                expect(f"delete {i.path.name}: {remove(places, i)}", not i.path.exists())
+                expect(f"delete {i.path.name}: {remove(places, i, open_now)}", not i.path.exists())
         for name, path in stay.items():
             expect(f"stays: {name}", (path / "a.txt").exists())
         for path in (fresh, apps / "new.apk", apps / "half.app/bin", apps / "old.txt",
                      apps / "link.apk", user_temp / "XcodeDistPipeline.~~~a", user_temp / "other.bin", tmp / "stray.apk", main / "a.txt",
                      home / ".gradle/daemon/8.11/registry.bin"):
             expect(f"stays: {path.name}", path.exists())
-        refused = Item("worktree", stay["guard refuses"], home / "Developer")
-        expect("a refusal is final", "guard refuses" in remove(places, refused) and refused.path.exists())
-        late = Item("worktree", stay["untracked"], tmp)
-        expect("asked again before the delete", bool(remove(places, late)) and late.path.exists())
+        refused = Item("worktree", stay["guard refuses"], home / "Developer", WORKTREE_DAYS)
+        expect("a refusal is final",
+               "guard refuses" in remove(places, refused, open_now)[1] and refused.path.exists())
+        late = Item("worktree", stay["untracked"], tmp, WORKTREE_DAYS)
+        expect("asked again before the delete",
+               remove(places, late, open_now)[0] == "stays" and late.path.exists())
         for command in ("/Applications/Godot.app/Contents/MacOS/Godot --path game", "zsh tools/release.sh --ios",
                         "/usr/bin/xcodebuild archive", "adb -s X logcat", "xcrun devicectl device install"):
             expect(f"busy: {command}", bool(BUSY.search(command)))
@@ -539,15 +650,16 @@ def selftest_rules() -> list:
 
 def main(argv: list) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for flag in ("--delete", "--wait", "--inventory", "--install", "--uninstall", "--selftest",
+    for flag in ("--delete", "--wait", "--inventory", "--install", "--uninstall",
                  "--worktrees"):
         ap.add_argument(flag, action="store_true")
+    ap.add_argument("--selftest", nargs="?", const="all", choices=("all", "android-template"))
     ap.add_argument("--main", default=str(HERE.parent))
     ap.add_argument("--at", default="12:20")
     ap.add_argument("--from", dest="start", default="")
     a = ap.parse_args(argv)
     if a.selftest:
-        return selftest()
+        return selftest(a.selftest)
     if sys.platform != "darwin":
         print("mac_cleanup: runs on the Mac only (--selftest runs anywhere)", file=sys.stderr)
         return 2

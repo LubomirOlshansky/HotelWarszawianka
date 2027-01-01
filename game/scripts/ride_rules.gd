@@ -12,6 +12,7 @@ extends RefCounted
 ## as 4,87) and the cards' words (Polish over English), which tools/check_hud.gd lays out too.
 
 const Lang := preload("res://scripts/lang.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 
 ## The live rating's events (thresholds milder than the słoiki's 16 / 14 m/s²).
 const START := 5.0
@@ -208,11 +209,16 @@ static func next_streak(streak: int, stars_final: float, cancelled := false) -> 
 	return streak + 1 if stars_final >= 5.0 else streak
 
 
+## The fare alone, known before the ride (the phone's Work screen shows it); the tip comes on top.
+static func fare_of(road_m: float, night: bool, rain: bool) -> int:
+	return roundi((BASE + PER_KM * road_m / 1000.0) * multiplier(night, rain))
+
+
 ## What a finished ride pays: {fare, mult, tip, streak (the bonus), total, respect, streak_after}.
 ## `streak` is the 5-star rides in a row before this one (the first pays no streak bonus).
 static func pay(road_m: float, stars_final: float, night: bool, rain: bool, hurry: bool, streak: int, story_tip := 0) -> Dictionary:
 	var mult := multiplier(night, rain)
-	var fare := roundi((BASE + PER_KM * road_m / 1000.0) * mult)
+	var fare := fare_of(road_m, night, rain)
 	var tip := roundi(fare * tip_share(stars_final) * (HURRY_TIP if hurry else 1.0))
 	var bonus_zl := mini(STREAK_STEP * streak, STREAK_CAP) if stars_final >= 5.0 else 0
 	# A story passenger's extra (taxi_stories.json `tip`; the startup's "investment" is below zero):
@@ -298,24 +304,28 @@ static func km(metres: float, polish := true) -> String:
 	return num(metres / 1000.0, 1, polish) + " km"
 
 
-## The request card: [title, body, title_en, body_en]. `o`: name, away (m to the pin), road (m of
+## The request card: [title, body, title_en, body_en]. `o`: name, away (road m to boarding), road (m of
 ## ride), their (the passenger's stars), note ([pl, en] from podwozka_request), night, rain,
 ## rating (the player's; on the result card, not here). It stands beside the car (hud.gd
-## show_side_card), so it is short: the MNOŻNIK in the title, the numbers once in the Polish,
-## the English a gloss of the note.
+## show_side_card), so it keeps the MNOŻNIK in the title and the distances in one line per language.
 static func offer_text(o: Dictionary) -> Array:
 	var note: Array = o.get("note", [])
 	var surge_pl := surge_text(o["night"], o["rain"], true)
 	var surge_en := surge_text(o["night"], o["rain"], false)
 	var mult := multiplier(o["night"], o["rain"])
-	var body := "%s ★ %s · %d m · %s" % [o["name"], num(o["their"]), roundi(o["away"]), km(o["road"])]
+	var body := "%s ★ %s · %d m · %s" % [o["name"], num(o["their"]), roundi(o["away"]), offer_km(o["road"], true)]
 	if not note.is_empty():
 		body += "\n" + String(note[0])
-	var body_en := "%s ★ %s · %d m · %s" % [o["name"], num(o["their"], 1, false), roundi(o["away"]), km(o["road"], false)]
+	var body_en := "%s ★ %s · %d m · %s" % [o["name"], num(o["their"], 1, false), roundi(o["away"]), offer_km(o["road"], false)]
 	if not note.is_empty():
 		body_en += "\n" + String(note[1])
 	var title := ("ŁUBER · MNOŻNIK ×" + num(mult)) if surge_pl != "" else "ŁUBER · NOWY KURS"
 	return [title, body, ("ŁUBER · New ride · surge " + surge_en) if surge_en != "" else "ŁUBER · New ride", body_en]
+
+
+## Distance on a ride offer, with the long-ride warning in the same line.
+static func offer_km(road: float, polish: bool) -> String:
+	return JobPlaces.mark_distance(km(road, polish), road, JobPlaces.Leg.RIDE, polish)
 
 
 ## The result card: [title, body, title_en, body_en]. `r`: stars, name, comment ([pl, en] from

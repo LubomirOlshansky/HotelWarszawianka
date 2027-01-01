@@ -23,8 +23,11 @@ extends Node3D
 const DIR := "res://audio/sfx/"
 ## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
 const QuietQuit := preload("res://scripts/quiet_quit.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
+const Access := preload("res://scripts/access.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
-enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED }
+const FollowCamera := preload("res://scripts/follow_camera.gd")
+enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED, BOAR_CROSSING }
 const HORN_GAP := 2.5
 const NPC_HORN_RANGE := 38.0
 const NPC_HORN_GAP := 4.0
@@ -59,6 +62,14 @@ const TYRE_FULL := 28.0
 const TYRE_CAP := 0.45
 const TYRE_WET_CAP := 0.7
 const TYRE_PITCH_TOP := 1.0
+## Glass takes the edge off the outside mix. Behind brings up just the spray.
+const CABIN_FADE := 0.5
+const CABIN_OUTSIDE_DB := -3.5
+const CABIN_CUTOFF := 4200.0
+const CABIN_TYRE_PITCH := 0.88
+const BEHIND_WET_DB := 1.0
+const WIPER_RUB := "wiper_rub"
+const WIPER_KNOCK := "wiper_knock"
 ## Snow (car.gd `snow`; the winter plan v2, part B, Astra 6.3): no new loop, the wet one played lower
 ## (SNOW_PITCH) is the tyres on snow. A soft texture whenever the car rolls (SNOW_ROLL, full by
 ## SNOW_ROLL_V m/s; the plan's 0.06 was under 0.2 dB of the whole mix, not heard) takes the place of the
@@ -99,6 +110,12 @@ const DUCKS := {
 	"speakers": ["radio", -60.0, 0.15, 1.5],
 	# Park Fontann's evening show (park_fontann.gd): its own track plays from the screen, the radio off.
 	"fountain_show": ["radio", -60.0, 0.5, 1.5],
+	# The toilets' big rig (toilet_run.gd): its diesel and the people inside before the station, and the end at the concert.
+	"toilets": ["radio", -7.0, 0.3, 1.0],
+	"toilets_live": ["radio", -40.0, 0.8, 2.0],
+	# The night tour's five seconds of silence (tour.gd "hush"): no music and hardly an engine, so the rain is heard.
+	"hush": ["radio", -60.0, 0.8, 2.0],
+	"hush_sfx": ["SFX", -30.0, 0.8, 1.5],
 	# The host's greeting on a launch (greeting_clips.gd) and the opening line over the flyover
 	# (opening_audio.gd): the radio is a quiet bed under the voice, then swells back.
 	"greeting": ["radio", -16.0, 0.5, 2.5],
@@ -141,6 +158,7 @@ const LOOPS := {
 	# the rain file is 5.3 dB under the synth one, so -3.7 here is 2 dB lower than it was (F, 2026-11-12: a
 	# little lighter than the take).
 	"city_day": ["Ambience", -7.0], "city_night": ["Ambience", -12.4], "rain": ["Ambience", -3.7],
+	"cabin_rain": ["SFX", -19.0],
 	# v1.0 juice: one bed per kind of district (DISTRICT_BEDS), set ~13 dB under the city bed by the
 	# files' RMS so they colour it and never cover it.
 	"amb_river": ["Ambience", -9.6], "amb_park": ["Ambience", -14.0], "amb_square": ["Ambience", -10.0],
@@ -153,7 +171,15 @@ const LOOPS := {
 	# The arcade pass (boat_race.gd, tools/make_sfx.py, 2026-11-26): the Szprotka's nitro roar under
 	# its motor while it burns (`boat_nitro`).
 	"boat_nitro_loop": ["SFX", -12.0],
+	# The portable toilets' big rig (toilet_run.gd, tools/add_sfx.py from ElevenLabs takes, 2026-12-27): its diesel in place
+	# of the car's engine (DIESELS), the cabins that knock together, the feet of those that run after it.
+	"truck_idle": ["SFX", -3.0], "truck_pull": ["SFX", -5.0], "toilet_rattle": ["SFX", -7.0], "toilet_feet": ["SFX", 0.0],
 }
+## What is driven with the lorry's diesel: car.gd's models. Its loop was recorded at DIESEL_RPM of the box's rpm, and it is
+## pitched less than a car's.
+const DIESELS := ["toilet_truck"]
+const DIESEL_RPM := 2700.0
+const DIESEL_PITCH := Vector2(0.72, 1.5)
 ## Inside the pub the city's beds (day, night, rain, the district's) keep this share: through the windows.
 const PUB_OUTSIDE := 0.2
 ## v1.0 juice: the district's own bed (districts.json ids): the river at Powiśle, trees in the
@@ -172,6 +198,8 @@ const SQUARE_BED := "amb_square"
 const BED_RATE := 0.8
 ## One-shots: level (dB).
 const SHOTS := {
+	WIPER_RUB: -21.0, WIPER_KNOCK: -26.0,
+	"rail_knock": -13.0,  # a tyre over a tram rail (rail_feel.gd)
 	"thump_soft": -8.0, "thump_hard": -6.0, "crash": -4.0, "clang": -9.0, "jar_clink": -12.0, "jar_break": -6.0,
 	"tram_bell": -8.0, "horn": -16.0, "horn_double": -16.0, "pigeons": -6.0,
 	"traffic_brake_short": -20.0,
@@ -182,6 +210,8 @@ const SHOTS := {
 	# Loop 3g-2 (police.md 10, tools/make_sfx.py): the police's and the guards' own sounds, each
 	# set to land where its 3g-1 placeholder sat (by the files' RMS).
 	"police_whoop": -26.0, "megaphone": -14.0, "whistle": -18.0, "scribble": -14.0, "stamp": -17.0, "clank": -9.0,
+	# Road works (works_kit.gd, tools/make_sfx.py): one burst of the jackhammer.
+	"jackhammer": -13.0,
 	# Loop MW-4 (city_life.gd, tools/make_sfx.py): the barks in three sizes, the bike bell, the
 	# running watch, the phone's shutter and the café's door bell.
 	"bark_small": -12.0, "bark_mid": -11.0, "bark_big": -10.0,
@@ -192,8 +222,11 @@ const SHOTS := {
 	"frog_chime": -15.0, "scooter_clatter": -12.0,
 	# The night-buses loop (buses.gd, tools/make_sfx.py): the player's own horn.
 	"horn_player": -12.0,
-	# The zoo's truck (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
+	# The zoo's horn (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
 	"truck_horn": -9.0,
+	# The portable toilets' big rig (toilet_run.gd, tools/add_sfx.py from ElevenLabs takes): its air brakes and air horn, the
+	# people inside when all the cabins fly up, a cabin that lands on the boards.
+	"truck_air": -7.0, "rig_horn": -9.0, "toilet_yell": -2.0, "toilet_land": -2.0,
 	# v1.0 juice: the ting of a payment (money_pop.gd).
 	"coin": -11.0,
 	# Senatorek's arrival (lounge.gd): the revolving door and the lift's ding.
@@ -260,11 +293,13 @@ const NORMAL := 1
 const HIGH := 2
 const RULE_DEFAULT := [NORMAL, 2, 0.0]
 const SHOT_RULES := {
+	WIPER_RUB: [LOW, 1, 0.0], WIPER_KNOCK: [LOW, 1, 0.06],
+	"rail_knock": [LOW, 2, 0.05],
 	"crash": [HIGH, 1, 0.05], "thump_hard": [HIGH, 2, 0.06], "thump_soft": [NORMAL, 2, 0.08], "clang": [HIGH, 1, 0.05],
 	"jar_break": [HIGH, 1, 0.05], "jar_clink": [LOW, 1, 0.08], "scooter_clatter": [NORMAL, 1, 0.06],
 	"police_whoop": [HIGH, 1, 0.0], "megaphone": [HIGH, 1, 0.0], "whistle": [NORMAL, 1, 0.03], "stamp": [NORMAL, 1, 0.0],
-	"scribble": [LOW, 1, 0.0], "clank": [NORMAL, 1, 0.04],
-	"coin": [NORMAL, 2, 0.0], "horn_player": [NORMAL, 1, 0.0], "truck_horn": [NORMAL, 1, 0.0], "nitro_whoosh": [NORMAL, 1, 0.04],
+	"scribble": [LOW, 1, 0.0], "clank": [NORMAL, 1, 0.04], "jackhammer": [LOW, 1, 0.05],
+	"coin": [NORMAL, 2, 0.0], "horn_player": [NORMAL, 1, 0.0], "truck_horn": [NORMAL, 1, 0.0], "rig_horn": [NORMAL, 1, 0.0], "truck_air": [NORMAL, 1, 0.05], "toilet_yell": [NORMAL, 1, 0.06], "toilet_land": [NORMAL, 3, 0.12], "nitro_whoosh": [NORMAL, 1, 0.04],
 	"door_swish": [NORMAL, 1, 0.0], "lift_ding": [NORMAL, 1, 0.0],
 	"birds_a": [LOW, 1, 0.06], "birds_b": [LOW, 1, 0.06], "siren_far": [LOW, 1, 0.0], "dog_far": [LOW, 1, 0.08],
 	"horn": [NORMAL, 2, 0.05], "horn_double": [NORMAL, 2, 0.05], "pigeons": [NORMAL, 1, 0.06],
@@ -298,6 +333,8 @@ const LEVEL_SPREAD := {"smash_fence_metal": 1.5, "smash_fence_wood": 1.5, "smash
 ## and before the city is built (the title), so they have their own players, one per sound.
 const UI := {
 	"blip": ["res://audio/ui/blip.wav", -11.0],
+	# Every kit button's press (`tap`): a dry tick well under the blip.
+	"tap": ["res://audio/ui/tap.wav", -5.0],
 	"ring": ["res://audio/ui/ring.wav", -9.0],
 	# The title's tap. It sat on Master at -8 dB; on SFX (-3 dB) this keeps its level.
 	"start": ["res://audio/ui/start.wav", -5.0],
@@ -327,6 +364,11 @@ const UI := {
 	"voice_kemal": ["res://audio/ui/voice_kemal.wav", -15.0],
 	"voice_zbyszek": ["res://audio/ui/voice_zbyszek.wav", -15.0],
 	"voice_fan": ["res://audio/ui/voice_fan.wav", -16.0],
+	# Mirek's shutter and his ratchet (garage_roof.gd).
+	"ratchet": ["res://audio/ui/ratchet.wav", -10.0],
+	# Kemal's shop (kemal_scene.gd), where the city's own sounds stand still too: his knife, a boar.
+	"carve": ["res://audio/sfx/blade_whiff.wav", -17.0],
+	"boar": ["res://audio/sfx/boar_grunt.wav", -7.0],
 }
 ## Positional sounds: full level within UNIT metres of the listener, gone past REACH.
 const UNIT := 14.0
@@ -374,6 +416,9 @@ var _steady := 0.0
 var _rotor := 0.0
 var _lift_on := false
 var _pub_on := false
+var _view_now: Callable
+var _wipers_moving := false
+var _behind_mix := 0.0
 var _horn_ready_at := 0.0
 var _last_npc_horn := -INF
 var _previous_npc_horn := -INF
@@ -405,6 +450,9 @@ var mode := "car"
 ## motor (the engine loops in mode "boat") runs at `motor_pitch` of its pitch.
 var boat_nitro := false
 var motor_pitch := 1.0
+## The load of the portable toilets' rig (toilet_run.gd): how loud the cabins knock and the runners' feet slap (0..1).
+var rattle := 0.0
+var feet := 0.0
 ## A race exit cuts the race-only loop immediately. The shared motor returns to normal pitch.
 func stop_boat_nitro() -> void:
 	boat_nitro = false
@@ -438,6 +486,9 @@ static var _held := {}
 static var _mix := {}
 static var _fade := {}
 static var _mix_frame := -1
+static var _cabin_mix := 0.0
+static var _cabin_filter: AudioEffectLowPassFilter
+static var _cabin_filter_slot := -1
 
 
 ## Turns down what `name` (a DUCKS row) says, until release(name) or for `seconds`. Asking again
@@ -552,13 +603,31 @@ static func apply_buses() -> void:
 		var i := AudioServer.get_bus_index(bus)
 		if i < 0:
 			continue
-		var db: float = BUSES[bus] + mix_db(bus) + user_db[bus]
+		var db := _bus_db(bus)
 		if not is_equal_approx(AudioServer.get_bus_volume_db(i), db):
 			AudioServer.set_bus_volume_db(i, db)
 
 
+## The cabin's glass acts on top of the radio and scene ducks.
+static func _bus_db(bus: String) -> float:
+	return float(BUSES.get(bus, 0.0)) + mix_db(bus) + float(user_db[bus]) + (
+			_cabin_mix * CABIN_OUTSIDE_DB if bus == "Ambience" else 0.0)
+
+
+static func _set_cabin_mix(value: float) -> void:
+	if value == _cabin_mix:
+		return
+	var bypass := value == 0.0
+	if _cabin_filter != null:
+		if bypass != (_cabin_mix == 0.0):
+			AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Ambience"), _cabin_filter_slot, not bypass)
+		_cabin_filter.cutoff_hz = exp(lerpf(log(20000.0), log(CABIN_CUTOFF), value))
+	_cabin_mix = value
+
+
 ## Forgets every duck (a new game reloads the scene; the checks start clean).
 static func mix_reset() -> void:
+	_set_cabin_mix(0.0)
 	_held.clear()
 	_scenes.clear()
 	_mix.clear()
@@ -570,11 +639,15 @@ static func mix_reset() -> void:
 static var _ui_root: Node
 static var _ui_players := {}
 static var _ui_extra := {}
+## The frame an interface sound or a 2D one-shot was last asked for, and the ticks given (the checks read it).
+static var _spoke := -1
+static var taps := 0
 
 
 ## An interface sound (UI, or one added with ui_add): the menu blip, the ringtone, the title's tap.
 ## Plays under the pause; asking again starts it over. An unknown name is an error.
 static func ui(n: String, gain_db := 0.0) -> void:
+	_spoke = Engine.get_process_frames()
 	var row: Array = UI.get(n, _ui_extra.get(n, []))
 	if row.is_empty():
 		push_error("sfx: no interface sound named \"%s\" (add it to Sfx.UI)" % n)
@@ -587,6 +660,18 @@ static func ui(n: String, gain_db := 0.0) -> void:
 	if p != null and p.stream != null and p.is_inside_tree():
 		p.volume_db = float(row[1]) + gain_db + user_db["SFX"]
 		p.play()
+
+
+## A kit button was pressed (ui_kit.gd `clicks`): the quiet tick, unless the press itself sounded (the
+## map's blip, a coin, the radio), which its handler does in the same frame. So it asks at the frame's end.
+static func tap() -> void:
+	_tap_if_silent.call_deferred(Engine.get_process_frames())
+
+
+static func _tap_if_silent(pressed_at: int) -> void:
+	if _spoke != pressed_at:
+		ui("tap")
+		taps += 1
 
 
 ## Stops interface sound `n` if it is sounding (the ringtone when the call is answered).
@@ -647,6 +732,7 @@ static func _ui_player(n: String, row: Array) -> AudioStreamPlayer:
 static func setup_buses() -> void:
 	mix_reset()
 	_ui_warm()
+	UiKit.press_sound = tap
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var limiter := AudioEffectHardLimiter.new()
 		limiter.ceiling_db = LIMIT_DB
@@ -659,6 +745,15 @@ static func setup_buses() -> void:
 			AudioServer.set_bus_name(i, bus)
 			AudioServer.set_bus_send(i, &"Master")
 		AudioServer.set_bus_volume_db(i, BUSES[bus] + user_db[bus])
+	## The existing Ambience bus already carries the street beds and rolling traffic.
+	if _cabin_filter == null:
+		var amb := AudioServer.get_bus_index("Ambience")
+		_cabin_filter = AudioEffectLowPassFilter.new()
+		_cabin_filter.cutoff_hz = 20000.0
+		_cabin_filter.resonance = 0.5
+		_cabin_filter_slot = AudioServer.get_bus_effect_count(amb)
+		AudioServer.add_bus_effect(amb, _cabin_filter)
+		AudioServer.set_bus_effect_enabled(amb, _cabin_filter_slot, false)
 
 
 ## Loop 2a: the player's volumes, 0..1 each: everything, the radio, the effects (engine,
@@ -698,10 +793,21 @@ static func set_levels(master: float, music: float, effects: float) -> void:
 		if i < 0:
 			continue
 		AudioServer.set_bus_mute(i, v <= 0.001 or (world_held and bus in ["SFX", "Ambience", "Voice"]))
-		AudioServer.set_bus_volume_db(i, BUSES.get(bus, 0.0) + mix_db(bus) + user_db[bus])
+		AudioServer.set_bus_volume_db(i, _bus_db(bus))
 
 
-func setup(data: Dictionary) -> void:
+## G13b: the nitro lights with a whoosh and a short strong buzz.
+func _nitro_lit() -> void:
+	play_at("nitro_whoosh", car.global_position)
+	Access.buzz(90, 0.8)
+
+
+func setup(data: Dictionary, view_now := Callable(), wiper_motion := Signal()) -> void:
+	_view_now = view_now
+	if not wiper_motion.is_null():
+		wiper_motion.connect(_wiper_motion)
+	if car != null and car.has_signal(&"nitro_started"):
+		car.connect(&"nitro_started", _nitro_lit)
 	_rng.seed = 909
 	for g in data.get("guards", []):
 		var p: Array = g["p"]
@@ -767,6 +873,9 @@ func _positional_voice() -> AudioStreamPlayer3D:
 
 
 func _exit_tree() -> void:
+	if not _view_now.is_null():
+		_set_cabin_mix(0.0)
+		apply_buses()
 	for p in _loops.values():
 		p.stop()
 	for p in _pool2:
@@ -788,6 +897,9 @@ func _process(dt: float) -> void:
 	_listener.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), focus + Vector3.UP * LISTENER_UP)
 	var wet: float = weather.wet if weather != null else 0.0
 	var raining: float = weather.amount if weather != null else 0.0
+	var rain: float = weather.rain_amount() if weather != null else 0.0
+	if _view_now.is_valid():
+		_cabin_weather(dt, rain, int(_view_now.call()))
 	_engine(dt, wet)
 	# The rotor winds up with the blades and down again after landing.
 	var spin: float = heli.rotor_speed() if flying else 0.0
@@ -800,7 +912,7 @@ func _process(dt: float) -> void:
 	var outside := PUB_OUTSIDE if _pub_on else 1.0
 	_drive("city_day", daylight * (1.0 - 0.5 * raining) * outside, 1.0, dt, 1.5)
 	_drive("city_night", (1.0 - daylight) * (1.0 - 0.4 * raining) * outside, 1.0, dt, 1.5)
-	_drive("rain", (weather.rain_amount() if weather != null else 0.0) * outside, 1.0, dt, 1.5)
+	_drive("rain", rain * outside, 1.0, dt, 1.5)
 	_drive("lift_hum", 1.0 if _lift_on else 0.0, 1.0, dt, 3.0)
 	_drive("pub_room", 1.0 if _pub_on else 0.0, 1.0, dt, 2.0)
 	_drive("boat_nitro_loop", 1.0 if boat_nitro and mode == "boat" and not flying else 0.0, 1.0, dt, 8.0)
@@ -823,6 +935,40 @@ func _process(dt: float) -> void:
 	last_usec = Time.get_ticks_usec() - t0
 
 
+## Fade the close rain and the glass together after the last wipe or view exit.
+func _cabin_weather(dt: float, rain: float, view: int) -> void:
+	var inside := view == FollowCamera.VIEW_CABIN and mode == "car" and not flying
+	var step := dt / CABIN_FADE
+	if not inside:
+		_wipers_moving = false
+	var sheltered := inside and (rain > 0.0 or _wipers_moving)
+	_set_cabin_mix(move_toward(_cabin_mix, float(sheltered), step))
+	_behind_mix = move_toward(_behind_mix, float(view == FollowCamera.VIEW_HIGH), step)
+	var gain_db := _cabin_gain()
+	_drive("cabin_rain", pow(rain, 0.8) if _cabin_mix > 0.0 else 0.0, 1.0, dt, 8.0, gain_db)
+	for i in _pool2.size():
+		var n := _voice2[i]
+		if (n == WIPER_RUB or n == WIPER_KNOCK) and _pool2[i].playing:
+			_pool2[i].volume_db = float(SHOTS[n]) + gain_db
+
+
+func _cabin_gain() -> float:
+	return linear_to_db(maxf(_cabin_mix, 0.0001))
+
+
+## Read the visual half's duration and age from its event. Pitch fits the rub
+## to the blade's travel, and starting partway through keeps hitches in time.
+func _wiper_motion(duration: float, elapsed: float, knock: bool) -> void:
+	_wipers_moving = duration > 0.0
+	if _silent or mode != "car" or flying or world_held or scene_held():
+		return
+	if knock and elapsed < (_streams[WIPER_KNOCK] as AudioStream).get_length():
+		play(WIPER_KNOCK, _cabin_gain(), 1.0, &"SFX", elapsed)
+	if _wipers_moving:
+		var pitch := (_streams[WIPER_RUB] as AudioStream).get_length() / duration
+		play(WIPER_RUB, _cabin_gain(), pitch, &"SFX", elapsed * pitch)
+
+
 ## Engine and tyres. The rpm comes from the speed through a five-speed box (a launch
 ## slips the clutch up to ~2400 rpm); load from the throttle or, for the autopilot,
 ## how hard the car is speeding up.
@@ -833,6 +979,7 @@ func _engine(dt: float, wet: float) -> void:
 	var say := speaks(mode, flying)
 	var on: bool = say[1]
 	var motor: bool = say[0]
+	var diesel: bool = on and car.get(&"model") in DIESELS
 	var v := absf(car.forward_speed)
 	var accel := (v - _last_v) / dt
 	_last_v = v
@@ -848,6 +995,8 @@ func _engine(dt: float, wet: float) -> void:
 		_gear += 1
 		_dip = 0.22
 		_steady = 0.0
+		if motor and diesel:
+			play("truck_air", -12.0)
 	elif _gear > 1 and v < _gears[_gear - 1] - 1.5:
 		_gear -= 1
 	var lo: float = _gears[_gear - 1]
@@ -879,20 +1028,29 @@ func _engine(dt: float, wet: float) -> void:
 		spin = float(spin_v) if spin_v != null else 0.0
 	_rev = lerpf(_rev, snow_rev(spin), 1.0 - exp(-10.0 * dt))
 	for k in 3:
-		_drive(names[k], level * sqrt(weights[k]), clampf(_rpm / ENGINE_RPM[k] * note * _rev, 0.5, 2.2) * lift, dt, 14.0)
+		_drive(names[k], level * sqrt(weights[k]) * float(not diesel), clampf(_rpm / ENGINE_RPM[k] * note * _rev, 0.5, 2.2) * lift, dt, 14.0)
+	var slow_turn := clampf((1900.0 - _rpm) / 800.0, 0.0, 1.0)
+	var lorry := level * float(diesel)
+	_drive("truck_idle", lorry * sqrt(slow_turn), clampf(_rpm / RPM_IDLE, 0.9, 1.5), dt, 14.0)
+	_drive("truck_pull", lorry * sqrt(1.0 - slow_turn), clampf(_rpm / DIESEL_RPM, DIESEL_PITCH.x, DIESEL_PITCH.y), dt, 14.0)
+	_drive("toilet_rattle", rattle * float(on), 0.9 + 0.25 * rattle, dt, 12.0)
+	_drive("toilet_feet", feet * float(on), 1.25, dt, 10.0)
 	var fast := clampf(v / TYRE_FULL, 0.0, 1.0)
 	var roll := tyre_levels(v, wet)
-	_drive("tyre_roll", roll.x * (1.0 - SNOW_MUFFLE * snow) * float(on), lerpf(0.75, TYRE_PITCH_TOP, fast), dt, 6.0)
+	var tyre_tone := lerpf(1.0, CABIN_TYRE_PITCH, _cabin_mix)
+	var tyre_trim := _cabin_mix * CABIN_OUTSIDE_DB
+	_drive("tyre_roll", roll.x * (1.0 - SNOW_MUFFLE * snow) * float(on), lerpf(0.75, TYRE_PITCH_TOP, fast) * tyre_tone, dt, 6.0, tyre_trim)
 	var wet_pitch := lerpf(0.85, TYRE_PITCH_TOP, fast)
 	var crunch := snow_level(v, snow, car.slip)
 	if crunch > 0.0:
 		wet_pitch = lerpf(wet_pitch, SNOW_PITCH, crunch / (crunch + roll.y))
-	_drive("tyre_wet", minf(roll.y + crunch, TYRE_WET_CAP) * float(on), wet_pitch, dt, 6.0)
+	_drive("tyre_wet", minf(roll.y + crunch, TYRE_WET_CAP) * float(on), wet_pitch * tyre_tone, dt, 6.0,
+			tyre_trim + BEHIND_WET_DB * _behind_mix * wet)
 	var slide := clampf((car.slip - 2.5) / 5.0, 0.0, 1.0) * (1.0 - SNOW_HUSH * snow)
 	if car.brakes_on and car.forward_speed > 9.0:
 		slide = maxf(slide, 0.55 * clampf((v - 9.0) / 10.0, 0.0, 1.0))
 	slide *= (1.0 - 0.6 * wet) * float(on)
-	_drive("tyre_squeal", slide, 0.92 + 0.15 * slide + 0.05 * fast, dt, 12.0)
+	_drive("tyre_squeal", slide, (0.92 + 0.15 * slide + 0.05 * fast) * tyre_tone, dt, 12.0, tyre_trim)
 	# The bike: tyres and chain by speed (full at its top, car.gd BIKE_TOP); the hub ticks off
 	# the pedals while it still rolls.
 	var bike: bool = say[2]
@@ -956,7 +1114,7 @@ static func speaks(what: String, in_heli: bool) -> Array[bool]:
 
 ## Eases a loop towards `level` (0..1, `rate` per second) and pitch; starts it when it
 ## is needed and stops it after half a second of silence.
-func _drive(n: String, level: float, pitch: float, dt: float, rate: float) -> void:
+func _drive(n: String, level: float, pitch: float, dt: float, rate: float, trim_db := 0.0) -> void:
 	var cur: float = _level[n]
 	cur = lerpf(cur, level, 1.0 - exp(-rate * dt))
 	_level[n] = cur
@@ -964,7 +1122,7 @@ func _drive(n: String, level: float, pitch: float, dt: float, rate: float) -> vo
 	if _silent or p.stream == null:
 		return
 	if cur > 0.003:
-		p.volume_db = LOOPS[n][1] + linear_to_db(cur)
+		p.volume_db = LOOPS[n][1] + linear_to_db(cur) + trim_db
 		p.pitch_scale = pitch
 		_quiet[n] = 0.0
 		if not p.playing:
@@ -1110,8 +1268,8 @@ func try_traffic_horn(at: Vector3, two_tone: bool, gain_db: float, reason: int) 
 
 
 func _admit_traffic_horn(at: Vector3, reason: int) -> bool:
-	# The wedding cadence and scripted crazy-driver cues belong to their callers.
-	if reason == HornReason.WEDDING or reason == HornReason.CRAZY:
+	# These short scenes own the cadence of their horns.
+	if reason in [HornReason.WEDDING, HornReason.CRAZY, HornReason.BOAR_CROSSING]:
 		return true
 	if _t < _horn_ready_at:
 		return false
@@ -1231,7 +1389,8 @@ func _loudness(n: String) -> float:
 
 ## A one-shot with no place (the player's own car, a cue): SHOTS name, dB on top of its level,
 ## pitch, bus. Returns the selected pool slot, or -1 when skipped.
-func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> int:
+func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX", from := 0.0) -> int:
+	_spoke = Engine.get_process_frames()
 	if not _known(n) or _silent:
 		return -1
 	for i in _pool2.size():
@@ -1247,7 +1406,7 @@ func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> int:
 	p.bus = bus
 	p.volume_db = float(SHOTS[n]) + gain_db + _loudness(n)
 	p.pitch_scale = _spread(n, pitch)
-	p.play()
+	p.play(from)
 	_voice2[i] = n
 	_started2[i] = _t
 	return i

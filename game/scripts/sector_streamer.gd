@@ -129,6 +129,10 @@ var _proxies: Node3D
 var _proxy := {}   # key -> MeshInstance3D
 ## key -> {"s": state, "root", "queue": nodes still to add, "t0": usec it was wanted, "ms": main-thread ms}
 var _state := {}
+## Original key indices within the last selection bounds, plus any live state outside them.
+var _selection_bounds := Rect2i()
+var _selection_order := PackedInt32Array()
+var _adding_count := 0
 ## The worker: a thread per sector (joined when it is done, so nothing it made lingers at the
 ## end the way a pool thread's would), its sector and the root it made.
 var _thread: Thread
@@ -143,6 +147,8 @@ var _gate_lock := Mutex.new()
 var _gate_waiting := false
 ## The camera's focus at the last `update`: the crumbs' sector (`crumb_sectors`).
 var _focus := Vector3.INF
+## Immediate loads may need to evict a sector before this frame's want flags are set.
+var _car := Vector3.INF
 var _quitting := false
 ## The main thread waits for the worker (a sector needed at once): no more gates.
 var _rush := false
@@ -155,7 +161,16 @@ var _pieces_per_frame := CALM_PIECES
 ## The loading fix: under the title screen nothing on screen can hitch, so a sector's pieces load
 ## this many a frame (main.gd sets `hurry` while the title shows).
 const HURRY_PIECES := 64
+## And its nodes take this much of a frame instead of BUDGET_USEC.
+const HURRY_USEC := 12000
 var hurry := false
+## The start's other sectors (within LOAD_REACH of the car): their pieces are read on a thread of their own from
+## the moment the city is open, beside the build, and held until the sector is in. They used to be read one sector
+## after another once the build was done, which kept the title up 3.2 to 3.4 s more on the Nothing Phone on every
+## launch (2026-12-31). Under the title only; the first `update` without it lets go of what is left.
+var _early: Thread
+var _early_held := {}   # key -> Array[Resource], its scene last; under _gate_lock
+var _early_stop := false
 ## The loading fix: the order of loads. A sector in the camera's view now goes first (nearest the
 ## view's centre first), then one a view about to come needs (expect_shot: a look at a new target),
 ## then the rest the focus wants (nearest the point the look-ahead puts it). A worker loading a
@@ -203,6 +218,11 @@ var _last_tick := 0
 ## Frames where the car's sector or a sector the view needs wasn't in yet, and the forced loads.
 var missing_frames := 0
 var forced := 0
+## The same sector loaded at once this many times, each within AGAIN_FRAMES of the last: it is loaded and dropped in a
+## circle, a whole load a frame (the stadium's test run, 2026-12-27: 20 frames a second on the Samsung A56). An error.
+const AGAIN_FRAMES := 30
+const AGAIN_MOST := 5
+var _again := {}
 var loads := 0
 var unloads := 0
 ## Loop 3d-2b: the most sectors in full detail (or being added) at once, and the loads that waited
@@ -335,6 +355,7 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 		if load_all or (_in_reach(key, at, CAR_REACH if proxies_only else START_REACH) or key == MapBuilder.sector_of(at.x, at.z)):
 			_load_now(key)
 			start += 1
+	_read_early(at)
 	print("sectors: %s city, %d sectors of %d m; index %d ms%s, proxies %d ms, %d sectors in full at the start in %d ms" % [
 			"prebuilt" if prebuilt else "runtime", keys.size(), SECTOR, t_index,
 			("" if prebuilt else ", roof pass %d ms" % t_roofs), t_proxies, start, Time.get_ticks_msec() - t_start])
@@ -390,7 +411,68 @@ static func open_whole(parent: Node, use_prebuilt: bool) -> Node3D:
 ## the tree (its result, the nodes still queued) is freed. A runtime build is told to stop at its
 ## next step (map_builder.gd `cancel_build`): the main thread waited out a whole sector's build
 ## before (CI's firstlife EXIT HANG, 2026-11-27); the partial root it hands back is freed below.
+## Start reading the sectors round `at` that the title will wait for, nearest first. Not headless: that renderer
+## makes its ids without a lock (`_poll_worker`); not at the Blocks level, which never reads the detailed pieces.
+func _read_early(at: Vector3) -> void:
+	if not prebuilt or load_all or proxies_only or not LoadYield.on or Tiers.blocks or DisplayServer.get_name() == "headless":
+		return
+	var todo: Array[Vector2i] = []
+	for key in keys:
+		if _state[key]["s"] == QUEUED and _in_reach(key, at, LOAD_REACH):
+			todo.append(key)
+	var mid := Vector2(at.x, at.z) / SECTOR - Vector2(0.5, 0.5)
+	todo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Vector2(a).distance_squared_to(mid) < Vector2(b).distance_squared_to(mid))
+	hurry = true  # the title is up: main.gd says when it no longer is
+	_early = Thread.new()
+	_early.start(_early_run.bind(todo), Thread.PRIORITY_LOW)
+
+
+func _early_run(todo: Array[Vector2i]) -> void:
+	var t0 := Time.get_ticks_msec()
+	var n := 0
+	for key in todo:
+		var held: Array[Resource] = []
+		for i in int(map.sector_pieces.get(key, 0)):
+			if _early_stop:
+				return
+			held.append(ResourceLoader.load(_piece_path(key, i)))
+		held.append(ResourceLoader.load(_scene_path(key), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE))
+		n += 1
+		_gate_lock.lock()
+		if not _early_stop:
+			_early_held[key] = held
+		_gate_lock.unlock()
+	print("sectors: %d more read beside the build in %d ms" % [n, Time.get_ticks_msec() - t0])
+
+
+## Every update: join the reader once it is through, and let go of its pieces when the title has gone.
+func _tend_early() -> void:
+	if _early != null and not _early.is_alive():
+		_early.wait_to_finish()
+		_early = null
+	if not hurry and not _early_stop:
+		_gate_lock.lock()
+		_early_stop = true
+		_early_held.clear()
+		_gate_lock.unlock()
+
+
+## A sector read beside the build, ready for its nodes (a few ms, no worker and no wait for one); null for the rest.
+func _early_root(key: Vector2i) -> Node3D:
+	_gate_lock.lock()
+	var held: Array = _early_held.get(key, [])
+	_gate_lock.unlock()
+	var scene := held.back() as PackedScene if not held.is_empty() else null
+	return scene.instantiate() as Node3D if scene != null else null
+
+
 func _exit_tree() -> void:
+	LoadYield.let_go()
+	_early_stop = true
+	if _early != null:
+		_early.wait_to_finish()
+		_early = null
+	_early_held.clear()
 	_gate_lock.lock()
 	_quitting = true
 	if _gate_waiting:
@@ -404,10 +486,47 @@ func _exit_tree() -> void:
 	if _task_root != null:
 		_task_root.free()
 		_task_root = null
+	var maps: CityMaps = map.city_maps if is_instance_valid(map) else null
 	for key in keys:
 		for c: Node in _state[key].get("queue", []):
 			c.free()
 		_state[key]["queue"] = []
+		if maps != null:
+			maps.detach(key)
+
+
+## A view change borrows only resident scenery. Pin the two ends for the next
+## update. Ask the ordinary worker for missing destination sectors, never the
+## jump path. Discard these requests on the first frame without a switch.
+var _switch_keys := {}
+var _switch_source: Array[Plane] = []
+
+
+func prepare_switch(planes: Array[Plane]) -> bool:
+	if load_all or proxies_only:
+		return true
+	if _switch_source.is_empty():
+		_switch_source = _view_planes
+	_switch_keys.clear()
+	var ready := true
+	for key in keys:
+		if _in_view(key, 0.0, planes):
+			_switch_keys[key] = true
+			if _state[key]["s"] != IN:
+				ready = false
+		elif _state[key]["s"] == IN and _in_view(key, 0.0, _switch_source):
+			_switch_keys[key] = true
+	return ready
+
+
+## Only the endpoints may request work. If a turn reveals a third sector en
+## route, skip the travel instead of streaming it.
+func resident(planes: Array[Plane]) -> bool:
+	if not load_all and not proxies_only:
+		for key in keys:
+			if _state[key]["s"] != IN and _in_view(key, 0.0, planes):
+				return false
+	return true
 
 
 ## Every frame (main.gd, after the camera moved): what to load, add, unload. `focus` is the
@@ -415,6 +534,7 @@ func _exit_tree() -> void:
 func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	var t0 := Time.get_ticks_usec()
 	_focus = focus
+	_car = car
 	# Astra bug hunt 2026-12-07 D09: keep per-frame timing samples only for a requested capture.
 	var capture := log or capture_stats
 	if capture:
@@ -422,6 +542,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	_last_tick = t0
 	frame += 1
 	_open_gate()
+	_tend_early()
 	if capture and _window_on and frame > WARM_UP:
 		_window_max = maxi(_window_max, frame_usec[-1])
 	if log:
@@ -435,8 +556,17 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 			stream_usec.append(0)
 			busy_usec.append(0)
 		return
-	_view_planes = cam.get_frustum() if cam != null else []
-	_view_box(cam)
+	var switching := not _switch_keys.is_empty()
+	if switching:
+		_view_ok = false
+		_view_planes = []
+	else:
+		_switch_source = []
+		if cam != null:
+			_view_planes = cam.get_frustum()
+		else:
+			_view_planes = []
+		_view_box(cam)
 	_look_ahead(focus)
 	var focus2 := focus + ahead
 	var car_key := MapBuilder.sector_of(car.x, car.z)
@@ -447,28 +577,42 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		if _state[key]["s"] != IN and (key == car_key or _in_reach(key, car, CAR_REACH)):
 			missing = true
 			forced += 1
+			_count_again(key)
 			_load_now(key)
 			_jump_left = JUMP_FRAMES
 	_clock += get_process_delta_time()
 	while not _expect.is_empty() and float(_expect[0][1]) < _clock:
 		_expect.pop_front()
-	var centre := _view_centre()
 	var first_waits := false
 	if proxies_only:
 		if capture:
 			stream_usec.append(Time.get_ticks_usec() - t0)
 			busy_usec.append(stream_usec[-1] if _worked else 0)
 		return
+	var ahead_rect := _view_rect
+	if ahead != Vector3.ZERO and _view_ok:
+		ahead_rect.position += Vector2(ahead.x, ahead.z)
+	var filtered := not switching and _expect.is_empty() and _jump_left == 0
+	if filtered:
+		_select_candidates(_candidate_bounds(focus, focus2, car, ahead_rect))
+	else:
+		# A full scan can make new requests outside the cached rectangle.
+		_selection_bounds = Rect2i()
+	var count := _selection_order.size() if filtered else keys.size()
+	var centre := Vector2.ZERO
+	var centre_ready := false
 	var in_full := 0
 	var shown: Array[Vector2i] = []
-	for ki in keys.size():
+	for i in count:
+		var ki := _selection_order[i] if filtered else i
 		var key := keys[ki]
 		var st: Dictionary = _state[key]
 		if st["s"] == IN or st["s"] == ADDING:
 			in_full += 1
 		# Loop 3d-2b: the cheap square tests first, the view's only where they don't decide (the
 		# view tests were most of the streamer's frame once the look-ahead doubled them).
-		var near := _in_reach(key, focus, LOAD_REACH)
+		# The car's own too (loaded above): it can be far from the focus (a car put somewhere while a venue off the map has the view).
+		var near: bool = _in_reach(key, focus, LOAD_REACH) or st["s"] == IN and _in_reach(key, car, CAR_REACH)
 		var want := near
 		var keep := near or _in_reach(key, focus, KEEP_REACH)
 		var seen := false
@@ -479,8 +623,11 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 				seen = st["s"] != IN and _in_view(key, 0.0)  # in the view itself: it shows its proxy
 			if not keep and (want or _in_view(key, VIEW_KEEP)):
 				keep = true
-		var expected := false
-		var expect_prio := INF
+		var expected := switching and _switch_keys.has(key)
+		var expect_prio := 0.0 if expected else INF
+		if expected:
+			want = true
+			keep = true
 		for e: Array in _expect:
 			var order: Variant = (e[0] as Dictionary).get(key)
 			if order != null:
@@ -494,7 +641,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		if ahead == Vector3.ZERO:
 			later = 0
 		elif (ki + frame) % AHEAD_EVERY == 0:
-			var ahead_range := _rect_meets(key, VIEW_KEEP, Rect2(_view_rect.position + Vector2(ahead.x, ahead.z), _view_rect.size))
+			var ahead_range := _rect_meets(key, VIEW_KEEP, ahead_rect)
 			later = 0
 			if _in_reach(key, focus2, LOAD_REACH) or (ahead_range and _in_view(key, VIEW_GROW, _ahead_planes)):
 				later = 2
@@ -508,6 +655,9 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		# centre), then one a coming view needs, then the nearest the focus ahead.
 		var mid := Vector2(key) + Vector2(0.5, 0.5)
 		if seen:
+			if not centre_ready:
+				centre = _view_centre()
+				centre_ready = true
 			st["prio"] = FIRST_SEEN + mid.distance_squared_to(centre / SECTOR)
 		elif expected:
 			st["prio"] = FIRST_EXPECTED + expect_prio
@@ -536,6 +686,8 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		_count_proxies(shown)
 	if missing:
 		missing_frames += 1
+	if switching:
+		_switch_keys.clear()
 	_jump_left = maxi(_jump_left - 1, 0)
 	var urgent := missing or first_waits or (_thread != null and _state.has(_task_key) \
 			and float(_state[_task_key].get("prio", FIRST_REST)) < FIRST_REST)
@@ -555,6 +707,15 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	if log and t2 - t0 > BUDGET_USEC:
 		print("stream: frame %d took %.2f ms (the tests %.2f, loading and adding %.2f)" % [frame, (t2 - t0) / 1000.0,
 				(t1 - t0) / 1000.0, (t2 - t1) / 1000.0])
+
+
+## The car's sector had to be loaded at once: again and again is a circle, said once.
+func _count_again(key: Vector2i) -> void:
+	var last: Array = _again.get(key, [-AGAIN_FRAMES - 1, 0])
+	var n: int = int(last[1]) + 1 if frame - int(last[0]) <= AGAIN_FRAMES else 0
+	_again[key] = [frame, n]
+	if n == AGAIN_MOST:
+		push_error("sectors: %s is loaded and dropped in a circle (the car stands in it, the view's focus is elsewhere)" % MapBuilder.sector_name(key))
 
 
 ## Loop 3d-2b: lets the worker load its next piece (once a frame, when it waits for it).
@@ -578,10 +739,7 @@ func _wait_gate() -> void:
 
 
 func _any_adding() -> bool:
-	for key in keys:
-		if _state[key]["s"] == ADDING:
-			return true
-	return false
+	return _adding_count > 0
 
 
 ## Loop 3d-2b: the focus's velocity (smoothed over a quarter second; a jump resets it) and the
@@ -770,8 +928,7 @@ func _poll_worker(focus: Vector3) -> bool:
 		if log:
 			_log_task()
 		if _state[_task_key]["s"] == LOADING and root != null:
-			_start_adding(_task_key, root)
-			handed = true
+			handed = _start_adding(_task_key, root)
 		elif root != null:
 			root.free()
 		elif _state[_task_key]["s"] == LOADING:
@@ -779,9 +936,8 @@ func _poll_worker(focus: Vector3) -> bool:
 		_abort = false
 	# The next load starts once every sector handed over is in (the loader's uploads and the main
 	# thread's adds don't then compete for the renderer).
-	for key in keys:
-		if _state[key]["s"] == ADDING:
-			return handed
+	if _any_adding():
+		return handed
 	var best := Vector2i.ZERO
 	var best_d := INF
 	for key in keys:
@@ -791,12 +947,14 @@ func _poll_worker(focus: Vector3) -> bool:
 				best_d = d
 				best = key
 	if best_d < INF:
-		# Loop 3d-2b: a map slot for it first (a sector kept only by the hysteresis gives its up);
-		# with none, it waits (its proxy shows).
+		# Avoid starting work without room. The handover claims the slot before any frame can use it.
 		if not _make_room(focus, false):
 			slot_waits += 1
 			return handed
 		_state[best]["s"] = LOADING
+		var early := _early_root(best)
+		if early != null:
+			return _start_adding(best, early)
 		# streamer race 2026-12-07: Godot 4.7.2's headless renderer allocates mesh and
 		# MultiMesh RIDs without a lock. Load on the thread that also frees the old nodes.
 		if prebuilt and DisplayServer.get_name() == "headless":
@@ -843,8 +1001,6 @@ func _make(key: Vector2i) -> void:
 		_task_t[2] = Time.get_ticks_usec()
 	else:
 		_task_root = map.build_sector(key, false, false)
-	if Tiers.blocks and _task_root != null:
-		BlockCity.convert(_task_root, map.building_material)
 
 
 ## The Blocks level (tiers.gd): the houses' baked blocks (block_city.gd `piece_path`) under the paths of the meshes
@@ -997,16 +1153,26 @@ func _drop_task(need: Variant = null) -> void:
 	_task_root = null
 
 
-## main.gd's state goes onto the new nodes, then they wait in a queue, the root (hidden) in the
-## tree.
-func _start_adding(key: Vector2i, root: Node3D) -> void:
+## Claims the map slot before a forced load can run, then queues the nodes under a hidden root.
+func _start_adding(key: Vector2i, root: Node3D, force := false) -> bool:
 	var t := Time.get_ticks_usec()
+	var slices: Array = root.get_meta("map_slices", [])
+	if not slices.is_empty():
+		if force:
+			_make_room(Vector3((key.x + 0.5) * SECTOR, 0.0, (key.y + 0.5) * SECTOR), true)
+		if map.city_maps.reserve(key) < 0:
+			push_warning("sectors: no map slot for %s" % MapBuilder.sector_name(key))
+			root.free()
+			_state[key] = {"s": QUEUED}
+			return false
 	_worked = true
 	root.visible = false
+	# Runtime meshes (and a prebuilt sector missing a Blocks piece) need renderer readback.
+	# Do it after the join, so a tow or quit can't wait on a worker waiting for this thread.
+	if Tiers.blocks:
+		BlockCity.convert(root, map.building_material)
 	map.show_xmas_in(root)
 	sector_ready.emit(root)
-	# Loop 3d-2b: its slices of the baked maps go into a map slot first, one map a step.
-	var slices: Array = root.get_meta("map_slices", [])
 	if root.has_meta("map_slices"):
 		root.remove_meta("map_slices")
 	var queue: Array[Node] = []
@@ -1024,12 +1190,14 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	_sectors.add_child(root)
 	var st: Dictionary = _state[key]
 	st["s"] = ADDING
+	_adding_count += 1
 	st["root"] = root
 	st["queue"] = queue
 	st["maps"] = slices
 	st["map_part"] = 0
 	st["ms"] = float(st.get("ms", 0.0)) + (Time.get_ticks_usec() - t) / 1000.0
 	_count_kind("(hand-over)", Time.get_ticks_usec() - t)
+	return true
 
 
 func _count_kind(kind: String, us: int) -> void:
@@ -1049,6 +1217,9 @@ static func _drop_owner(node: Node) -> void:
 
 ## Adds queued nodes until the frame's budget is spent; a finished sector shows.
 func _add_nodes(t0: int) -> void:
+	if not _any_adding():
+		return
+	var budget := HURRY_USEC if hurry else BUDGET_USEC
 	for key in keys:
 		var st: Dictionary = _state[key]
 		if st["s"] != ADDING:
@@ -1060,13 +1231,13 @@ func _add_nodes(t0: int) -> void:
 		while not slices.is_empty() and int(st["map_part"]) < 3:
 			# Loop 3d-2b: one map's slice a step, as a node is (~0.5 MB to the GPU each).
 			var expect_map: int = _add_cost.get("(maps)", 300)
-			if added > 0 and Time.get_ticks_usec() - t0 + expect_map > BUDGET_USEC:
+			if added > 0 and Time.get_ticks_usec() - t0 + expect_map > budget:
 				return
 			var tm := Time.get_ticks_usec()
 			if not map.city_maps.attach(key, slices, int(st["map_part"])):
-				push_warning("sectors: no map slot for %s" % MapBuilder.sector_name(key))
-				st["map_part"] = 3
-				break
+				push_warning("sectors: can't attach map slices for %s" % MapBuilder.sector_name(key))
+				_unload(key)
+				return
 			st["map_part"] = int(st["map_part"]) + 1
 			_worked = true
 			added += 1
@@ -1081,7 +1252,7 @@ func _add_nodes(t0: int) -> void:
 			# The next node goes in only if what that kind cost lately still fits the budget
 			# (a MultiMesh costs far more than a mesh); one always goes in, so nothing waits forever.
 			var expect: int = _add_cost.get(node.get_class(), 200)
-			if added > 0 and Time.get_ticks_usec() - t0 + expect > BUDGET_USEC:
+			if added > 0 and Time.get_ticks_usec() - t0 + expect > budget:
 				return
 			var t := Time.get_ticks_usec()
 			queue.pop_front()
@@ -1109,11 +1280,15 @@ func _add_nodes(t0: int) -> void:
 func _finish(key: Vector2i) -> void:
 	var st: Dictionary = _state[key]
 	var root: Node3D = st["root"]
-	root.visible = true
 	map.city_maps.show(key)  # loop 3d-2b: the shaders read its map slices from now on
+	root.visible = true
 	if _proxy.has(key):
 		(_proxy[key] as MeshInstance3D).visible = false
 	st["s"] = IN
+	_gate_lock.lock()
+	_early_held.erase(key)  # the sector's own nodes hold its pieces now
+	_gate_lock.unlock()
+	_adding_count -= 1
 	loads += 1
 	if _window_max > 0:
 		load_frame_ms.append(_window_max / 1000.0)
@@ -1128,7 +1303,7 @@ func _finish(key: Vector2i) -> void:
 
 
 ## Loads a sector on the main thread and hands its root to the usual adding queue.
-func _load_for_adding(key: Vector2i) -> bool:
+func _load_for_adding(key: Vector2i, force := false) -> bool:
 	_make(key)
 	var root := _task_root
 	_task_root = null
@@ -1136,8 +1311,7 @@ func _load_for_adding(key: Vector2i) -> bool:
 		push_error("sectors: can't load %s" % MapBuilder.sector_name(key))
 		_state[key] = {"s": QUEUED}
 		return false
-	_start_adding(key, root)
-	return true
+	return _start_adding(key, root, force)
 
 
 ## Loads (or builds) and adds a sector at once (the start, a jump, a screenshot).
@@ -1145,6 +1319,7 @@ func _load_now(key: Vector2i) -> void:
 	var st: Dictionary = _state[key]
 	if st["s"] == IN:
 		return
+	_selection_bounds = Rect2i()  # A jump or finish_view can activate a key outside the cache.
 	blocking_load.emit()
 	var t := Time.get_ticks_usec()
 	_worked = true
@@ -1152,16 +1327,16 @@ func _load_now(key: Vector2i) -> void:
 		_drop_task(key)  # the worker's sector (this one, or another stopped) goes into its queue
 		if _state[key]["s"] != ADDING:
 			_state[key] = {"s": LOADING, "t0": int(st.get("t0", t)), "ms": 0.0}
-			if not _load_for_adding(key):
+			if not _load_for_adding(key, true):
 				return
 	var queue: Array = _state[key]["queue"]
 	var parent: Node3D = _state[key]["root"]
 	var slices: Array = _state[key].get("maps", [])
 	if not slices.is_empty() and int(_state[key].get("map_part", 0)) < 3:
-		if not map.city_maps.has(key):
-			_make_room(Vector3((key.x + 0.5) * SECTOR, 0.0, (key.y + 0.5) * SECTOR), true, key)
 		if not map.city_maps.attach(key, slices):
-			push_warning("sectors: no map slot for %s" % MapBuilder.sector_name(key))
+			push_warning("sectors: can't attach map slices for %s" % MapBuilder.sector_name(key))
+			_unload(key)
+			return
 		_state[key]["maps"] = []
 		_state[key]["map_part"] = 3
 	while not queue.is_empty():
@@ -1174,15 +1349,18 @@ func _load_now(key: Vector2i) -> void:
 ## the farthest sector in full detail that is no longer wanted (kept only by the hysteresis);
 ## with `force` (a sector needed at once) from the farthest one not round the car's either.
 ## False when there is none to take.
-func _make_room(focus: Vector3, force: bool, keep := Vector2i(1 << 20, 0)) -> bool:
-	if map.city_maps.free_slots() > 0:
+func _make_room(focus: Vector3, force: bool) -> bool:
+	var maps: CityMaps = map.city_maps
+	if maps.free_slots() > 0:
 		return true
 	var best := Vector2i.ZERO
 	var best_d := -1.0
 	for pass_force in ([false, true] if force else [false]):
 		for key in keys:
 			var st: Dictionary = _state[key]
-			if st["s"] != IN or key == keep or (not pass_force and bool(st.get("want", false))):
+			if st["s"] != IN or (not pass_force and bool(st.get("want", false))):
+				continue
+			if not maps.has(key) or _in_reach(key, _car, CAR_REACH):
 				continue
 			var d := (Vector2(key) + Vector2(0.5, 0.5)).distance_squared_to(Vector2(focus.x, focus.z) / SECTOR)
 			if d > best_d:
@@ -1194,7 +1372,7 @@ func _make_room(focus: Vector3, force: bool, keep := Vector2i(1 << 20, 0)) -> bo
 		return false
 	_unload(best)
 	evictions += 1
-	return map.city_maps.free_slots() > 0
+	return maps.free_slots() > 0
 
 
 func _unload(key: Vector2i) -> void:
@@ -1203,6 +1381,7 @@ func _unload(key: Vector2i) -> void:
 		return  # the worker finishes it; it goes in, then out
 	if st["s"] == WANTED:
 		_state[key] = {"s": QUEUED}
+		_selection_bounds = Rect2i()
 		return
 	var root: Node3D = st.get("root")
 	if root != null:
@@ -1210,10 +1389,14 @@ func _unload(key: Vector2i) -> void:
 		var t := Time.get_ticks_usec()
 		for c: Node in st.get("queue", []):
 			c.free()
+		root.visible = false
 		root.queue_free()
 		_count_kind("(unload)", Time.get_ticks_usec() - t)
 	map.city_maps.detach(key)  # loop 3d-2b: its map slot is free again
+	if st["s"] == ADDING:
+		_adding_count -= 1
 	_state[key] = {"s": QUEUED}
+	_selection_bounds = Rect2i()
 	if _proxy.has(key):
 		(_proxy[key] as MeshInstance3D).visible = true
 	unloads += 1
@@ -1222,6 +1405,50 @@ func _unload(key: Vector2i) -> void:
 
 
 # --- which sectors ------------------------------------------------------------------------
+
+## Round both ends down and include them. Exact edges may admit an extra key.
+static func _grid_bounds(x0: float, z0: float, x1: float, z1: float) -> Rect2i:
+	var lo := MapBuilder.sector_of(x0, z0)
+	var hi := MapBuilder.sector_of(x1, z1)
+	return Rect2i(lo, hi - lo + Vector2i.ONE)
+
+
+static func _square_bounds(at: Vector3, reach: float) -> Rect2i:
+	return _grid_bounds(at.x - reach, at.z - reach, at.x + reach, at.z + reach)
+
+
+static func _view_bounds(rect: Rect2) -> Rect2i:
+	return _grid_bounds(rect.position.x - VIEW_KEEP, rect.position.y - VIEW_KEEP,
+			rect.end.x + VIEW_KEEP, rect.end.y + VIEW_KEEP)
+
+
+## Enclose the car (including its own key), both focus squares and both valid view rectangles.
+func _candidate_bounds(focus: Vector3, focus2: Vector3, car: Vector3, ahead_rect: Rect2) -> Rect2i:
+	var bounds := _square_bounds(focus, KEEP_REACH).merge(_square_bounds(car, CAR_REACH))
+	if _view_ok:
+		bounds = bounds.merge(_view_bounds(_view_rect))
+	if ahead != Vector3.ZERO:
+		bounds = bounds.merge(_square_bounds(focus2, KEEP_REACH))
+		if _view_ok:
+			bounds = bounds.merge(_view_bounds(ahead_rect))
+	return bounds
+
+
+## While bounds hold, only these candidates can gain demand. Worker progress acts on keys already
+## in the list. The full-scan and forced paths invalidate it when they can add a key from outside.
+func _select_candidates(bounds: Rect2i) -> void:
+	if bounds == _selection_bounds:
+		return
+	_selection_order.clear()
+	for ki in keys.size():
+		var key := keys[ki]
+		if not bounds.has_point(key):
+			var st: Dictionary = _state[key]
+			if st["s"] == QUEUED and int(st.get("ahead", 0)) == 0:
+				continue
+		_selection_order.append(ki)
+	_selection_bounds = bounds
+
 
 ## The loading fix: the camera's frustum (its 8 corners, 12 edges) cut to the map's heights, as a
 ## rectangle on the map. Every point of a sector's box that is in the view lies over it.

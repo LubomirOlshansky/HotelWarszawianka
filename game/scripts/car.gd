@@ -36,6 +36,7 @@ extends CharacterBody3D
 var spent_usec := 0
 
 const Access := preload("res://scripts/access.gd")
+const Contact := preload("res://scripts/car_contact.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
@@ -78,6 +79,7 @@ signal nitro_started
 signal jammed
 ## Loop 10a: rolled into the water, at `speed` m/s (once; the game splashes and tows it out).
 signal splashed(speed: float)
+signal relocated
 
 @export var max_speed := 30.0        # m/s, about 108 km/h
 ## Loop 3d-1: the most the gas asks for here (main.gd sets it in a pedestrian zone: 20 km/h).
@@ -193,6 +195,7 @@ var steer_gain := 1.0
 ## "Ołdi TT" parody), the tuning multipliers (engine: top speed and pull, tyres: grip) and nitro.
 ## All 1.0 / off by default, so a car nobody has tuned drives exactly as before.
 var model := "hatch"
+var dashboard_boar := false
 ## F 2026-11-24 (bought at Mirek's, upgrades.gd LOOKS): the GT wing on the body (models.gd
 ## player_meshes `wing`, the same one mesh) and the underglow (one additive pad under the car,
 ## drawn only when owned: +1 draw call then, none otherwise).
@@ -213,12 +216,20 @@ const BIKE_PULL := 0.8
 const BUS_TOP := 15.3
 const BUS_PULL := 0.5
 const BUS_TURN := 0.8
-## The zoo's open truck (boar_truck.gd) and the portable toilets', the same one (toilet_crew.gd): half its box.
-const BOAR_TRUCK_HALF := Vector2(1.0, 2.6)
+## The portable toilets' tractor (toilet_rig.gd): half its box.
+const TOILET_RIG_HALF := Vector2(1.2, 3.4)
 ## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
-const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "boar_truck": [18.0, 1.0], "toilet_truck": [18.0, 1.0]}
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "toilet_truck": [25.0, 0.7]}
 ## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
 var rally: RefCounted
+## A trailer for a job (boar_rush.gd): the most any car drives with it (m/s), 0 none. The player's own car then pulls,
+## tops out, grips and turns like the plain hatch, without nitro, so no garage buys a record.
+var tow_top := 0.0:
+	set(v):
+		var was := tow_top > 0.0
+		tow_top = v
+		if was != (v > 0.0):
+			_apply_handling()
 ## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
 const HALF := Vector2(0.9, 2.0)
 var half := HALF
@@ -391,8 +402,14 @@ const CAR_KEEP := 0.5
 ## The city objects plan, step 6 (drivable-city-build.md item 2): the collision answer's preset
 ## (collide_rules.gd: &"v1" today's answer, the block in `_step` as it was; &"soft", &"mid",
 ## &"firm" the v2 answer, `_wall_answer`). main.gd sets it from `--collide=`, else Settings →
-## Zderzenia (mid for players since F 2026-11-16; a `--nosave` run keeps v1, the measured baseline).
-var collide := CollideRules.V1
+## Zderzenia (mid2 for players since 2026-12-31; a `--nosave` run keeps v1, the measured baseline).
+var collide := CollideRules.V1:
+	set(preset):
+		if preset != collide:
+			collide = preset
+			_hit_turn = 0.0
+			_sprung = false
+			_clip(0.0)
 ## v2: this contact episode's head-on kick and corner pivot are spent, the hardest angle it took
 ## (deg), the speed the answer gave it (m/s: kept, less a light scrape, while the nose turns off
 ## the wall), and the summed normals of the last two contact frames (the pivot's test).
@@ -400,6 +417,20 @@ var _kicked := false
 var _pivoted := false
 var _ep_angle := -1.0
 var _slide_floor := 0.0
+## Mid2: the turn of the nose a hit still owes (rad), given over several steps (`_give_turn`).
+var _hit_turn := 0.0
+## Mid2: it goes backwards because a hit threw it back, not because the player reverses.
+var _sprung := false
+## Mid2: what the last slip past something narrow keeps, and the way past it when it was met too squarely.
+var _slip_keep := SLIP_KEEP
+var _slip_share := 0.0
+## The side (+1 right) this touch is slipping to: a round trunk turns its face as the corner passes it.
+var _clip_side := 0.0
+## What it slips past: the collider and its shape (a sector's things share one body).
+var _clip_on := Vector2i.ZERO
+## The slip of this step met something it was not already slipping past.
+var _clip_new := false
+var _past := Vector3.ZERO
 var _n_hist: Array[Vector3] = []
 ## Step 6: how many head-on kicks and corner pivots the v2 answer gave (the checks count them).
 var kicks := 0
@@ -418,6 +449,9 @@ const DROWN := 2.0
 ## second (map_builder.kerb_feel says where; drive_height lifts the car onto them).
 const KERB_JOLT := 0.97
 const KERB_BOUNCE := 0.07
+## A tram rail at full strength: the body's rock (radians) and its hop (m, under tyres_down's limit).
+const RAIL_ROCK := 0.016
+const RAIL_HOP := 0.018
 const KERB_DRAG := 0.25
 ## The driving-feel loop: kerbs crossed within this long of the last jolt (s) are felt as one.
 const KERB_GAP := 0.5
@@ -435,7 +469,11 @@ var braking := false
 ## Loop 2b: the game has parked the car (the title screen, the player flying): it holds
 ## still on the brake (a held brake at a standstill would reverse it into whatever is
 ## behind) and never counts as pinned. A player holding BRAKE to reverse is not parked.
-var parked := false
+var parked := false:
+	set(value):
+		parked = value
+		if parked and _reversing != null and _reversing.visible:
+			_reversing.hide()
 ## The quality crossed High (main.gd `_set_quality`): the body is swapped for its other level of
 ## detail when the car next stands still (below DETAIL_SWAP_SPEED m/s), never mid-drive.
 var detail_pending := false
@@ -495,6 +533,8 @@ var _sink := 0.0
 ## Height of the road surface under a point for a car at height y; set by the game
 ## (terrain and bridge decks: a deck overhead is not the road).
 var ground_height: Callable = func(_x: float, _z: float, _y: float) -> float: return 0.0
+## Last floor contact from the driving step, shared by wet wheel effects.
+var road_contact_y := INF
 var vel := Vector3.ZERO
 var forward_speed := 0.0
 ## Times the car's state left the numbers (NaN or infinity) and was put back (loop 3h slice 4).
@@ -589,9 +629,24 @@ var _beams: Node3D
 ## G13b: the nitro's flame behind the tail, shown while it burns.
 var _flame: Node3D
 var _night_beams: MeshInstance3D
+var _reversing: MeshInstance3D
+var _reverse_kind := ""
+var _reverse_half := 0.0
+var _reverse_rich := false
+var _reverse_blocks := false
+var _reverse_strength := -1
+## The fitted tail-light anchors, reused to place the wet marks below the lamps.
+var tail_starts: Array[Vector3] = []
 var _spot: SpotLight3D
 const BEAMS_UP := 0.2
 var _low_lens := false
+## The level of graphics lets the car have its one real light (Tiers "car_lamp", set by view_graphics.gd). The light fan on
+## the road and the glowing lenses are meshes and stay without it.
+var real_lamp := true:
+	set(value):
+		real_lamp = value
+		if _spot != null:
+			_spot.visible = value and _headlight_level > 0.0
 ## Last applied headlight level, so small clock steps accumulate before changing the lights.
 var _headlight_level := 0.0
 var _flash := 0.0
@@ -639,6 +694,18 @@ func _ready() -> void:
 	_fit_night_beams((_body.get_child(2) as MeshInstance3D).mesh)
 	_night_beams.set_instance_shader_parameter(&"player_beams", true)
 	_body.add_child(_night_beams)
+	_reversing = MeshInstance3D.new()
+	_reversing.name = "Reversing"
+	var reverse_material := StandardMaterial3D.new()
+	reverse_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	reverse_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	reverse_material.vertex_color_use_as_albedo = true
+	reverse_material.render_priority = 1
+	_reversing.material_override = reverse_material
+	_reversing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_reversing.hide()
+	_body.add_child(_reversing)
+	_fit_reversing()
 	# One real light, the player's own: it catches walls, cars and trees ahead.
 	_spot = SpotLight3D.new()
 	_spot.light_color = Color("#ffe6b8")
@@ -663,7 +730,7 @@ func lift_beams(on: bool) -> void:
 		_fit_night_beams((_body.get_child(2) as MeshInstance3D).mesh)
 
 
-## The tails and road-light mesh keep their existing night visibility.
+## Switch the existing night road lights and choose the matching brake energy.
 func _apply_lights() -> void:
 	_apply_brake_lights()
 	_night_beams.visible = lights > 0.001 and model != "bike"
@@ -673,9 +740,11 @@ func _apply_lights() -> void:
 func _apply_headlight_level() -> void:
 	_headlight_level = lights
 	_spot.light_energy = 3.0 * _headlight_level
-	_spot.visible = _headlight_level > 0.0
+	_spot.visible = real_lamp and _headlight_level > 0.0
 	if not _beams.visible:
 		_apply_headlight_emission()
+	if _reversing.visible:
+		_fit_reverse_strength()
 
 
 ## Keep the lamp shader variant warm and let a manual flash override the ordinary glow.
@@ -687,7 +756,7 @@ func _apply_headlight_emission() -> void:
 
 ## Tail emission and streak length follow the player's brakes on the existing meshes.
 func _apply_brake_lights() -> void:
-	var energy := 0.0
+	var energy := 2.5 if brakes_on else 0.0
 	if lights > 0.001:
 		energy = 5.0 if brakes_on else 3.0
 	for m in _tails:
@@ -699,7 +768,38 @@ func _apply_brake_lights() -> void:
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
 func _fit_night_beams(lamps: Mesh) -> void:
-	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.4 if _low_lens else 0.52, lamps, false, not _low_lens)
+	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.4 if _low_lens else 0.52,
+			lamps, false, not _low_lens, tail_starts)
+
+
+## Fit to the visible shell at the same time as its night beams.
+func _fit_reversing() -> void:
+	_reverse_kind = _kind()
+	_reverse_half = _body_mesh.mesh.get_aabb().end.z
+	_reverse_rich = Models.rich_road
+	_reverse_blocks = Models.Tiers.blocks
+	_reverse_strength = -1
+	_fit_reverse_strength()
+	_sync_reversing()
+
+
+## Fade the road fan by swapping cached vertex alphas. The lamps stay white
+## through the clock change, and a hidden fan needs no updates.
+func _fit_reverse_strength() -> void:
+	var strength := roundi(clampf(lights, 0.0, 1.0) * 4.0)
+	if strength != _reverse_strength:
+		_reverse_strength = strength
+		_reversing.mesh = Models.reversing_mesh(_reverse_kind, _reverse_half, strength, _reverse_rich, _reverse_blocks)
+
+
+## Separate on and off thresholds stop the draw from blinking as the car settles.
+func _sync_reversing() -> void:
+	var was := _reversing.visible
+	var on := not parked and _reversing.mesh != null and (forward_speed <= -0.1 if was else forward_speed < -0.3)
+	if on != was:
+		if on:
+			_fit_reverse_strength()
+		_reversing.visible = on
 
 
 ## Two quick flashes of the headlights (none with the Calm setting, access.gd).
@@ -738,6 +838,7 @@ func _physics_process(dt: float) -> void:
 	_clean_inputs()
 	_step(dt)
 	_keep_finite()
+	_sync_reversing()
 	spent_usec += Time.get_ticks_usec() - t0
 
 
@@ -856,7 +957,10 @@ func _step(dt: float) -> void:
 	var brake_now := braking
 	var turn := max_turn(absf(speed), gas)
 	# Moving backwards the car turns the other way for the same steering.
-	var backwards := -1.0 if speed < -0.3 else 1.0
+	# (Not while it springs back off a wall: that is no reversing.)
+	if brake_now or speed > -0.3:
+		_sprung = false
+	var backwards := -1.0 if backing(speed) else 1.0
 
 	var s := steer
 	if target_dir != Vector3.ZERO:
@@ -965,13 +1069,12 @@ func _step(dt: float) -> void:
 			speed = move_toward(speed, top, 4.0 * dt)
 	else:
 		speed = move_toward(speed, 0.0, 5.0 * dt)
-	speed = minf(speed, BORROWED[model][0] if borrowed() else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
+	speed = minf(speed, top_speed() if levelled() else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
 	speed = _reverse_gate(speed, speed_in, brake_now, dt)
 	var cap := _assist_cap(speed, fwd, dt)
 	if speed > cap:
 		speed = move_toward(speed, cap, brake_decel * dt)
 		brake_now = true
-	brakes_on = brake_now
 
 	if weighty:
 		lateral = _grounded_grip(lateral, (speed - speed_in) / maxf(dt, 0.0001), dt)
@@ -991,7 +1094,6 @@ func _step(dt: float) -> void:
 		speed = vel.dot(fwd)
 		lateral = vel - fwd * speed
 		slip = lateral.length()
-		brakes_on = braking
 
 	var incoming := vel
 	velocity = vel
@@ -1018,7 +1120,7 @@ func _step(dt: float) -> void:
 		var hit := _slide_hits[0]
 		lost = maxf(lost, -vel.dot(hit.get_normal()))
 		if slipped:
-			lost = lost * SLIP_HIT if _contact <= 0.0 else 0.0
+			lost = lost * lerpf(SLIP_HIT, 1.0, _slip_share) if _contact <= 0.0 or _clip_new else 0.0
 		var contact_count := _report_contacts(hits, incoming, lost, slipped, dt)
 		var n := Vector3.ZERO
 		var slid := vel
@@ -1121,7 +1223,7 @@ func _step(dt: float) -> void:
 				vel += (fwd * speed + lateral - slid) * keep_car
 		if slipped:
 			# Slipping past a clipped corner: it keeps its speed (the next frames carry it past).
-			vel = fwd * speed * (SLIP_KEEP if first else 1.0) + lateral
+			vel = fwd * speed * (_slip_keep if first or _clip_new else 1.0) + lateral
 			n = Vector3.ZERO
 			_wall_normal = Vector3.ZERO
 		if wall_v2:
@@ -1162,11 +1264,18 @@ func _step(dt: float) -> void:
 			_ep_angle = -1.0
 			_slide_floor = 0.0
 			_n_hist.clear()
+			_clip(0.0)
+	# (Slipping past a post, only once clear of it: a nose turned on its face slides the car back across it.)
+	if _hit_turn != 0.0 and (_clip_side == 0.0 or hits == 0):
+		_give_turn(dt)
 	vel.y = 0.0
 	var pose_pos := global_position
-	global_position.y = ground_height.call(pose_pos.x, pose_pos.z, pose_pos.y)
+	road_contact_y = ground_height.call(pose_pos.x, pose_pos.z, pose_pos.y)
+	global_position.y = road_contact_y
 	_feel_kerbs(dt)
 	forward_speed = vel.dot(_forward())
+	# Below zero the pedal drives in reverse, so its brake lamps and skid signal stay off.
+	brakes_on = (brake_now if rally == null else braking) and forward_speed >= 0.0
 	_fixed_contact -= dt
 	pose_pos = global_position
 	if not parked and collision_mask != 0 and water_at.call(pose_pos.x, pose_pos.z, pose_pos.y):
@@ -1244,17 +1353,6 @@ func _step(dt: float) -> void:
 	_body.rotation.x = lerpf(_body.rotation.x, pitch, 1.0 - exp(-8.0 * dt))
 
 
-## Best measured point on one collider in the current physics step.
-class Contact:
-	var id := 0
-	var collider: Object
-	var velocity := Vector3.ZERO
-	var closing := 0.0
-	var own := 0.0
-	var normal := Vector3.ZERO
-	var position := Vector3.ZERO
-
-
 ## Measure every slide point before dispatch, since pressure can change a mover's speed.
 func _report_contacts(hits: int, incoming: Vector3, lost: float, slipped: bool, dt: float) -> int:
 	var used := 0
@@ -1263,7 +1361,7 @@ func _report_contacts(hits: int, incoming: Vector3, lost: float, slipped: bool, 
 	var feedback_tier := CollideRules.Feedback.NONE
 	var scale := 1.0
 	if slipped:
-		scale = SLIP_HIT if _contact <= 0.0 else 0.0
+		scale = lerpf(SLIP_HIT, 1.0, _slip_share) if _contact <= 0.0 or _clip_new else 0.0
 	for k in hits:
 		var hit := _slide_hits[k]
 		for i in hit.get_collision_count():
@@ -1290,10 +1388,12 @@ func _report_contacts(hits: int, incoming: Vector3, lost: float, slipped: bool, 
 				used += 1
 			var contact := _contacts[slot]
 			var measured := CollideRules.measure(incoming, contact.velocity, normal, false)
-			var closing := measured.x * scale
+			# (The slip softens the post, not a car touched in the same step.)
+			var part := 1.0 if _clip_side != 0.0 and contact.collider is AnimatableBody3D else scale
+			var closing := measured.x * part
 			if closing > contact.closing:
 				contact.closing = closing
-				contact.own = measured.y * scale
+				contact.own = measured.y * part
 				contact.position = hit.get_position(i)
 				contact.normal = normal
 				if strongest == null or closing > strongest.closing:
@@ -1324,6 +1424,8 @@ func _report_contacts(hits: int, incoming: Vector3, lost: float, slipped: bool, 
 			bumped.emit(contact.collider, contact.closing)
 
 	if feedback != null:
+		if trial:
+			_rock(feedback.normal, feedback.closing)
 		collision_feedback.emit(feedback.collider, feedback_tier, feedback.position, feedback.normal, incoming)
 	_impact_cooldown -= dt
 	if strongest == null:
@@ -1375,20 +1477,26 @@ func _wall_answer(v_in: Vector3, n: Vector3, fwd: Vector3, first: bool, brake_no
 		var side := _wall_side_for(v_in, t, fwd, angle)
 		if float(ans["kick_deg"]) > 0.0 and not _kicked:
 			# Head-on: the freer side, and the nose kicked that way once this episode.
-			side = _freer_side(n, t, side)
+			side = _freer_side(n, t, side) if _past == Vector3.ZERO else (1.0 if t.dot(_past) >= 0.0 else -1.0)
 			_kicked = true
 			kicks += 1
 			var a := fwd.signed_angle_to(t * side, Vector3.UP)
+			if collide == CollideRules.MID2:
+				var most := CollideRules.TURN_WALL if _past == Vector3.ZERO else CollideRules.TURN_NARROW
+				_hit_turn = clampf(a, -most, most)
+				_sprung = true
+				ans["kick_deg"] = 0.0
 			var kick := signf(a) * minf(deg_to_rad(float(ans["kick_deg"])), absf(a))
 			# Only as far as the car fits there (a pen, a gap narrower than the car is long: turning
 			# 45° in it would sit half in the walls, and the next slide would push it out through one).
-			for share: float in [1.0, 0.5]:
+			for share: float in ([1.0, 0.5] if _hit_turn == 0.0 else []):
 				if _fits(Vector3.ZERO, fwd.rotated(Vector3.UP, kick * share)):
 					rotate_y(kick * share)
 					break
 		_wall_side = side
 		vel = t * side * s * float(ans["keep_along"]) + n * s * float(ans["bounce"])
-		_slide_floor = s * float(ans["keep_along"])
+		# (Mid2 springing back: the floor would hold it going backwards against the gas.)
+		_slide_floor = s * float(ans["keep_along"]) if _hit_turn == 0.0 else 0.0
 		_ep_angle = maxf(_ep_angle, angle)
 	else:
 		_slide_floor *= exp(-float(ans["scrape"]) * dt)
@@ -1400,7 +1508,7 @@ func _wall_answer(v_in: Vector3, n: Vector3, fwd: Vector3, first: bool, brake_no
 			vel = dir * _slide_floor
 	# The nose turns toward the new way, where the car fits (in a pen it would turn into the walls).
 	var go := Vector3(vel.x, 0.0, vel.z)
-	if go.length() > 0.5:
+	if go.length() > 0.5 and _hit_turn == 0.0:
 		var turn := _forward().signed_angle_to(go.normalized(), Vector3.UP)
 		var most := float(ans["yaw_rate"]) * dt
 		turn = clampf(turn, -most, most)
@@ -1475,6 +1583,13 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 	pivots += 1
 	var turn := clampf(turned, -deg_to_rad(CollideRules.PIVOT_DEG), deg_to_rad(CollideRules.PIVOT_DEG))
 	var basis_now := Basis(Vector3.UP, turn)
+	if collide == CollideRules.MID2:
+		if not _fits(Vector3.ZERO, _forward().rotated(Vector3.UP, turn)):
+			return false
+		_hit_turn = turn
+		vel = (basis_now * v_in) * CollideRules.PIVOT_KEEP
+		vel -= n * minf(vel.dot(n), 0.0)
+		return true
 	var origin := at + basis_now * (global_position - at)
 	origin.y = global_position.y
 	var xf := Transform3D(basis_now * global_transform.basis, origin)
@@ -1485,6 +1600,55 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 	vel = (basis_now * v_in) * CollideRules.PIVOT_KEEP
 	_slide_floor = s * CollideRules.PIVOT_KEEP
 	return true
+
+
+## Mid2: slipping past something narrow to this side (0: not). The engine slides the whole step along a
+## face met square on, whichever way rounding tips it, and that carried the car back across the post:
+## while it slips, only the sidestep moves it sideways.
+func _clip(side: float) -> void:
+	if side != _clip_side:
+		_clip_side = side
+		wall_min_slide_angle = CollideRules.CLIP_SLIDE if side != 0.0 else 0.0
+
+
+## Going backwards on purpose: the steering turns round and the brake pedal says so. Not while a hit
+## throws the car back.
+func backing(speed := forward_speed) -> bool:
+	return speed < -0.3 and not _sprung
+
+
+## Mid2: turns the nose by this step's part of what the hit owes, where the car fits; the player's
+## own steering the other way, the brake, or a place too tight, ends it.
+func _give_turn(dt: float) -> void:
+	var turn := CollideRules.turn_step(_hit_turn, dt)
+	# Point and Fixed: only an aim that leads off the wall counts. The stick still held into it is what
+	# the hit turns away from.
+	var against := steer * _hit_turn < -0.3 * absf(_hit_turn)
+	if target_dir != Vector3.ZERO:
+		against = target_dir.dot(_wall_normal) > 0.1 and _forward().signed_angle_to(target_dir, Vector3.UP) * _hit_turn < 0.0
+	if absf(_hit_turn) < 0.02 or against or braking or parked or collision_mask == 0:
+		_hit_turn = 0.0
+		return
+	if _fits(Vector3.ZERO, _forward().rotated(Vector3.UP, turn)):
+		rotate_y(turn)
+		_hit_turn -= turn
+	elif _contact <= 0.0:
+		_hit_turn = 0.0
+
+
+## Mid2: the hit rocks the body on its springs: the nose dips straight on, the roof leans toward what
+## was hit from the side. Only the look: the
+## collision box never tilts. Not in Calm: the driver's own view sits on the springs.
+func _rock(normal: Vector3, closing: float) -> void:
+	var by := minf(closing * CollideRules.ROCK, CollideRules.ROCK_MOST) * Access.shake()
+	var pitch := normal.dot(_forward()) * by
+	var roll := normal.dot(global_transform.basis.x) * by
+	if weighty:
+		_pitch_v += pitch
+		_roll_v += roll
+	else:
+		_body.rotation.x += pitch * 0.05
+		_body.rotation.z += roll * 0.05
 
 
 ## The gas's pull from `speed` towards `top` this step (every profile: the drag and the races
@@ -1506,7 +1670,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if drag_fade >= 0.0:
 		return minf(top, speed + accel * accel_mult * (nitro_accel_scale if nitro_on else 1.0) * (onset + (1.0 - onset) * gas) * dt \
 				* (1.0 - drag_fade * clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)))
-	if (tune.has("a0") or new_curve()) and not borrowed() and _drag_free():
+	if (tune.has("a0") or new_curve()) and not levelled() and _drag_free():
 		# The car's own top end on the curve (its feel.high and the engine's stages, the garage's
 		# numbers: 1 on the stock hatch) over the knee, as the old pull had it.
 		var a := PullCurve.pull(float(tune.get("a0", PullCurve.A0)) * accel_mult, float(tune.get("p", PullCurve.P)), speed, top_speed()) \
@@ -1517,7 +1681,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if nitro_on and tune.get("nitro", false) and _drag_free():
 		return minf(top, speed + (accel * accel_mult * (onset + (1.0 - onset) * gas) * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) \
 				* high_share(speed) + _nitro_kick(speed)) * dt)
-	return minf(top, speed + accel * (BORROWED[model][1] if borrowed() else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
+	return minf(top, speed + accel * (BORROWED[model][1] if borrowed() else (1.0 if tow_top > 0.0 else accel_mult)) * (nitro_accel_scale if nitro_on else 1.0) \
 			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) * high_share(speed))
 
 
@@ -1532,7 +1696,7 @@ func _nitro_kick(speed: float) -> float:
 ## `tune.top` on the top speed: never in the drag, whose top street_meet.gd writes into top_mult
 ## itself (the audit, 2026-12-10: `tune` never touches top_mult, so it can't overwrite or restore it).
 func _tune_top() -> float:
-	if not _drag_free() or borrowed():
+	if not _drag_free() or levelled():
 		return 1.0
 	return float(tune.get("top", PullCurve.TOP if new_curve() else 1.0))
 
@@ -1551,7 +1715,7 @@ func _high_rel(speed: float) -> float:
 
 ## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
 func high_share(speed: float) -> float:
-	if borrowed():
+	if levelled():
 		return 1.0
 	var knee := KNEE_SHARE * max_speed * top_mult
 	return lerpf(1.0, high_mult, smoothstep(knee - KNEE_BLEND, knee + KNEE_BLEND, speed))
@@ -1610,7 +1774,7 @@ func _grounded_grip(lateral: Vector3, a_long: float, dt: float) -> Vector3:
 		return lateral
 	var g := grip * wet_k * (1.0 - LOAD_REAR * maxf(nose_load, 0.0))
 	var circle := sqrt(maxf(1.0 - pow(a_long / (GR_BRAKE * 1.15), 2.0), 0.4))
-	var most := turn_pull * 1.08 * grip_mult * circle * wet_k * dt
+	var most := turn_pull * 1.08 * _tyres() * circle * wet_k * dt
 	var keep := maxf(side * exp(-g * dt), side - most)
 	return lateral * (keep / side)
 
@@ -1631,6 +1795,25 @@ func _body_spring(speed: float, dt: float) -> void:
 ## Something heavy lands in the back: it goes down by `by` (radians) and the springs bring it up. Only the look.
 func squat(by: float) -> void:
 	_body.rotation.x += by
+
+
+## A tram rail under a wheel (rail_feel.gd): the body rocks by `pitch` (nose up over 0) and `roll`, -1 to 1,
+## and its springs settle it. Only the look, and nothing in the calm view.
+func rail_knock(pitch: float, roll: float) -> void:
+	if Access.calm:
+		return
+	if weighty:
+		_pitch_v += pitch * RAIL_ROCK * TAU * BODY_HZ
+		_roll_v += roll * RAIL_ROCK * TAU * BODY_HZ
+	else:
+		_body.rotation.x += pitch * RAIL_ROCK
+		_body.rotation.z += roll * RAIL_ROCK
+	_bounce = maxf(_bounce, RAIL_HOP * absf(pitch))
+
+
+## The floating body has no floor collision. Use the driving step's contact and its kerb hop.
+func tyres_down() -> bool:
+	return not in_water and not parked and _bounce <= 0.02 and absf(global_position.y - road_contact_y) < 0.05
 
 
 ## Loop 3b-2: a kerb hopped takes a little speed and bounces the body; an island or a median
@@ -1709,6 +1892,7 @@ func relocate(to: Transform3D) -> void:
 			rally.reset()
 	global_transform = to
 	reset_physics_interpolation()
+	relocated.emit()
 
 
 ## The stuck offer starts again from here (a tow has just moved the car, maybe only a few metres).
@@ -1733,6 +1917,7 @@ func apply_soft_cost(share: float, nudge: Vector3) -> void:
 
 ## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
 func reset_motion() -> void:
+	relocated.emit()
 	if rally != null:
 		rally.reset()
 	_body.position.y = 0.0
@@ -1773,6 +1958,9 @@ func _clear_contact_state() -> void:
 	_wall_normals.clear()
 	_wall_side = 0.0
 	_slide_floor = 0.0
+	_hit_turn = 0.0
+	_sprung = false
+	_clip(0.0)
 	_n_hist.clear()
 	_kicked = false
 	_pivoted = false
@@ -1870,23 +2058,25 @@ func _apply_handling() -> void:
 				set(k, false)
 			else:
 				set(k, lerpf(float(cr[k]), float(sp[k]), b.y if k == "grip" or k == "drift_grip" else b.x))
-	grip *= grip_mult
-	drift_grip *= grip_mult
+	grip *= _tyres()
+	drift_grip *= _tyres()
 	# The car's own feel (C1a): the turn and the steering's lag always; the tail's grip only as far
 	# as the slider lets it slide at all (b.y), so the calm half stays planted in every car.
-	var tf := float(feel.get("turn", 1.0))
+	# With a job's trailer on it is the plain hatch's instead (`tow_top`); the engine keeps its own sound.
+	var own: Dictionary = FEEL_PLAIN if tow_top > 0.0 else feel
+	var tf := float(own.get("turn", 1.0))
 	turn_cap *= tf
-	turn_pull *= tf * turn_mult
+	turn_pull *= tf * (1.0 if tow_top > 0.0 else turn_mult)
 	pivot *= tf
-	steer_time *= float(feel.get("steer", 1.0))
-	onset = clampf(onset * float(feel.get("onset", 1.0)), 0.05, 1.0)
-	var tail := lerpf(1.0, 1.0 / maxf(float(feel.get("slide", 1.0)), 0.1), b.y)
+	steer_time *= float(own.get("steer", 1.0))
+	onset = clampf(onset * float(own.get("onset", 1.0)), 0.05, 1.0)
+	var tail := lerpf(1.0, 1.0 / maxf(float(own.get("slide", 1.0)), 0.1), b.y)
 	grip *= tail
 	drift_grip *= tail
-	_fade = float(feel.get("fade", 0.6))
-	high_mult = float(feel.get("high", FEEL_PLAIN["high"])) * _high_tune
+	_fade = float(own.get("fade", 0.6))
+	high_mult = float(own.get("high", FEEL_PLAIN["high"])) * _high_tune
 	_tune_note()
-	_snow_tail = minf(clampf(float(feel.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
+	_snow_tail = minf(clampf(float(own.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
 	_clear_snow_motion()
 
 
@@ -1900,6 +2090,8 @@ func cruise_top() -> float:
 func top_speed() -> float:
 	if borrowed():
 		return BORROWED[model][0]
+	if tow_top > 0.0:
+		return tow_top
 	if nitro_on and not (tune.get("nitro", false) and _drag_free()):
 		# The bottle's top is the car's own × nitro_top_scale (F 2026-12-05: ×1.15), as before the
 		# speed curve: the curve's TOP is not stacked on it (the stop sight at the fastest car's
@@ -2133,6 +2325,11 @@ func set_tuning(top: float, pull: float, grip_x: float, high := 1.0, turn_x := 1
 	_apply_handling()
 
 
+## The tyres' share of the grip: the garage's, or the plain hatch's with a job's trailer on.
+func _tyres() -> float:
+	return 1.0 if tow_top > 0.0 else grip_mult
+
+
 ## How much harder than the plain hatch this car corners (its own `feel.turn` and the tyres). The jobs that
 ## mind a fast corner (rides.gd, jobs.gd) divide by it, or a better car would cost stars and jars.
 func corner_share() -> float:
@@ -2159,6 +2356,7 @@ func set_model(id: String) -> void:
 		(_body.get_child(1) as MeshInstance3D).mesh = m[1]
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
 		_fit_night_beams(m[2])
+		_fit_reversing()
 		_fit_spoiler(_body)
 		_fit_film()
 	if _neon_pad != null:
@@ -2186,12 +2384,17 @@ func _fit_film() -> void:
 
 ## The player's nitro is in the car being driven (a lent bus or bike has none).
 func nitro_fitted() -> bool:
-	return nitro_owned and not borrowed()
+	return nitro_owned and not levelled()
 
 
 ## What is driven now is lent for a job (BORROWED), not the player's own.
 func borrowed() -> bool:
 	return BORROWED.has(model)
+
+
+## The garage counts for nothing now: a lent vehicle, or the player's own with a job's trailer on.
+func levelled() -> bool:
+	return borrowed() or tow_top > 0.0
 
 
 func _tune_note() -> void:
@@ -2201,7 +2404,7 @@ func _tune_note() -> void:
 ## The collision box, the lamps' cones and the real light follow the body's length.
 func _fit_box() -> void:
 	_tune_note()
-	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (BOAR_TRUCK_HALF if model in ["boar_truck", "toilet_truck"] else HALF)
+	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (TOILET_RIG_HALF if model == "toilet_truck" else HALF)
 	if want == half:
 		return
 	half = want
@@ -2274,7 +2477,7 @@ func parked_copy() -> Node3D:
 
 ## N1: the nitro's taps, burn and refill (see NITRO_*).
 func _nitro_tick(dt: float) -> void:
-	var can := not borrowed() and nitro_owned and not in_water
+	var can := not levelled() and nitro_owned and not in_water
 	var can_fire := can and not _event_bottle_used
 	if nitro_hold and not _nitro_was and can_fire:
 		nitro_queued = NITRO_KEEP
@@ -2373,7 +2576,7 @@ func nitro_extend(s: float) -> void:
 
 ## N1: a tap from code (the same as a press of the button): fires a bottle as soon as it can.
 func nitro_fire() -> void:
-	if nitro_owned and not borrowed() and not _event_bottle_used:
+	if nitro_owned and not levelled() and not _event_bottle_used:
 		nitro_queued = NITRO_KEEP
 
 
@@ -2421,7 +2624,7 @@ func max_turn(v: float, gas := 0.0) -> float:
 	var roll := clampf(v / 2.0, 0.0, 1.0)
 	# GROUNDED: weight on the nose turns it in sharper, a lifted nose a little wider.
 	var weight := (1.0 + LOAD_STEER * nose_load) if weighty else 1.0
-	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight * (BUS_TURN if model == "ogorek" else 1.0)
+	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight * (BUS_TURN if model in ["ogorek", "toilet_truck"] else 1.0)
 
 
 ## Classic (steer strip + GAS/BRAKE, the default since 2026-11-04): touching a wall with the
@@ -2533,6 +2736,10 @@ func _fits(step: Vector3, face: Vector3) -> bool:
 ## SLIP_RATE m/s) and say so; the caller keeps its speed. A touch along the flank, both corners
 ## at once, a face met at an angle (the glancing hit turns along it) or no way past don't slip.
 func _corner_slip(speed: float, dt: float, hits: int) -> bool:
+	_slip_keep = SLIP_KEEP
+	_slip_share = 0.0
+	_clip_new = false
+	_past = Vector3.ZERO
 	if speed < 1.0 or parked:
 		return false
 	var f := _forward()
@@ -2543,7 +2750,15 @@ func _corner_slip(speed: float, dt: float, hits: int) -> bool:
 	var reach := SLIP_REACH
 	var wide := false
 	var rub := 0.0
+	var narrow := collide == CollideRules.MID2 and _slide_hits[0].get_collider() is StaticBody3D \
+			and not _slide_hits[0].get_collider() is AnimatableBody3D
+	var on := Vector2i(_slide_hits[0].get_collider_id(), _slide_hits[0].get_collider_shape_index())
+	if not narrow or _contact <= 0.0 or on != _clip_on:
+		_clip(0.0)
 	for k in hits:
+		if _clip_side != 0.0:
+			side = _clip_side
+			break
 		var hit := _slide_hits[k]
 		var rel := hit.get_position() - pose.origin
 		if rel.dot(f) < half.y - 0.8:
@@ -2585,6 +2800,8 @@ func _corner_slip(speed: float, dt: float, hits: int) -> bool:
 			side = 1.0 if rub == 0.0 else rub
 	if side == 0.0:
 		return false
+	if narrow and rub == 0.0:
+		reach = SLIP_WIDE
 	var motion := f * 0.6
 	var need := 0.15
 	while need < reach + 0.149:
@@ -2592,9 +2809,25 @@ func _corner_slip(speed: float, dt: float, hits: int) -> bool:
 		for i in (2 if wide else 1):
 			var away := right * (side if i == 0 else -side)
 			if not test_move(pose.translated(away * step), motion):
+				if narrow and rub == 0.0 and (_contact <= 0.0 or on != _clip_on):
+					_clip_on = on
+					_slip_share = CollideRules.clip_share(step, speed)
+					# (An end, not the line's long face met at an angle: past it the way on is open.)
+					if _slip_share >= 1.0 and StringName(_slide_hits[0].get_collider().get_meta(&"solid", &"")) in CollideRules.LINES \
+							and not test_move(pose.translated(away * step), f * 2.0):
+						_slip_share = CollideRules.LINE_END
+					if _slip_share >= 1.0:
+						_slip_share = 0.0
+						_past = away  # too square to slip past: `_wall_answer` springs back and turns this way
+						return false
+					_clip_new = true
+					_clip(signf(away.dot(right)))
+					_slip_keep = lerpf(SLIP_KEEP, CollideRules.CLIP_KEEP, _slip_share)
+					_hit_turn = f.signed_angle_to(away, Vector3.UP) / (PI * 0.5) * CollideRules.CLIP_TURN * _slip_share
 				move_and_collide(away * minf(step, SLIP_RATE * dt))
 				return true
 		need += 0.15
+	_clip(0.0)
 	return false
 
 
@@ -2602,6 +2835,10 @@ func _forward() -> Vector3:
 	var f := -global_transform.basis.z
 	f.y = 0.0
 	return f.normalized()
+
+
+func set_dashboard_boar(on: bool) -> void:
+	dashboard_boar = on
 
 
 ## The body's node (it leans and dips on its springs): eye_view.gd seats the driver's view in it.

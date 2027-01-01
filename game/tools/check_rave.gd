@@ -106,6 +106,7 @@ func _run() -> void:
 	await _check_voice_pause()
 	_check_clock(digest)
 	_check_door(digest)
+	_check_failed_tickets()
 	_check_targets(digest)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var map := Fakes.FlatMap.new()
@@ -122,6 +123,44 @@ func _run() -> void:
 			print("FAIL: " + p)
 		print("check_rave: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_failed_tickets() -> void:
+	for film: bool in [false, true]:
+		var label := "Smoła film" if film else "Rave result"
+		var shop := Fakes.ShopWrite.new(label.replace(" ", "_"), Rave.ENTRY + 10)
+		var rave := Rave.new()
+		var hud := Fakes.Hud.new()
+		var entries: Array = []
+		var dialogue := Fakes.Dialogue.new()
+		dialogue.line_words = ["Kurs: %d zł, %d", "Ride: %d zł, %d"]
+		rave.hud = hud
+		rave.dialogue = dialogue
+		rave.phase = Rave.Phase.RUN
+		rave.wallet = shop.wallet
+		rave._hood = Node3D.new()
+		rave.add_child(rave._hood)
+		rave.enter_club = func(pl: String, _en: String) -> void: entries.append(pl)
+		var buy := func() -> void:
+			rave.stage = Rave.Stage.RESULT
+			rave.kind = "smola" if film else "rave"
+			rave.last_pay = {"zl": 10, "respect": 1, "result": "in"}
+			if film:
+				rave._into_club()
+			else:
+				rave._card_pressed(0)
+		shop.block()
+		buy.call()
+		_ok(shop.failed() and shop.wallet.zl == Rave.ENTRY + 10 and entries.is_empty()
+				and not rave._in_club and not rave._been_in, label + ": failed ticket leaves the player outside")
+		shop.unblock()
+		rave._card_pressed(0)  # take the ticket from the reopened card
+		_ok(shop.committed(10, -Rave.ENTRY) and entries.size() == 1 and rave._in_club == film,
+				label + ": retry takes one ticket and preserves the club exit path")
+		rave.free()
+		hud.free()
+		dialogue.free()
+		shop.close()
 
 
 ## A lost teaser still needs a boarding caption. Drive the real radio and HUD through placement.
@@ -687,7 +726,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 		_wallet.intro[StoryArc.DONE_KEY + id] = 1
 	c.tease_in = 0.3
 	_frames(0.6)
-	_ok(c.phase == Activity.Phase.RING and c.kind == "smola" and c.next_kind == "rave" and "MATI" in _hud.card and _hud.card_is(c), "the first night is Smoła's: Mati rings at once (%s)" % _hud.card)
+	_ok(c.phase == Activity.Phase.RING and c.kind == "smola" and c.next_kind == "rave" and "nie wpuszczają" in _hud.card and _hud.card_is(c), "the first night is Smoła's: Mati rings at once (%s)" % _hud.card)
 	_ok(not c.busy() and not _director.busy() and not c.idle(), "a ringing phone is not busy, and not idle either")
 	_ok(not c.ring() and not c.tease() and not c.meet_in_person("smola"), "no second call, tease or meeting while it rings")
 	_frames(Rave.RING_LIFE + 0.5)
@@ -1004,8 +1043,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	# A call for Smoła by the story's button: pickup in amber, the gate's red once aboard.
 	_pos = Vector3.ZERO
 	_ok(c.ring("smola") and c.kind == "smola", "ring(smola) rings for Smoła")
-	_hud.press(0)
-	_ok(c.phase == Activity.Phase.OFFER and "Smołę" in _hud.body, "the offer is about Smoła")
+	_ok("bramce" in _hud.body and _hud.buttons == 2, "the invite is about Smoła's door: %s" % _hud.body)
 	_hud.press(0)
 	_nights += 1
 	_ok(_is(Rave.Stage.PICKUP) and c.target_colour() == Rave.PICK_COLOUR and b._colour == Rave.PICK_COLOUR, "JADĘ!: Mati waits in amber")

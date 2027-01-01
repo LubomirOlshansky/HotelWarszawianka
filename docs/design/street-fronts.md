@@ -29,6 +29,8 @@ lines). Each house: `id` (`SET_<centrum building index>`), `rank` (front_needs.p
 `read`, `walls` (the street walls front_needs.py found, with the outward direction), `parts`
 (outline `p`, height `h`, foot `mh`, copied from the map so both city paths find them), `look`,
 `budget` (triangles), `note` (what the photos showed). Site key `sf_<id>`, quiet (no card).
+When a dated 3D view shows an open plot where the map still supplies a building, `open_plot: true`
+keeps the replacement outline quiet and emits no building mesh or collider. Name the evidence in `shape`.
 
 The look's keys are `_mf_site`'s, listed in its doc comment in common.gd. The street-front keys
 added on 2026-12-05: `win` (window size), `balc`/`balc_from`/`balc_to`/`balc_d` (balconies on
@@ -36,6 +38,66 @@ chosen bays of the unit), `roof_shape: "mansard"` with `roof_rise`/`roof_in` (th
 slope in, the other walls rise straight, one ring to the next, so the roof meets every wall).
 Without these keys a look builds exactly what it built before (pokorna2, slominskiego5/7 dumps
 byte-identical).
+
+Profiled fronts can specify `ribbon` ([start and end face fractions, pane height, bay pitch]) or
+`stairs` ([[face fraction, half width]]) for the kit's ribbon windows and lit stair strips. A
+`solar` rooftop row adds the photovoltaic panel count after its colour and sits on a flat roof.
+The optional `night` key selects a kit room-lighting profile. Shop glass uses the lit pavilion mode.
+Set `recess` on a balcony stack to use the lean loggia. A shop row with `flush` uses lean glazing
+over the plinth. With `mesh_signs`, the words are kit letters on the shared building surface.
+
+On a sloping street, a facade can use `openings` in place of its ordinary ground-floor bays.
+Each row has `at` (fraction from the kit face's start), `half` (half width in metres), `kind`
+(`shop`, `door`, `window` or `vent`), `sill` (metres above its pavement threshold, zero for
+doors) and `head` (metres below the level first-floor line, or above the threshold for a vent).
+Rows can share a bay at different heights. Optional fields include `transom`, `barred` (windows),
+`hood` (doors), `plate` (blue address plaque), and `sign: {text, panel, letters}` with hex colours
+(`tall` and `half` set the panel's height and half width when it is larger than its bay).
+A face can set `opening_frame`, `base_color` and `plinth: [height, colour]`.
+The threshold uses the highest terrain sample 0.5 m outside the left edge, centre and right edge.
+Low pavement at a shop or door gets a dark stone tread. The plinth follows the pavement between
+bays, and `check_site_ground` checks the recorded levels on the real terrain.
+Ordinary profiled fronts share a level floor line set by their highest dressed pavement sample.
+Shop sills and portal feet follow their own spans, and the lowest flat windows keep 0.45 m of clearance.
+The mapped eaves set the upper limit on full storeys, and the ground check covers automatic units too.
+Legacy dressed fronts use the same floor lift and sill rules with their existing bay layouts.
+On houses with authored openings, automatic faces keep their authored floor lines and grade each
+buried opening on its own. Villa and court openings also use their own pavement samples.
+On a punched shader wall, plain wall fills the buried rows up to the first complete row above the
+highest sampled pavement. The upper window rhythm stays in place on the shared building surface.
+The terrain check verifies that shader rows clear their wall's pavement samples. The survey's
+0.25 m burial tolerance applies to the added mesh-opening checks.
+
+Use ordered face fractions in `axes` for measured upper window positions. A stack with `french: true`
+uses a French window on its matching axis. A `loggias` row can set `french` to the number of French
+windows behind its picket rail.
+
+A shape that no other house has goes into the street's own part (`landmarks/street_<name>.gd`), not
+into `front_profiles.gd`. The house's look names the function in `own`, and `landmarks.gd` runs it
+with the site after the shell is built, so the walls behind it are closed already. Doors and shop
+windows drawn there are added to `fp_openings`, so that `check_site_ground` reads them too. A house
+row's `replaces_photo_fronts: ["b850"]` takes over an older front from `photo_fronts.json`.
+
+For a corner with its own windows and balconies, `corners: [[x, z, tangent, "chamfer"]]`
+clips a mapped corner to one straight face. Anchor a `facades` row to that face and give it
+its own rhythm and stacks. A facade can carry a rusticated base (`grooves: [spacing, height]`)
+and a lit stair strip (`stair: [fraction, half width]`). A bay can use `bowed: true` for three
+casements on a curve, and a balcony stack can use `curved: true` for half-elliptic slabs. The
+optional `night` profile also lights yard panes on its schedule. The third entry in a
+`yard: [start, end, "bare"]` row selects bare panes for a court.
+
+Set `stone: true` on a stack for the kit's bracketed stone balcony. The third entry of
+`grooves: [spacing, height, true]` runs the courses above the shop floor. A face can set
+`gate: [half width, spring height]` and `cornice_brackets` in metres between brackets.
+On a `firewall`, a `patches` row `[left, right, bottom, top, colour]` describes repaired render
+in fractions of the wall's width and height.
+
+`attic.rise` and `attic.inset` describe a roof with a measured eave and a shallower pitch. A rise
+of zero gives a flat deck at the eave. A face can set its `parapet` height in metres to hide the
+eave from the street. `gable` accepts one crown or a list of crowns. Set `scrolled: true` for the
+stepped shoulders of an ornate gable. A dormer row's `skip` lists zero-based positions reserved
+for those larger crowns. `roof_panels: [[left, right, near, far, colour]]` places repair sheets
+at fractions along the roof face and up its pitch.
 
 ## The steps
 
@@ -45,7 +107,8 @@ byte-identical).
    (`docs/fronts/claims.json`). Output build/fronts/needs.json + needs.md: rows of touching houses
    on one street, street sets of up to 40 houses.
 2. **Set**: `python3 -I tools/front_set.py init --set=NAME --rows=...` writes the set file with
-   starting looks from the house-type zone.
+   starting looks from the house-type zone. For a surveyed list, `--houses=ID,ID,...` uses the
+   zero-based `centrum.json` building indexes, including claimed houses and yard parts.
 2b. **Roofs**: `front_set.py roofs --set=NAME` reads each part's measured roof from the LoD2
    model: `eave` (where the walls stop), `ridge`, and `open` (the outline edges facing a street or
    court). A part with a 1.5-6 m rise gets `roof_shape: "pitched"`: slopes up from the open edges,
@@ -58,6 +121,8 @@ byte-identical).
    tower on it, marked SPLIT: `check_fronts.gd` fails the house until its look has `cuts`/`rest`
    (or it moves to the model queue). A house with no shape line fails too. Dobra's two towers on
    podiums (2355, 2341) left the set for that reason.
+   Run the roof survey before splitting a solid mapped outline around a visible court. The
+   wings inherit the measured levels and need their own open court edges and replacement probes.
 3. **Look**: `front_set.py photos --set=NAME` takes one Street View image per 25 m of street wall
    (refs/fronts-NAME/, never committed; ~300 a day for the whole project; `--max` caps a set,
    default 60). Dobra used 49, Jagiellońska 46. F OK'd Street View for street fronts on
@@ -69,8 +134,8 @@ byte-identical).
    inside ours (their box centre lies in a court or on a neighbour's plot; eight of 38 on Nowogrodzka).
 5. **Build + budget**: `check_fronts.gd --set=NAME` once, then `front_set.py budget --set=NAME
    --log=LOG` sets each budget to the measured count + 20 %; later changes must fit it.
-6. **Check**: `godot --headless --path game --script res://tools/check_fronts.gd` (verify step
-   `fronts`). Must print `fronts: OK`.
+6. Run the full check with `tools/verify.sh --only=fronts1,fronts2,fronts3`. Each part must print
+   `fronts: OK`. Part 1 runs the probe selftest.
 7. **See**: `tools/closeups.sh sf_ID --rows=day,night` beside the street photo; a contact sheet
    for the set goes to the PR (our renders only, never the Google image).
 8. **Land**: one PR per set, change note, phone check, audit GO.

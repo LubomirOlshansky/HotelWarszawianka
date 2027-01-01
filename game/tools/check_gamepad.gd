@@ -46,6 +46,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Main := preload("res://scripts/main.gd")
+const Missions := preload("res://scripts/missions.gd")
 const Activity := preload("res://scripts/activity.gd")
 const ChairLobby := preload("res://scripts/chair_lobby.gd")
 const ChairMatch := preload("res://scripts/chair_match.gd")
@@ -158,6 +159,9 @@ func _initialize() -> void:
 	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	car.free()
 
+	if not Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, -1.0)) or Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, -0.8)):
+		fails.append("one switch per upward camera flick")
+	Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, 0.0))
 	# P5
 	var main_text := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var body := main_text.substr(main_text.find("func _pad_command("))
@@ -255,6 +259,14 @@ func _ui() -> void:
 	var state := {"controls": 0, "follow": true, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
 			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0}
 
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, -1.0))
+	paused = true
+	_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	paused = false
+	if not Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, -1.0)):
+		fails.append("centering in Pause swallowed the next driving view flick")
+	Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, 0.0))
 	# P9
 	var panel: Control = hud.settings_panel
 	Gamepad.note(_press(JOY_BUTTON_START, true))
@@ -390,11 +402,26 @@ func _ui() -> void:
 	Gamepad.note(_press(JOY_BUTTON_A, true))
 	g.open_card()
 	await process_frame
-	var worn: Button = (g.card.get("_swatches") as Dictionary).get(g.current())
-	if root.gui_get_focus_owner() != worn:
-		fails.append("P11 the garage by the pad: focus %s, not the paint worn (%s)" % [root.gui_get_focus_owner(), g.current()])
+	var cars: Button = g.card._signs["cars"]
+	if root.gui_get_focus_owner() != cars:
+		fails.append("P11 the garage by the pad: focus %s, expected AUTA" % root.gui_get_focus_owner())
+	cars.pressed.emit()
+	await process_frame
+	await process_frame
+	if root.gui_get_focus_owner() != g.card._items[g.shop_state()["car"]]:
+		fails.append("P11 opening a section by the pad should focus the driven car")
+	var next_car: Button = g.card._items["bolonez"]
+	next_car.grab_focus()
+	next_car.pressed.emit()
+	if root.gui_get_focus_owner() != next_car:
+		fails.append("P11 a pad selection lost focus after refreshing the tray")
 	var shut := [0]
 	g.card.closed.connect(func() -> void: shut[0] += 1)
+	_button(JOY_BUTTON_B, true)
+	_button(JOY_BUTTON_B, false)
+	await process_frame
+	if shut[0] != 0 or root.gui_get_focus_owner() != cars:
+		fails.append("P11 B from a section should return to its sign in the room")
 	_button(JOY_BUTTON_B, true)
 	_button(JOY_BUTTON_B, false)
 	await process_frame
@@ -466,21 +493,21 @@ func _ui() -> void:
 	fm._input(_press(JOY_BUTTON_A, false))
 	fm.visible = false
 
-	# PLAY NOW on the map (F 2026-12-25): the cross picks a card and folds the panel, X starts, RB drives there.
+	# PLAY NOW on the map (F 2026-12-25): the cross picks a card and folds the panel, X starts, RB does nothing.
 	hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
 	var story := func(id: String, x: float) -> Dictionary: return {"id": id, "pl": id, "en": id, "who": ["Mati", "Mati"], "at": Vector2(x, 0.0)}
 	var facts := {"car": Vector2(10.0, 20.0), "play_now": true, "stories": [story.call("kawa", 60.0), story.call("boat", 90.0)]}
 	fm.set_book(facts)
 	said = (note.get_child(0).get_child(0) as Label).text
-	if not note.visible or not said.contains("START") or said.contains("{"):
-		fails.append("PLAY NOW: the note doesn't name the pad's START (%s)" % said)
+	if not note.visible or not said.contains("START") or said.contains("{") or said.contains("RB"):
+		fails.append("PLAY NOW: the note doesn't name the pad's START alone (%s)" % said)
 	var begun := []
 	fm.play_started.connect(func(o: Dictionary) -> void: begun.append(o["id"]))
 	fm._input(_press(JOY_BUTTON_DPAD_RIGHT, true))
-	fm._input(_press(JOY_BUTTON_DPAD_DOWN, true))
+	fm._input(_press(JOY_BUTTON_DPAD_UP, true))
 	if fm._play.pick != 1 or fm._play.open_up():
 		fails.append("PLAY NOW: the cross picked card %d, folded %s" % [fm._play.pick, not fm._play.open_up()])
-	fm._input(_press(JOY_BUTTON_DPAD_UP, true))
+	fm._input(_press(JOY_BUTTON_DPAD_DOWN, true))
 	fm._input(_press(JOY_BUTTON_X, true))
 	if begun != [fm._play.offers[1]["id"]] or fm.visible:
 		fails.append("PLAY NOW: X started %s, the map open %s" % [begun, fm.visible])
@@ -489,12 +516,19 @@ func _ui() -> void:
 	var pinned := []
 	fm.quest_picked.connect(func(e: Dictionary) -> void: pinned.append(e.get("id", "")))
 	fm._input(_press(JOY_BUTTON_RIGHT_SHOULDER, true))
-	if pinned.size() != 1 or fm.visible:
-		fails.append("PLAY NOW: RB pinned %s, the map open %s" % [pinned, fm.visible])
+	if not pinned.is_empty() or not fm.visible:
+		fails.append("PLAY NOW: RB still pins %s, the map open %s" % [pinned, fm.visible])
+	var car_call: Dictionary = fm._play.chosen_offer().merged({"place": {}, "kind": "car"}, true)
+	fm.flying = true
+	fm._play_start(car_call)
+	if begun.size() != 1 or not fm.visible or not note.visible:
+		fails.append("PLAY NOW: a car request in the air must keep the map open and ask for a landing")
+	fm.flying = false
 	fm.visible = false
 
 	# P15
 	_context(hud)
+	await _canceled_finger(hud)
 
 	# Keep the closed card from a previous visit, without needing a virtual keyboard in headless mode.
 	hud.open_settings(state)
@@ -568,7 +602,7 @@ func _venue_cards(hud: CanvasLayer) -> void:
 		fails.append("S3-48 a call replacing the bouncer card must take input only for its own button")
 	hud.hide_card()
 	rave.close_card()
-	var rescue := Main.Missions.new()
+	var rescue := Missions.new()
 	game.add_child(rescue)
 	rescue.set_process(false)
 	rescue.hud = hud
@@ -577,8 +611,8 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	rescue.add_child(rescue.map)
 	rescue._beacon = Node3D.new()
 	rescue.add_child(rescue._beacon)
-	rescue._pickup = Main.Missions.Beacon.new()
-	rescue._dropoff = Main.Missions.Beacon.new()
+	rescue._pickup = Missions.Beacon.new()
+	rescue._dropoff = Missions.Beacon.new()
 	for beacon: Node3D in [rescue._pickup, rescue._dropoff]:
 		rescue.add_child(beacon)
 		beacon.setup(Color.WHITE, Color.BLACK)
@@ -589,13 +623,13 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	await process_frame
 	_button(JOY_BUTTON_X, true)
 	_button(JOY_BUTTON_X, false)
-	if rescue.state != Main.Missions.State.CLOSED or hud.card_showing():
+	if rescue.state != Missions.State.CLOSED or hud.card_showing():
 		fails.append("S3-49 X on rescue success must return to FREE ROAM")
 	rescue.accept()
 	rescue._time_left = 0.01
 	rescue.tick(0.02, Vector3.ZERO, 30.0, false)
 	await process_frame
-	if rescue.state != Main.Missions.State.RESULT or not hud.card_is(rescue):
+	if rescue.state != Missions.State.RESULT or not hud.card_is(rescue):
 		fails.append("S3-48 the moving rescue must time out with its result card up")
 	for button: JoyButton in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 		_button(button, true)
@@ -606,7 +640,7 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	_button(JOY_BUTTON_A, true)
 	_button(JOY_BUTTON_A, false)
 	_axis(JOY_AXIS_LEFT_X, 0.0)
-	if rescue.state != Main.Missions.State.PICKUP or hud.card_showing():
+	if rescue.state != Missions.State.PICKUP or hud.card_showing():
 		fails.append("S3-48 a steering flick while moving must leave A on TRY AGAIN")
 	game.free()
 
@@ -790,6 +824,29 @@ func _context(hud: CanvasLayer) -> void:
 	var pill_at := body.find("hud.press_pill()")
 	if cards < 0 or pill_at < cards:
 		fails.append("P15 main.gd _primary doesn't press the context button after the cards")
+
+
+## A canceled finger releases the HUD's stick without becoming a tap.
+func _canceled_finger(hud: CanvasLayer) -> void:
+	hud.show()
+	await process_frame
+	var taps: Array[Vector2] = []
+	var count := func(p: Vector2) -> void: taps.append(p)
+	hud.tapped.connect(count)
+	for canceled: bool in [true, false]:
+		for down: bool in [true, false]:
+			var e := InputEventScreenTouch.new()
+			e.index = 3
+			e.position = hud._screen * Vector2(0.2, 0.62)
+			e.pressed = down
+			e.canceled = canceled and not down
+			Input.parse_input_event(e)
+			Input.flush_buffered_events()
+			if hud._stick_index != (3 if down else -1):
+				fails.append("the HUD stick did not follow the finger (down %s, canceled %s)" % [down, canceled])
+		if taps.size() != (0 if canceled else 1):
+			fails.append("a HUD touch with canceled = %s gave %d taps" % [canceled, taps.size()])
+	hud.tapped.disconnect(count)
 
 
 ## P14: the button faces per pad family.

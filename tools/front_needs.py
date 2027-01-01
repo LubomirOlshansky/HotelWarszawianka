@@ -147,16 +147,8 @@ def site_zones(path: str | None) -> dict:
         return json.loads(out.read_text())
 
 
-def main(argv: list) -> int:
-    args = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "") for a in argv if a.startswith("--"))
-    if "help" in args:
-        print(__doc__)
-        return 0
-    data = json.loads(MAP.read_text())
-    zones = site_zones(args.get("zones"))
-    claims = json.loads(CLAIMS.read_text()) if CLAIMS.exists() else {"areas": []}
-    house_zones = json.loads(ZONES.read_text())["zones"]
-
+def road_lookup(data: dict):
+    """Index the driving roads for the outward wall rays."""
     roads = defaultdict(list)
     for r in data["roads"]:
         w = ROAD_WEIGHT.get(r["k"])
@@ -175,6 +167,57 @@ def main(argv: list) -> int:
             if seg_dist(pt, s[0], s[1]) - s[2] <= 1.0 and (best is None or s[3] > best[3]):
                 best = s
         return best
+
+    return road_at
+
+
+def street_walls(i, q, height, tall, road_at):
+    """Return the road-facing walls, street scores and total score of one footprint."""
+    sgn = 1.0 if area(q) > 0 else -1.0
+    score = 0.0
+    streets = Counter()
+    walls = []
+    for k in range(len(q)):
+        p0, p1 = q[k], q[(k + 1) % len(q)]
+        ln = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        if ln < MIN_WALL:
+            continue
+        tx, tz = (p1[0] - p0[0]) / ln, (p1[1] - p0[1]) / ln
+        nx, nz = tz * sgn, -tx * sgn
+        m = ((p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0)
+        if tall.hit((m[0] + nx * PARTY, m[1] + nz * PARTY), i) is not None:
+            continue
+        hit = None
+        for t in range(2, REACH + 1, 2):
+            pt = (m[0] + nx * t, m[1] + nz * t)
+            if t > 3 and tall.hit(pt, i) is not None:
+                break
+            s = road_at(pt)
+            if s:
+                hit = (t, s)
+                break
+        if not hit:
+            continue
+        t, s = hit
+        v = ln * min(height, H_CAP) * s[3] * (1.0 if t <= 18 else max(0.35, 1.0 - (t - 18) / 40.0))
+        score += v
+        streets[s[4]] += v
+        walls.append({"a": [round(p0[0], 1), round(p0[1], 1)], "b": [round(p1[0], 1), round(p1[1], 1)],
+                "len": round(ln, 1), "road": s[4], "dist": t, "v": round(v)})
+    return walls, streets, score
+
+
+def main(argv: list) -> int:
+    args = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "") for a in argv if a.startswith("--"))
+    if "help" in args:
+        print(__doc__)
+        return 0
+    data = json.loads(MAP.read_text())
+    zones = site_zones(args.get("zones"))
+    claims = json.loads(CLAIMS.read_text()) if CLAIMS.exists() else {"areas": []}
+    house_zones = json.loads(ZONES.read_text())["zones"]
+
+    road_at = road_lookup(data)
 
     blds = data["buildings"]
     polys = [ring(b["p"]) for b in blds]
@@ -202,39 +245,9 @@ def main(argv: list) -> int:
         a = area(q)
         if abs(a) < 60.0:
             continue
-        sgn = 1.0 if a > 0 else -1.0
+        walls, streets, score = street_walls(i, q, b["h"], tall, road_at)
         cx = sum(p[0] for p in q) / len(q)
         cz = sum(p[1] for p in q) / len(q)
-        score = 0.0
-        streets = Counter()
-        walls = []
-        for k in range(len(q)):
-            p0, p1 = q[k], q[(k + 1) % len(q)]
-            ln = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
-            if ln < MIN_WALL:
-                continue
-            tx, tz = (p1[0] - p0[0]) / ln, (p1[1] - p0[1]) / ln
-            nx, nz = tz * sgn, -tx * sgn
-            m = ((p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0)
-            if tall.hit((m[0] + nx * PARTY, m[1] + nz * PARTY), i) is not None:
-                continue
-            hit = None
-            for t in range(2, REACH + 1, 2):
-                pt = (m[0] + nx * t, m[1] + nz * t)
-                if t > 3 and tall.hit(pt, i) is not None:
-                    break
-                s = road_at(pt)
-                if s:
-                    hit = (t, s)
-                    break
-            if not hit:
-                continue
-            t, s = hit
-            v = ln * min(b["h"], H_CAP) * s[3] * (1.0 if t <= 18 else max(0.35, 1.0 - (t - 18) / 40.0))
-            score += v
-            streets[s[4]] += v
-            walls.append({"a": [round(p0[0], 1), round(p0[1], 1)], "b": [round(p1[0], 1), round(p1[1], 1)],
-                    "len": round(ln, 1), "road": s[4], "dist": t, "v": round(v)})
         if score <= 0.0:
             continue
         houses.append({"i": i, "name": b["name"], "kind": b["kind"], "h": b["h"], "x": round(cx), "z": round(cz),

@@ -40,8 +40,52 @@ const Wallet := preload("res://scripts/wallet.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Models := preload("res://scripts/models.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Weather := preload("res://scripts/weather.gd")
+const TickTurns := preload("res://scripts/tick_turns.gd")
+const CityLife := preload("res://scripts/city_life.gd")
+const CitySounds := preload("res://scripts/city_sounds.gd")
+const Packs := preload("res://scripts/packs.gd")
+const Tape := preload("res://scripts/tape.gd")
+
+
+class TurnLife extends CityLife:
+	var step_seen := 0.0
+
+	func tick(step: float) -> void:
+		step_seen = step
+
+
+class TurnSounds extends CitySounds:
+	var step_seen := 0.0
+
+	func tick(_ear: Vector2, _now: Dictionary, step: float) -> void:
+		step_seen = step
+
+
+class TurnPacks extends Packs:
+	var step_seen := 0.0
+
+	func tick(step: float) -> void:
+		step_seen = step
+
+	func move_packs() -> void:
+		pass
+
+	func dance() -> void:
+		pass
+
+
+class TurnTape extends Tape:
+	func tick(_pos: Vector3, _kmh: float, _flying: bool, _away: bool) -> void:
+		pass
+
+
+class TurnNotebook extends Notebook:
+	func _update_minimap(_p: Vector2) -> void:
+		pass
 
 
 var problems: Array[String] = []
@@ -105,6 +149,9 @@ func _run() -> void:
 	await _check_pedestrian_umbrellas()
 	_check_grid_routes()
 	_check_eggs(c, book)
+	_check_street_reach(c)
+	_check_slices(book.places, data)
+	await _check_turns()
 	var n_sites := c.sites.size()
 	c.queue_free()
 	book.queue_free()
@@ -123,6 +170,216 @@ func _run() -> void:
 
 var _rejections := 0
 var _routes := 0
+
+
+## A static stop can enter and leave at different distances without changing when its interactions run.
+func _check_street_reach(c: Crowds) -> void:
+	var lens := Traffic.new()
+	var camera := Camera3D.new()
+	lens.cam = camera
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	c._street_traffic = lens
+	var site: Dictionary = {}
+	for s: Dictionary in c.sites:
+		if String(s["id"]).begins_with("stop_marsz"):
+			site = s
+			break
+	_expect(not site.is_empty(), "street crowd fixture is missing a Marszałkowska stop")
+	if not site.is_empty():
+		var at: Vector2 = site["at"]
+		var was := Tiers.level
+		lens.street_view = true
+		for level: int in [Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+			Tiers.level = level
+			var entry: float = [350.0, 400.0, 460.0][level - Tiers.HIGH]
+			var exit := entry + (30.0 if level > Tiers.HIGH else 0.0)
+			for probe: Vector2 in [Vector2(exit + 1.0, 0.0), Vector2(entry + 1.0, 0.0),
+					Vector2(entry - 1.0, 1.0), Vector2(exit - 1.0, 1.0), Vector2(exit + 1.0, 0.0)]:
+				eye = Vector3(at.x + probe.x, 0.0, at.y)
+				c.tick(Crowds.TICK)
+				_expect(bool(site["active"]) == bool(probe.y), "tier %d: crowd activation at %.0f m" % [level, probe.x])
+		eye = Vector3(at.x + 400.0, 0.0, at.y)
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		c.tick(Crowds.TICK)
+		_expect(not site["active"], "Classic carried the street crowd reach")
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_street_tick_cost(c, lens)
+		Tiers.level = was
+	c._street_traffic = null
+	camera.free()
+	lens.free()
+
+
+## Report a paired tick cost on the same city sites, moving the focus along Marszałkowska.
+func _street_tick_cost(c: Crowds, lens: Traffic) -> void:
+	now = {"hour": 17.0, "weekday": 5}
+	cal = {"look": "Day", "month": 7}
+	var costs: Array[float] = []
+	var counts: Array[float] = []
+	for level: int in [Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+		Tiers.level = level
+		var samples: Array[PackedFloat64Array] = [PackedFloat64Array(), PackedFloat64Array()]
+		var sites: Array[float] = [0.0, 0.0]
+		for street: bool in [false, true, true, false, false, true]:
+			lens.street_view = street
+			var usec := 0
+			var active := 0
+			for i in 200:
+				var pos := Vector2(-756.0, 713.0).lerp(Vector2(-1302.0, -757.0), float(i) / 199.0)
+				eye = Vector3(pos.x, 0.0, pos.y)
+				c.t += Crowds.TICK
+				var start := Time.get_ticks_usec()
+				c.tick(Crowds.TICK)
+				usec += Time.get_ticks_usec() - start
+				for s: Dictionary in c.sites:
+					active += int(s["active"])
+			samples[int(street)].append(float(usec) / 200.0)
+			sites[int(street)] += float(active) / 600.0
+		for sample: PackedFloat64Array in samples:
+			sample.sort()
+			costs.append(sample[1])
+		counts.append_array(sites)
+	print("street crowds Ultra and Max, baseline/extended pairs: mean active sites %s, median mean tick µs %s" % [counts, costs])
+
+
+func _check_turns() -> void:
+	var first := RefCounted.new()
+	var second := RefCounted.new()
+	var third := RefCounted.new()
+	await process_frame
+	_expect(TickTurns.mine(first, 0.0) and TickTurns.mine(first, 0.0), "the owner can step twice in one frame")
+	_expect(not TickTurns.mine(second, TickTurns.MAX_LATE), "another due timer waits in the same frame")
+	_expect(TickTurns.mine(second, TickTurns.MAX_LATE + 0.001), "an overdue timer can run in the same frame")
+	_expect(TickTurns.mine(first, 0.0) and TickTurns.mine(second, 0.0)
+			and not TickTurns.mine(third, 0.0), "only the granted owners can step again this frame")
+	await process_frame
+	_expect(TickTurns.mine(third, 0.0), "the next process frame has a new turn")
+	for fps: int in [60, 30, 20]:
+		await _check_turn_rate(fps)
+
+
+## Step the actual process timers on a shared frame. Stub just the work behind each timer.
+func _check_turn_rate(fps: int) -> void:
+	var crowd := Crowds.new()
+	crowd._drawn = true
+	var life := TurnLife.new()
+	var sounds := TurnSounds.new()
+	var packs := TurnPacks.new()
+	var tape := TurnTape.new()
+	var book := TurnNotebook.new()
+	var hud := Fakes.Hud.new()
+	var world_clock := func() -> Dictionary: return {"hour": 14.0, "weekday": 5}
+	crowd.clock = world_clock
+	life.clock = world_clock
+	sounds.clock = world_clock
+	packs.clock = world_clock
+	sounds.emitters.append({})
+	sounds.ear = func() -> Vector3: return Vector3.ZERO
+	tape.ready_ok = true
+	tape.probe = func() -> Array: return [Vector3.ZERO, 0.0, false, false]
+	book.ready_ok = true
+	book.hud = hud
+	book.probe = func() -> Array: return [Vector3.ZERO, 0.0, false, 0.0, false]
+	var systems: Array[Node] = [crowd, life, sounds, packs, tape, book]
+	var timers: Array[StringName] = [&"_tick_t", &"_tick_t", &"_t", &"_tick_t", &"_t", &"_marks_t"]
+	var periods: Array[float] = [Crowds.TICK, CityLife.TICK, CitySounds.TICK, Packs.TICK, Tape.CHECK_EVERY, Notebook.CHECK_EVERY]
+	var last := PackedInt32Array()
+	last.resize(systems.size())
+	var frames := 3 * fps
+	var dt := 1.0 / fps
+	# A due time between frames can only be observed on the following frame.
+	var allowance := TickTurns.MAX_LATE if fps == 60 else TickTurns.MAX_LATE + dt
+	for frame in range(1, frames + 1):
+		await process_frame
+		var fired := 0
+		for i in systems.size():
+			var system := systems[i]
+			var elapsed := float(system.get(timers[i])) + dt
+			system._process(dt)
+			if float(system.get(timers[i])) != 0.0:
+				continue
+			fired += 1
+			var gap := (frame - last[i]) * dt
+			_expect(gap + 0.000001 >= periods[i] and gap <= periods[i] + allowance + 0.000001,
+					"at %d fps timer %d ran after %.3f s" % [fps, i, gap])
+			if "step_seen" in system:
+				_expect(is_equal_approx(system.get("step_seen"), elapsed), "timer %d lost elapsed time" % i)
+			last[i] = frame
+		if fps == 60:
+			_expect(fired <= 1, "two periodic turns in frame %d at 60 fps" % frame)
+	for i in systems.size():
+		_expect((frames - last[i]) * dt <= periods[i] + allowance, "timer %d starved at %d fps" % [i, fps])
+		systems[i].free()
+	hud.free()
+
+
+func _check_slices(places: Array, data: Dictionary) -> void:
+	var saved_now := now
+	var saved_eye := eye
+	now = {"hour": 14.0, "weekday": 5}
+	eye = Vector3(-980.0, 0.0, 190.0)
+	var full := _make(places, data, null, 1.0)
+	var sliced := _make(places, data, null, 1.0)
+	var dt := 1.0 / 60.0
+	var frames := roundi(Crowds.TICK / dt)
+	_run_ticks(full, Crowds.TICK)
+	for i in frames:
+		sliced._process(dt)
+	_expect_same_sites(full, sliced, "first tick")
+	_expect(sliced.sites.any(func(s: Dictionary) -> bool: return not (s["inst"] as Array).is_empty()),
+			"the slice check needs figures near the view")
+
+	# Change the demand on a rewrite. Keep the clock and eye fixed while the sites take their turns.
+	now = {"hour": 17.0, "weekday": 5}
+	for c: Crowds in [full, sliced]:
+		for s in c.sites:
+			s["next"] = 0.0
+	_run_ticks(full, Crowds.TICK)
+	for i in frames:
+		sliced._process(dt)
+	_expect(sliced.sites[0]["sampled_at"] > sliced.sites[-1]["sampled_at"], "regular updates only take one slice at first")
+	for i in frames - 1:
+		sliced._process(dt)
+	_expect_same_sites(full, sliced, "after a full round")
+	var last := sliced.sites.map(func(s: Dictionary) -> float: return s["sampled_at"])
+	for i in frames:
+		sliced._process(dt)
+	for i in sliced.sites.size():
+		_expect(is_equal_approx(float(sliced.sites[i]["sampled_at"]) - float(last[i]), Crowds.TICK),
+				"site %s was not updated once per half second" % sliced.sites[i]["id"])
+
+	# Interrupt a round with refresh, then cut the camera across the city.
+	now = {"hour": 1.0, "weekday": 6}
+	for c: Crowds in [full, sliced]:
+		c.refresh()
+	_run_ticks(full, Crowds.TICK)
+	sliced._process(dt)
+	_expect_same_sites(full, sliced, "after refresh")
+	eye = Vector3(2000.0, 0.0, -1600.0)
+	_run_ticks(full, Crowds.TICK)
+	sliced._process(dt)
+	_expect_same_sites(full, sliced, "after teleport")
+	for s in sliced.sites:
+		_expect(float(s["sampled_at"]) == sliced.t, "a teleport should update every site together")
+	eye.x += 5.0
+	call_group("map_focus_cuts", "focus_cut")
+	_run_ticks(full, Crowds.TICK)
+	sliced._process(dt)
+	_expect_same_sites(full, sliced, "after a short map jump")
+	for s in sliced.sites:
+		_expect(float(s["sampled_at"]) == sliced.t, "a short map jump should update every site together")
+	full.free()
+	sliced.free()
+	now = saved_now
+	eye = saved_eye
+
+
+func _expect_same_sites(full: Crowds, sliced: Crowds, when: String) -> void:
+	for i in full.sites.size():
+		var a := full.sites[i]
+		var b := sliced.sites[i]
+		_expect(a["n"] == b["n"] and a["want"] == b["want"] and a["inst"] == b["inst"],
+				"%s: the size or figures differ at %s" % [when, a["id"]])
 
 
 func _make(places: Array, data: Dictionary, dlg: Node, amount: float) -> Crowds:
@@ -402,6 +659,14 @@ func _check_sites(c: Crowds) -> void:
 		if ss["kind"] == "stop":
 			stops += 1
 			_expect(not (ss["slots"] as Array).is_empty(), "%s: no slots on its platform" % ss["id"])
+			var taken: Array = []
+			for slot: Dictionary in ss["slots"]:
+				_expect(Crowds.stop_spot_ok(slot["p"], ss["poly"], taken, Crowds.STOP_EDGE * 0.5),
+						"%s: somebody stands on the platform's edge or in another person at %s" % [ss["id"], slot["p"]])
+				taken.append(slot)
+	var square := PackedVector2Array([Vector2(0, 0), Vector2(8, 0), Vector2(8, 8), Vector2(0, 8)])
+	_expect(not Crowds.stop_spot_ok(Vector2(4, 4), square, [], Crowds.STOP_EDGE, PackedVector2Array([Vector2(4.2, 4)])),
+			"a tram platform's person may stand in a lamp post")
 	_expect(stops >= 4, "Marszałkowska: only %d tram platforms with a crowd" % stops)
 	# F's LIM photos (2026-11-06): the Dworzec Centralny stop in front of Centrum LIM, busy at night too.
 	var centralny := c.sites.filter(func(ss: Dictionary) -> bool: return str(ss["id"]).begins_with("stop_centralny"))
@@ -1115,15 +1380,40 @@ func _check_pedestrian_umbrellas() -> void:
 			"census keeps fixed people separate from ordinary walkers when the rain twin is active")
 	_expect(twin.buffer == people._mm.buffer and twin.buffer != initial and people._umb.visible,
 			"S4-25 the first rainy frame uploads and shows the current umbrella transforms")
+	# F (31 Dec 2026): umbrellas stood on heads with no hand on the stick. The people raise the
+	# forearm in the rain, and the stick reaches down into it.
+	var hand := Models.umbrella_hand()
+	var reach := AABB(hand - Vector3(0.06, 0.15, 0.08), Vector3(0.12, 0.3, 0.16))
+	var held := false
+	for v: Vector3 in Models.umbrella_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		held = held or reach.has_point(v)
+	_expect(held and people._mmi.get_instance_shader_parameter("umbrella_up") == true,
+			"rain: the umbrella's stick is in nobody's hand")
 	people.set_fixed(0, Vector3(2.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
 	people._process(1.0 / 60.0)
 	var last_wet := twin.buffer
 	_expect(last_wet == people._mm.buffer, "S4-25 umbrellas follow the pedestrians during rain")
+	# Under a bus shelter's roof nobody holds one up; somebody walking to the bus does.
+	people.set_stop(0, Vector3(4.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people.set_stop(Pedestrians.SHELTERED, Vector3(5.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people._process(1.0 / 60.0)
+	var under := {4.0: -1.0, 5.0: -1.0}
+	for k in people._mm.visible_instance_count:
+		var x := snappedf(people._mm.buffer[k * 16 + 3], 0.1)
+		if under.has(x):
+			under[x] = absf(twin.buffer[k * 16]) + absf(twin.buffer[k * 16 + 2])
+	_expect(under[4.0] == 0.0 and under[5.0] > 0.5,
+			"rain at a bus stop: an umbrella under the shelter's roof, or none on the way to the bus")
+	people.clear_stop(0)
+	people.clear_stop(Pedestrians.SHELTERED)
+	people._process(1.0 / 60.0)
+	last_wet = twin.buffer
 	weather.state = Weather.CLEAR
 	people.set_fixed(0, Vector3(3.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
 	people._process(1.0 / 60.0)
 	_expect(twin.buffer == last_wet and twin.buffer != people._mm.buffer and not people._umb.visible,
 			"S4-25 rain ending hides the umbrellas without uploading the dry frame")
+	_expect(people._mmi.get_instance_shader_parameter("umbrella_up") == false, "rain over: the arm comes down")
 	people.free()
 	cam.free()
 	traffic.free()

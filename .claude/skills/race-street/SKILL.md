@@ -1,13 +1,13 @@
 ---
 name: race-street
-description: Draws the streets of an Around Warsaw race for the camera behind the car - real houses known at a glance, ground floors first, built from Street View as rows of data (game/data/street_level), with the race street kit, a low-poly wow and a fixed budget. Use for any house, shop front or pavement on a closed race course, for a new course of the race series, and when a race street looks dull. Not for the city seen from above (model-from-photos, street-fronts).
+description: Draws the streets of an Around Warsaw race for the camera behind the car - real houses known at a glance, ground floors first, built from Street View as rows of data (game/data/street_level), with the race street kit, a low-poly wow and a fixed budget. Use for any house, shop front or pavement on a closed race course, for a new course of the race series, and when a race street looks dull. Not for ordinary city streets (street-fronts) or landmarks (model-from-photos).
 ---
 
 # A race street from behind the car
 
 F, 2026-12-24: "real places must be recognised", "the ground floors nice", "a balance between detail, our
-performance and the pixel look", "the main thing is a wow effect if I put this in a reel". Separate from the
-city's modelling skills on purpose: those are for the view from above and stay as they are.
+performance and the pixel look", "the main thing is a wow effect if I put this in a reel".
+The city's own streets are built for the same camera but by cheaper means (`docs/design/street-rounds.md`); this skill is for closed race courses, where every house is drawn.
 
 ## What this camera sees
 

@@ -12,7 +12,7 @@ uniform float strength = 1.0;
 uniform float line_px = 3.0;
 
 const vec3 SHADOW = vec3(0.30, 0.55, 0.80);   // teal-blue shadows (multiplier, lerped from 1)
-const vec3 LIGHT = vec3(1.12, 0.82, 0.92);    // pink sunset highlights
+const vec3 HIGHLIGHT_TINT = vec3(1.12, 0.82, 0.92);    // pink sunset highlights
 const vec3 NEON_PINK = vec3(1.0, 0.25, 0.6);
 const vec3 NEON_TEAL = vec3(0.1, 0.9, 0.9);
 
@@ -51,7 +51,7 @@ void fragment() {
 	// The grade: split-toned, a touch more saturated, a lifted violet black.
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
 	vec3 graded = mix(col, vec3(luma), -0.18);
-	graded *= mix(SHADOW, LIGHT, smoothstep(0.1, 0.7, luma));
+	graded *= mix(SHADOW, HIGHLIGHT_TINT, smoothstep(0.1, 0.7, luma));
 	graded = graded * 0.94 + vec3(0.05, 0.015, 0.075);
 	// A sunset wash from the top of the screen (peach-magenta) fading to nothing below.
 	graded += vec3(0.10, 0.02, 0.07) * smoothstep(0.6, 0.0, uv.y) * 0.8;

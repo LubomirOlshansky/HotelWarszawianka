@@ -103,6 +103,7 @@ SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars
 SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "Rotunda PKO", "Varso Tower",
               # Bella Wiślana (landmarks/river.gd _find_bella_italia, 2026-12-10): the OSM ring `Bella Italia`
               "Bella Italia",
+              "Ministerstwo Finansów",
               # Varso Place (Krajobraz K3, 2026-11-02): the roof terraces on Varso 1 and 2 (landmarks.gd
               # _build_varso_place reads their parts' heights; the buildings stay the map's)
               "Varso I", "Varso II",
@@ -129,6 +130,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "PKP Warszawa Śródmieście", "Lussi",
               # Ujazdowski Castle (2026-11-01): a model on its mapped outline
               "Zamek Ujazdowski",
+              "Pałac Staszica",  # Whole palace and the court (landmarks/kp_staszic.gd).
               # HOTEL PIURE's rooftop sign LORETKA (landmarks.gd _build_loretka reads its parts' height)
               "Puro Warszawa Centrum",
               # Level 26, the rooftop club on the Atlas Tower (landmarks.gd _build_level26_club reads its crown)
@@ -142,6 +144,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Muzeum Wodociągów i Kanalizacji",
               "Telewizja Polska", "Naczelny Sąd Administracyjny",
               'Dom Katolicki "Roma"',  # Named outline, west wing and auditorium.
+              "Urząd Dzielnicy Śródmieście",  # nowogrodzka_palac and its court parts
               "Mercure Warszawa Grand", "Mercure Warszawa Centrum",
               "Polska Grupa Energetyczna", "Centrum Giełdowe",
               "Central Point",  # Row 205: tower, podium and recessed ground-floor parts
@@ -158,7 +161,9 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Salzburg Center",  # Row 230: the named courtyard return and upper overhang at Grójecka 5.
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
               "XVIII Liceum Ogólnokształcące im. Jana Zamoyskiego",
-              'Trybuna "Kamienna"']
+              'Trybuna "Kamienna"',
+              "Wolf Marszałkowska", "PKO BP",  # Aleje offices (landmarks/aleje_offices.gd)
+              ]
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
@@ -166,6 +171,45 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    # wola_karolkowa.gd: unnamed apartment and historic outlines.
+    (-3101.0, 138.0, -3013.0, 200.0),  # wk_grzybowska85
+    (-3093.0, 201.0, -3008.0, 242.0),  # wk_grzybowska85a
+    (-3003.0, 188.0, -2977.0, 226.0),  # wk_przyokopowa35
+    (-3109.0, 828.0, -3088.0, 856.0),  # wk_przyokopowa10
+    (-3090.0, 583.0, -3063.0, 620.0),  # noho_office
+    (-3060.0, 388.0, -2999.0, 430.0),  # wk_hrubieszowska6a and the two attached ranges
+    (-3062.0, 444.0, -3035.0, 466.0),  # wk_hrubieszowska7
+    (-3089.0, 449.0, -3057.0, 472.0),  # wk_hrubieszowska9
+    (1438.0, -174.0, 1440.0, -172.0), (1464.0, -136.0, 1466.0, -134.0),
+    (1481.0, -134.0, 1484.0, -132.0), (1427.5, -160.5, 1430.0, -158.0),  # nar_wybrzeze
+    (1293.0, -414.5, 1295.5, -412.0), (1272.5, -446.5, 1275.0, -444.0),  # nar_toalety
+    (1649.0, -441.0, 1651.0, -439.0), (1666.0, -431.0, 1668.0, -429.0),  # nar_pawilon
+    (1710.5, -459.5, 1713.0, -457.0), (1689.5, -448.0, 1692.0, -445.5),  # nar_wentylatornia
+    (1442.0, -408.0, 1445.0, -406.0), (1287.0, -672.0, 1290.0, -669.0),  # nar_brama
+    (-365.6, -517.8, -365.2, -517.4),  # kp_obozna, the unnamed L-shaped range
+    (-408.8, -579.6, -408.3, -579.2),  # kp_sewerynow_tall
+    (-336.6, -486.5, -336.1, -486.0),  # kopernika_block
+    (-470.0, -508.0, -424.0, -342.0),  # Nowy Świat palace and its north neighbour (kp_zamoyski.gd)
+    (-563.0, -551.0, -560.0, -548.0),  # traugutta_block (landmarks/kp_krolewska.gd)
+    # Krakowskie Przedmieście 4 to 26 with their yards (krakowskie_rows.gd).
+    (-445.0, -640.0, -363.0, -500.0),
+    # The seminary behind the Carmelites, Res Sacra Miser with its court, Bednarska 2 (the same file).
+    (-533.0, -1100.0, -529.0, -1096.0), (-618.0, -1233.0, -600.0, -1215.0), (-600.0, -1184.0, -592.0, -1176.0),
+    # The University yard (the same file) and the block between Traugutta and Czackiego (czackiego_rows.gd).
+    (-456.0, -790.0, -410.0, -680.0), (-370.0, -765.0, -220.0, -580.0), (-740.0, -520.0, -636.0, -350.0),
+    # Pałac Wesslów, the Kozia wing and the row on the east side of Kozia (landmarks/kp_wessel.gd).
+    (-724.0, -1182.0, -679.0, -1056.0),
+    (-1065.4, 715.4, -1063.3, 717.5),  # roma_office (landmarks/nowogrodzka_offices.gd)
+    (-1135.0, 670.3, -1132.9, 672.4),  # nowogrodzka_urzad (former Bank Rolny)
+    (-830.0, 645.0, -797.0, 672.0),  # wolf_marszalkowska podium, plant and east frontage
+    (-842.0, 606.0, -810.0, 640.0),  # pko_marszalkowska shaft, podium and service court
+    (-781.0, 719.0, -770.0, 735.0),  # marszalkowska_87 footprint has no OSM building
+    (-746.0, 821.0, -742.0, 825.0),  # marszalkowska_85, unnamed outline 1567
+    (-798.0, 833.0, -795.0, 836.0),  # wspolna_47, unnamed outline 416
+    (126, -1112, 244, -1003), (254, -1043, 385, -918),  # bulwar_kopernik
+    (253, -1067, 333, -990),  # statki_powisle, including the suppressed boat outline
+    (781.0, -448.0, 884.0, -289.0), (869.0, -309.0, 972.0, -172.0),  # bulwar_solec
+    (846.0, -378.0, 949.0, -228.0),  # barki_solec
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
     (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
     (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
@@ -174,8 +218,11 @@ SITE_AREAS = [
     (-981.9, 552.2, -979.9, 554.2),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
     (-1007.2, 563.9, -1005.2, 565.9),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
     (-995.8, 570.0, -993.8, 572.0),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
-    # Wronia 31 and the white homes behind it: nameless outlines (daszynski.gd, 2026-12-24)
+    # Towarowa 25A and 25: nameless outlines (daszynski.gd, 2026-12-26)
+    (-2862.0, 340.0, -2852.0, 362.0), (-2846.0, 308.0, -2836.0, 324.0),
+    # Wronia 31 and the white street fronts by Plac Europejski.
     (-2650.0, 150.0, -2595.0, 225.0), (-2595.0, 105.0, -2495.0, 200.0),
+    (-2634.0, 110.5, -2618.0, 112.0), (-2610.5, 146.0, -2609.0, 147.2),
     (-1728.2, -540.3, -1726.2, -538.3),  # mirow_market (landmarks/mirowska.gd)
     (-1735.0, -567.3, -1733.0, -565.3),  # mirow_market (landmarks/mirowska.gd)
     (-1758.3, -561.4, -1756.3, -559.4),  # mirow_market (landmarks/mirowska.gd)
@@ -206,6 +253,29 @@ SITE_AREAS = [
     (-2673.5, -2097.5, -2671.5, -2095.5),  # radoslawa_osiedle (landmarks/radoslawa.gd)
     (-2598.5, -2102.5, -2596.5, -2100.5),  # radoslawa_osiedle (landmarks/radoslawa.gd)
     (-2598.5, -2142.5, -2596.5, -2140.5),  # radoslawa_osiedle (landmarks/radoslawa.gd)
+    (-2486.94, -2406.88, -2485.94, -2405.88),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2490.20, -2410.18, -2489.20, -2409.18),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2484.01, -2413.44, -2483.01, -2412.44),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2476.83, -2422.90, -2475.83, -2421.90),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2475.22, -2432.07, -2474.22, -2431.07),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2489.65, -2403.09, -2488.65, -2402.09),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2482.53, -2405.78, -2481.53, -2404.78),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2466.40, -2429.60, -2465.40, -2428.60),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2496.00, -2415.65, -2495.00, -2414.65),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2494.20, -2408.58, -2493.20, -2407.58),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2490.70, -2403.25, -2489.70, -2402.25),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2486.16, -2396.54, -2485.16, -2395.54),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2472.74, -2403.88, -2471.74, -2402.88),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2475.80, -2402.12, -2474.80, -2401.12),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2478.78, -2400.40, -2477.78, -2399.40),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2477.55, -2400.61, -2476.55, -2399.61),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2486.05, -2427.97, -2485.05, -2426.97),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2478.51, -2421.71, -2477.51, -2420.71),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2471.00, -2441.87, -2470.00, -2440.87),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2473.38, -2440.27, -2472.38, -2439.27),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2486.88, -2433.88, -2485.88, -2432.88),  # slominskiego19 (landmarks/slominskiego.gd)
+    (-2542.11, -2404.90, -2541.11, -2403.90),  # slominskiego17 (landmarks/slominskiego.gd)
+    (-2545.01, -2402.50, -2544.01, -2401.50),  # slominskiego17 (landmarks/slominskiego.gd)
     (-2997.5, -2488.5, -2995.5, -2486.5),  # burakowska_16 (landmarks/radoslawa.gd)
     (-2997.5, -2545.5, -2995.5, -2543.5),  # burakowska_16 (landmarks/radoslawa.gd)
     (-3053.5, -2488.5, -3051.5, -2486.5),  # burakowska_16 (landmarks/radoslawa.gd)
@@ -222,6 +292,50 @@ SITE_AREAS = [
     (-2953.5, -2317.5, -2951.5, -2315.5),  # burakowska_yard (landmarks/radoslawa.gd)
     (-2991.5, -2298.5, -2989.5, -2296.5),  # burakowska_yard (landmarks/radoslawa.gd)
     (-2975.5, -2306.5, -2973.5, -2304.5),  # burakowska_yard (landmarks/radoslawa.gd)
+    (-2502.6, -2720.7, -2442.7, -2670.5),  # central_garden north shell
+    (-2502.8, -2644.9, -2439.4, -2580.5),  # central_garden south shell
+    (-2010.4, -2314.1, -2008.8, -2312.5),  # inflancka_estate (landmarks/inflancka_estate.gd)
+    (-1994.1, -2229.1, -1992.5, -2227.5),  # stawki_triangle (landmarks/inflancka_estate.gd)
+    (-1943.2, -2209.8, -1941.7, -2208.2),  # stawki_triangle (landmarks/inflancka_estate.gd)
+    (-1963.2, -2254.0, -1961.7, -2252.4),  # stawki_triangle (landmarks/inflancka_estate.gd)
+    (-1933.4, -2251.5, -1931.8, -2249.9),  # stawki_triangle (landmarks/inflancka_estate.gd)
+    (-1958.3, -2229.4, -1956.7, -2227.8),  # stawki_triangle (landmarks/inflancka_estate.gd)
+    (-2152.0, -2654.5, -2150.3, -2652.9),  # carwash_slominskiego (landmarks/gdanska_small.gd)
+    (-1979.7, -2729.4, -1978.1, -2727.8),  # gdanska_huts (landmarks/gdanska_small.gd)
+    (-1967.9, -2728.0, -1966.3, -2726.4),  # gdanska_huts (landmarks/gdanska_small.gd)
+    (-2091.0, -2687.6, -2089.4, -2685.9),  # gdanska_sheds (landmarks/gdanska_small.gd)
+    (-2352.9, -2407.4, -2351.3, -2405.8),  # inflancka_small (landmarks/gdanska_small.gd)
+    (-2323.0, -2423.1, -2321.4, -2421.5),  # inflancka_small (landmarks/gdanska_small.gd)
+    (-2362.3, -2357.9, -2360.7, -2356.3),  # inflancka_small (landmarks/gdanska_small.gd)
+    (-2011.2, -2695.5, -2009.2, -2693.5),  # dworzec_gdanski bar (landmarks/gdanska.gd)
+    (-2008.9, -2718.8, -2006.9, -2716.8),  # dworzec_gdanski hall (landmarks/gdanska.gd)
+    (-2020.2, -2715.6, -2018.2, -2713.6),  # dworzec_gdanski west wing (landmarks/gdanska.gd)
+    (-1992.3, -2720.7, -1990.3, -2718.7),  # dworzec_gdanski east wing (landmarks/gdanska.gd)
+    (-2002.5, -2733.0, -2000.5, -2731.0),  # dworzec_gdanski stub (landmarks/gdanska.gd)
+    (-2029.3, -2726.9, -2027.3, -2724.9),  # dworzec_gdanski stair (landmarks/gdanska.gd)
+    (-2017.9, -2488.2, -2016.3, -2486.6),  # gbc (landmarks/inflancka.gd)
+    (-1997.3, -2429.4, -1995.7, -2427.8),  # gbc (landmarks/inflancka.gd)
+    (-2081.8, -2384.9, -2080.2, -2383.3),  # gbc (landmarks/inflancka.gd)
+    (-2105.5, -2429.2, -2103.9, -2427.6),  # gbc (landmarks/inflancka.gd)
+    (-2049.9, -2571.4, -2048.3, -2569.8),  # slominskiego5 (landmarks/inflancka.gd)
+    (-2043.7, -2562.9, -2042.1, -2561.3),  # slominskiego5 (landmarks/inflancka.gd)
+    (-2089.8, -2549.7, -2088.2, -2548.1),  # slominskiego5 (landmarks/inflancka.gd)
+    (-2078.4, -2562.2, -2076.8, -2560.6),  # slominskiego5 (landmarks/inflancka.gd)
+    (-2093.3, -2529.6, -2091.7, -2528.0),  # slominskiego5 (landmarks/inflancka.gd)
+    (-2111.5, -2537.1, -2109.9, -2535.5),  # slominskiego5 garden deck
+    (-2112.1, -2537.7, -2110.5, -2536.1),  # slominskiego5 garage base
+    (-2075.8, -2546.1, -2074.2, -2544.5),  # slominskiego5 (landmarks/inflancka.gd)
+    (-2155.3, -2538.2, -2153.7, -2536.6),  # slominskiego7 (landmarks/inflancka.gd)
+    (-2193.3, -2528.0, -2191.7, -2526.4),  # slominskiego7 (landmarks/inflancka.gd)
+    (-2150.5, -2525.8, -2148.9, -2524.2),  # slominskiego7 (landmarks/inflancka.gd)
+    (-2189.8, -2515.1, -2188.2, -2513.5),  # slominskiego7 (landmarks/inflancka.gd)
+    (-2144.0, -2502.2, -2142.4, -2500.6),  # slominskiego7 (landmarks/inflancka.gd)
+    (-2185.4, -2490.0, -2183.8, -2488.4),  # slominskiego7 (landmarks/inflancka.gd)
+    (-2174.7, -2537.2, -2173.1, -2535.6),  # slominskiego7 (landmarks/inflancka.gd)
+    (-2171.5, -2525.4, -2169.9, -2523.8),  # slominskiego7 (landmarks/inflancka.gd)
+    (-2171.7, -2527.2, -2170.1, -2525.6),  # slominskiego7 (landmarks/inflancka.gd)
+    (-2348.1, -2364.4, -2346.5, -2362.8),  # inflancka_pools (landmarks/inflancka.gd)
+    (-341.0, -1491.0, -338.0, -1488.0),  # Dom Schichta: the U-shaped office outline (landmarks/dom_schichta.gd)
     (-470.0, -932.0, -400.0, -855.0),  # karowa_yard: the convent's work yard outbuildings (landmarks/karowa_yard.gd)
     (-667.5, 1173.3, -665.5, 1175.3),  # piekna_44 (landmarks/mdm_houses.gd)
     (-701.6, 1186.7, -699.6, 1188.7),  # piekna_46 (landmarks/mdm_houses.gd)
@@ -256,6 +370,99 @@ SITE_AREAS = [
     (-84.0, 433.0, -82.0, 435.0),  # ksiazeca_6 (landmarks/krzyzy_houses.gd)
     (-109.0, 436.0, -107.0, 438.0),  # nowy_swiat_2 (landmarks/krzyzy_houses.gd)
     (-91.0, 408.0, -89.0, 410.0),  # nowy_swiat_4 (landmarks/krzyzy_houses.gd)
+    # --- mazowiecka_houses ---
+    (-729.5, -503.1, -727.5, -501.1),  # traugutta_7_9 (10692)
+    (-676.1, -513.3, -674.1, -511.3),  # traugutta_7_9 (10690)
+    (-726.8, -498.5, -724.8, -496.5),  # traugutta_7_9 (10693)
+    (-678.8, -507.4, -676.8, -505.4),  # traugutta_7_9 (10691)
+    (-740.4, -457.4, -738.4, -455.4),  # mazowiecka_14 (10686)
+    (-724.8, -462.7, -722.8, -460.7),  # mazowiecka_14 (10685)
+    (-742.8, -457.0, -740.8, -455.0),  # mazowiecka_14 (10715)
+    (-734.4, -416.4, -732.4, -414.4),  # mazowiecka_12 (10687)
+    (-721.0, -424.9, -719.0, -422.9),  # mazowiecka_12 (9566)
+    (-771.1, -410.8, -769.1, -408.8),  # mazowiecka_11a (10717)
+    (-783.2, -406.9, -781.2, -404.9),  # mazowiecka_11a (10716)
+    (-759.2, -420.9, -757.2, -418.9),  # mazowiecka_11a (10726)
+    (-756.9, -403.7, -754.9, -401.7),  # mazowiecka_11a (10727)
+    (-757.2, -406.3, -755.2, -404.3),  # mazowiecka_11a (10728)
+    (-757.8, -410.5, -755.8, -408.5),  # mazowiecka_11a (10729)
+    (-758.3, -414.7, -756.3, -412.7),  # mazowiecka_11a (10730)
+    (-758.7, -419.1, -756.7, -417.1),  # mazowiecka_11a (10731)
+    (-758.0, -411.7, -756.0, -409.7),  # mazowiecka_11a (10785, arcade lintel)
+    (-764.2, -383.1, -762.2, -381.1),  # mazowiecka_11 (878)
+    (-758.4, -350.9, -756.4, -348.9),  # mazowiecka_9 (872)
+    (-754.3, -322.2, -752.3, -320.2),  # mazowiecka_7 (875)
+    (-729.9, -364.4, -727.9, -362.4),  # mazowiecka_6_8 (10722)
+    (-727.5, -353.2, -725.5, -351.2),  # mazowiecka_6_8 (10721)
+    (-720.2, -341.2, -718.2, -339.2),  # mazowiecka_6_8 (10723)
+    (-697.9, -346.3, -695.9, -344.3),  # mazowiecka_6_8 (10720)
+    (-722.0, -349.3, -720.0, -347.3),  # mazowiecka_6_8 (10689)
+    (-722.5, -314.4, -720.5, -312.4),  # mazowiecka_2_4 (10725)
+    (-725.9, -307.6, -723.9, -305.6),  # mazowiecka_2_4 (10724)
+    (-727.0, -306.7, -725.0, -304.7),  # mazowiecka_2_4 (6787)
+    # --- malachowskiego_houses ---
+    (-897.79, -482.58, -895.79, -480.58),  # kredytowa_2
+    (-923.08, -471.65, -921.08, -469.65),  # kredytowa_4
+    (-978.36, -442.17, -976.36, -440.17),  # kredytowa_8
+    (-906.85, -530.97, -904.85, -528.97),  # plac_malachowskiego_1 classrooms
+    (-900.30, -564.57, -898.30, -562.57),  # plac_malachowskiego_1 gym
+    (-943.41, -556.21, -941.41, -554.21),  # krolewska_23
+    (-950.89, -469.10, -948.89, -467.10),  # kredytowa_6
+    (-968.75, -475.25, -966.75, -473.25),  # kredytowa_6 return
+    (-984.21, -489.63, -982.21, -487.63),  # kredytowa_6 yard range
+    (-948.50, -501.20, -946.50, -499.20),  # kredytowa_6 annex
+    (-964.77, -503.98, -962.77, -501.98),  # kredytowa_6 service
+    # --- kredytowa_houses ---
+    (-960.7, -407.6, -958.7, -405.6),  # kredytowa_9
+    (-921.8, -404.8, -919.8, -402.8),  # kredytowa_7
+    (-896.2, -421.8, -894.2, -419.8),  # kredytowa_5
+    (-940.3, -328.4, -938.3, -326.4),  # plac_dabrowskiego_2_4
+    (-1064.1, -420.5, -1062.1, -418.5),  # plac_dabrowskiego_12
+    (-1063.9, -364.4, -1061.9, -362.4),  # plac_dabrowskiego_7
+    (-1044.2, -308.4, -1042.2, -306.4),  # plac_dabrowskiego_5
+    (-1030.3, -451.7, -1028.3, -449.7),  # plac_dabrowskiego_10
+    (-871.1, -371.5, -869.1, -369.5),  # kredytowa_3a
+    (-861.1, -329.7, -859.1, -327.7),  # swietokrzyska_18a_wing
+    (-835.3, -310.9, -833.3, -308.9),  # swietokrzyska_18a
+    (-812.9, -400.5, -810.9, -398.5),  # kredytowa_1a
+    # --- prozna_houses ---
+    (-1347.0, -276.0, -1345.0, -274.0),  # prozna_14
+    (-1313.0, -289.0, -1311.0, -287.0),  # prozna_12
+    (-1299.0, -292.0, -1297.0, -290.0),  # prozna_10
+    (-1337.0, -236.0, -1335.0, -234.0),  # prozna_9
+    (-1288.0, -256.0, -1286.0, -254.0),  # prozna_7
+    (-1260.0, -270.0, -1258.0, -268.0),  # prozna_5
+    (-1220.0, -280.0, -1218.0, -278.0),  # zielna_41_43
+    (-1204.0, -234.0, -1202.0, -232.0),  # zielna_37
+    (-1192.0, -216.0, -1190.0, -214.0),  # zielna_37b
+    (-1340.0, -215.0, -1338.0, -213.0),  # plac_grzybowski_2
+    (-1372.0, -282.0, -1370.0, -280.0),  # plac_grzybowski_6
+    (-1378.0, -329.0, -1376.0, -327.0),  # krolewska_47
+    (-1332.0, -355.0, -1325.0, -345.0),  # krolewska_45
+    (-1237.0, -334.0, -1235.0, -332.0),  # zielna_45
+    (-1238.0, -311.0, -1236.0, -309.0),  # zielna_45 shop wing
+    # --- twarda_houses ---
+    (-1418.4, -57.8, -1416.4, -55.8),  # swietokrzyska_32_34 full outline
+    (-1417.5, -58.7, -1415.5, -56.7),  # swietokrzyska_32_34 shop base
+    (-1425.8, -55.7, -1423.8, -53.7),  # swietokrzyska_32_34 upper bar
+    (-1426.2, -56.9, -1424.2, -54.9),  # swietokrzyska_32_34 shop-base strip
+    (-1465.4, -118.9, -1463.4, -116.9),  # twarda_1
+    (-1431.1, -140.4, -1429.1, -138.4),  # mapped shell of the west church arcade
+    (-1383.3, -159.8, -1381.3, -157.8),  # mapped shell of the east church arcade
+    (-1481.7, -79.8, -1479.7, -77.8),  # emilii_plater_36 main range
+    (-1473.8, -52.0, -1471.8, -50.0),  # emilii_plater_36 lower end
+    (-1335.5, -151.1, -1333.5, -149.1),  # bagno_7 slab
+    (-1334.5, -165.5, -1332.5, -163.5),  # bagno_7 north entrance
+    (-1337.0, -129.5, -1335.0, -127.5),  # bagno_7 west entrance
+    (-1279.7, -165.6, -1277.7, -163.6),  # bagno_5 slab
+    (-1279.5, -181.3, -1277.5, -179.3),  # bagno_5 north entrance
+    (-1282.4, -145.6, -1280.4, -143.6),  # bagno_5 west entrance
+    (-1223.7, -180.0, -1221.7, -178.0),  # bagno_3 slab
+    (-1224.4, -197.2, -1222.4, -195.2),  # bagno_3 north entrance
+    (-1227.7, -161.2, -1225.7, -159.2),  # bagno_3 west entrance
+    (-1433.5, -93.3, -1431.5, -91.3),  # twarda_1_rozdzielnia
+    (-1490.1, -181.9, -1488.1, -179.9),  # twarda_2 office
+    (-1501.0, -172.8, -1499.0, -170.8),  # twarda_2 canopy
     (-128.0, 686.0, -126.0, 688.0),  # hoza_1 (landmarks/krzyzy_houses.gd)
     (-126.0, 702.0, -124.0, 704.0),  # mokotowska_73 (landmarks/krzyzy_houses.gd)
     (-131.0, 721.0, -129.0, 723.0),  # mokotowska_71 (landmarks/krzyzy_houses.gd)
@@ -481,17 +688,21 @@ SITE_AREAS = [
     (370.0, -1745.0, 690.0, -1575.0),     # Port Praski's tenement blocks (praga.gd PP_BLOCKS)
     (-26.0, -2272.0, 7.0, -2245.0),      # Ratuszowa zoo gate's two unnamed ticket pavilions
     (495.0, -1510.0, 632.0, -1403.0),     # and its basin's tower, pump houses and sheds (PP_BASIN)
-    (-2215.0, -2592.0, -2020.0, -2468.0),   # Słomińskiego 5 and 7 (unnamed in OSM; muranow.gd S7_BOX, S5_BOX)
     (-1250.0, -2490.0, -1047.0, -2355.0),   # PWPW's unnamed ranges and reception (old_town.gd _find_pwpw)
-    (-1360.0, -262.0, -1275.0, -225.0),     # Próżna's two south tenements (landmarks.gd _find_prozna, F's photos 2026-11-08)
     (-1300.0, -1630.0, -1160.0, -1505.0),   # the houses down Długa and Miodowa by plac Krasińskich (unnamed; plac_krasinskich.gd)
     (-1240.0, -1850.0, -1168.0, -1682.0),   # and Długa 22 and Świętojerska 9 behind it
     (-1345.0, -1812.0, -1200.0, -1690.0),   # Sąd Najwyższy: its wings, columns and beams (unnamed in OSM; sad_najwyzszy.gd)
+    (-1026.0, -991.0, -1022.0, -987.0),    # Wierzbowa city hall
+    (-1101.0, -974.0, -1095.0, -968.0),    # Niecała 6
+    (-1066.0, -1003.0, -1060.0, -997.0),   # detached municipal office
+    (-998.0, -914.0, -991.0, -882.0),      # Fredry 6/8 and the low courtyard range
     (-1400.0, -1785.0, -1335.0, -1728.0),   # and the IPN wing with the bridge over the street
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
     (1015.0, -1845.0, 1152.0, -1714.0),     # Pasaż Targowa 33A's podium and the flats it keeps (unnamed in OSM; praga.gd TG_PODIUM_AT)
     (300.0, 995.0, 335.0, 1025.0),          # Stary Dom Poselski's east drum (unnamed in OSM; ujazdow.gd _find_stary_dom_poselski reads it by height)
+    (-1580.0, -869.0, -1574.0, -863.0),    # Central Office of Measures (urzad_miar: unnamed office outline)
     (-1448.0, -1082.0, -1348.0, -956.0),    # Plac Bankowy 4 east block (bankowy_east: unnamed slab, stair towers, south wing)
+    (-1456.0, -846.0, -1397.0, -773.0),  # Marszałkowska 115 bank (old_town.gd, unnamed outline 386)
     (25.0, -1110.0, 65.0, -1065.0),         # and their containers and kiosks (BULWAR_BAR_BOXES)
     (195.0, -1068.0, 245.0, -1025.0),
     (670.0, -575.0, 712.0, -525.0),
@@ -509,7 +720,11 @@ SITE_AREAS = [
     (-2748.0, -2282.0, -2657.0, -2167.0),   # Babka Tower's 34 m office block (landmarks.gd TOWERS babka "with")
     (-2700.0, 560.0, -2655.0, 650.0),       # The Warsaw HUB's towers (landmarks.gd TOWERS "at")
     (-2723.0, 487.0, -2689.0, 538.0),       # and its round-ended hotel tower (TOWERS crowne "at")
-    (-3085.0, 690.0, -2745.0, 915.0),       # Wola's 19. Dzielnica estate (landmarks.gd D19_ESTATE's box)
+    (-3085.0, 690.0, -2745.0, 915.0),       # Wola's 19. Dzielnica estate (wola.gd D19_ESTATE's box)
+    # wola_d19_east: the three houses west of the lawn, and H03 in the north-east ring.
+    (-2879.0, 690.0, -2768.5, 881.0),
+    (-2797.0, 647.0, -2722.0, 707.0),
+    (-2992.0, 892.0, -2935.0, 926.0),       # kolejowa43: Kolejowa 43, southern wing of 19. Dzielnica (wola.gd)
     (-2884.0, 526.0, -2738.0, 656.0),       # and Asbud's Towarowa Towers quarter (ASBUD_ZONE's box)
     (-2795.0, 805.0, -2465.0, 1000.0),  # Stacja Muzeum, its sidings and Nocny Targ
     (-3112.0, 928.0, -2928.0, 1046.0),  # Kolejowa 8/10, the pinball museum, the teal club
@@ -517,10 +732,19 @@ SITE_AREAS = [
     (-290.0, 356.0, -288.0, 358.0),         # BGK's stray roof part by Bracka (srodmiescie.gd BGK_STRAY_PARTS)
     (-313.0, 363.0, -311.0, 365.0),         # the other one
     (-1053.0, 795.0, -995.0, 852.0),        # Ufficio Primo, Wspólna 62 (unnamed in OSM; srodmiescie.gd UP_AT, _find_ufficio_primo)
+    (-997, 782, -927, 796),                # Wspólna street set: the glass pavilion by Ufficio Primo.
+    (-1115, 855, -966, 925),               # Wspólna west: the square frontage and courtyard wings.
+    (-981, 828, -873, 925),                # Wspólna and Poznańska, including the red-roof court.
+    (-882, 804, -744, 903),                # The wings between Wspólna and Hoża, behind the office.
+    (-887, 711, -775, 803),                # Żurawia and the north side of Wspólna.
+    (-1066, 930, -925, 977),               # The Hoża mansard row.
+    (-775, 899, -700, 919),                # Hoża east and the Marszałkowska slab.
     (-165.0, 55.0, -155.0, 65.0),           # Foksal 13 (unnamed in OSM; landmarks.gd _find_foksal, its address point)
     (-193.0, 46.0, -183.0, 56.0),           # and Foksal 15
     (70.0, 20.0, 100.0, 45.0),              # Młotek, Smolna 8 (landmarks.gd ML_AT)
     (-820.0, -1185.0, -790.0, -1160.0),     # Kozia 9 (unnamed in OSM; landmarks.gd KZ_AT)
+    (-853.0, -1155.0, -699.0, -1030.0),     # Moliera, Trębacka and Kozia houses (moliera.gd)
+    (-729.0, -1030.0, -706.0, -981.0),      # Trębacka 3 office across the road
     (546.0, -460.0, 602.0, -366.0),         # Teatr Ateneum (unnamed in OSM; powisle2.gd ATE_AT)
     (94.0, -903.0, 127.0, -876.0),          # Lipowa 1A (unnamed in OSM; powisle2.gd L1A_AT)
     (-2412.0, 375.0, -2307.0, 455.0),       # The Form, Pańska 97 (wola.gd _find_the_form)
@@ -544,9 +768,20 @@ SITE_AREAS = [
     (-175.0, 125.0, -145.0, 150.0),         # Smolna 38 (building=office, no name; landmarks.gd S38_AT)
     (-128.0, 169.0, -124.0, 173.0),         # Smolna 23 (OSM apartment outline by the Aleje stop)
     (-1062.0, -918.0, -1015.0, -868.0),     # Niecała 7, Rezydencja Opera (unnamed in OSM; landmarks/niecala.gd N7_AT)
+    (-1068.0, -927.0, -1067.0, -925.0),     # Niecała 8, north tower of niecala_wieza
+    (-1080.0, -918.0, -1078.0, -916.0),     # Niecała 10, middle house of niecala_wieza
+    (-1086.0, -904.0, -1084.0, -902.0),     # Niecała 12, south tower of niecala_wieza
+    (-1164.0, -1170.0, -1162.0, -1168.0),   # canaletta_sw, tower block on Senatorska
+    (-1098.0, -1148.0, -1096.0, -1146.0),   # canaletta_se
+    (-1092.0, -1205.0, -1090.0, -1203.0),   # canaletta_n
+    (-1108.0, -1114.0, -1106.0, -1112.0),   # senatorska_corner, the white corner house
+    (-1143.0, -1147.0, -1141.0, -1145.0),   # canaletta_pavilion
+    (-857.0, -1182.0, -855.0, -1180.0),     # moliera8: slab only, clear of the Senatorska neighbour
+    (-1071.0, -861.0, -1068.0, -858.0),     # Niecała 9 (niecala_park)
+    (-1141.0, -899.0, -1139.0, -897.0),     # niecala_szkola: L-shaped main building
+    (-1158.0, -923.0, -1155.0, -921.0),     # niecala_szkola: pavilion
     (-3105.0, -2455.0, -2920.0, -2335.0),   # map north: the Forest tower's office block (unnamed in OSM; docs/DEMO.md 2.2)
     (440.0, -580.0, 465.0, -555.0),         # Flisac, Tamka 2: the 14 m wings and the 7.6 m garden block in the elbow (unnamed in OSM; landmarks.gd FLISAC_AT, FLISAC_PODIUM_AT)
-    (-2175.0, -2520.0, -1945.0, -2335.0),   # Gdański Business Center (unnamed in OSM; landmarks.gd GBC_BOX)
     (-445.0, 1605.0, -395.0, 1680.0),       # Kościół Najświętszego Zbawiciela (landmarks.gd ZB_NAVE_AT, ZB_TOWER_AT)
     (-2335.0, 125.0, -2165.0, 235.0),       # Norblin: Plater, Galwan and the old works (landmarks/norblin.gd NB_OUTLINES)
     (-2254.0, 232.0, -2234.0, 252.0),       # and its glazed hall on Prosta ("Verit")
@@ -599,6 +834,10 @@ SITE_AREAS = [
     (-1725.0, -1290.0, -1620.0, -1125.0),
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
+    (-2043.0, -945.0, -2037.0, -939.0),  # Femina crossing, the north-east house
+    (-2151.0, -882.0, -2145.0, -876.0),  # Femina crossing, the north-west house
+    (-2103.0, -816.0, -2097.0, -810.0),  # Femina crossing, the south-west house
+    (-2024.0, -887.0, -1987.0, -837.0),  # Femina corner, the east wing and cinema
     (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
     (-2174.0, -1405.0, -2169.0, -1401.0),  # SP 210: unnamed covered link beside the named school and gym
     (-450.0, 1580.0, -385.0, 1670.0),       # Kościół Zbawiciela's nave and towers (landmarks.gd ZB_*; MDM's box ends at z 1620)
@@ -631,7 +870,9 @@ SITE_AREAS = [
     (1695, -1705, 1760, -1645),   # church_chrystusa_krola
     (-2275, -380, -2235, -335),   # church_baptysci
     (-1115, 858, -1086, 892),   # church_barbara
-    (-545, -600, -460, -535),   # church_misjonarze
+    (-541, -590, -466, -545),   # kp_misjonarze_dom (7141)
+    (-543, -639, -497, -630),   # asp_north (474 and 7087)
+    (-523, -620, -490, -596),   # asp_south (475 and 6663)
     (-95, -780, -45, -725),   # church_misjonarze_radna
     (-1040, -1432, -974, -1380),   # church_kapucyni_klasztor
     (-810, -1590, -752, -1533),   # church_franciszkanki_piwna
@@ -680,6 +921,18 @@ SITE_AREAS = [
     (-668.0, -87.0, -616.0, -56.0),   # warecka_hotel (powstancow.gd _find_warecka_hotel): the unnamed hotel outline
     (302.0, -1645.0, 329.0, -1605.0),   # klopotowskiego_2 (kladka_houses.gd): the unnamed slab outline
     (380.0, -1657.0, 407.0, -1634.0),   # okrzei_1a (kladka_houses.gd): the unnamed tower outline
+    # wola_okopowa.gd: boxes enclose the means of the parts selected by each site's finder.
+    (-2864, -230, -2860, -226),  # wo_chlodna64
+    (-2806, -287, -2782, -234),  # wo_unia
+    (-2882, -317, -2822, -277),  # wo_ogrodowa
+    (-2739, 66, -2712, 71),      # wo_grzybowska
+    # wola_przyokopowa.gd: narrow boxes round the unnamed outline centres, including joined parts.
+    (-3068, -70, -3066, -68), (-3065, -8, -3063, -6), (-3057, 31, -3055, 33),
+    (-3096, -112, -3094, -110), (-3009, -84, -3007, -82), (-3035, -133, -3033, -131),
+    (-2992, -122, -2990, -120), (-2952, 82, -2950, 84), (-2930, 85, -2928, 87),
+    (-2918, 74, -2916, 76), (-2922, 63, -2920, 65), (-2973, -37, -2971, -35),
+    (-2979, 45, -2977, 47), (-2977, 40, -2975, 41), (-2979, 60, -2978, 61),
+    (-3007, 49, -3005, 51), (-3103, 90, -3101, 92),
     (-112.0, -1180.0, -55.0, -1128.0),   # karowa_corner_pavilions (kladka_west.gd): the four unnamed outlines
     (-1642, -2082, -1634, -2075), # bonifraterska_13
     (-1710, -2144, -1665, -2137), # bonifraterska_15 and its Muranowska arm
@@ -1135,6 +1388,8 @@ def main(map_dir):
     index["cut_walls"] = [{"k": ln["k"], "ty": ln.get("ty", ""), "p": ln["p"]} for ln in data.get("lines", [])
                           if (ln.get("k") == "wall" or (ln.get("k") == "fence" and str(ln.get("ty", "")).startswith("parapet")))
                           and _near_cut(ln["p"])]
+    # Roadside placement can check the same oriented shelter footprint before loading any sector.
+    index["shelter_footprints"] = data.get("shelters", [])
     # The car parks' outlines, city-wide: props and billboards keep off them (eggs.gd).
     index["lots"] = [{"k": a["k"], "p": a["p"]} for a in data.get("surfaces", []) if a["k"] == "parking"]
     index["sectors"] = {"size": SECTOR, "margin": MARGIN, "point_margin": POINT_MARGIN,

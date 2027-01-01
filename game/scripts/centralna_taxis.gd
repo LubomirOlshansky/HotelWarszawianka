@@ -4,6 +4,7 @@ extends "res://scripts/place.gd"
 const Props := preload("res://scripts/props.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
+const Chatter := preload("res://scripts/chatter.gd")
 
 ## Both ranks are estimates from the map, without a current photo. South follows the station
 ## front between its two service aisles on the hall side of parked row 165–180, north of the
@@ -25,6 +26,7 @@ var _speakers: Array[Vector3] = []
 var _driver_feet := PackedVector3Array()
 var _spoken_at := -1
 var _next_line_ms := 0
+var _next_pass_ms := 0
 
 
 func build() -> void:
@@ -96,9 +98,29 @@ func _speak_at_stop() -> void:
 			if Vector2(at.x, at.z).distance_squared_to(head) > STOP_RADIUS * STOP_RADIUS or absf(at.y - speaker.y) > 2.5:
 				continue
 			if _spoken_at != i and Time.get_ticks_msec() >= _next_line_ms:
-				var anchor := func() -> Vector3: return speaker + Vector3.UP * 2.05
+				var anchor := _driver_mouth(speaker) if _dialogue.street_speech() \
+						else func() -> Vector3: return speaker + Vector3.UP * 2.05
 				if not _dialogue.say_ambient(anchor, "", "taxi_rank").is_empty():
 					_spoken_at = i
 					_next_line_ms = Time.get_ticks_msec() + TALK_GAP_MS
 			return
 	_spoken_at = -1
+	if not vehicle[2] and float(vehicle[1]) > Chatter.STREET_KMH and float(vehicle[1]) <= Chatter.MUTE_KMH:
+		_speak_on_pass(at)
+
+
+## The same two drivers get a separate opportunity on the rank timer.
+func _speak_on_pass(at: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	if now < _next_pass_ms or not is_visible_in_tree() or not _dialogue.passing_street():
+		return
+	for speaker in _speakers:
+		if at.distance_squared_to(speaker) > Chatter.PASS_RANGE * Chatter.PASS_RANGE:
+			continue
+		if not _dialogue.say_ambient(_driver_mouth(speaker), "", "taxi_rank").is_empty():
+			_next_pass_ms = now + TALK_GAP_MS
+			return
+
+
+func _driver_mouth(speaker: Vector3) -> Callable:
+	return func() -> Vector3: return speaker + Vector3.UP * 2.05 if is_visible_in_tree() else Vector3.INF

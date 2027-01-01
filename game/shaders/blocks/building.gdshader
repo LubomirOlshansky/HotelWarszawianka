@@ -15,6 +15,7 @@ uniform float fade_radius = 7.5;
 uniform float ghost_keep = 0.0;
 const float BLOCK_TAG = -4000.0;   // block_city.gd TAG
 const vec3 PANE = vec3(0.045, 0.085, 0.13);
+const vec3 STREET_PANE = vec3(0.060, 0.105, 0.155);
 const vec3 GLASS_LOW = vec3(0.10, 0.24, 0.36);
 const vec3 GLASS_HIGH = vec3(0.22, 0.38, 0.50);
 const vec3 LIT_WARM = vec3(1.0, 0.62, 0.20);
@@ -26,7 +27,26 @@ varying vec3 world_n;
 varying flat float kind;
 varying flat float foot;
 
+// A contact wire (map_builder.gd `_wire`) is a strip wide enough to show from above; its UV carries each corner's
+// way to the middle. A street lens gets it tilted, so that it has a thickness from the side too, and never thinner than
+// THIN_PIXELS (a thinner line is drawn as a row of dashes). It narrows from THIN_NEAR.y metres and is gone at THIN_NEAR.x
+// (never a beam over the car, nor a cable cut off in the air where the lens begins to see), and at THIN_FAR.y.
+// `pixel`: metres a pixel covers there. `gone`: no shadow, which was a chain of stains on the road.
+const vec2 THIN_NEAR = vec2(12.0, 18.0);
+const vec2 THIN_FAR = vec2(70.0, 100.0);
+const float THIN_PIXELS = 1.3;
+vec3 thin_wire(vec3 at, vec2 uv, float away, float pixel, float lens, float gone) {
+	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01 * float(uv.y < -8000.0);
+	float wide = clamp((away - THIN_NEAR.x) / (THIN_NEAR.y - THIN_NEAR.x), 0.0, 1.0) * clamp((THIN_FAR.y - away) / (THIN_FAR.y - THIN_FAR.x), 0.0, 1.0);
+	wide *= max(1.0, THIN_PIXELS * pixel / max(length(off), 0.001));
+	at.xz -= off * max((1.0 - wide) * lens, gone);
+	at.y += 0.5 * sign(off.x + 0.37 * off.y) * length(off) * wide * lens * (1.0 - gone);
+	return at;
+}
+
 void vertex() {
+	float away = distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD);
+	VERTEX = thin_wire(VERTEX, UV, away, 2.0 * away / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1].y)), 1.0 - PROJECTION_MATRIX[3].w, 0.0);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	grid_pos = vec3(to_grid(world_pos.xz), world_pos.y).xzy;
@@ -40,7 +60,7 @@ void fragment() {
 	vec3 col = srgb_to_linear(COLOR.rgb);
 	float dither = block_dither(FRAGCOORD.xy);
 	float fade = ghost_fade(VERTEX.xy, world_pos.xz);
-	if (dither < fade * 1.2 - ghost_keep) {   // the middle of the hole is clear: a dot is five pixels of the screen here
+	if (dither < BLOCK_GHOST_THRESHOLD(fade, ghost_keep)) {
 		discard;
 	}
 	float close = length(VERTEX.xy - car_view.xy);
@@ -48,7 +68,7 @@ void fragment() {
 		discard;
 	}
 	// inside the hole: no backs of walls, and no block a step proud of its house round the car
-	if (kind < 3.5 && ghost_region(VERTEX.xy) > dither && (!FRONT_FACING || (n.y < 0.5 && distance(world_pos.xz, occluder.xy) < 2.5))) {
+	if (kind < 3.5 && block_wall_ghost(VERTEX.xy, world_pos.xz, n.y, !FRONT_FACING, dither)) {
 		discard;
 	}
 	if (tunnel_cut.z > 0.0 && tunnel_test(world_pos).x < 0.0 && world_pos.y > tunnel_cut.w - 1.0) {
@@ -63,7 +83,7 @@ void fragment() {
 	float metres = max(pixel.x, max(pixel.y, pixel.z));
 	float near = block_near(metres);
 	if (kind < 0.5 || (kind < 3.5 && wall < 0.5)) {
-		col *= mix(1.0, block_edge(wall < 0.5 ? grid_pos.xz : vec2(along, world_pos.y)), near);
+		col *= mix(1.0, block_edge(wall < 0.5 ? grid_pos.xz : vec2(along, world_pos.y), BLOCK_LOOK(0.88, 0.92)), near);
 	}
 	col *= block_grain(floor(inside / TEXEL), 0.10 * near);
 	if (kind > 0.5 && kind < 3.5) {
@@ -119,7 +139,7 @@ void fragment() {
 		pane *= step(0.0, h);
 		vec3 room = vec3(bay, story, floor(foot) + abs(gn.x) * 40.0 + floor(dot(inside.xz, abs(gn.xz)) * 0.5));
 		float pick = block_hash(room);
-		vec3 glass = PANE * (0.8 + 0.8 * pick) * (0.25 + 0.75 * daylight);
+		vec3 glass = BLOCK_LOOK(PANE, STREET_PANE) * (0.8 + 0.8 * pick) * (0.25 + 0.75 * daylight);
 		if (kind > 1.5 && kind < 2.5) {
 			// each pane its own blue, paler towards the top, one glint in its corner
 			glass = mix(GLASS_LOW, GLASS_HIGH, clamp(h / 60.0, 0.0, 0.7) + 0.3 * pick);
@@ -135,7 +155,7 @@ void fragment() {
 		col = mix(col, SNOW * 0.92 * block_grain(floor(inside / TEXEL), 0.07 * near),
 				step(block_hash(floor(inside / 2.0) + 11.0), snow_cover * 1.1));
 	}
-	vec3 lit_col = col * block_light(n) * (wall < 0.5 ? mix(0.7, 1.0, daylight) : 1.0);
+	vec3 lit_col = col * block_light(n, BLOCK_LOOK(0.14, 0.20)) * (wall < 0.5 ? mix(0.7, 1.0, daylight) : 1.0);
 	if (lights_on > 0.001) {
 		float low = 1.0 - smoothstep(0.5, 12.0, world_pos.y - foot - 1.0);
 		if (wall > 0.5 && low > 0.0) {

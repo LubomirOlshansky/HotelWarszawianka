@@ -1,4 +1,77 @@
 {
+  "camera_offer": [
+    ["Widok kamery", "Camera view", {"only": "title"}],
+    ["Teraz domyślny widok jest za autem. Chcesz go włączyć?", "Behind is now the default camera. Switch to it?", {"only": "body"}],
+    ["WŁĄCZ ZA AUTEM", "SWITCH TO BEHIND", {"only": "switch"}],
+    ["ZOSTAW JAK JEST", "KEEP AS IS", {"only": "keep"}]
+  ],
+  "river_race": [
+    ["Puchar Wisły", "Vistula Cup", {"only": "name"}],
+    ["JESZCZE RAZ", "AGAIN", {"only": "again"}],
+    ["WRÓĆ", "BACK", {"only": "back"}],
+    ["Wracasz na tor", "Back on course", {"only": "reset"}],
+    ["Zła strona!", "Wrong way!", {"only": "wrong_way"}],
+    ["Miejsce", "Place", {"only": "place"}],
+    ["Czas", "Time", {"only": "time"}],
+    ["Szymek: Prąd dziś chyba z nami.", "Szymek: I think the current was on our side.", {"only": "szymek"}],
+    ["Kamil: Wyschniemy. Kiedyś.", "Kamil: We'll dry off. Eventually.", {"only": "kamil"}],
+    ["Pan Zdzisiek: No, silnik jeszcze chodzi.", "Mr Zdzisiek: Well, the engine still runs.", {"only": "zdzisiek"}],
+    ["Trzymaj się brzegu. Skacz po falach.", "Hug the bank. Jump the waves.", {"only": "stay"}],
+    ["SKOK %s s", "AIR %s s", {"only": "air"}],
+    ["IDEALNIE %s s", "PERFECT %s s", {"only": "perfect"}],
+    ["CZYSTE WYJŚCIE", "CLEAN CARVE", {"only": "carve"}],
+    ["PASZCZA!", "GULP!", {"only": "gate"}],
+    ["DZIK!", "BOAR!", {"only": "boar"}],
+    ["FLAMING!", "FLAMINGO!", {"only": "flamingo"}],
+    ["KACZKA!", "DUCK!", {"only": "duck"}],
+    ["SZPROTKI ×%d", "SPRATS ×%d", {"only": "sprats"}],
+    ["PIERWSZY!", "FIRST!", {"only": "lead"}],
+    ["Szprotki", "Sprats", {"only": "caught"}],
+    ["Najdłuższy skok", "Longest jump", {"only": "longest"}],
+    ["%s s", "%s s", {"only": "seconds"}],
+    ["Szymek: Już tu?", "Szymek: Already?", {"only": "szymek_block"}],
+    ["Szymek: Ej, lakier!", "Szymek: Hey, the paint!", {"only": "szymek_bump"}],
+    ["Kamil: Patrz!", "Kamil: Watch!", {"only": "kamil_air"}],
+    ["Kamil: Ale sucho!", "Kamil: So dry!", {"only": "kamil_bump"}],
+    ["Pan Zdzisiek: Holuję!", "Mr Zdzisiek: Towing!", {"only": "zdzisiek_shove"}],
+    ["Pan Zdzisiek: Kaczka gratis!", "Mr Zdzisiek: Free duck!", {"only": "zdzisiek_quack"}],
+    ["Pan Zdzisiek: Herbata!", "Mr Zdzisiek: My tea!", {"only": "zdzisiek_bump"}],
+    ["Dziesięć! Jedenaście!", "Ten! Eleven!", {"only": "judges"}],
+    ["Prowadzi ten mokry!", "The wet one leads!", {"only": "megaphone"}],
+    ["Wdech... i dzik.", "Inhale... and boar.", {"only": "yoga"}],
+    ["Głośniej, płynie!", "Louder, here they come!", {"only": "drums"}],
+    ["Biorę! ...But.", "Got one! ...A boot.", {"only": "angler"}],
+    ["Noga, noga, Wisła!", "Left, right, Vistula!", {"only": "conga"}],
+    ["Czyja latte z rzeką?", "Whose river latte?", {"only": "barista"}],
+    ["Było sucho!", "It was dry!", {"only": "towels"}],
+    ["Jeszcze jedno! Oj.", "One more! Oops.", {"only": "selfie"}],
+    ["Szach i chlup!", "Check and splash!", {"only": "chess"}],
+    ["Ja tylko zawracam!", "Just turning round!", {"only": "scooter", "short": ["Zatoka dla jednego.", "Parking for one."]}],
+    ["Azor, zostaw łódkę!", "Azor, leave the boat!", {"only": "frisbee"}],
+    ["Po lewej zabytek!", "A monument on the left!", {"only": "bus"}],
+    ["Moje gacie!", "My pants!", {"only": "washing"}],
+    ["Karkówka czy medal?", "Pork neck or a medal?", {"only": "grill"}],
+    ["Gorzko! Gorzko!", "Kiss! Kiss!", {"only": "wedding"}],
+    ["Zamknij drzwi, wieje!", "Shut the door!", {"only": "sauna"}],
+    ["Ten tramwaj nie staje!", "This tram won't stop!", {"only": "ferry"}],
+    ["Komu prysznic?", "Shower, anyone?", {"only": "fireboat"}],
+    ["Ale bas!", "What a bass!", {"only": "dj"}],
+    ["Z sosem wiślanym?", "With Vistula sauce?", {"only": "kebab"}],
+    ["Dzik: Na Starówkę, poproszę!", "Boar: Old Town, please!", {"only": "boar_guest"}],
+    ["Skacz wyżej niż my!", "Jump higher than us!", {"only": "melon"}],
+    ["To nie arbuz, to jacht!", "It's not a melon, it's a yacht!", {"only": "melon"}],
+    ["Łabędź ma pierwszeństwo!", "Swans have right of way!", {"only": "swan"}],
+    ["Weź szalik, wieje!", "Take a scarf, it's windy!", {"only": "granny"}],
+    ["Za moich czasów wiosłowało się!", "In my day we rowed!", {"only": "granny"}],
+    ["Woda jeszcze ciepła!", "Water's still warm!", {"only": "granny"}],
+    ["Stoję! ...Nie stoję.", "I'm up! ...I'm not.", {"only": "sup"}],
+    ["Oddychaj i nie patrz w dół!", "Breathe, don't look down!", {"only": "sup"}],
+    ["My też się ścigamy!", "We're racing too!", {"only": "kayak"}],
+    ["Lewa! Druga lewa!", "Left! Your other left!", {"only": "kayak"}],
+    ["Pierogi płyną z prądem!", "Pierogi go with the flow!", {"only": "pierog"}],
+    ["Kanapa była wolna!", "The sofa was free!", {"only": "sofa", "short": ["Na planie wchodzi.", "Fits on the floor plan."]}],
+    ["Pilot! Kto ma pilota?", "The remote! Who has it?", {"only": "sofa", "short": ["Na planie wchodzi.", "Fits on the floor plan."]}]
+  ],
   "dekalog_claire": [
     ["Bonjour! Claire, z Lyonu. Piszę pracę o „Dekalogu”, a prawa jazdy nie mam.", "Bonjour! Claire, from Lyon. I'm writing about the Dekalog and I can't drive.", {"only": "hello"}],
     ["Proszę jechać jak w kinie moralnego niepokoju: powoli i z wyrzutami sumienia.", "Please drive like the cinema of moral anxiety: slowly and full of guilt.", {"only": "hello"}],
@@ -494,6 +567,20 @@
     [
       "Rollo dla studentki z czwartego piętra. Winda nie działa od 2016.",
       "A wrap for a student on the fourth floor. The lift's been broken since 2016."
+    ],
+    [
+      "Zamawia laptop z twojego biurka. Kebab do zdjęcia. Z profilu.",
+      "Order from the laptop at your old desk. One kebab, for a photo. Side profile.",
+      {
+        "only": "office"
+      }
+    ],
+    [
+      "Biuro, 45. piętro, na twoje nazwisko. Sos proszę w załączniku.",
+      "Office, floor 45, in your name. Please attach the sauce.",
+      {
+        "only": "office"
+      }
     ],
     [
       "Open space, dziesiąte piętro. W uwagach: „na koszt projektu”.",
@@ -1025,47 +1112,55 @@
   "traffic": [
     [
       "Zielone! ZIELONE!",
-      "Green! GREEN!"
+      "Green! GREEN!",
+      {"short": ["Zielone! ZIELONE!", "Green! GREEN!"]}
     ],
     [
       "Kierunkowskaz to nie opcja dodatkowa!",
-      "The indicator isn't an optional extra!"
+      "The indicator isn't an optional extra!",
+      {"short": ["Kierunkowskaz też masz!", "You have indicators too!"]}
     ],
     [
       "Gdzie się pchasz, kierowniku?",
-      "Where are you squeezing in, boss?"
+      "Where are you squeezing in, boss?",
+      {"short": ["Dokąd tak pilnie?", "Where's the fire?"]}
     ],
     [
       "Ja tu tylko na chwilkę, na awaryjnych.",
       "I'm only here for a sec, hazard lights on.",
-      {"short": ["Ja tu tylko na chwilkę, na awaryjnych.", "I'm just here a sec, hazards on."]}
+      {"legacy_short": ["Ja tu tylko na chwilkę, na awaryjnych.", "I'm just here a sec, hazards on."], "short": ["Na chwilkę. Awaryjne!", "Just a sec. Hazards!"]}
     ],
     [
       "Pierwszy raz w Warszawie?",
-      "First time in Warsaw?"
+      "First time in Warsaw?",
+      {"short": ["Pierwszy raz w Warszawie?", "First time in Warsaw?"]}
     ],
+    ["Złożę lusterka i wejdę!", "Fold the mirrors, I'll fit!"],
+    ["Objazd prowadzi z powrotem!", "This detour goes backwards!"],
     [
       "Rondo to nie parking!",
-      "A roundabout isn't a car park!"
+      "A roundabout isn't a car park!",
+      {"short": ["Rondo to nie parking!", "Roundabout, not a car park!"]}
     ],
     [
       "Może jeszcze herbatki?",
       "Fancy a cup of tea while you're at it?",
-      {"short": ["Może jeszcze herbatki?", "Fancy a cup of tea, too?"]}
+      {"legacy_short": ["Może jeszcze herbatki?", "Fancy a cup of tea, too?"], "short": ["Może jeszcze herbatki?", "Fancy a cup of tea, too?"]}
     ],
     [
       "Ej, stoję tu od samej Pragi!",
-      "Hey, I've been stuck here since Praga!"
+      "Hey, I've been stuck here since Praga!",
+      {"short": ["Stoję tu od samej Pragi!", "I've been here since Praga!"]}
     ],
     [
       "Ten parking kosztuje jak kawalerka! Nie parkuj mi tu!",
       "This parking space costs as much as a studio! Not here!",
-      {"short": ["Ten parking kosztuje jak kawalerka!", "This spot costs like a studio flat!"]}
+      {"legacy_short": ["Ten parking kosztuje jak kawalerka!", "This spot costs like a studio flat!"], "short": ["Parking w cenie kawalerki!", "Parking costs a flat!"]}
     ],
     [
       "Zaparkował pan w czyimś salonie. Tu metr to majątek!",
       "You've parked in somebody's living room. A metre is a fortune here!",
-      {"short": ["Zaparkował pan w czyimś salonie!", "You parked in someone's living room!"]}
+      {"legacy_short": ["Zaparkował pan w czyimś salonie!", "You parked in someone's living room!"], "short": ["Pan parkuje mi w salonie!", "You're in my living room!"]}
     ]
   ],
   "signs": [
@@ -3024,35 +3119,41 @@
   "runners": [
     [
       "Środa, dziewiętnasta, bulwary. Kolka zawsze punktualnie.",
-      "Wednesday, seven p.m., the boulevards. Kolka is always on time."
+      "Wednesday, seven p.m., the boulevards. Kolka is always on time.",
+      {"short": ["Bulwary. Punktualnie.", "Riverside. On the dot."]}
     ],
     [
       "Biegniemy dziesięć kilometrów, żeby potem stać w kolejce po kawę.",
-      "We run ten kilometres so we can queue for coffee afterwards."
+      "We run ten kilometres so we can queue for coffee afterwards.",
+      {"short": ["Dziesięć kilo po kawę.", "Ten K for a coffee."]}
     ],
     [
       "Zegarek mówi, że żyję. Nogi mają inne zdanie.",
-      "My watch says I'm alive. My legs disagree."
+      "My watch says I'm alive. My legs disagree.",
+      {"short": ["Zegarek żyje. Nogi nie.", "Watch lives. Legs don’t."]}
     ],
     [
       "Ej, samochód robi nam za zająca! Trzymaj tempo, auto!",
       "Hey, the car's pacing us! Keep it steady, car!",
       {
-        "only": "zajac"
+        "only": "zajac",
+        "short": ["Auto robi nam za zająca!", "Our pacer has wheels!"]
       }
     ],
     [
       "Hyrax w sobotę. Od tygodnia noszę do pracy worek piasku.",
       "Hyrax on Saturday. I've carried a sandbag to work all week.",
       {
-        "only": "hyrax"
+        "only": "hyrax",
+        "short": ["W pracy też noszę piasek.", "I take sand to work now."]
       }
     ],
     [
       "Stacja trzecia: słoiki po schodach. Mama byłaby dumna.",
       "Station three: carry the jars up the stairs. Mum would be proud.",
       {
-        "only": "hyrax"
+        "only": "hyrax",
+        "short": ["Po schodach ze słoikami.", "Up the stairs with jars."]
       }
     ]
   ],
@@ -3069,20 +3170,20 @@
     ["Nic mu nie jest. Obraził się tylko.", "He's fine. Just offended.", {"only": "hit"}]
   ],
   "kladka": [
-    ["Kładka donikąd? Dla mnie to kładka do kebaba.", "Bridge to nowhere? For me it's the bridge to the kebab."],
-    ["Stoję na południku. Jedną nogą na wschodzie, drugą na zachodzie.", "I'm on the meridian. One foot in the east, one in the west."],
-    ["120 milionów za most bez aut. Najlepiej wydane pieniądze w mieście.", "120 million for a bridge with no cars. Best money the city ever spent."],
-    ["Dzwonek, proszę! To nie jest droga szybkiego ruchu!", "Ring your bell! This is not an expressway!"],
-    ["Rowerzysta zwalnia, pieszy się dziwi. Cuda na kładce.", "A cyclist slowing down, a pedestrian amazed. Miracles on the bridge."],
-    ["Gdzie tu jest kosz? Dobra, niosę do domu.", "Where's a bin around here? Fine, I'm taking it home."],
-    ["Siadamy na schodkach. Wisła za darmo, zachód słońca też.", "Let's sit on the steps. The Vistula is free, and so is the sunset."],
-    ["Po drugiej stronie Praga. Paszport masz?", "Praga's on the other side. Got your passport?"],
-    ["Kiedyś tu pływał prom. Teraz są ławki i hulajnogi.", "A ferry used to cross here. Now there are benches and scooters."],
-    ["Mamo, czemu tu nie ma samochodów? Bo tu jest ładnie, synku.", "Mum, why are there no cars here? Because it's nice here, sweetie."],
-    ["Pierwszy tydzień: dwieście tysięcy ludzi. Ja byłem trzy razy.", "First week: two hundred thousand people. I came three times."],
-    ["Selfie z Zamkiem, selfie ze Stadionem. Kładka robi za statyw.", "A selfie with the Castle, a selfie with the Stadium. The bridge is my tripod."],
-    ["Nie skacz do Wisły. Ona wcale nie jest taka ciepła, jak wygląda.", "Don't jump into the Vistula. It's not as warm as it looks."],
-    ["Most tylko dla ludzi. W Warszawie? Dziwne uczucie.", "A bridge just for people. In Warsaw? Strange feeling."]
+    ["Kładka donikąd? Dla mnie to kładka do kebaba.", "Bridge to nowhere? For me it's the bridge to the kebab.", {"short": ["Kładka? Skrót po kebab.", "A shortcut to kebab."]}],
+    ["Stoję na południku. Jedną nogą na wschodzie, drugą na zachodzie.", "I'm on the meridian. One foot in the east, one in the west.", {"short": ["Stoję okrakiem na mapie.", "I’m straddling the map."]}],
+    ["120 milionów za most bez aut. Najlepiej wydane pieniądze w mieście.", "120 million for a bridge with no cars. Best money the city ever spent.", {"short": ["Most bez aut? Brawo.", "A bridge with no cars? Yes."]}],
+    ["Dzwonek, proszę! To nie jest droga szybkiego ruchu!", "Ring your bell! This is not an expressway!", {"short": ["Dzwonek, nie autostrada!", "Ring the bell, speedster!"]}],
+    ["Rowerzysta zwalnia, pieszy się dziwi. Cuda na kładce.", "A cyclist slowing down, a pedestrian amazed. Miracles on the bridge.", {"short": ["Rower zwalnia. Cud!", "A slow bike! A miracle!"]}],
+    ["Gdzie tu jest kosz? Dobra, niosę do domu.", "Where's a bin around here? Fine, I'm taking it home.", {"short": ["Kosz? Doniosę do domu.", "No bin? It’s coming home."]}],
+    ["Siadamy na schodkach. Wisła za darmo, zachód słońca też.", "Let's sit on the steps. The Vistula is free, and so is the sunset.", {"short": ["Wisła i zachód. Za darmo.", "River sunset. Free."]}],
+    ["Po drugiej stronie Praga. Paszport masz?", "Praga's on the other side. Got your passport?", {"short": ["Do Pragi. Masz paszport?", "Praga next. Got a passport?"]}],
+    ["Kiedyś tu pływał prom. Teraz są ławki i hulajnogi.", "A ferry used to cross here. Now there are benches and scooters.", {"short": ["Kiedyś prom, dziś ławka.", "Once a ferry, now a bench."]}],
+    ["Mamo, czemu tu nie ma samochodów? Bo tu jest ładnie, synku.", "Mum, why are there no cars here? Because it's nice here, sweetie.", {"short": ["Mamo, gdzie są auta?", "Mum, where are the cars?"]}],
+    ["Pierwszy tydzień: dwieście tysięcy ludzi. Ja byłem trzy razy.", "First week: two hundred thousand people. I came three times.", {"short": ["Pierwszy raz? Mój trzeci.", "First time? My third."]}],
+    ["Selfie z Zamkiem, selfie ze Stadionem. Kładka robi za statyw.", "A selfie with the Castle, a selfie with the Stadium. The bridge is my tripod.", {"short": ["Kładka robi za statyw.", "The bridge is my tripod."]}],
+    ["Nie skacz do Wisły. Ona wcale nie jest taka ciepła, jak wygląda.", "Don't jump into the Vistula. It's not as warm as it looks.", {"short": ["Wisła tylko udaje ciepłą.", "It only looks warm."]}],
+    ["Most tylko dla ludzi. W Warszawie? Dziwne uczucie.", "A bridge just for people. In Warsaw? Strange feeling.", {"short": ["Most tylko dla ludzi?", "A bridge just for people?"]}]
   ],
   "mandat_bulwar": [
     ["Mandat za piwo: 100 zł. Zachód słońca: bezcenny.", "Beer fine: 100 zł. The sunset: priceless."],
@@ -3105,88 +3206,110 @@
     ["Bulwar jest dla wszystkich. Ławki też.", "The boulevard is for everyone. Benches too.", {"only": "straz"}]
   ],
   "dog_walkers": [
+    ["Panie kierowniku, przerwę na trawnik już mieliśmy.", "Boss, we already took our lawn break.", {"only": "tiny", "short": ["Trawnik już zaliczony.", "Lawn break? Already done."]}],
+    ["On wybiera trasę. Ja jestem od noszenia kluczy.", "He picks the route. I carry the keys.", {"only": "tiny", "short": ["On prowadzi, ja mam klucze.", "He leads, I carry the keys."]}],
+    ["Kolego, na Marszałkowskiej obowiązuje też hamulec.", "Mate, we use the brakes on Marszałkowska too.", {"only": "pull", "short": ["Tu też działa hamulec!", "We have brakes here too!"]}],
+    ["Miał być spacer. Wyszło szkolenie z trzymania się.", "It was meant to be a walk. Now it's a lesson in hanging on.", {"only": "pull", "short": ["To spacer? To holowanie!", "A walk? More like a tow!"]}],
+    ["Panowie, kierunek ustalamy przed skrzyżowaniem.", "Gentlemen, pick a direction before the junction.", {"only": "pair", "short": ["Panowie, w którą stronę?", "Gentlemen, which way?"]}],
+    ["Jeden chce nad Wisłę, drugi już wraca. Negocjuję.", "One wants the river, one's heading home. I'm in talks.", {"only": "pair", "short": ["Jeden nad Wisłę, drugi nie.", "One wants the river, one no."]}],
+    ["Dobra, zespół. Kto dziś prowadzi odprawę przy drzewie?", "Right, team. Who's chairing the meeting by the tree?", {"only": "pack", "short": ["Zespół, odprawa pod drzewem!", "Team meeting by the tree!"]}],
+    ["Cztery nosy, jeden grafik. Mokotów, damy radę.", "Four noses, one schedule. We've got this, Mokotów.", {"only": "pack", "short": ["Cztery nosy, jeden grafik.", "Four noses, one schedule."]}],
     [
       "On nie gryzie. On tylko ocenia.",
-      "He doesn't bite. He just judges."
+      "He doesn't bite. He just judges.",
+      {"short": ["Nie gryzie. Ocenia.", "He won’t bite. He judges."]}
     ],
     [
       "Mamy trzy spacery dziennie. Jeden mój, reszta jego.",
-      "We do three walks a day. One is mine, the rest are his."
+      "We do three walks a day. One is mine, the rest are his.",
+      {"short": ["Jeden spacer mój, dwa jego.", "One walk’s mine, two his."]}
     ],
     [
       "Nie, to nie jest jamnik. To jest styl życia.",
-      "No, it isn't a dachshund. It's a lifestyle."
+      "No, it isn't a dachshund. It's a lifestyle.",
+      {"short": ["Jamnik? Styl życia.", "Dachshund? A lifestyle."]}
     ],
     [
       "Na Powiślu pies ma więcej znajomych niż ja.",
-      "In Powiśle the dog has more friends than I do."
+      "In Powiśle the dog has more friends than I do.",
+      {"short": ["Pies ma więcej znajomych.", "My dog has more friends."]}
     ],
     [
       "Pies szczeka na klakson. Ja też bym szczekał.",
       "The dog barks at horns. So would I.",
       {
-        "only": "horn"
+        "only": "horn",
+        "short": ["Klakson? Też bym szczekał.", "I’d bark at that horn too."]
       }
     ],
     [
       "Ma więcej obserwujących niż ja. I lepsze światło.",
       "He's got more followers than me. And better lighting.",
       {
-        "only": "influencer"
+        "only": "influencer",
+        "short": ["Pies ma lepsze światło.", "My dog gets better light."]
       }
     ],
     [
       "To nie jest mój pies. To ja jestem jego ochroniarzem.",
       "This isn't my dog. I'm his bodyguard.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Ja tu jestem ochroną.", "I’m just his bodyguard."]
       }
     ],
     [
       "Nazywa się Tytan. Waży dwa kilo. Gryzie za trzech.",
       "His name's Titan. He weighs two kilos. Bites like three.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Tytan waży dwa kilo.", "Titan weighs two kilos."]
       }
     ],
     [
       "Siłownia o szóstej, spacer z Pusią o siódmej. Rutyna.",
       "Gym at six, a walk with Pusia at seven. Routine.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Po siłowni spacer z Pusią.", "After gym, walkies."]
       }
     ],
     [
       "Smycz różowa, bo on tak wybrał. Szanuję.",
       "Pink lead, because he chose it. Respect.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Różowa? Smycz sam wybrał.", "Pink lead? His choice."]
       }
     ],
     [
       "Wyglądam groźnie, ale wszyscy patrzą na niego.",
       "I look scary, but everyone's looking at him.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Grozę budzi tylko Pusia.", "The scary one is Fluffy."]
       }
     ],
     [
       "Mamy takie same bluzy. Bez komentarza.",
       "We've got matching hoodies. No comment.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Tak, mamy takie same bluzy.", "Yes, matching hoodies."]
       }
     ],
     [
       "Zwolnij, bo zaszczeka. A wtedy obaj się boimy.",
       "Slow down or he'll bark. Then we're both scared.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Szczeka. Boimy się obaj.", "He barks. We both jump."]
       }
     ],
     [
       "Pies ma większe mieszkanie niż ja. Z ogrzewaniem.",
-      "The dog has a bigger flat than me. Heated."
+      "The dog has a bigger flat than me. Heated.",
+      {"short": ["Ma budę z ogrzewaniem.", "His kennel has heating."]}
     ]
   ],
   "cyclists": [
@@ -3194,20 +3317,24 @@
       "Ścieżka rowerowa to nie parking. Ale dzięki za zaufanie.",
       "A bike lane isn't a car park. But thanks for the trust.",
       {
-        "only": "lane"
+        "only": "lane",
+        "short": ["Ścieżka? Nie parking!", "Bike lane, not a car park!"]
       }
     ],
     [
       "Rowerilo oddany po 19:59. Gratis. Jestem logistykiem.",
-      "Rowerilo docked at 19:59. Free ride. Logistics genius."
+      "Rowerilo docked at 19:59. Free ride. Logistics genius.",
+      {"short": ["Zdążyłem. Gratis!", "Just made it. Free!"]}
     ],
     [
       "Rower cargo, dwoje dzieci, zakupy i pies. I tak jestem szybszy.",
-      "A cargo bike, two kids, the shopping and a dog. Still faster than you."
+      "A cargo bike, two kids, the shopping and a dog. Still faster than you.",
+      {"short": ["Cargo, pies. I wygrywam.", "Cargo, dog. Still winning."]}
     ],
     [
       "Mam dzwonek i nie zawaham się go użyć.",
-      "I've got a bell and I'm not afraid to use it."
+      "I've got a bell and I'm not afraid to use it.",
+      {"short": ["Uwaga, mam dzwonek!", "Look out, I have a bell!"]}
     ]
   ],
   "metro_announce": [
@@ -3243,32 +3370,40 @@
   "bus_stop": [
     [
       "Rozkład mówi: za dwie minuty. Rozkład jest optymistą.",
-      "The timetable says two minutes. The timetable is an optimist."
+      "The timetable says two minutes. The timetable is an optimist.",
+      {"short": ["Rozkład to optymista.", "Timetable? An optimist."]}
     ],
     [
       "Tablica od pięciu minut pokazuje „1 min”.",
-      "The board has said \"1 min\" for five minutes."
+      "The board has said \"1 min\" for five minutes.",
+      {"short": ["Od pięciu minut „1 min”.", "“1 min” for five minutes."]}
     ],
+    ["Gołąb wsiadł bez biletu!", "A pigeon boarded, no ticket!"],
+    ["Linia do Mordoru: sardynki.", "Bus to Mordor: sardines."],
     [
       "Stoję na przystanku na żądanie. Żądam.",
-      "I'm at a request stop. I'm requesting."
+      "I'm at a request stop. I'm requesting.",
+      {"short": ["Na żądanie? Żądam!", "Request stop? I insist."]}
     ],
     [
       "Autobus był pełny, więc czekam na następny. Też pełny.",
-      "The bus was full, so I'm waiting for the next. Also full."
+      "The bus was full, so I'm waiting for the next. Also full.",
+      {"short": ["Następny też pełny.", "Next one? Also packed."]}
     ],
     [
       "Nocny autobus: jedyne miejsce, gdzie wszyscy są szczerzy.",
       "The night bus: the only place where everyone's honest.",
       {
-        "only": "night"
+        "only": "night",
+        "short": ["Szczerość? W nocnym.", "Truth rides the night bus."]
       }
     ],
     [
       "Kierowca nocnego zna wszystkie historie miasta. Nie zdradzi żadnej.",
       "The night bus driver knows every story in this city. He won't tell one.",
       {
-        "only": "night"
+        "only": "night",
+        "short": ["Nocny wie. Nic nie powie.", "The night bus keeps secrets."]
       }
     ]
   ],
@@ -3530,8 +3665,20 @@
     ]
   ],
   "garage": [
-    ["Mirek z Emilii Plater. Już zarabiasz? Wpadnij, podrasujemy furę!", "Mirek from Emilii Plater. Making money? Come by, we'll pimp your ride!", {"only": "call"}],
-    ["Emilii Plater, wieża z autami. Wjedź na podnośnik.", "Emilii Plater, the tower full of cars. Drive onto the lift.", {"only": "go"}],
+    ["Mam coś na dach. Dowodu rejestracyjnego nie pokazuj.", "Got something for your roof. Keep the paperwork in the glovebox.", {"only": "invite"}],
+    ["ZOBACZ", "SHOW ME", {"only": "invite_yes"}],
+    ["PÓŹNIEJ", "LATER", {"only": "invite_later"}],
+    ["Jedno gratis. Za kanapę ciotka chce pieniądze.", "One's free. My aunt wants cash for the sofa.", {"only": "gift"}],
+    ["BIORĘ GRATIS", "TAKE IT FREE", {"only": "take_free"}],
+    ["WYJAZD", "DRIVE OFF", {"only": "drive_off"}],
+    ["KUP ZA", "BUY FOR", {"only": "buy_for"}],
+    ["gratis", "free", {"only": "free"}],
+    ["na aucie", "on the car", {"only": "on_car"}],
+    ["masz", "yours", {"only": "yours"}],
+    ["DACH", "ROOF", {"only": "roof_shelf"}],
+    ["CAŁY WARSZTAT", "WHOLE WORKSHOP", {"only": "whole_shop"}],
+    ["Telefon tego nie zapisał. Spróbuj jeszcze raz.", "The phone didn't save it. Try again.", {"only": "not_saved"}],
+    ["coś na dach, gratis", "something for your roof, free", {"only": "my_car_gift"}],
     [
       "Tu tylko twoje fury, zmiana gratis. Części: Mirek, Emilii Plater.",
       "Only your own rides here, switching is free. Parts: Mirek's, Emilii Plater.",
@@ -3777,6 +3924,11 @@
         "only": "seat"
       }
     ],
+    ["Dzik na desce. Kiwa głową. Nawet na czerwonym.", "Dashboard boar. Nods along. Even at red lights.", {"only": "dashboard_boar"}],
+    ["POSTAW", "Put on", {"only": "boar_place"}],
+    ["ZDEJMIJ", "Remove", {"only": "boar_remove"}],
+    ["Hamujesz, a on przytakuje.", "Tap the brakes and he nods.", {"only": "boar_on"}],
+    ["Dzik odpoczywa u mnie na półce.", "He's having a nap on my shelf.", {"only": "boar_off"}],
     [
       "NA DACH",
       "Put it on",
@@ -3854,6 +4006,10 @@
         "only": "roof_sofa_buy"
       }
     ],
+    ["Zatrzymaj się przy ludziach na przystanku.", "Stop by the people at a bus stop.", {"only": "trick_roof_taxi"}],
+    ["Wrzuć wsteczny i posłuchaj.", "Reverse and listen.", {"only": "trick_roof_tree"}],
+    ["Zatrzymaj się przy gołębiach na placu Defilad.", "Stop by the pigeons on Plac Defilad.", {"only": "trick_roof_kebab"}],
+    ["Zatrzymaj się tam, gdzie stoją ludzie.", "Stop where people are standing around.", {"only": "trick_roof_sofa"}],
     [
       "ODKŁADAM",
       "Save for it",
@@ -3912,14 +4068,14 @@
     ],
     [
       "Wjeżdżaj. Tylko nie na kanał, tam śpi kot.",
-      "Drive in. Just not over the pit, the cat sleeps there.",
+      "Drive in. Mind the pit, the cat sleeps there.",
       {
         "only": "hello"
       }
     ],
     [
-      "Mirek, teraz przy Emilii Plater. Lakier od ręki, kawa z fusami.",
-      "Mirek, now on Emilii Plater. Paint while you wait, coffee with grounds.",
+      "Lakier od ręki, kawa z fusami. Kot gratis.",
+      "Paint while you wait, coffee with grounds.",
       {
         "only": "hello"
       }
@@ -4647,6 +4803,16 @@
       "Thank you! Raising prices before the fans arrive."
     ]
   ],
+  "crash_argument": [
+    ["Panie, ja panu zostawiłem miejsce. Na oddech!", "I left you room, mate. Enough to breathe!", {"only": "argue"}],
+    ["Ja hamowałem! Nawet radio przestało grać.", "I braked! Even the radio went quiet.", {"only": "argue"}],
+    ["Mój zderzak pana poznaje. Ja jeszcze nie.", "My bumper knows you. I don't think we've met.", {"only": "argue"}],
+    ["Dwie minuty do domu. Teraz obaj tu mieszkamy.", "Two minutes from home. Now we both live here.", {"only": "argue"}],
+    ["Pan tak macha, że zaraz nam tramwaj stanie.", "Keep waving like that and a tram will stop for us.", {"only": "argue"}],
+    ["To było puknięcie. Echo dorobiło resztę.", "It was a tap. The echo made it sound worse.", {"only": "argue"}],
+    ["Zderzaki się przywitały. To teraz my.", "The bumpers said hello. Our turn.", {"only": "hug"}],
+    ["No chodź pan. Mam herbatę w termosie.", "Come here, mate. I've got a flask of tea.", {"only": "hug"}]
+  ],
   "crash_scene": [
     [
       "To pan we mnie wjechał!",
@@ -4871,19 +5037,23 @@
   "office": [
     [
       "Mamy KPI na Q4. Q4 jest w poniedziałek. Dziś jest wtorek.",
-      "We've got KPIs for Q4. Q4 starts Monday. Today is Tuesday."
+      "We've got KPIs for Q4. Q4 starts Monday. Today is Tuesday.",
+      {"short": ["Q4 w poniedziałek. Był.", "Q4 was Monday. Was."]}
     ],
     [
       "Ten OKR miał być ambitny. Jest tylko ambitnie nieosiągalny.",
-      "That OKR was meant to be ambitious. It's just ambitiously unreachable."
+      "That OKR was meant to be ambitious. It's just ambitiously unreachable.",
+      {"short": ["Ambitny cel. Nieosiągalny.", "An ambitious goal. Ha."]}
     ],
     [
       "Wrócimy do tego, jak się „zcircle’ujemy”. Czyli nigdy.",
-      "We'll circle back to it. Meaning never."
+      "We'll circle back to it. Meaning never.",
+      {"short": ["Zrobimy sync. Nigdy.", "Let’s sync. Never."]}
     ],
     [
       "To spotkanie mogło być mailem. Ten mail mógł być ciszą.",
-      "This meeting could have been an email. That email could have been silence."
+      "This meeting could have been an email. That email could have been silence.",
+      {"short": ["Ten mail mógł być ciszą.", "That email could be quiet."]}
     ],
     [
       "Potrzebuję tego na wczoraj. A najlepiej na przedwczoraj.",
@@ -7899,6 +8069,38 @@
       }
     ]
   ],
+  "night_latarnik": [
+    ["Ruszaj powoli. Mokry asfalt nie lubi pośpiechu.", "Pull away slowly. Wet asphalt hates a rush.", {"only": "hello"}],
+    ["Tu Burrito mieszkał. Albo jego dentysta. Źródła są podzielone.", "Burrito lived here. Or his dentist did. Sources differ.", {"only": "hello"}],
+    ["Znowu ty. Fotel jeszcze mokry? To dobrze, to mój.", "You again. Seat still wet? Good, that's mine.", {"only": "hello_again"}],
+    ["Auć. Tego nie było na płycie.", "Ouch. That wasn't on the album.", {"only": "bump"}],
+    ["Spokojnie. To był tylko refren.", "Easy. That was only the chorus.", {"only": "bump"}],
+    ["Uważaj na słupki. Słupek to dziecko latarni.", "Mind the bollards. A bollard is a baby lamp.", {"only": "bump"}],
+    ["Burrito stał tu godzinę i nic nie powiedział. Najlepszy koncert.", "Burrito stood here for an hour and said nothing. Best concert ever.", {"only": "crosses"}],
+    ["Znowu cisza. Dziś posłuchamy drugiej zwrotki.", "Silence again. Tonight we listen to the second verse.", {"only": "crosses_again"}],
+    ["…Pięknie. Słyszałeś? To ja burczałem. Nie jadłem kolacji.", "…Beautiful. Hear that? That was my stomach. I skipped dinner.", {"only": "shot_hush"}],
+    ["Ci dwaj trzymają balkon od stu lat. Ja nie umiem utrzymać parasola.", "These two have held a balcony for a century. I can't hold an umbrella.", {"only": "giants"}],
+    ["Dalej trzymają. Pytałem, czy ich zmienić. Milczeli.", "Still holding. I offered to take a shift. They said nothing.", {"only": "giants_again"}],
+    ["Naprzeciwko apteka. Na wypadek uczuć.", "There's a pharmacy opposite. In case of feelings.", {"only": "shot_slow"}],
+    ["Teraz cicho. Tę ulicę się czuje, nie komentuje.", "Quiet now. You feel this street, you don't comment on it.", {"only": "mokotowska"}],
+    ["Policzyłem lampy na tej ulicy. Wyszło mi: za mało.", "I counted the lamps on this street. The answer was: not enough.", {"only": "mokotowska_again"}],
+    ["Jedno kółko to pomyłka. Dwa to klimat.", "One lap is a mistake. Two is a mood.", {"only": "laps"}],
+    ["Znowu dwa kółka. Nawigacja już nas nie lubi.", "Two laps again. The sat-nav has stopped liking us.", {"only": "laps_again"}],
+    ["Kręci mi się w głowie. Czyli rozumiem ten plac.", "I'm dizzy. So now I understand this square.", {"only": "shot_laps"}],
+    ["Nie szkodzi. Burrito też nigdy nie czekał.", "Never mind. Burrito never waited either.", {"only": "missed"}],
+    ["Patrz na te latarnie. Zaraz zgasną. Dla mnie. Trzy, dwa, jeden…", "Watch those lamps. They're about to go out. For me. Three, two, one…", {"only": "end_look"}],
+    ["Dziś na pewno. Mam nową metodę: nie mrugam. Trzy, dwa, jeden…", "Tonight for sure. New method: I don't blink. Three, two, one…", {"only": "end_look_again"}],
+    ["…Moment. One muszą się namyślić.", "…One moment. They need to think about it.", {"only": "end_wait"}],
+    ["…Mrugnąłem. Moja wina.", "…I blinked. My fault.", {"only": "end_wait_again"}],
+    ["Widzisz tę lampę? Poznaje mnie. Udaje, że nie.", "See that lamp? It knows me. It pretends it doesn't."],
+    ["Mama mówi: znajdź pracę. A ja mam czterysta latarni pod opieką.", "Mum says: get a job. I look after four hundred street lamps."],
+    ["Mam wszystkie bilety Burrito. Na koncert nie wszedłem, zapatrzyłem się.", "I have every Burrito ticket. Never got in, I was staring at a lamp."],
+    ["Smutek w Warszawie jest za darmo. Za parkowanie płacisz.", "Sadness is free in Warsaw. Parking isn't."],
+    ["Neon to latarnia, która poszła na studia.", "A neon sign is a street lamp that went to university."],
+    ["Kaptur mam mokry od wtorku. To już część mnie.", "My hood's been wet since Tuesday. It's part of me now."],
+    ["Napisałem do Burrito list. Odpisała spółdzielnia. Też ładnie.", "I wrote Burrito a letter. The housing co-op replied. Nicely, too."],
+    ["Jedź pod lampami. W ciemności nikt nie widzi, że mam nastrój.", "Stay under the lamps. In the dark nobody sees I'm in a mood."]
+  ],
   "kino_wiktor": [
     [
       "Cześć! Uważaj na puszkę, to jedyna kopia. Kopia zapasowa jest w mojej głowie.",
@@ -8085,16 +8287,24 @@
     ["No i kto to teraz zgłosi do administracji?", "So who's reporting this to the building office now?"],
     ["Skrót przez trawnik? Odważnie, kierowniku.", "A shortcut across the lawn? Bold, boss."]
   ],
+  "pavement": [
+    ["Słoiki też mają bilety?", "Did the jars pay fare?"],
+    ["Gołąb znów zajął stolik.", "A pigeon took my table."],
+    ["Pachnie? To idę po bułki.", "That smell? Time for rolls."],
+    ["Na skróty, czyli w korek.", "Shortcut? Into traffic."],
+    ["Ta dziura jest tu od 1982.", "That hole dates from 1982."],
+    ["Pachołki są tu zameldowane.", "These cones pay rent here."]
+  ],
   "taxi_rank": [
-    ["Taxi? Taxi? Do centrum?", "Taxi? Taxi? Into the centre?"],
-    ["Pięćdziesiąt złotych i jedziemy. Walizka w cenie.", "Fifty złoty and we're off. Suitcase included."],
-    ["Korporacja ma dyspozytorkę, ŁUBER ma apkę. Obie mówią: już jadę.", "We have dispatch. ŁUBER has an app. Both say: on my way."],
-    ["Aplikacja liczy minuty, ja liczę czerwone. Dziś wygrywam.", "The app counts minutes. I count red lights. I'm winning today."],
-    ["Duża walizka? Spokojnie, bagażnik też jest z Warszawy. Da radę.", "Big suitcase? The boot's from Warsaw too. It'll manage."],
-    ["Niedziela, słoiki jadą do domu. Kompot proszę trzymać pionowo.", "Sunday, the słoiki are heading home. Keep that jar upright."],
-    ["Słoiki na kolana. Pasy mamy na ludzi, na ogórki jeszcze nie.", "Jars on your lap. Seat belts for people, none for pickles yet."],
-    ["Na Centralnym zawsze się znajdziemy. Proszę iść za walizkami.", "We'll find each other at Centralna. Just follow the suitcases."],
-    ["Pociąg nadrobił dwie minuty? Proszę wsiadać, oddamy je w korku.", "Train made up two minutes? Hop in. We'll give them back in traffic."]
+    ["Taxi? Taxi? Do centrum?", "Taxi? Taxi? Into the centre?", {"short": ["Taxi? Przez całe centrum?", "Taxi? Through downtown?"]}],
+    ["Pięćdziesiąt złotych i jedziemy. Walizka w cenie.", "Fifty złoty and we're off. Suitcase included.", {"short": ["Walizka jedzie gratis.", "Suitcases ride free."]}],
+    ["Korporacja ma dyspozytorkę, ŁUBER ma apkę. Obie mówią: już jadę.", "We have dispatch. ŁUBER has an app. Both say: on my way.", {"short": ["Dyspozytorka: „Już jadę”.", "Dispatch says “On my way”."]}],
+    ["Aplikacja liczy minuty, ja liczę czerwone. Dziś wygrywam.", "The app counts minutes. I count red lights. I'm winning today.", {"short": ["Liczę czerwone. Wygrywam.", "Counting reds. I’m winning."]}],
+    ["Duża walizka? Spokojnie, bagażnik też jest z Warszawy. Da radę.", "Big suitcase? The boot's from Warsaw too. It'll manage.", {"short": ["Bagażnik też da radę.", "My boot can take it."]}],
+    ["Niedziela, słoiki jadą do domu. Kompot proszę trzymać pionowo.", "Sunday, the słoiki are heading home. Keep that jar upright.", {"short": ["Kompot proszę pionowo.", "Compote rides upright."]}],
+    ["Słoiki na kolana. Pasy mamy na ludzi, na ogórki jeszcze nie.", "Jars on your lap. Seat belts for people, none for pickles yet.", {"short": ["Nie mam pasów na ogórki.", "No seatbelts for pickles."]}],
+    ["Na Centralnym zawsze się znajdziemy. Proszę iść za walizkami.", "We'll find each other at Centralna. Just follow the suitcases.", {"short": ["Prosto za walizkami.", "Just follow the suitcases."]}],
+    ["Pociąg nadrobił dwie minuty? Proszę wsiadać, oddamy je w korku.", "Train made up two minutes? Hop in. We'll give them back in traffic.", {"short": ["Nadrobił? Oddamy w korku.", "Train early? Meet traffic."]}]
   ],
   "parked_push": [
     ["Pół godziny szukałem tego miejsca!", "I spent half an hour finding that spot!"],
@@ -8167,7 +8377,7 @@
     ["Na dachu BUW coś leży. Dolecisz?", "Something lies on the BUW roof. Can you fly?", {"only": "unknown_heli"}],
     ["Sześciu rywali. Pokonaj wszystkich i wygraj Trzy mosty.", "Six rivals. Beat them all and win Trzy mosty.", {"only": "promise"}],
     ["JANUSZ MRUGA", "Janusz is flashing you", {"only": "choice_title"}],
-    ["„Do Palmy, kto pierwszy?”\n%s km · %d zł + %d respektu. Pierwsza z sześciu rywali.", "\"Race you to the Palm?\"\n%s km · %d zł + %d respect. First of six rivals.", {"only": "choice_body"}],
+    ["„Do Palmy, kto pierwszy?”\n%s km · %d zł + %d respektu. Pierwszy z sześciu rywali.", "\"Race you to the Palm?\"\n%s km · %d zł + %d respect. First of six rivals.", {"only": "choice_body"}],
     ["ŚCIGAJ SIĘ · +%d zł", "START RACE · +%d zł", {"only": "choice_race"}],
     ["„Start z miejsca. Do Palmy albo bliżej. Minutka!”\n%s km · %d zł + %d respektu.", "“Standing start. To the Palm or closer. About a minute!”\n%s km · %d zł + %d respect.", {"only": "choice_stopped"}],
     ["JANUSZ Z PASZATEM", "Janusz and his Paszat", {"only": "route_title"}],
@@ -8185,6 +8395,13 @@
     ["WYŚCIG", "RACE", {"only": "later_race"}],
     ["NASTĘPNY: %s · %d zł", "Next: %s · %d zł", {"only": "next_rival"}],
     ["%s czeka w kole", "%s waits in the ring", {"only": "next_waits"}],
+    ["WYŚCIG · %s", "RACE · %s", {"only": "out_title"}],
+    ["Wjedź w koło: tam startujecie", "Drive into the ring: the race starts there", {"only": "out_drive"}],
+    ["Wyścig odwołany", "Race called off", {"only": "out_cancel"}],
+    ["%s nie czeka dłużej", "%s stopped waiting", {"only": "out_gone"}],
+    ["W DRODZE · %s", "ON THE WAY · %s", {"only": "way_title"}],
+    ["Dojedź na miejsce: tam się zacznie", "Drive there: it starts when you arrive", {"only": "way_drive"}],
+    ["Misja odwołana", "Mission called off", {"only": "way_cancel"}],
     ["Najpierw zgub policję, potem rewanż.", "Lose the police first, then the rematch.", {"only": "rematch_chase"}],
     ["Meta jest pod bramą: zawróć i przepłyń przez nią!", "The finish is under the arch: turn round and go through it!", {"only": "finish_arch"}],
     ["Miasto cię zauważyło. Nowy lakier u Mirka.", "The city has noticed you. New paint at Mirek's.", {"only": "noticed"}],
@@ -8197,9 +8414,10 @@
     ["%s+%d zł · w portfelu %s", "%s+%d zł · wallet %s", {"only": "first_delivered_pay"}],
     ["HELI · TELEFON: ODBLOKOWANE", "HELI · PHONE: UNLOCKED", {"only": "first_legacy_unlock"}],
     ["TELEFON ODBLOKOWANY", "PHONE UNLOCKED", {"only": "first_unlock"}],
-    ["Zrób robotę dla Kebabula, a śmigłowiec jest twój.", "Finish Kebabulo’s job and the helicopter is yours.", {"only": "fm_heli_locked"}],
-    ["WITAJ W WARSZAWIE", "Welcome to Warsaw", {"only": "fm_title"}],
-    ["Mała fura, wielkie miasto.", "Small car, big city.", {"only": "fm_tag"}],
+    ["Śmigłowiec Kebabula. Odblokujesz go po jego zadaniu.", "Kebabulo’s helicopter. Finish his job to unlock it.", {"only": "fm_heli_locked"}],
+    ["Śmigłowiec Kebabula. Ukończ jego zadanie z mapy.", "Kebabulo’s helicopter. Finish his job from the map.", {"only": "fm_heli_locked_map"}],
+    ["NOWA PRACA, PIERWSZY KURS", "New job, first run", {"only": "fm_title"}],
+    ["Czynsz w piątek. Bierz kebab.", "Rent’s due Friday. Grab the kebab.", {"only": "fm_tag"}],
     ["JEDŹMY!", "LET'S GO", {"only": "fm_go"}],
     ["GAZ · przesuń, by skręcić · HAMULEC", "GAS · slide to steer · BRAKE", {"only": "fm_ctl_gas"}],
     ["GAZ · ← → skręt · HAMULEC", "GAS · ← → steer · BRAKE", {"only": "fm_ctl_arrows"}],
@@ -8217,6 +8435,7 @@
     ["%s: „Dobra, podejdę. Stoję przed tobą.”", "%s: \"Fine, I’ll walk. I’m just ahead of you.\"", {"only": "fm_closer"}],
     ["Gorący, bez pośpiechu", "Hot, no rush", {"only": "fm_hot"}],
     ["Jeszcze ciepły!", "Still warm!", {"only": "fm_door"}],
+    ["KEBAB, 2026. Folia, sos, taśma. Dowóz: %s.", "KEBAB, 2026. Foil, sauce, tape. Delivery: %s.", {"only": "fm_exhibit"}],
     ["Zimny, ale dzięki!", "Cold, but thanks!", {"only": "fm_door_cold"}],
     ["Miasto twoje.", "The city is yours.", {"only": "fm_city"}],
     ["Kebab poczeka. Wpadnij później.", "The kebab will wait. Come back later.", {"only": "fm_wait"}],
@@ -8303,22 +8522,28 @@
     ]
   ],
   "phone_hub": [
-    ["CO TERAZ?", "WHAT NOW?", {"only": "title"}],
-    ["ŁUBER", "ŁUBER", {"only": "app_luber"}],
-    ["Podwózka na życzenie", "A ride on demand", {"only": "app_luber_sub"}],
-    ["GŁODNO", "GŁODNO", {"only": "app_glodno"}],
-    ["Dowóz jedzenia", "Food delivery", {"only": "app_glodno_sub"}],
-    ["OGÓREK", "OGÓREK", {"only": "app_ogorek"}],
-    ["Autobus z przewodniczką", "A bus with a guide", {"only": "app_ogorek_sub"}],
+    ["Praca", "Work", {"only": "app_work"}],
+    ["Ludzie", "People", {"only": "app_people"}],
+    ["Podwieź pasażera", "Give someone a lift", {"only": "job_luber"}],
+    ["ŁUBER · %s\n%d m · kurs %s", "ŁUBER · %s\n%d m · ride %s", {"only": "job_luber_sub"}],
+    ["Dowieź kebaba", "Deliver a kebab", {"only": "job_glodno"}],
+    ["GŁODNO · dowieź gorący\nOdbiór: %s", "GŁODNO · keep it hot\nPickup: %s", {"only": "job_glodno_sub"}],
+    ["Oprowadź turystów", "Show tourists around", {"only": "job_ogorek"}],
+    ["%s\nOGÓREK · %s", "%s\nOGÓREK · %s", {"only": "job_ogorek_sub"}],
+    ["%d zł", "%d zł", {"only": "job_pay"}],
+    ["%d–%d zł", "%d–%d zł", {"only": "job_pay_range"}],
+    ["Najpierw odbierz zamówienie", "Pick up your order first", {"only": "order_on"}],
+    ["Rywal czeka w kole", "Your rival is waiting", {"only": "race_on"}],
+    ["Jedziesz już na misję", "You're on your way to a mission", {"only": "way_on"}],
+    ["Czeka na telefon", "Waiting for your call", {"only": "people_waits"}],
+    ["JESZCZE RAZ", "PLAY AGAIN", {"only": "people_again"}],
+    ["Na razie pusto. Poznasz ich na mieście.", "Nobody yet. You'll meet them around town.", {"only": "people_empty"}],
+    ["ZADANIA ŚMIGŁOWCEM", "HELICOPTER MISSIONS", {"only": "b_heli_quests"}],
+    ["TERAZ", "NOW", {"only": "k_now"}],
     ["Autobusy są w zajezdni", "The buses are at the depot", {"only": "none_ogorek"}],
-    ["ZADANIA", "QUESTS", {"only": "app_quests"}],
-    ["Wątki i zlecenia", "Questlines and jobs", {"only": "app_quests_sub"}],
-    ["COTAM", "COTAM", {"only": "app_cotam"}],
-    ["Napisz do autora", "Write to the author", {"only": "app_cotam_sub"}],
-    ["Wkrótce", "Soon", {"only": "soon"}],
+    ["Napisz", "Feedback", {"only": "app_cotam"}],
     ["Najpierw wyląduj", "Land first", {"only": "no_ride"}],
     ["Nie teraz", "Not now", {"only": "busy"}],
-    ["Szukam…", "Looking…", {"only": "searching"}],
     ["Brak pasażerów w pobliżu", "No passengers nearby", {"only": "none_luber"}],
     ["Brak zamówień w pobliżu", "No orders nearby", {"only": "none_glodno"}],
     ["GŁODNO · Odbierz kebab", "GŁODNO · Pick up kebab", {"only": "pickup_title"}],
@@ -8326,15 +8551,14 @@
     ["%d m", "%d m", {"only": "pickup_metres"}],
     ["Jedź do budki", "Drive to the stand", {"only": "pickup_drive"}],
     ["Stań w kręgu", "Stop in the ring", {"only": "pickup_stop_short"}],
+    ["Wjedź w krąg", "Drive into it", {"only": "pickup_enter_short"}],
     ["Wyląduj", "Land first", {"only": "pickup_land_short"}],
     ["Zatrzymaj się w kręgu", "Stop inside the ring", {"only": "pickup_stop"}],
+    ["Wjedź w krąg, nie hamuj", "Drive into the ring, no braking", {"only": "pickup_enter"}],
     ["Wyląduj i weź auto", "Land and take the car", {"only": "pickup_air"}],
     ["Zamówienie anulowane", "Order cancelled", {"only": "pickup_cancel"}],
     ["Zamówienie wygasło", "Order expired", {"only": "pickup_expire"}],
-    ["GŁODNO · ZAMÓWIENIE", "GŁODNO · NEW ORDER", {"only": "offer_glodno"}],
-    ["Kebab do odebrania i dowiezienia. Gorący, póki gorący.", "A kebab to pick up and deliver. Hot while it is hot.", {"only": "offer_glodno_sub"}],
     ["BIORĘ", "TAKE", {"only": "b_take"}],
-    ["NIE TERAZ", "NOT NOW", {"only": "b_skip"}],
     ["WRÓĆ", "BACK", {"only": "b_back"}],
     ["ZAMKNIJ", "CLOSE", {"only": "b_close"}],
     ["TRASA", "ROUTE", {"only": "b_route"}],
@@ -8355,38 +8579,27 @@
     ["Najpierw skończ to, co trwa.", "Finish what's on first.", {"only": "story_busy"}],
     ["Teraz nie można zadzwonić", "Unavailable to call right now", {"only": "chapter_blocked"}],
     ["Stać cię u Mirka", "You can afford it at Mirek’s", {"only": "next_garage_sub"}],
-    ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
-    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}],
+    ["Nieodebrane", "Missed call", {"only": "missed"}],
     ["To nieodebrane połączenie wygasło.", "That missed call has expired.", {"only": "missed_expired"}],
-    ["TWÓJ CEL", "YOUR PIN", {"only": "k_pin"}],
+    ["TRASA WŁĄCZONA", "ROUTE IS ON", {"only": "k_pin"}],
+    ["ZAKOŃCZ TRASĘ", "END ROUTE", {"only": "b_end_route"}],
+    ["Trasa zakończona", "Route ended", {"only": "route_ended"}],
     ["ODBIÓR", "PICKUP", {"only": "k_pickup"}],
     ["WARSZTAT", "GARAGE", {"only": "k_garage"}],
     ["KURS", "TRIP", {"only": "k_trip"}],
     ["PROWADŹ", "GUIDE ME", {"only": "b_guide"}],
-    ["GRAJ", "PLAY", {"only": "b_play"}],
-    ["ZOBACZ ROZDZIAŁ", "VIEW CHAPTER", {"only": "b_view_chapter"}],
     ["POKAŻ", "VIEW", {"only": "b_view_pickup"}],
-    ["ODDZWOŃ ›", "CALL BACK ›", {"only": "b_callback"}],
     ["NIEPRZECZYTANE", "UNREAD MESSAGES", {"only": "messages_missed"}],
-    ["★ HISTORIA · %d/%d", "★ STORY · %d/%d", {"only": "story_label"}],
     ["Ekipa w komplecie", "The whole crew", {"only": "story_complete"}],
     ["Wyląduj, żeby zadzwonić.", "Land to call.", {"only": "story_land"}],
-    ["☎ Nieodebrane", "☎ Missed call", {"only": "story_missed"}],
     ["ZADZWOŃ", "CALL", {"only": "story_call"}],
     ["ODDZWOŃ", "CALL BACK", {"only": "story_callback"}],
     ["POKAŻ TRASĘ", "SHOW ROUTE", {"only": "story_route"}],
     ["Zadanie w toku", "Chapter in progress", {"only": "story_underway"}],
     ["WRÓĆ DO ZADANIA", "RESUME", {"only": "story_resume"}],
     ["SPRÓBUJ PONOWNIE", "RETRY", {"only": "story_retry"}],
-    ["ZOBACZ W HISTORII", "VIEW STORY", {"only": "story_look"}],
-    ["ROZDZIAŁY", "CHAPTERS", {"only": "story_chapters"}],
-    ["W TOKU", "CURRENT", {"only": "story_current"}],
-    ["Najpierw: %s", "First: %s", {"only": "story_prerequisite"}],
+    ["ZAGRAJ JESZCZE RAZ", "PLAY AGAIN", {"only": "story_look"}],
     ["POMINIĘTO", "SKIPPED", {"only": "story_skipped"}],
-    ["POMINIĘTO · ZAGRAJ PONOWNIE", "SKIPPED · REPLAY", {"only": "story_skipped_replay"}],
-    ["%s · ZAGRAJ PONOWNIE", "%s · REPLAY", {"only": "story_medal_replay"}],
-    ["ZŁOTO", "GOLD", {"only": "story_gold"}],
-    ["SREBRO", "SILVER", {"only": "story_silver"}],
     ["Koniec historii · Ukończono %d/%d", "Story ended · Finished %d/%d", {"only": "story_ended"}],
     ["MASZ PROBLEM?", "HAVING TROUBLE?", {"only": "story_skip_trouble"}],
     ["Jeszcze jedna próba?", "One more try?", {"only": "story_skip_retry_title"}],
@@ -8401,9 +8614,64 @@
     ["Następny kontakt · %s", "Next contact · %s", {"only": "story_skip_next"}],
     ["DALEJ", "CONTINUE", {"only": "story_continue"}],
     ["PÓŹNIEJ", "LATER", {"only": "story_defer"}],
-    ["WRÓĆ DO HISTORII", "BACK TO STORY", {"only": "story_back"}],
     ["POKAŻ", "SHOW", {"only": "story_show"}],
     ["LECĘ DALEJ", "KEEP FLYING", {"only": "story_ignore"}]
+  ],
+  "street_records": [
+    ["%d km/h · Pozujesz?", "%d km/h · Posing?", {"only":"photo_slow"}],
+    ["%d km/h · Mrugasz!", "%d km/h · You blinked!", {"only":"photo_mid"}],
+    ["%d km/h · Rozmazane!", "%d km/h · Blurry!", {"only":"photo_fast"}],
+    ["Rekord · %s s", "Best · %s s", {"only":"best"}],
+    ["Czas · %s s", "Time · %s s", {"only":"time"}],
+    ["Cel · %s s", "Target · %s s", {"only":"target"}],
+    ["Ustanów rekord", "Set a record", {"only":"first"}],
+    ["Do pobicia", "Time to beat", {"only":"beat"}],
+    ["Kierowca", "Driver", {"only":"neutral"}],
+    ["FOTORADAR", "SPEED CAMERA", {"only":"sign"}],
+    ["Rekord ulicy", "Street record", {"only":"title"}]
+  ],
+  "invites": [
+    ["NIE TERAZ", "NOT NOW", {"only": "no"}],
+    ["DOKAŃCZAM!", "FINISH IT!", {"only": "go_on"}],
+    ["do %d zł", "up to %d zł", {"only": "up_to"}],
+    ["%d zł", "%d zł", {"only": "pays"}],
+    ["sama chwała", "pure glory", {"only": "glory"}],
+    ["%d min", "%d min", {"only": "minutes"}],
+    ["dziś o %s", "tonight at %s", {"only": "tonight"}],
+    ["o %s", "at %s", {"only": "at"}],
+    ["Porwij napastnika\nrazem z kanapą", "Kidnap the striker\nsofa included", {"only": "striker_head"}],
+    ["Zaraz mecz, a on pije koktajl na dachu.", "Kick-off is close and he's sipping cocktails on a roof.", {"only": "striker_line"}],
+    ["LECĘ!", "I'M FLYING!", {"only": "striker_go"}],
+    ["trener: OSKAR.", "coach: OSKAR.", {"only": "striker_say1"}],
+    ["kibic: Gramy w dziesięciu?", "fan: Are we playing with ten?", {"only": "striker_say2"}],
+    ["Oskar: Jeszcze jeden.", "Oskar: One more.", {"only": "striker_say3"}],
+    ["Podrzuć krowę\nna teledysk", "Give a cow a lift\nto a video shoot", {"only": "cow_head"}],
+    ["Raper kręci na dachu. Gwiazda opala się na plaży.", "The rapper's on a roof. The star's on the beach.", {"only": "cow_line"}],
+    ["LECĘ!", "I'M FLYING!", {"only": "cow_go"}],
+    ["Mućka: Miałam wolne.", "Mućka: It's my day off.", {"only": "cow_say1"}],
+    ["plażowicz: Czy to krowa?", "sunbather: Is that a cow?", {"only": "cow_say2"}],
+    ["Młody Pyza: Dawać ją na plan!", "Młody Pyza: Get her on set!", {"only": "cow_say3"}],
+    ["Kup kebsa\npod przykrywką", "Go undercover\nfor a kebab", {"only": "tajny_head"}],
+    ["Kebabulo ocenia na żywo. Jemu dają więcej mięsa.", "Kebabulo reviews live. They give him extra meat.", {"only": "tajny_line"}],
+    ["WCHODZĘ!", "I'M IN!", {"only": "tajny_go"}],
+    ["śmigłowiec + %d zł", "helicopter + %d zł", {"only": "tajny_heli"}],
+    ["Zaliczka poszła. Kup kebab u Kemala i dawaj pod Palmę.", "The advance is sent. Get the kebab from Kemal's to the Palm.", {"only": "tajny_taken"}],
+    ["Masz kebab. Kebabulo stoi pod Palmą i głodnieje.", "You have the kebab. Kebabulo's at the Palm, starving.", {"only": "tajny_bought"}],
+    ["Kemal: Czemu tu tyle kamer?", "Kemal: Why the cameras?", {"only": "tajny_say1"}],
+    ["Kebabulo: Mnie tu nie było.", "Kebabulo: I was never here.", {"only": "tajny_say2"}],
+    ["czat: Ostry czy łagodny?", "chat: Hot or mild?", {"only": "tajny_say3"}],
+    ["Wejdź tam, gdzie\nnie wpuszczają", "Get in where\nothers can't", {"only": "smola_head"}],
+    ["Trzy pytania na bramce. Jedną wtopę ci wybaczy.", "Three questions at the door. He forgives one slip.", {"only": "smola_line"}],
+    ["WBIJAM!", "LET ME IN!", {"only": "smola_go"}],
+    ["bramkarz: Nie dziś.", "bouncer: Not tonight.", {"only": "smola_say1"}],
+    ["turysta: Byliśmy na liście.", "tourist: We were on the list.", {"only": "smola_say2"}],
+    ["Mati: Mów mało.", "Mati: Say little.", {"only": "smola_say3"}],
+    ["Ucieknij z zebrania\nna krześle", "Escape the meeting\non a chair", {"only": "chairs_head"}],
+    ["45. piętro. Zarząd poszedł, krzesła zostały.", "Floor 45. The board left, the chairs didn't.", {"only": "chairs_line"}],
+    ["SIADAM!", "TAKE A SEAT!", {"only": "chairs_go"}],
+    ["szef: Gdzie są wszyscy?", "boss: Where is everyone?", {"only": "chairs_say1"}],
+    ["Aga: Hamulców nie ma.", "Aga: No brakes.", {"only": "chairs_say2"}],
+    ["HR: To już wypadek przy pracy?", "HR: Is that a work accident yet?", {"only": "chairs_say3"}]
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],
@@ -8488,10 +8756,8 @@
     ["WYZWIJ RYWALA", "CHALLENGE A RIVAL", {"only": "b_race_any"}],
     ["NOC NA TRZY MOSTY", "NIGHT FOR TRZY MOSTY", {"only": "b_night"}],
     ["START", "START", {"only": "b_start"}],
-    ["JEDŹ TAM", "DRIVE THERE", {"only": "play_drive"}],
-    ["LEĆ TAM", "FLY THERE", {"only": "play_fly"}],
-    ["Wybierz misję albo zamknij mapę i jedź, gdzie chcesz", "Pick a mission, or close the map and drive anywhere", {"only": "play_first"}],
-    ["Brak miejsca na auto, trasa prowadzi na start", "No room for the car there, the route leads to the start", {"only": "play_no_room"}],
+    ["Wybierz misję albo po prostu jedź. Kebabulo zadzwoni.", "Pick a mission, or just drive. Kebabulo will call.", {"only": "play_first"}],
+    ["Najpierw wyląduj, żeby zacząć tę misję.", "Land first to start this mission.", {"only": "play_land"}],
     ["FABUŁA", "MAIN STORY", {"only": "play_story"}],
     ["Beer pong · THE TAPCZAN", "Beer pong · THE TAPCZAN", {"only": "play_pub"}],
     ["POLECAMY", "TOP PICK", {"only": "play_best"}],
@@ -8503,8 +8769,28 @@
     ["helikopter", "helicopter", {"only": "play_heli"}],
     ["motorówka", "motorboat", {"only": "play_boat"}],
     ["minigra", "mini-game", {"only": "play_game"}],
-    ["Pożycz śmigłowiec albo jedź", "Borrow a helicopter or drive", {"only": "play_loan"}],
     ["KONTYNUUJ", "CONTINUE", {"only": "play_continue"}],
+    ["Rekord %s", "Best %s", {"only": "v_rally_best"}],
+    ["%s · %s", "%s · %s", {"only": "v_drift_next"}],
+    ["Następna gwiazdka", "Next star", {"only": "f_drift_next"}],
+    ["Gwiazdki", "Stars", {"only": "f_drift_stars"}],
+    ["%d tory · %d/%d gwiazd", "%d tracks · %d/%d stars", {"only": "play_drift_tally"}],
+    ["★ %d/%d", "★ %d/%d", {"only": "play_drift_compact"}],
+    ["URATUJ PAWIA", "RESCUE THE PEACOCK", {"only": "play_do_peacock"}],
+    ["WEZWIJ ŚMIGŁOWIEC", "CALL FOR RESCUE", {"only": "play_do_call"}],
+    ["POGADAJ Z MATIM", "TALK TO MATI", {"only": "play_do_speakers"}],
+    ["POKAŻ TRASĘ", "SHOW ROUTE", {"only": "play_do_route"}],
+    ["ZOBACZ OFERTĘ", "SEE OFFER", {"only": "play_do_offer"}],
+    ["WYZWANIE · %s", "CALL OUT %s", {"only": "play_do_rival"}],
+    ["WYZWIJ JANUSZA", "CALL OUT JANUSZ", {"only": "play_do_janusz"}],
+    ["TRASA DO DZIKÓW", "ROUTE TO THE BOARS", {"only": "play_do_route_boar_rush"}],
+    ["TRASA DO OGÓRKA", "ROUTE TO THE BUS", {"only": "play_do_route_bus_tour"}],
+    ["TRASA NA TOR", "ROUTE TO THE COURSE", {"only": "play_do_route_closed_race"}],
+    ["TRASA DO SPIRE", "ROUTE TO THE SPIRE", {"only": "play_do_route_chairs"}],
+    ["TRASA DO PUBU", "ROUTE TO THE PUB", {"only": "play_do_route_crawl"}],
+    ["TRASA NA RAJD", "ROUTE TO THE RALLY", {"only": "play_do_route_rally"}],
+    ["TRASA DO DARKA", "ROUTE TO DAREK", {"only": "play_do_route_bokiem"}],
+    ["BIORĘ TO ZLECENIE", "TAKE THE JOB", {"only": "play_do_tajny"}],
     ["Kemal czeka na zamówienie", "Kemal's is waiting for your order", {"only": "play_waits_1"}],
     ["Kebabulo czeka na ciebie", "Kebabulo is waiting for you", {"only": "play_waits_2"}],
     ["Dokończ", "Unfinished", {"only": "play_short_continue"}],
@@ -8514,7 +8800,7 @@
     ["Heli", "Heli", {"only": "play_short_heli"}],
     ["Łódź", "Boat", {"only": "play_short_boat"}],
     ["Gra", "Game", {"only": "play_short_game"}],
-    ["{x}: START · {rb}: jedź tam · krzyżak w bok: następna misja, w dół: zwiń", "{x}: START · {rb}: drive there · D-pad left or right: next mission, down: fold", {"only": "play_pad"}],
+    ["{x}: START · krzyżak w bok: następna misja, w górę: zwiń", "{x}: START · D-pad left or right: next mission, up: fold", {"only": "play_pad"}],
     ["SZCZEGÓŁY", "DETAILS", {"only": "b_details"}],
     ["Główny wątek", "Main quest", {"only": "legend_main"}],
     ["Wątek", "Questline", {"only": "legend_story"}],
@@ -8522,6 +8808,7 @@
     ["Przytrzymaj mapę: skok tam", "Hold the map to jump there", {"only": "legend_hold"}],
     ["Przytrzymaj {a}: skok pod krzyżyk", "Hold {a} to jump to the cross", {"only": "legend_hold_pad"}],
     ["Z KIM", "WITH", {"only": "f_with"}],
+    ["Kebabula poznają i dorzucają mu mięsa. Kup kebaba za niego, on oceni.", "They know Kebabulo and pile on the meat. Buy it for him, he reviews it.", {"only": "tajny_about"}],
     ["KIEDY", "WHEN", {"only": "f_when"}],
     ["GDZIE", "WHERE", {"only": "f_where"}],
     ["ZROBIONE", "DONE", {"only": "f_done"}],
@@ -8538,6 +8825,7 @@
     ["Jeszcze nie", "Not yet", {"only": "v_not_yet"}],
     ["%d×", "%d×", {"only": "v_times"}],
     ["Bez stałego miejsca: zadzwoń", "No fixed spot: give them a call", {"only": "v_no_start"}],
+    ["Odbiór po telefonie", "Pickup after calling", {"only": "f_call_pickup"}],
     ["Na żądanie", "On request", {"only": "v_on_request"}],
     ["Warsztat · od 300 zł", "Garage · from 300 zł", {"only": "step_workshop"}],
     ["✓ Zrobione", "✓ Done", {"only": "v_step_done"}],
@@ -8546,9 +8834,11 @@
     ["Czeka na wyścig", "Ready to race", {"only": "v_rival_open"}],
     ["Jeszcze nie teraz", "Not yet open", {"only": "v_rival_locked"}],
     ["Jak otworzyć", "How to open", {"only": "f_unlock"}],
+    ["Dokończ lub pomiń pierwszą dostawę, żeby zadzwonić do Kebabula.", "Finish or skip your first delivery to call Kebabulo.", {"only": "unlock_tajny"}],
+    ["Ukończ rozdział Tajny klient i odblokuj śmigłowiec.", "Finish Secret Shopper and unlock the helicopter.", {"only": "unlock_heli_after_opening"}],
     ["Przejedź pierwszy nocny zlot (historia, rozdział %d), a Darek zadzwoni z driftem.", "Ride your first night meet (story chapter %d) and Darek calls about drifting.", {"only": "unlock_bokiem"}],
     ["Otwiera się w historii, rozdział %d.", "Opens in the story, chapter %d.", {"only": "unlock_meet"}],
-    ["Otwiera się w historii, rozdział 6.", "Opens in the story, chapter 6.", {"only": "unlock_boat"}],
+    ["Otwiera się w historii, rozdział %d.", "Opens in the story, chapter %d.", {"only": "unlock_boat"}],
     ["+%d zł", "+%d zł", {"only": "r_step"}],
     ["+%d zł i nowy lakier", "+%d zł and a new paint", {"only": "r_step3"}],
     ["+%d zł, drugi lakier i +%d respektu", "+%d zł, another paint and +%d respect", {"only": "r_step7"}],
@@ -8585,21 +8875,47 @@
     ["Pan Paw", "Mr Peacock", {"only": "job_peacock"}],
     ["Paw znowu utknął na dachu. Tylko helikopterem.", "The peacock is stuck on a roof again. Helicopter only.", {"only": "job_peacock_about"}],
     ["Kasety na dachach", "Rooftop tapes", {"only": "job_cassette"}],
+    ["Kaseta", "Mixtape", {"only": "flight_pin_tape"}],
+    ["Starówka", "Old Town", {"only": "flight_old_town"}],
+    ["Punkt na mapie", "Map pin", {"only": "flight_pin"}],
+    ["Wyląduj", "Land", {"only": "flight_pin_land"}],
+    ["Podnieś ładunek ▲, wróć nad krąg", "Lift it clear ▲, then hover over the ring", {"only": "flight_clear_load"}],
+    ["Wznieś się ▲", "Climb ▲", {"only": "flight_climb"}],
+    ["112 · Odbiór", "112 · Pickup", {"only": "flight_rescue_pickup"}],
+    ["112 · Szpital", "112 · Hospital", {"only": "flight_rescue_hospital"}],
+    ["Mati pod blokiem", "Pick up Mati", {"only": "flight_mati"}],
+    ["Wyląduj na otwartym terenie, dalej autem", "Land on open ground, then take the car", {"only": "flight_land_car"}],
+    ["KORT DESKA", "DESKA COURT", {"only": "flight_deska"}],
+    ["Leć nad bramę Deski", "Fly over the DESKA gate", {"only": "flight_deska_go"}],
+    ["Zniż się nad bramą ▼", "Descend over the gate ▼", {"only": "flight_deska_down"}],
+    ["Zwolnij nad bramą", "Slow down over the gate", {"only": "flight_deska_stop"}],
+    ["PRZYSTAŃ", "MARINA", {"only": "flight_marina"}],
+    ["Wyląduj na brzegu", "Land on the riverbank", {"only": "flight_marina_land"}],
+    ["Podjedź do pomostu", "Pull up by the pontoon", {"only": "flight_marina_drive"}],
+    ["Odbiór TESŁO", "TESŁO pickup", {"only": "flight_tesla"}],
+    ["TESŁO na linie", "TESŁO on the line", {"only": "flight_tow"}],
+    ["Ładowarka przy %s", "Charger by %s", {"only": "flight_charger"}],
+    ["Zawiśnij nad kręgiem", "Hover over the ring", {"only": "flight_tow_ring"}],
+    ["Zostań. Lina opuszcza auto.", "Hold. The winch is lowering the car.", {"only": "flight_tow_hold"}],
+    ["Niżej ▼, lina nie sięga", "Lower ▼, the rope is too short", {"only": "flight_tow_lower"}],
+    ["Auto odstawione. Leć dalej.", "Car delivered. Fly on.", {"only": "flight_tow_done"}],
+    ["Hol przerwany. Bartek czeka w Zadaniach.", "Tow called off. Call Bartek from Quests.", {"only": "flight_tow_retry"}],
+    ["Hol przerwany. Rozejrzyj się za kolejnym TESŁO.", "Tow called off. Look for another TESŁO.", {"only": "flight_tow_other"}],
     ["Mixtape'y leżą na dachach. Dolecisz tylko helikopterem.", "Mixtapes lie on rooftops. Only the helicopter gets there.", {"only": "job_cassette_about"}],
     ["Warsztat u Mirka", "Mirek's garage", {"only": "job_garage"}],
     ["Lakiery, opony, silnik i nitro. W becie tanio.", "Paints, tyres, engine and nitro. Cheap in the beta.", {"only": "job_garage_about"}],
     ["Rajd Kraftowy · THE TAPCZAN", "The Craft Crawl · THE TAPCZAN", {"only": "job_crawl"}],
-    ["Pub na Sienkiewicza 4, otwarty zawsze: zatrzymaj się przy złotym kółku i WEJDŹ. Piwko przy barze, beer pong z bywalcami o złotówki. Nocą stąd rusza Rajd Kraftowy: grupa dzwoni, ty wozisz.", "The pub on Sienkiewicza 4, always open: stop at the gold ring and GO IN. A pint at the bar, beer pong with the regulars for złoty. At night the Craft Crawl starts here: a group rings, you drive.", {"only": "job_crawl_about"}],
+    ["Pub na Sienkiewicza 4, otwarty zawsze: wjedź w złote kółko. Piwko przy barze, beer pong z bywalcami o złotówki. Nocą stąd rusza Rajd Kraftowy: grupa dzwoni, ty wozisz.", "The pub on Sienkiewicza 4, always open: drive into the gold ring. A pint at the bar, beer pong with the regulars for złoty. At night the Craft Crawl starts here: a group rings, you drive.", {"only": "job_crawl_about"}],
     ["Wyścig krzeseł · Spire", "Chair race · the Spire", {"only": "job_chairs"}],
-    ["Open Space Grand Prix na 45. piętrze. Wejście służbowe od Łuckiej: zatrzymaj się przy złotym kółku i WEJDŹ. Za dnia trzy płatne wyścigi z biurem, po 21:00 okrążenia z duchem i medale.", "Open Space Grand Prix on floor 45. The staff door is off Łucka: stop at the gold ring and GO IN. By day three paid races against the office, after 9 pm laps against your ghost and medals.", {"only": "job_chairs_about"}],
+    ["Open Space Grand Prix na 45. piętrze. Wejście służbowe od Łuckiej: wjedź w złote kółko. Za dnia trzy płatne wyścigi z biurem, po 21:00 okrążenia z duchem i medale.", "Open Space Grand Prix on floor 45. The staff door is off Łucka: drive into the gold ring. By day three paid races against the office, after 9 pm laps against your ghost and medals.", {"only": "job_chairs_about"}],
     ["Wyścig uliczny · Koszyki", "Street race · Koszyki", {"only": "job_closed_race"}],
-    ["Zamykamy Koszykową i ulice obok na jedno okrążenie: barierki, trzech rywali, kamera za autem. Zatrzymaj się w limonkowym kółku na Koszykowej. To test, więc bez kasy.", "We shut Koszykowa and the streets next to it for one lap: barriers, three rivals, the camera behind your car. Stop in the lime circle on Koszykowa. It's a test, so no money.", {"only": "job_closed_race_about"}],
+    ["Jedno okrążenie, trzech rywali. Wjedź w limonkowe kółko na Koszykowej.", "One lap, three rivals. Drive into the lime circle on Koszykowa.", {"only": "job_closed_race_about"}],
     ["Rajd Barbórki · Karowa", "Barbórka rally · Karowa", {"only": "job_rally"}],
-    ["Zamykamy Karową na jeden odcinek: w górę ślimakiem i z powrotem, z kółkiem wokół beczki na obu końcach. Dajemy ci rajdówkę. Zatrzymaj się w limonkowym kółku na górze Karowej. To test, więc bez kasy.", "We shut Karowa for one stage: up the spiral and back, with a circle round a barrel at each end. We lend you the rally car. Stop in the lime circle at the top of Karowa. It's a test, so no money.", {"only": "job_rally_about"}],
+    ["Dwie beczki i czas do pobicia. Wjedź w limonkowe kółko na górze Karowej.", "Two barrels and a time to beat. Drive into the lime circle at the top of Karowa.", {"only": "job_rally_about"}],
     ["Ogórek · autobus wycieczkowy", "Ogórek · sightseeing bus", {"only": "job_bus_tour"}],
     ["Dziki do zoo", "Boars to the zoo", {"only": "job_boar_rush"}],
-    ["Minuta, ciężarówka z zoo i dziki pod Pałacem: rave przy kawie, joga, kolejka po pączki. Same wskakują na pakę i stają jeden na drugim. Zatrzymaj się w kółku obok ciężarówki.", "One minute, the zoo's truck and the boars by the Palace: a coffee rave, yoga, a doughnut queue. They jump in and stand on one another. Stop in the circle next to the truck.", {"only": "job_boar_rush_about"}],
-    ["Siadasz za kierownicą starego autobusu, pani Lucyna opowiada o domach. Trzy trasy: stań w kółku obok ogórka. Pierwszy przejazd każdej trasy płatny najlepiej.", "You drive an old bus while Pani Lucyna talks about the houses. Three routes: stop in the circle next to the bus. The first run of each pays best.", {"only": "job_bus_tour_about"}],
+    ["Minuta, przyczepka z zoo i dziki pod Pałacem: rave przy kawie, joga, kolejka po pączki. Same wskakują na przyczepkę i stają jeden na drugim. Wjedź w kółko obok przyczepki.", "One minute, the zoo's trailer and the boars by the Palace: a coffee rave, yoga, a doughnut queue. They jump in and stand on one another. Drive into the circle next to the trailer.", {"only": "job_boar_rush_about"}],
+    ["Siadasz za kierownicą starego autobusu, pani Lucyna opowiada o domach. Trzy trasy: wjedź w kółko obok ogórka. Pierwszy przejazd każdej trasy płatny najlepiej.", "You drive an old bus while Pani Lucyna talks about the houses. Three routes: drive into the circle next to the bus. The first run of each pays best.", {"only": "job_bus_tour_about"}],
     ["LIGA", "LEAGUE", {"only": "f_league"}],
     ["WYŚCIGI", "RACES", {"only": "f_races"}],
     ["REKORDY", "RECORDS", {"only": "f_records"}],
@@ -8690,12 +9006,12 @@
   "kebab_stand": [
     ["Pierwszy klient! Proszę wybaczyć kolejkę.", "First customer! Sorry about the queue.", {"only": "kemal_hello"}],
     ["(Kolejki nie ma.)", "(There is no queue.)", {"only": "hello_note"}],
-    ["Co podać, kierowniku? Wszystko świeże. Lokal też.", "What'll it be, chief? All fresh. So is the shop.", {"only": "kemal_menu"}],
-    ["W BUŁCE", "IN A BUN", {"only": "dish_0"}],
-    ["TORTILLA", "WRAP", {"only": "dish_1"}],
+    ["Aleje Jerozolimskie. Wielkie otwarcie.", "Aleje Jerozolimskie. Grand opening.", {"only": "street"}],
+    ["Na grubym czy na cienkim? Kawalerka tylko za gotówkę.", "Thick pita or thin? The studio flat is cash only.", {"only": "kemal_menu"}],
+    ["NA GRUBYM", "THICK PITA", {"only": "dish_0"}],
+    ["NA CIENKIM", "THIN PITA", {"only": "dish_1"}],
     ["BOX", "BOX", {"only": "dish_2"}],
     ["XXL", "XXL", {"only": "dish_3"}],
-    ["DLA ODWAŻNYCH", "FOR THE BRAVE", {"only": "dish_3_note"}],
     ["Sos? Czosnkowy robię sam, od rana.", "Sauce? I make the garlic one myself, since this morning.", {"only": "kemal_sauce"}],
     ["CZOSNKOWY", "GARLIC", {"only": "sauce_0"}],
     ["MIESZANY", "MIXED", {"only": "sauce_1"}],
@@ -8703,36 +9019,31 @@
     ["A dla kogo, szefie?", "And who's it for, boss?", {"only": "kemal_who"}],
     ["DLA SIEBIE", "FOR ME", {"only": "who_0"}],
     ["DLA KUMPLA Z KAMERĄ", "FOR A MATE WITH A CAMERA", {"only": "who_1"}],
-    ["Chwileczkę. Kroję cieniutko, jak mama uczyła.", "One moment. I carve it thin, the way mum taught me.", {"only": "kemal_build"}],
+    ["Iglicy nie kroję. Zabytek.", "The spire I don't carve. It's a listed building.", {"only": "kemal_build"}],
     ["Ostry? Ostry to jest czynsz. To jest pikantny.", "Hot? Rent is hot. This is spicy.", {"only": "kemal_hot"}],
     ["Z kamerą? Chwileczkę, założę czysty fartuch. Podwójne mięso!", "A camera? One moment, I'll put on a clean apron. Double meat!", {"only": "kemal_vip"}],
     ["Sos to sztuka. Szef leje sam.", "Sauce is an art. You pour, boss.", {"only": "kemal_pour"}],
     ["TRZYMAJ, BY LAĆ. PUŚĆ NA ZIELONYM.", "HOLD TO POUR. LET GO ON THE GREEN.", {"only": "pour_hint"}],
     ["SOS LEJE SIĘ SAM", "THE SAUCE POURS ITSELF", {"only": "pour_auto"}],
+    ["TRZYMAJ", "HOLD", {"only": "btn_pour"}],
     ["Sos leje się sam", "The sauce pours itself", {"only": "setting_auto_pour"}],
     ["Szafa gra! Jak u mamy.", "Spot on! Just like mum's.", {"only": "kemal_pour_good"}],
     ["Trochę sucho, szefie. Ale buła dobra.", "A bit dry, boss. But the bun is good.", {"only": "kemal_pour_dry"}],
-    ["Szefie... Kurtka. Kurtka też ma sos.", "Boss... your jacket. Your jacket has sauce too.", {"only": "kemal_pour_jacket"}],
-    ["Kartą? Proszę. Terminal myśli.", "Card? Here you go. The terminal is thinking.", {"only": "kemal_pay"}],
+    ["Szefie. Kurtka też ma sos.", "Boss. Your jacket has sauce too.", {"only": "kemal_pour_jacket"}],
+    ["Fakturę? Swój NIP już umiem!", "Invoice? I know my tax ID now!", {"only": "kemal_pay"}],
     ["Na koszt firmy! Tylko proszę mnie ładnie nagrać.", "On the house! Just film me nicely.", {"only": "kemal_pay_cam"}],
     ["Smacznego! Pierwszy klient dostaje frytkę gratis. Jedną.", "Enjoy! The first customer gets a free chip. One.", {"only": "kemal_paid"}],
     ["Smacznego! Zimne ognie gratis. Pozdrawiam widzów!", "Enjoy! The sparklers are free. Hello, viewers!", {"only": "kemal_paid_cam"}],
     ["Dziękuję! Niech ci się zawsze miejsce parkingowe znajdzie.", "Thank you! May you always find a parking spot.", {"only": "kemal_tip"}],
     ["DŻEMINI? Algorytm nie wie, co to czosnek.", "DŻEMINI? An algorithm doesn't know what garlic is.", {"only": "kemal_flyer"}],
+    ["Dziki? Jeden je na krechę. Od maja.", "The boars? One of them eats on credit. Since May.", {"only": "kemal_note"}],
+    ["Kawalerka? Dwanaście metrów, widok na grilla. Rata z sosem.", "The studio flat? Twelve square metres, grill view. Sauce with every instalment.", {"only": "kemal_flat"}],
     ["Sos owsiany? Nie ma. Jest czosnkowy. Też biały.", "Oat sauce? No. There's garlic. Also white.", {"only": "kemal_oat"}],
-    ["KEMAL KROI MIĘSO", "KEMAL CARVES THE MEAT", {"only": "build_shave"}],
-    ["SAŁATKA, MIĘSO, SAŁATKA", "SALAD, MEAT, SALAD", {"only": "build_fill"}],
-    ["ZAWIJA", "WRAPPING IT", {"only": "build_roll"}],
     ["WYJDŹ", "LEAVE", {"only": "btn_leave"}],
     ["ZAPŁACONO {zl} ZŁ", "PAID {zl} ZŁ", {"only": "blip_paid"}],
     ["NA KOSZT FIRMY", "ON THE HOUSE", {"only": "blip_free"}],
-    ["KARTĄ", "CARD", {"only": "card_1"}],
-    ["OD 20 ZŁ", "FROM 20 ZŁ", {"only": "card_2"}],
-    ["WEJDŹ", "GO IN", {"only": "enter"}],
     ["{zl} ZŁ", "{zl} ZŁ", {"only": "price"}],
     ["BLIP {zl} ZŁ", "BLIP {zl} ZŁ", {"only": "wallet"}],
-    ["DŻEMINI", "DŻEMINI", {"only": "flyer_name"}],
-    ["ZŁ", "ZŁ", {"only": "tip_jar"}],
     ["Dla Kebabula? Wchodź, szefie, kartka już wisi.", "For Kebabulo? Come in, boss, his ticket's already up.", {"only": "kemal_hello_back"}],
     ["Na konto Kebabula. On płaci recenzją.", "On Kebabulo's tab. He pays in reviews.", {"only": "kemal_pay_tab"}],
     ["Wieź, póki ciepłe! I pozdrów go ode mnie.", "Drive it while it's warm! And say hi from me.", {"only": "kemal_paid_tab"}],
@@ -8748,7 +9059,7 @@
     ["ZBYSZEK KRĘCI", "ZBYSZEK FILMS", {"only": "rec"}],
     ["TRZYMAJ × BY POMINĄĆ", "HOLD × TO SKIP", {"only": "skip"}],
     ["KEBABULO", "KEBABULO", {"only": "name_kebabulo"}],
-    ["ZBYSZEK", "ZBYSZEK", {"only": "name_zbyszek"}],
+    ["ZBYSZEK ZZA KAMERY", "ZBYSZEK, BEHIND THE CAMERA", {"only": "name_zbyszek"}],
     ["Drugi kupiłem sam. Bez kamery.", "I bought a second one myself. No camera.", {"only": "control"}],
     ["„Ta sama cena. Zobaczymy, czy ta sama porcja.”", "\"Same price. Let's see if it's the same portion.\"", {"only": "same_price"}],
     ["Waż, jak kluczyk od śmigłowca jest w górze!", "Weigh it while the helicopter key is up!", {"only": "weigh_hint"}],
@@ -8792,7 +9103,7 @@
     ["SKALA PĘKŁA", "THE SCALE BROKE", {"only": "cracked"}],
     ["DALEJ", "NEXT", {"only": "btn_next"}],
     ["KEBABULO", "KEBABULO", {"only": "name_kebabulo"}],
-    ["ZBYSZEK", "ZBYSZEK", {"only": "name_zbyszek"}],
+    ["ZBYSZEK ZZA KAMERY", "ZBYSZEK, BEHIND THE CAMERA", {"only": "name_zbyszek"}],
     ["PALMA · RONDO DE GAULLE'A", "THE PALM · RONDO DE GAULLE'A", {"only": "place"}],
     ["FAN", "FAN", {"only": "name_fan"}],
     ["„Sorki… Kebabulo? Fotka? Dla mamy.”", "\"Sorry... Kebabulo? A photo? For my mum.\"", {"only": "fan_ask"}],
@@ -8963,21 +9274,46 @@
     ["Zawsze wybiorę tę wolniejszą.", "I always pick the slower one.", {"only": "cheated"}],
     ["Ona ma turbo w tych kapciach?", "Has she got a turbo in those slippers?", {"only": "cheated"}]
   ],
+  "street_skits": [
+    ["Na Pragę. Z dodatkami na dachu.", "To Praga. Toppings ride on the roof.", {"only": "pizza_car", "short": ["Na Pragę, z dodatkami!", "To Praga. Extra toppings!"]}],
+    ["Trzecia rano, a on dalej na wynos.", "Three in the morning and the kebab still wants out.", {"only": "kebab_car", "short": ["Kebab o trzeciej!", "Three a.m. kebab!"]}],
+    ["Słoiki w bagażniku, pieróg na dachu.", "Słoiki jars in the boot, pieróg on the roof.", {"only": "pierog_car", "short": ["Słoiki w bagażniku!", "Słoiki jars in the boot!"]}],
+    ["Pod Rotundą. Aplikacja pokazuje trzy.", "Meet at the Rotunda. The app shows three.", {"only": "couriers", "short": ["Pod którą Rotundą?", "Which Rotunda?"]}],
+    ["Tylko na minutkę! Karton już liczy.", "Just a minute! The parcel is already counting.", {"only": "minute", "short": ["Tylko na minutkę!", "Just a minute!"]}],
+    ["Skrytkomat. Odbiór przesyłki, odbiór auta później.", "Skrytkomat. Pick up the parcel. Pick up the car later.", {"only": "locker_large", "short": ["Paczka większa od auta!", "Bigger than the car!"]}],
+    ["Mój kod. Chyba cała klatka też ma.", "My code. Seems the whole building has it too.", {"only": "locker_doors", "short": ["Kod dla całej klatki?", "A code for the whole block?"]}],
+    ["Na lewy brzeg! Tam są droższe!", "To the left bank! They cost more there!", {"only": "melons", "short": ["Arbuz na lewy brzeg!", "Melon to the left bank!"]}],
+    ["Z Pragi wrócił. Pewnie most stoi.", "Back from Praga. Bridge must be jammed.", {"only": "melons_back", "short": ["Wrócił z Pragi!", "Back from Praga!"]}],
+    ["Spokojnie. Na planie wchodzi.", "Easy. It fits on the floor plan.", {"only": "sofa", "short": ["Na planie wchodzi.", "Fits on the floor plan."]}],
+    ["Na czwarte. Ja będę mówił, gdzie skręcić.", "Fourth floor. I’ll tell you when to turn.", {"only": "sofa_lift", "short": ["Na czwarte!", "Up to the fourth floor!"]}],
+    ["Na machanie łopatą macie osobne pozwolenie?", "Do you have a separate permit for waving those shovels?", {"only": "inspector", "short": ["A pozwolenie na łopatę?", "Got a permit for that spade?"]}],
+    ["Skoro już pan jedzie, to podrzuci mnie pan na Pragę?", "Since you’re going, can you drop me in Praga?", {"only": "tow_aboard", "short": ["Podrzuci pan na Pragę?", "A lift to Praga?"]}],
+    ["Kebab o trzeciej? Dorzucę sos, opuści pan o pół metra.", "Three a.m. kebab? Extra sauce if you lower the car a bit.", {"only": "tow_trade", "short": ["Kebab za opuszczenie?", "Kebab for lowering it?"]}],
+    ["STOP! Znowu ktoś wjechał w kadr!", "CUT! Someone drove into the shot again!", {"only": "film_stop", "short": ["Stop! Wjechał w kadr!", "Cut! A car in the shot!"]}],
+    ["Biorę to! Genialne!", "I’m keeping it! Brilliant!", {"only": "film_yes", "short": ["Biorę to! Genialne!", "I’m keeping it! Brilliant!"]}],
+    ["Tu miała być zatoka. Jest dla jednego pasażera.", "It’s a parking bay. Seats one.", {"only": "scooter", "short": ["Zatoka dla jednego.", "Parking for one."]}],
+    ["Miejsce jest. Trzeba je tylko podnieść.", "There’s your space. Just have to lift it.", {"only": "scooter_lift", "short": ["Podnieś to miejsce.", "Pick up that parking space."]}]
+  ],
   "dig_scene": [
     ["Przerwa. Od rana.", "Break time. Since this morning.", {"only": "break"}],
     ["Dziura jest. Połowa planu wykonana.", "We have a hole. That's half the plan done.", {"only": "break"}],
     ["Czekamy na papier. Papier czeka na nas.", "We're waiting for a permit. The permit is waiting for us.", {"only": "break"}],
     ["Kopać każdy umie. Patrzeć trzeba umieć.", "Anyone can dig. Watching takes skill.", {"only": "break"}],
     ["Kierownik jedzie! Kopać, kopać!", "The boss is coming! Dig, dig!", {"only": "boss"}],
-    ["Czterech ludzi, jedna koparka. Reszta to nadzór.", "Four people, one digger. The rest is supervision.", {"only": "boss"}],
+    ["Jedna koparka. Nadzór się nie zmieścił.", "One digger. No room in it for management.", {"only": "boss"}],
     ["Skończymy w terminie. Nie mówię, w którym.", "We'll finish on schedule. I'm not saying which one.", {"only": "boss"}],
     ["Lewiej! To drugie lewiej!", "Left a bit! The other left!", {"only": "adviser"}],
     ["Głębiej! Albo nie. Zasyp.", "Deeper! Or no. Fill it in.", {"only": "adviser"}],
     ["Ja bym to zrobił inaczej. Ale nie zrobię.", "I'd do it differently. But I won't.", {"only": "adviser"}],
     ["Tej rury nie ma w planach. Udajemy, że jej nie ma.", "That pipe isn't on the plans. We never saw it.", {"only": "adviser"}],
-    ["Trzech mówi, jeden kopie. Demokracja.", "Three talk, one digs. Democracy.", {"only": "operator"}],
+    ["Wy mówicie, ja kopię. Demokracja.", "You lot talk, I dig. Democracy.", {"only": "operator"}],
     ["Wczoraj to zasypałem. Dziś odkopuję.", "I filled this in yesterday. Today I'm digging it up.", {"only": "operator"}],
     ["Znalazłem! A nie, to moja wczorajsza łopata.", "Found it! Oh, no, it's my spade from yesterday.", {"only": "operator"}]
+  ],
+  "manhole_scene": [
+    ["Mówiłem: drugą studzienką!", "I said the other manhole!", {"only": "worker"}],
+    ["Tu jest wejście. Wyjście pan zajmuje.", "This is the way in. You're standing in the way out.", {"only": "worker"}],
+    ["Niech pan nie trzaska. Na dole się niesie.", "Easy on the lid. It echoes down there.", {"only": "worker"}]
   ],
   "caught_scene": [
     ["Lewy pas, sto dziesięć, zero kierunkowskazów. Zgadza się?", "Left lane, a hundred and ten, no indicators. Correct?", {"only": "officer"}],
@@ -9011,6 +9347,28 @@
     ["0,00 ‰ · SZEROKOŚCI! +{n} RESPEKTU", "0.00 ‰ · DRIVE SAFE! +{n} RESPECT", {"only": "toast_sober"}],
     ["{p} ‰ · MANDAT {zl} ZŁ · −{n} RESPEKTU", "{p} ‰ · {zl} ZŁ FINE · −{n} RESPECT", {"only": "toast_drunk"}],
     ["KONTROLA POMINIĘTA · −{n} RESPEKTU", "SKIPPED THE CHECK · −{n} RESPECT", {"only": "toast_passed"}]
+  ],
+  "boar_crossing": [
+    ["Dziki mają pierwszeństwo.", "Boars have right of way."],
+    ["To nie korek. To rodzina.", "Family crossing. We wait."],
+    ["Mały, trzymaj się mamy.", "Stay with Mum, little one."],
+    ["Powiśle. Rodzinny spacer.", "Powiśle. Family outing."],
+    ["Pani dzikowa, proszę.", "After you, Mrs Boar."],
+    ["Maluch zamyka kolumnę.", "Tiny tail guard."],
+    ["Na Dmowskiego też stoją.", "Dmowskiego's backed up too."],
+    ["Przerwa na żołędzie.", "Acorn break."]
+  ],
+  "motorcade": [
+    ["Pewnie po kebaba.", "Probably off for a kebab."],
+    ["Ja też się spieszę, a nie wyję.", "I'm in a hurry too. You don't hear me howling."],
+    ["Kolumna. Na rondzie i tak się spotkamy.", "The convoy. I'll see them at the roundabout anyway."],
+    ["Drugi raz koło Palmy. Liczę.", "Second lap past the Palm. I'm counting."],
+    ["Pod Belwederem kiedyś autobus ich przytrzymał.", "A bus once held them up by Belweder."],
+    ["Na Marszałkowskiej i błękitne stoją.", "On Marszałkowska even blue lights wait."],
+    ["Kiedyś też tak wiozłem słoiki od mamy.", "I once escorted Mum's jars home like that."],
+    ["Jeszcze Syrenka im pomacha.", "Even the Warsaw Mermaid will wave them past."],
+    ["Ostry. Tylko cebuli nie dawaj.", "Hot sauce. Hold the onion.", {"only": "kebab"}],
+    ["Trzy mieszane. Do ostatniego auta.", "Three mixed. For the last car.", {"only": "kebab"}]
   ],
   "road_life": [
     ["KARETKA Z TYŁU · ZJEDŹ NA BOK", "AMBULANCE BEHIND · PULL ASIDE", {"only": "amb_behind"}],
@@ -9067,9 +9425,9 @@
   ],
   "story_hooks": [
     ["Na skrzyżowaniu w lewo na Pawilon. Sos w prawo.", "Left at the junction. Sauce goes right.", {"only": "first_turn"}],
-    ["Zapisuję cię jako „Dowozi”. Kebabulo już pyta o numer.", "Saved you as “Delivers”. Kebabulo wants your number.", {"only": "first_done"}],
-    ["„Dowozi”? Tu Kebabulo. Testujemy Kemala. Po cichu.", "“Delivers”? Kebabulo here. Let’s try Kemal’s. Undercover.", {"only": "open_tajny"}],
-    ["Bartek pyta na czacie, do ilu kilo dowozisz.", "Bartek in chat wants to know your weight limit.", {"only": "close_tajny"}],
+    ["Zdzich z budki. Mam cię jako „Dowozi”. Kebabulo pyta o numer.", "Zdzich from the stand. Saved you as “Delivers”. Kebabulo wants your number.", {"only": "first_done"}],
+    ["„Dowozi”? Tu Kebabulo. Zdzich mówi, że można na tobie polegać.", "“Delivers”? Kebabulo here. Zdzich says I can count on you.", {"only": "open_tajny"}],
+    ["Bartek z liceum pyta na czacie, do ilu kilo dowozisz.", "Bartek from school is asking in chat how much weight you can deliver.", {"only": "close_tajny"}],
     ["„Dowozi”? Mam dwie tony na wynos. TESŁO, 0%.", "“Delivers”? Two tonnes to go, please. TESŁO, 0%.", {"only": "open_tesla"}],
     ["Ja mam 3%. Kuba na Desce ma trzech. Dałem mu twój numer.", "I’m at 3%. Kuba’s got three at DESKA. Sent him your number.", {"only": "close_tesla"}],
     ["Dowieziesz nam czwartą osobę do padla? Siebie.", "Can you deliver a fourth for padel? You.", {"only": "open_padel"}],
@@ -9083,29 +9441,33 @@
     ["Spot na placu Teatralnym. Wpadnij po zmroku.", "Meet at Plac Teatralny. Come by after dark.", {"only": "sms_meet"}],
     ["O świcie ścigamy się po Wiśle. Czekam przy pomoście.", "We race on the Vistula at dawn. Meet me at the jetty.", {"only": "sms_boat"}],
     ["Starówka na wynos? Leć nad Rynek Starego Miasta.", "Old Town to go? Fly over Old Town Square.", {"only": "heli_old_town"}],
-    ["Tu Kebabulo. Potrzebuję tajnego klienta u Kemala.", "Kebabulo here. I need a secret shopper at Kemal’s.", {"only": "open_tajny_skip"}],
-    ["Zapisuję cię jako „Dowozi”. Bartek pyta, do ilu kilo.", "Saved you as “Delivers”. Bartek wants a weight limit.", {"only": "close_tajny_skip"}]
+    ["Tu Kebabulo. Mam numer od Zdzicha. Kupisz mi kebsa po cichu?", "Kebabulo here. Got your number from Zdzich. Fancy an undercover kebab run?", {"only": "open_tajny_skip"}],
+    ["Zapisuję cię jako „Dowozi”. Bartek z liceum pyta, do ilu kilo.", "Saving you as “Delivers”. Bartek from school wants to know your weight limit.", {"only": "close_tajny_skip"}]
   ],
   "tajny_klient": [
-    ["Historia {chapter}/{total} · Recenzuje kebaby. Pół miasta ogląda, pół je.", "Story {chapter}/{total} · Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
+    ["Historia {chapter}/{total} · Ocenia kebaby na żywo. Poznają go po głosie.", "Story {chapter}/{total} · Reviews kebabs live. They know him by his voice.", {"only": "call_about"}],
     ["Zapłata? Mój śmigłowiec.", "The pay? My helicopter.", {"only": "ring_heli"}],
     ["„To znowu ja. Kebab sam się nie oceni.”", "\"Me again. That kebab won’t review itself.\"", {"only": "ring_again"}],
-    ["„Dzwonię ostatni raz. Potem biorę kogoś z DŻEMINI.”", "\"Last call. After this I hire someone from DŻEMINI.\"", {"only": "ring_last"}],
+    ["„Ostatni raz dzwonię. Potem idę sam. Z wąsem.”", "\"Last call. Then I'll go myself. With a moustache.\"", {"only": "ring_last"}],
     ["HISTORIA {chapter}/{total} · TAJNY KLIENT", "Story {chapter}/{total} · Secret customer", {"only": "offer_title"}],
-    ["„W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
-    ["„W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł BLIP-em od razu, a po robocie bierzesz mój śmigłowiec.”", "\"KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł by BLIP now, my helicopter when it's done.\"", {"only": "offer_body_heli"}],
-    ["„W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. Kup jednego i dawaj pod Palmę. 50 zł leci BLIP-em, a do Kemala pożyczam śmigłowiec. Po robocie jest twój.”", "\"KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. Buy one, bring it to the Palm. 50 zł is coming by BLIP, and I'll lend you my helicopter to get there. Finish the job and it's yours.\"", {"only": "offer_loan"}],
-    ["„Zaliczka poszła, śmigłowiec stoi, Kemal czeka. Lecisz czy jedziesz?”", "\"The advance is sent, the helicopter's ready, Kemal's waiting. Flying or driving?\"", {"only": "offer_loan_taken"}],
-    ["Zapisuję cię jako „Dowozi”.", "Saved you as “Delivers”.", {"only": "receipt_saved"}],
-    ["Kebabulo i inni mają dla ciebie robotę.", "Kebabulo and others have work for you.", {"only": "receipt_map"}],
+    ["„Zdzich mówi, że osiem lat jadłeś w biurze. Idealnie. Mnie poznają i dorzucą mięsa. Kup kebsa u Kemala w Alejach i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"Zdzich says you've had lunch at your desk for eight years. Perfect. They know me and pile on the meat. Get a kebab at Kemal's on Aleje and bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
+    ["„Zdzich mówi, że osiem lat jadłeś w biurze. Idealnie. Mnie poznają i dorzucą mięsa. Kup kebsa u Kemala w Alejach i dawaj pod Palmę. 50 zł leci BLIP-em. Po robocie śmigłowiec jest twój.”", "\"Zdzich says you've had lunch at your desk for eight years. Perfect. They know me and pile on the meat. Get a kebab at Kemal's on Aleje and bring it to the Palm. 50 zł is coming by BLIP. Finish the job and the helicopter's yours.\"", {"only": "offer_body_heli"}],
+    ["Tu Zdzich z budki. Mam cię jako „Dowozi”.", "Zdzich from the stand. Saved you as “Delivers”.", {"only": "receipt_saved"}],
+    ["Kebabulo pyta o numer. Ma dla ciebie robotę.", "Kebabulo wants your number. He has a job for you.", {"only": "receipt_map"}],
     ["WYBIERZ MISJĘ", "CHOOSE A MISSION", {"only": "btn_choose"}],
-    ["LECĘ", "FLY", {"only": "btn_loan_fly"}],
-    ["JADĘ AUTEM", "DRIVE", {"only": "btn_loan_drive"}],
+    ["„Wylądował sam, ale trzymałeś się dzielnie. Klej.”", "\"It landed itself, but you held on bravely. Stick it on.\"", {"only": "fly_home"}],
+    ["„Zasłużyłeś. Klej.”", "\"You earned it. Stick it on.\"", {"only": "home_won"}],
+    ["„Dobra, wariacie. Wracamy do Kemala kleić MLASK. Moim śmigłowcem.”", "\"Right, you maniac. Back to Kemal's to stick the MLASK. In my helicopter.\"", {"only": "fly_call"}],
+    ["LECIMY!", "LET'S FLY!", {"only": "btn_home"}],
+    ["Wracamy do Kemala śmigłowcem.", "Back to Kemal's by helicopter.", {"only": "fly_card"}],
     ["Skręcaj palcem. Do Kemala trafi sam.", "Steer with your finger. It knows the way to Kemal's.", {"only": "fly_steer"}],
     ["Lecisz do Kemala.", "Flying to Kemal's.", {"only": "st_fly"}],
-    ["Kebabulo: „Tajny klient w śmigłowcu. Widzi cię tylko pół miasta.”", "Kebabulo: \"A secret customer in a helicopter. Only half the city can see you.\"", {"only": "fly_quiet"}],
-    ["Kebabulo: „Nie zaglądaj w okna wieżowców. I tak nikogo nie ma, inwestycja.”", "Kebabulo: \"Don't peek into the towers. Nobody's home, it's an investment.\"", {"only": "fly_towers"}],
-    ["Kebabulo: „Śmigłowiec biorę z powrotem. Skończ robotę, będzie twój.”", "Kebabulo: \"I'm taking the helicopter back. Finish the job and it's yours.\"", {"only": "fly_down"}],
+    ["LOT DO KEMALA", "FLY TO KEMAL'S", {"only": "flight_title"}],
+    ["U Kemala nie ma gdzie siąść. Wracamy autem.", "Nowhere to land at Kemal's. Let's take the car.", {"only": "flight_road"}],
+    ["Z góry w Alejach nawet da się zaparkować.", "From up here you could even park on Aleje.", {"only": "fly_park"}],
+    ["Gołębie mają tu pierwszeństwo. Nie dyskutuję.", "Pigeons have right of way up here. I never argue.", {"only": "fly_pigeons"}],
+    ["O, Spire! Myślisz, że twój fikus pozna swoje okno?", "Look, the Spire! Think your ficus would know its old window?", {"only": "fly_towers"}],
+    ["Kemal jeszcze nie wie, że jest sławny.", "Kemal doesn’t know he’s famous yet.", {"only": "fly_down"}],
     ["Zaraz siadamy u Kemala.", "Landing at Kemal's in a moment.", {"only": "fly_busy"}],
     ["„Zaliczka już poszła BLIP-em. Wpadnij po kebab do Kemala, a potem dawaj pod Palmę.”", "“I already sent the advance by BLIP. Grab a kebab from Kemal’s and meet me at the Palm.”", {"only": "offer_taken"}],
     ["„Masz tego kebaba od Kemala? Stoję pod Palmą. Głodny jak gołąb na Patelni.”", "\"Got that kebab from Kemal's? I'm at the Palm. Hungry as a pigeon at Metro Centrum.\"", {"only": "offer_resume"}],
@@ -9118,10 +9480,19 @@
     ["Kebabulo: „Dobra, innym razem. Kemal poczeka. Mięso też.”", "Kebabulo: \"Fine, another time. Kemal will wait. So will the meat.\"", {"only": "quit"}],
     ["Tajny klient jeździ autem. Helikopter rzuca się w oczy.", "A secret customer drives. A helicopter gets noticed.", {"only": "grounded"}],
     ["TAJNY KLIENT", "SECRET CUSTOMER", {"only": "banner"}],
-    ["BLIP: +50 zł od Kebabula. Na kebab, nie na flat white.", "BLIP: +50 zł from Kebabulo. For the kebab, not a flat white.", {"only": "advance"}],
+    ["BLIP: +50 zł od Kebabula. Mnie poznają. Kup jak dla siebie.", "BLIP: +50 zł from Kebabulo. They know me. Order as if it’s for you.", {"only": "advance"}],
     ["U Kemala stań w kręgu na chwilę.", "Stop in Kemal's ring for a moment.", {"only": "st_shop"}],
-    ["Kebabulo: „Kemalowi ani słowa. Jesteś zwykły głodny.”", "Kebabulo: \"Not a word to Kemal. You're just hungry.\"", {"only": "way_quiet"}],
-    ["Kebabulo: „Sos równo, nie na kurtkę. Czat patrzy.”", "Kebabulo: \"Even sauce, not on your jacket. Chat's watching.\"", {"only": "way_sauce"}],
+    ["Tu Kebabulo. Mnie poznają i dorzucą mięsa. Kup kebaba po cichu.", "Kebabulo here. They know me and pile on the meat. Buy one quietly.", {"only": "way_hello"}],
+    ["Kemalowi ani słowa. Jesteś zwykły głodny.", "Not a word to Kemal. You’re just hungry.", {"only": "way_quiet"}],
+    ["U Kemala kolejka ma swoich stałych bywalców. Gołębie.", "Kemal’s queue has regulars. The pigeons.", {"only": "way_queue"}],
+    ["Sos równo, nie na kurtkę. Czat patrzy.", "Even sauce, keep it off your jacket. Chat’s watching.", {"only": "way_sauce"}],
+    ["Kamera dodaje sto gramów. Na wadze się okaże.", "The camera adds a hundred grams. We’ll see on the scales.", {"only": "way_camera"}],
+    ["Trzysta metrów bez stuknięcia. Czat mówi, że nie dasz rady.", "300 metres without a hit. Chat says you can't.", {"only": "way_dare"}],
+    ["Słyszałem aż tutaj. Liczymy od zera.", "I heard that from here. Back to zero.", {"only": "dare_knock"}],
+    ["Trzysta! W Warszawie to już papiery na instruktora.", "300! In Warsaw that makes you a driving instructor.", {"only": "dare_won"}],
+    ["czysto {m} m", "clean {m} m", {"only": "dare_count"}],
+    ["Trzymaj torbę prosto. Sos nie ma pasów.", "Keep the bag upright. The sauce has no seat belt.", {"only": "palm_bag"}],
+    ["Pod Palmą zawsze biorę stolik na zewnątrz.", "At the Palm I always ask for a table outside.", {"only": "palm_guest"}],
     ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "menu_title"}],
     ["Balony, dmuchany ludzik, kręcący się kebab nad drzwiami. WIELKIE OTWARCIE. W środku pusto.", "Balloons, a waving tube man, a kebab sign turning over the door. GRAND OPENING. Inside: empty.", {"only": "shop_door"}],
     ["WEJDŹ", "GO IN", {"only": "btn_enter"}],
@@ -9129,7 +9500,7 @@
     ["Pod Palmę, póki ciepły. Nie trzęś torbą.", "To the Palm while it's warm. Don't shake the bag.", {"only": "st_palm"}],
     ["Wróć pod Palmę na start wyścigu.", "Return to the Palm for the race start.", {"only": "return_palm"}],
     ["COTAM · DŻEMINI KEBAB (agent AI)", "COTAM · DŻEMINI KEBAB (AI agent)", {"only": "bribe_title"}],
-    ["„Dzień dobry, tu agent AI DŻEMINI KEBAB. Powiedz, że u Kemala słabo. 100 zł. Albo wiersz. Albo oba.”", "\"Good day, DŻEMINI KEBAB's AI agent here. Say Kemal's was bad. 100 zł. Or a poem. Or both.\"", {"only": "bribe_body"}],
+    ["„Dzień dobry. Mój kolega siedzi przy pana biurku. Powie pan, że u Kemala słabo? 100 zł. Wiersz gratis.”", "\"Good afternoon. A colleague of mine has your desk. Would you say Kemal's was bad? 100 zł. Free poem included.\"", {"only": "bribe_body"}],
     ["BIERZ 100 ZŁ", "TAKE 100 ZŁ", {"only": "btn_take"}],
     ["ZRÓB SCREENA", "SCREENSHOT IT", {"only": "btn_show"}],
     ["BLIP: +100 zł od DŻEMINI KEBAB. Sumienie: −1.", "BLIP: +100 zł from DŻEMINI KEBAB. Conscience: −1.", {"only": "bribe_taken"}],
@@ -9200,9 +9571,11 @@
     ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "sign"}],
     ["PLASK!", "SLAP!", {"only": "plask"}],
     ["PIONA!", "HIGH FIVE!", {"only": "piona"}],
-    ["STUKNIJ I KLEJ", "TAP TO STICK IT", {"only": "tap_slap"}],
-    ["STUKNIJ: KLEIMY RAZEM", "TAP: TOGETHER", {"only": "tap_five"}],
+    ["KLEJ!", "STICK IT!", {"only": "tap_slap"}],
+    ["KLEIMY RAZEM", "TOGETHER", {"only": "tap_five"}],
     ["TRZYMAJ × BY POMINĄĆ", "HOLD × TO SKIP", {"only": "skip"}],
+    ["20 minut później.", "20 minutes later.", {"only": "later"}],
+    ["Została iglica. Dla pana zrobię wyjątek.", "Only the spire is left. For you, sir, I'll make an exception.", {"only": "spire"}],
     ["KEMAL", "KEMAL", {"only": "name_kemal"}],
     ["KEBABULO", "KEBABULO", {"only": "name_kebabulo"}],
     ["ALEJE JEROZOLIMSKIE", "ALEJE JEROZOLIMSKIE", {"only": "r_place"}],
@@ -9212,7 +9585,6 @@
     ["SZACUNEK", "RESPECT", {"only": "r_respect"}],
     ["SOS NIE PODLEGA ZWROTOWI", "SAUCE IS NON-REFUNDABLE", {"only": "r_note"}],
     ["+{n} ZŁ", "+{n} ZŁ", {"only": "r_zl"}],
-    ["MLASK", "MLASK", {"only": "sticker_word"}],
     ["DALEJ", "NEXT", {"only": "btn_next"}]
   ],
   "padel_match": [
@@ -9349,6 +9721,8 @@
   ],
   "cow_lift": [
     ["LATAJĄCA KROWA", "THE FLYING COW", {"only": "title"}],
+    ["Mućka na linie", "Mućka on the line", {"only": "carrying"}],
+    ["Mućka na dachu. Czekaj na klaps.", "Mućka's on the roof. Hold for the take.", {"only": "landed"}],
     ["Latająca krowa", "The flying cow", {"only": "name"}],
     ["Mućka", "Mućka", {"only": "mucka"}],
     ["Raper z Pragi", "A rapper from Praga", {"only": "call"}],
@@ -9359,6 +9733,7 @@
     ["Leć na plażę Poniatówka", "Fly to the Poniatówka beach", {"only": "hint_beach"}],
     ["Zniż się nad Mućkę (▼)", "Come down over Mućka (▼)", {"only": "hint_down"}],
     ["Weź helikopter", "Take the helicopter", {"only": "hint_heli"}],
+    ["Zaczepiona. Lina się napina.", "Hooked. Taking up slack.", {"only": "hint_tension"}],
     ["Leć płynnie na dach wieżowca", "Fly smoothly to the tower's roof", {"only": "hint_roof"}],
     ["Buja! Leć prosto", "She's swinging! Fly straight", {"only": "hint_swing"}],
     ["Zatrzymaj się nad kręgiem", "Stop over the ring", {"only": "hint_ring"}],
@@ -9368,7 +9743,7 @@
     ["zakręcona", "dizzy", {"only": "mood_1"}],
     ["odlot", "wild", {"only": "mood_2"}],
     ["Najpierw odstaw Mućkę", "Set Mućka down first", {"only": "no_landing"}],
-    ["Mućka wraca na plażę", "Mućka goes back to the beach", {"only": "quit"}],
+    ["Mućka wraca na plażę. Zadzwoń z Zadań.", "Mućka's back at the beach. Call from Quests.", {"only": "quit"}],
     ["JEDNO UJĘCIE!", "ONE TAKE!", {"only": "done_0_title"}],
     ["Mućka feat. Młody Pyza. W tej kolejności.", "Mućka feat. Młody Pyza. In that order.", {"only": "done_0_body"}],
     ["DUBEL!", "TAKE TWO!", {"only": "done_1_title"}],
@@ -9395,6 +9770,7 @@
   ],
   "speaker_lift": [
     ["KOLUMNY MATIEGO", "MATI'S SPEAKERS", {"only": "title"}],
+    ["Kolumny na miejscu. Posłuchaj finału.", "Speakers delivered. Stay for the finale.", {"only": "landed"}],
     ["Kolumny na rave", "Speakers for the rave", {"only": "name"}],
     ["Kolega od imprez. Mieszka z kolumnami.", "Your party friend. Lives with his speakers.", {"only": "call"}],
     ["📞 MATI", "Mati", {"only": "offer_title"}],
@@ -9411,11 +9787,16 @@
     ["Trzymaj. Lina schodzi.", "Hold. The rope is going down.", {"only": "hint_hold"}],
     ["Trochę niżej (▼)", "A bit lower (▼)", {"only": "hint_lower"}],
     ["Najpierw odstaw kolumny", "Set the speakers down first", {"only": "no_landing"}],
-    ["Mati wraca z kolumnami do bloku", "Mati takes the speakers back to his block", {"only": "quit"}],
+    ["Mati wraca pod blok. Zadzwoń z Zadań.", "Mati's back at his block. Call from Quests.", {"only": "quit"}],
     ["CISZA!", "QUIET!", {"only": "hush"}],
     ["Pomiń", "Skip", {"only": "skip"}],
     ["PRZYWRÓCONO BAS", "BASS RESTORED", {"only": "done_title"}],
     ["★ dostawa · {0} spokojny lot · {1} próba dźwięku", "★ delivered · {0} calm flight · {1} sound check", {"only": "tally"}],
+    ["POWTÓRZ SCENĘ", "REPLAY SCENE", {"only": "replay_scene"}],
+    ["LEĆ JESZCZE RAZ", "FLY AGAIN", {"only": "fly_again"}],
+    ["Do gwiazdki: spokojniejszy lot.", "For the star: fly a little gentler.", {"only": "missed_calm"}],
+    ["Do gwiazdki: zalicz próbę dźwięku.", "For the star: make the sound check.", {"only": "missed_check"}],
+    ["Do gwiazdek: spokojny lot i próba dźwięku.", "For the stars: fly gently and make the sound check.", {"only": "missed_both"}],
     ["+{0} zł, +{1} szacunku", "+{0} zł, +{1} respect", {"only": "paid"}]
   ],
   "speaker_lift_mati": [
@@ -9431,7 +9812,10 @@
     ["Prawy o bis.", "The right one, for an encore.", {"only": "right_bank"}]
   ],
   "striker_lift": [
-    ["THE WJU, na dach", "THE WJU, the roof", {"only": "title"}],
+    ["Oskar z THE WJU", "Oskar at THE WJU", {"only": "title"}],
+    ["Oskar na linie", "Oskar in tow", {"only": "carrying"}],
+    ["Wznieś się nad dach ▲", "Climb above the roof ▲", {"only": "hint_up"}],
+    ["Oskar na murawie. Poczekaj na strzał.", "Oskar's on the pitch. Watch for the shot.", {"only": "landed"}],
     ["NIŻEJ ▼", "LOWER ▼", {"only": "lower"}],
     ["Spóźniony napastnik", "The late striker", {"only": "name"}],
     ["Oskar", "Oskar", {"only": "oskar"}],
@@ -9454,7 +9838,7 @@
     ["z ławki", "off the bench", {"only": "entry_1"}],
     ["końcówka", "final minutes", {"only": "entry_2"}],
     ["Najpierw odstaw Oskara na boisko (albo ✕)", "Set Oskar down on the pitch first (or ✕)", {"only": "no_landing"}],
-    ["Oskar zamówił drugi koktajl.", "Oskar ordered another smoothie.", {"only": "quit"}],
+    ["Oskar wrócił do THE WJU. Zadzwoń z Zadań.", "Oskar's back at THE WJU. Call from Quests.", {"only": "quit"}],
     ["W PIERWSZYM SKŁADZIE!", "IN THE STARTING ELEVEN!", {"only": "done_0_title"}],
     ["Gol w pierwszej minucie. Halina udaje, że tak miało być.", "A goal in the first minute. Halina says that was the plan.", {"only": "done_0_body"}],
     ["WCHODZI Z ŁAWKI!", "ON FROM THE BENCH!", {"only": "done_1_title"}],
@@ -9752,6 +10136,7 @@
     ["Pan to rozumie! Wpisuję do notesu: kierowca roku.", "You get it! Writing it in my notebook: driver of the year.", {"only": "thanks"}]
   ],
   "settings": [
+    ["Puchar Wisły (test)", "Vistula Cup (test)", {"only": "river_race"}],
     ["Śnieg", "Snow", {"only": "weather_snow"}],
     ["Zima: ślisko, hamuj wcześniej", "Winter: slippery, brake early", {"only": "ice_note"}],
     ["NAPISZ DO AUTORA · OPINIA", "WRITE TO THE AUTHOR · FEEDBACK", {"only": "feedback_action"}],
@@ -10158,7 +10543,8 @@
     ["RAJD", "RALLY", {"only": "spot"}],
     ["Rajd · %s", "Rally · %s", {"only": "map_name"}],
     ["RAJD BARBÓRKI · %s", "BARBÓRKA RALLY · %s", {"only": "offer_title"}],
-    ["Dostajesz rajdówkę. Skręć do oporu i trzymaj gaz: sama pójdzie bokiem. Przed beczką hamuj, potem kółko w lewo: czerwona raz, niebieska półtora raza.", "You get the rally car. Steer all the way and keep the gas on: it goes sideways by itself. Brake before a barrel, then circle it to the left: the red one once, the blue one one and a half times.", {"only": "offer"}],
+    ["Hamuj i kręć w lewo: czerwona beczka raz, niebieska półtora.", "Brake, then turn left: once round red, one and a half round blue.", {"only": "offer"}],
+    ["Gaz i skręt do oporu: idzie bokiem", "Gas and full steer: it slides", {"only": "how"}],
     ["Złoto %s, srebro %s, brąz %s", "Gold %s, silver %s, bronze %s", {"only": "goals"}],
     ["NAJPIERW KÓŁKO WOKÓŁ BECZKI", "CIRCLE THE BARREL FIRST", {"only": "missed"}],
     ["ZA WCZEŚNIE! DOKOŃCZ KÓŁKO", "TOO EARLY! FINISH THE CIRCLE", {"only": "missed_more"}],
@@ -10166,6 +10552,8 @@
     ["Twój rekord: %s", "Your best: %s", {"only": "record"}],
     ["× 1", "× 1", {"only": "barrel"}],
     ["× 1,5", "× 1.5", {"only": "barrel_more"}],
+    ["Z góry", "Above", {"only": "view_above"}],
+    ["Zza auta", "Behind car", {"only": "view_behind"}],
     ["HAMUJ", "BRAKE", {"only": "brake"}],
     ["BECZKA +3 s", "BARREL +3 s", {"only": "hit"}],
     ["BOKIEM! −1 s", "SIDEWAYS! −1 s", {"only": "star"}],
@@ -10179,9 +10567,9 @@
     ["Bokiem %d × −1 s", "Sideways %d × −1 s", {"only": "stars"}],
     ["Beczki %d × +3 s", "Barrels %d × +3 s", {"only": "hits"}],
     ["Nowy rekord!", "New best!", {"only": "new_best"}],
-    ["Do złota brakuje %s s", "%s s short of gold", {"only": "to_1"}],
-    ["Do srebra brakuje %s s", "%s s short of silver", {"only": "to_2"}],
-    ["Do brązu brakuje %s s", "%s s short of bronze", {"only": "to_3"}],
+    ["Do złota brakuje %s s", "%s s to gold", {"only": "to_1"}],
+    ["Do srebra brakuje %s s", "%s s to silver", {"only": "to_2"}],
+    ["Do brązu brakuje %s s", "%s s to bronze", {"only": "to_3"}],
     ["Zjazd z trasy. Beczka czeka.", "Off the stage. The barrel will wait.", {"only": "quit"}],
     ["Najpierw wyląduj", "Land first", {"only": "land_first"}],
     ["Najpierw dokończ to, co robisz", "Finish what you're doing first", {"only": "busy"}],
@@ -10209,7 +10597,7 @@
     ["Wyścig · %s", "Race · %s", {"only": "map_name"}],
     ["%s · 1 OKRĄŻENIE", "%s · 1 LAP", {"only": "offer_one"}],
     ["%s · OKRĄŻENIA: %d", "%s · %d LAPS", {"only": "offer_laps"}],
-    ["Trzech rywali, jedno okrążenie. Biało-czerwone bariery znaczą: hamuj, zaraz zakręt. To test: bez kasy i bez wstydu.", "Three rivals, one lap. Red and white barriers mean brake: a bend is next. It's a test: no money, no shame.", {"only": "offer"}],
+    ["Trzech rywali, jedno okrążenie, kamera za autem. Przed biało-czerwoną barierą hamuj, zaraz zakręt. Bez nagrody pieniężnej.", "Three rivals, one lap from behind the car. Brake at the red and white barriers for the bend ahead. No cash prize.", {"only": "offer"}],
     ["Trzech rywali i zamknięte ulice. To test: bez kasy i bez wstydu.", "Three rivals and closed streets. It's a test: no money, no shame.", {"only": "offer_above"}],
     ["Wyścig poddany. Barierki wracają na pakę.", "Race given up. The barriers go back on the truck.", {"only": "quit"}],
     ["Najpierw wyląduj", "Land first", {"only": "land_first"}],
@@ -10248,12 +10636,26 @@
     ["Mućka", "Mućka", {"only": "who_mucka"}],
     ["Dotknij, by pominąć", "Tap to skip", {"only": "skip"}],
     ["Kamera… akcja!", "Camera… action!", {"only": "roof_action"}],
-    ["Stop! Gdzie krowa?", "Stop! Where's the cow?", {"only": "roof_where"}],
-    ["Na plaży. Opala się.", "At the beach. Sunbathing.", {"only": "roof_beach"}],
+    ["Vika. To jest dzik.", "Vika. That's a boar.", {"only": "roof_boar"}],
+    ["Krowa ma urlop. To zastępstwo.", "The cow's on leave. He's the temp.", {"only": "roof_standin"}],
+    ["A ona gdzie?", "So where is she?", {"only": "roof_where"}],
+    ["Na plaży. Nie odbiera.", "At the beach. Not picking up.", {"only": "roof_beach"}],
     ["Muu. Mam wolne.", "Moo. Day off.", {"only": "beach_off"}],
-    ["Muu?! Miałam wolne!", "Moo?! It's my day off!", {"only": "beach_hey"}],
-    ["Pyzy gorące, krowa na dachu!", "Hot pyzy, cow on the roof!", {"only": "clip_rap"}],
+    ["Krowa na dachu, stolica w strachu!", "Cow on the roof, and here is the proof!", {"only": "clip_rap"}],
     ["Pyza, przesuń się. Zasłaniasz krowę.", "Pyza, move. You're blocking the cow.", {"only": "clip_move"}],
+    ["Muu.", "Moo.", {"only": "clip_muu"}],
+    ["Godzinę później. Cały tramwaj ogląda.", "An hour later. The whole tram is watching.", {"only": "clip_later"}],
+    ["tramwaj_nr_4", "tramwaj_nr_4", {"only": "who_tram_fan"}],
+    ["basia.z.woli", "basia.z.woli", {"only": "who_wola_fan"}],
+    ["kebab_o_trzeciej", "kebab_o_trzeciej", {"only": "who_kebab_fan"}],
+    ["krowa dowiozła", "the cow delivered", {"only": "clip_delivered"}],
+    ["ile za metr tego dachu?", "how much per metre for that roof?", {"only": "clip_metre"}],
+    ["a ten typ obok to kto", "who's the guy next to her", {"only": "clip_who"}],
+    ["Ten typ obok to ja.", "The guy next to her is me.", {"only": "clip_guy"}],
+    ["Sąsiad", "Neighbour", {"only": "who_neighbour"}],
+    ["Pani Mućko, coś się pani zmieniła.", "Ms Mućka, you look different today.", {"only": "clip_changed"}],
+    ["Dzik", "Boar", {"only": "who_boar"}],
+    ["Chrum. Mam wolne.", "Oink. Day off.", {"only": "clip_boar"}],
     ["Bramkarz", "Bouncer", {"only": "who_bouncer"}],
     ["Mati", "Mati", {"only": "who_mati"}],
     ["Pan Kołek", "Mr Kołek", {"only": "who_kolek"}],
@@ -10275,7 +10677,46 @@
     ["Kto zaopiekuje temat?", "Who'll take ownership of this?", {"only": "chairs_who"}],
     ["Super. Temat zaopiekowany.", "Great. Somebody owns it now.", {"only": "chairs_taken"}],
     ["Kto wyszedł, ten ma temat.", "Whoever left, owns it.", {"only": "chairs_yours"}],
-    ["Krzesła już państwo mają.", "You already have the chairs.", {"only": "chairs_have"}]
+    ["Krzesła już państwo mają.", "You already have the chairs.", {"only": "chairs_have"}],
+    ["Borys, Muzeum Sztuki Nowoczesnej", "Borys, Museum of Modern Art", {"only": "who_borys"}],
+    ["Zdzich, budka z kebabem", "Zdzich, kebab stand", {"only": "who_zdzich"}],
+    ["Na miejscu, na wynos czy na ścianę?", "Eat in, take away, or on the wall?", {"only": "first_wall"}],
+    ["Na ścianę.", "On the wall.", {"only": "first_onwall"}],
+    ["Proszę nie dotykać. I nie jeść.", "Please don't touch it. Or eat it.", {"only": "first_rule"}],
+    ["Halina", "Halina", {"only": "who_halina"}],
+    ["Oskar", "Oskar", {"only": "who_oskar"}],
+    ["Gdzie mój napastnik?", "Where's my striker?", {"only": "oskar_where"}],
+    ["Przyleć po mnie. Z kanapą.", "Come get me. Sofa and all.", {"only": "oskar_sofa"}],
+    ["Ty", "You", {"only": "who_hero"}],
+    ["Laptop", "Laptop", {"only": "who_laptop"}],
+    ["ŁUBER", "ŁUBER", {"only": "who_luber"}],
+    ["Zawsze dowoziłeś. Temat przejmuje AI.", "You always delivered. AI takes it from here.", {"only": "hero_topic"}],
+    ["Dzięki za pliki. I za kubek.", "Thanks for the files. And the mug.", {"only": "hero_files"}],
+    ["Szukamy kierowców. Od zaraz.", "Drivers wanted. Start now.", {"only": "hero_offer"}],
+    ["Nowe biuro. Same okna.", "New office. All windows.", {"only": "hero_office"}],
+    ["Kebabulo", "Kebabulo", {"only": "who_kebabulo"}],
+    ["Kurier", "Courier", {"only": "who_courier"}],
+    ["Joga pod Pałacem", "Yoga by the Palace", {"only": "who_teacher"}],
+    ["Zoo", "The zoo", {"only": "who_keeper"}],
+    ["O, Kebabulo!", "Oh, Kebabulo!", {"only": "tajny_known"}],
+    ["Mnie zna każdy. Ciebie nikt.", "Everyone knows me. Nobody knows you.", {"only": "tajny_nobody"}],
+    ["Kup kebab u Kemala. Czekam pod Palmą.", "Buy a kebab at Kemal's. I'll be at the Palm.", {"only": "tajny_job"}],
+    ["I wydech.", "And breathe out.", {"only": "boars_breathe"}],
+    ["Minuta. Zbierz, ile wejdzie.", "One minute. Grab as many as fit.", {"only": "boars_grab"}]
+  ],
+  "delivery_choice": [
+    ["CO TERAZ?", "WHAT NEXT?", {"only": "title"}],
+    ["GŁÓWNA HISTORIA", "MAIN STORY", {"only": "main"}],
+    ["HELIKOPTER KEBABULA", "KEBABULO’S HELICOPTER", {"only": "story_title"}],
+    ["Kup kebab u Kemala. Potem helikopter jest twój.", "Get a kebab at Kemal’s. Then it’s yours to fly.", {"only": "story_line"}],
+    ["JADĘ DO KEMALA", "DRIVE TO KEMAL’S", {"only": "story_go"}],
+    ["ZBIERZ DZIKI", "ROUND UP THE BOARS", {"only": "boars_title"}],
+    ["60 sekund: zbierz ile się da, pobij wynik.", "60 seconds: grab all you can, beat your score.", {"only": "boars_line"}],
+    ["JADĘ", "LET’S DRIVE", {"only": "boars_go"}],
+    ["do %d zł", "up to %d zł", {"only": "pay"}],
+    ["Pojeżdżę sobie ✕", "Just drive ✕", {"only": "drive"}],
+    ["ZBIERAM DZIKI", "ROUND UP THE BOARS", {"only": "boars_next"}],
+    ["Pod Pałacem czekają dziki. Przyczepka jest gotowa.", "The boars are by the Palace. The trailer’s ready.", {"only": "boars_next_line"}]
   ],
   "boar_rush": [
     ["%d DZIK", "%d BOAR", {"only": "count_one"}],
@@ -10284,12 +10725,14 @@
     ["DZIKI", "BOARS", {"only": "title"}],
     ["Dziki do zoo", "Boars to the zoo", {"only": "name"}],
     ["Ruszaj. Dziki same wskakują, klakson je woła", "Go. Boars jump in by themselves, the horn calls them", {"only": "hint_go"}],
-    ["Zoo pożycza ciężarówkę. Masz %d sekund: dziki tańczą, ćwiczą jogę i stoją w kolejce po pączki. Podjedź albo zatrąb, same wskoczą. Im wyższa wieża, tym lepiej.", "The zoo lends you its truck. You have %d seconds: the boars dance, do yoga and queue for doughnuts. Drive up or honk and they jump in. The taller the tower, the better.", {"only": "offer"}],
+    ["Zoo podpina ci przyczepkę. Masz %d sekund: dziki tańczą, ćwiczą jogę i stoją w kolejce po pączki. Podjedź albo zatrąb, same wskoczą. Im wyższa wieża, tym lepiej.", "The zoo hooks its trailer on your car. You have %d seconds: the boars dance, do yoga and queue for doughnuts. Drive up or honk and they jump in. The taller the tower, the better.", {"only": "offer"}],
     ["Zoo płaci", "The zoo pays", {"only": "pay"}],
     ["ZBIERZ DZIKI", "ROUND UP BOARS", {"only": "pill"}],
     ["KLAKSON! Usłyszą", "HORN! They will hear you", {"only": "hint_horn"}],
     ["Podjedź blisko", "Drive up close", {"only": "hint_near"}],
     ["DROP!", "DROP!", {"only": "drop"}],
+    ["OLÉ!", "OLÉ!", {"only": "ole"}],
+    ["DZIK ZA BURTĄ!", "BOAR OVERBOARD!", {"only": "overboard"}],
     ["%d NARAZ!", "%d AT ONCE!", {"only": "at_once"}],
     ["KONIEC CZASU", "TIME IS UP", {"only": "time"}],
     ["KOMPLET!", "FULL HOUSE!", {"only": "full"}],
@@ -10302,30 +10745,55 @@
     ["Pełna wieża najszybciej: %s s", "Fastest full tower: %s s", {"only": "best_time"}],
     ["JESZCZE RAZ", "AGAIN", {"only": "again"}],
     ["Dziki wracają na kawę.", "The boars go back to their coffee.", {"only": "quit"}],
-    ["Ciężarówka nie lata. Dziki też nie.", "The truck can't fly. Neither can the boars.", {"only": "no_heli"}],
+    ["Z przyczepką nie polecisz. Dziki też nie latają.", "You can't fly with a trailer on. The boars can't fly either.", {"only": "no_heli"}],
+    ["JEDNAK LATAJĄ!", "BOARS CAN FLY!", {"only": "fly"}],
+    ["DZIKI W LOCIE", "BOARS IN FLIGHT", {"only": "flight_title"}],
+    ["Czekaj. Zoo podpina przyczepę.", "Hold on. The zoo is hooking up the trailer.", {"only": "hint_hook"}],
+    ["Dziki na trawie. Zaraz podsumowanie.", "Boars are down. Results in a moment.", {"only": "hint_lawn"}],
+    ["Lot przerwany. Wróć na start zbiórki.", "Flight called off. Go back to the roundup start.", {"only": "quit_flight"}],
+    ["Zoo pożycza śmigłowiec. Leć łagodnie do Ogrodu Saskiego", "The zoo lends you a helicopter. Fly gently to the Saxon Garden", {"only": "hint_fly"}],
+    ["Za mocno buja! Zaczynają wysiadać", "Swinging too hard! They are getting off", {"only": "hint_wild"}],
+    ["Zawiśnij nad kółkiem, lina opuści je sama", "Hover over the ring, the rope lets them down", {"only": "hint_ring"}],
+    ["Trochę niżej (▼), lina nie sięga trawy", "A bit lower (▼), the rope doesn't reach the grass", {"only": "hint_lower"}],
+    ["JA TU WYSIADAM!", "THIS IS MY STOP!", {"only": "bail"}],
+    ["OGRÓD DZIKI", "BOAR GARDEN", {"only": "garden"}],
+    ["Pod śmigłowcem wiszą dziki. Najpierw je odstaw.", "Boars are hanging under you. Set them down first.", {"only": "no_landing"}],
+    ["Ogród Saski ma nowych stałych bywalców.", "The Saxon Garden has new regulars.", {"only": "home"}],
+    ["ZAWIEŹ JE", "FLY THEM", {"only": "fly_them"}],
+    ["Za lot", "For the flight", {"only": "flight_pay"}],
+    ["Dziki w ogrodzie", "Boars in the garden", {"only": "home_head"}],
+    ["Reszta wysiadła po drodze, z parasolem.", "The rest got off on the way, by umbrella.", {"only": "home_some"}],
     ["Najpierw wyląduj.", "Land first.", {"only": "land_first"}],
     ["Najpierw skończ to, co robisz.", "Finish what you're doing first.", {"only": "busy"}]
   ],
   "toilet_run": [
     ["Tup Tup na koncert", "Tup Tup to the concert", {"only": "name"}],
     ["TUP TUP", "TUP TUP", {"only": "title"}],
-    ["Sześć kabin na koncert. Zwolnij przed zakrętem, chwieją się", "Six cabins for the concert. Slow down before a bend, they wobble", {"only": "hint_go"}],
-    ["Dowieź wszystkie do kółka na dole", "Take them all to the circle at the bottom", {"only": "hint_drive"}],
-    ["Zwolnij! Kabina cię goni", "Slow down! A cabin is running after you", {"only": "hint_wait"}],
-    ["Jedna się zmęczyła. Podjedź po nią albo jedź bez niej", "One got tired. Go back for it or drive on without it", {"only": "hint_tired"}],
-    ["Wjedź w kółko", "Drive into the circle", {"only": "hint_stop"}],
+    ["12 kabin, wszystkie zajęte. Koncert za minutę. Gaz!", "12 cabins, all occupied. The concert is in a minute. Go!", {"only": "hint_go"}],
+    ["Papier daje czas. Klakson płoszy dziki", "Paper buys time. The horn scares boars", {"only": "hint_drive"}],
+    ["Przyhamuj przed zakrętem. Kibelki się chwieją!", "Brake before the bend. Loos are wobbling!", {"only": "hint_first_bend"}],
+    ["Kabiny cię gonią! Puść gaz na chwilę", "The cabins are chasing you! Lift off the gas", {"only": "hint_wait"}],
+    ["Jedna się zmęczyła. Dojdzie pieszo", "One got tired. It will walk from here", {"only": "hint_tired"}],
+    ["On musi! Zwolnij i trzymaj się prawej", "He has to go! Slow down, keep right", {"only": "hint_jogger"}],
+    ["O! WOLNA?", "ONE FREE?", {"only": "jogger"}],
+    ["NIE ZDĄŻYŁ!", "TOO LATE...", {"only": "jogger_no"}],
+    ["Dosiedli się", "Hopped in", {"only": "riders"}],
     ["ZAJĘTE!", "OCCUPIED!", {"only": "fell_0"}],
     ["PUKA SIĘ!", "KNOCK FIRST!", {"only": "fell_1"}],
-    ["HALO, JA TU SIEDZĘ!", "HELLO, I'M SITTING HERE!", {"only": "fell_2"}],
-    ["VIP NA JEZDNI!", "VIP ON THE ROAD!", {"only": "fell_vip"}],
+    ["TU SIEDZĘ!", "I'M IN HERE!", {"only": "fell_2"}],
+    ["VIP LEŻY!", "VIP DOWN!", {"only": "fell_vip"}],
     ["GWIAZDA WIECZORU!", "TONIGHT'S STAR!", {"only": "star"}],
     ["%d Z %d", "%d OF %d", {"only": "count"}],
     ["Nikt nie wypadł. W środku nawet nie zauważyli drogi.", "Nobody fell off. Inside, they never noticed the ride.", {"only": "clean"}],
+    ["Kilka wypadło, wszystkie wróciły. W środku już nikt nie musi.", "A few fell off, all came back. Nobody inside needs to go any more.", {"only": "few"}],
     ["Dojechali wszyscy, część biegiem.", "Everyone made it, some of them on foot.", {"only": "all"}],
     ["Reszta idzie pieszo. Drzwi mają ze sobą.", "The rest are walking. They have their doors with them.", {"only": "some"}],
     ["Pusta paka. Koncert będzie krótki.", "An empty truck. It will be a short concert.", {"only": "none"}],
-    ["Wypadły", "Fell off", {"only": "falls"}],
-    ["Czas", "Time", {"only": "time"}],
+    ["Wypadnięcia", "Falls", {"only": "falls"}],
+    ["Zapas", "Time to spare", {"only": "spare"}],
+    ["JUŻ GRAJĄ!", "IT'S ON!", {"only": "late"}],
+    ["Koncert już trwa, a część kolejki poszła w krzaki.", "The concert is on, and part of the queue went to the bushes.", {"only": "bushes"}],
+    ["Koncert w pełni, a cała kolejka w krzakach.", "The concert is on and the whole queue is in the bushes.", {"only": "empty"}],
     ["JESZCZE RAZ", "AGAIN", {"only": "again"}],
     ["Kabiny wracają do bazy.", "The cabins go back to the depot.", {"only": "quit"}],
     ["Z kabinami nie polecisz. Trzęsie.", "You can't fly with the cabins. Too shaky.", {"only": "no_heli"}],
@@ -10333,7 +10801,6 @@
     ["Najpierw skończ to, co robisz.", "Finish what you're doing first.", {"only": "busy"}]
   ],
   "bus_tour": [
-    ["OGÓREK · WYCIECZKA", "OGÓREK · BUS TOUR", {"only": "offer"}],
     ["%s km · przystanki: %d", "%s km · %d stops", {"only": "facts"}],
     ["WSIADAM", "GET IN", {"only": "take"}],
     ["ZA KIEROWNICĘ", "TAKE THE WHEEL", {"only": "pill"}],
@@ -10360,6 +10827,28 @@
     ["Kolega z zajezdni podstawił Twoje auto.", "A colleague from the depot brought your car round.", {"only": "car_back"}],
     ["Wycieczka idzie dalej pieszo. Twoje auto już stoi.", "The tour continues on foot. Your car is here.", {"only": "quit"}],
     ["Najpierw odstaw autobus.", "Park the bus first.", {"only": "no_heli"}],
-    ["Autobus wraca na trasę. Gwiazdka mniej.", "The bus is back on its way. One star less.", {"only": "towed"}]
+    ["Autobus wraca na trasę. Gwiazdka mniej.", "The bus is back on its way. One star less.", {"only": "towed"}],
+    ["Ciekawi państwa jakiś dom? Proszę go dotknąć, a ja opowiem.", "Curious about a house? Give it a tap and I'll tell you about it.", {"only": "tap"}],
+    ["Znajdź i dotknij", "Find it and tap it", {"only": "find"}],
+    ["po lewej:", "on the left:", {"only": "left"}],
+    ["po prawej:", "on the right:", {"only": "right"}],
+    ["Nie, to jest %s. Szukamy dalej.", "No, that one is %s. Keep looking.", {"only": "not_that"}],
+    ["Zimno. Szukamy dalej.", "Cold. Keep looking.", {"only": "not_it"}],
+    ["Jest! Widzę go!", "There it is! I see it!", {"only": "found"}],
+    ["Już minęliśmy. Nic nie szkodzi, opowiem.", "We've just passed it. Never mind, I'll tell you.", {"only": "passed"}]
+  ],
+  "roof_tricks": [
+    ["Na Centralny. Ale przez Radom.", "Central Station. Via Radom.", {"only": ["roof_taxi", "first_roof_taxi"]}],
+    ["Pan wolny? Bo ja się spieszę od godziny.", "You free? I've been in a hurry for an hour.", {"only": "roof_taxi"}],
+    ["Ile do Janek? A bez rozmowy?", "How much to Janki? And without the chat?", {"only": "roof_taxi"}],
+    ["Cofnij jeszcze. Do Wigilii.", "Keep backing up. Till Christmas Eve.", {"only": ["roof_tree", "first_roof_tree"]}],
+    ["Na wstecznym to już prawie kulig.", "In reverse it's nearly a sleigh ride.", {"only": "roof_tree"}],
+    ["Ostrożnie! Ta bombka jest po babci.", "Careful! That bauble was Grandma's.", {"only": "roof_tree"}],
+    ["Mieszany. I dla kolegi.", "Mixed sauce. And one for my mate.", {"only": ["roof_kebab", "first_roof_kebab"]}],
+    ["Gruby, bez cebuli. Mam dziś randkę.", "A large, no onion. I've got a date tonight.", {"only": "roof_kebab"}],
+    ["Kolejka jest! Stoję od rana.", "There's a queue! I've been here since morning.", {"only": "roof_kebab"}],
+    ["Aktualne? Czwarte piętro, bez windy.", "Still available? Fourth floor. No lift.", {"only": ["roof_sofa", "first_roof_sofa"]}],
+    ["A narożnika pan nie ma? Szkoda.", "No corner sofa? Pity.", {"only": "roof_sofa"}],
+    ["Zamienię na pralkę. Prawie nie cieknie.", "I'll swap you a washing machine. It hardly leaks.", {"only": "roof_sofa"}]
   ]
 }

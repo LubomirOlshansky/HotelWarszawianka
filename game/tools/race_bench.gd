@@ -36,6 +36,7 @@ const TrzyMosty := preload("res://scripts/trzy_mosty.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const Settings := preload("res://scripts/settings.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Hud := preload("res://scripts/hud.gd")
 ## Racer AI step 6b part 2: the police chase (police.gd's rules, police/chase_route.gd, the unit's
 ## arming in police_unit.gd).
 const Police := preload("res://scripts/police.gd")
@@ -2905,3 +2906,25 @@ static func _by_draw(by_id: Dictionary, fields: Array) -> String:
 ## `traffic`: the mark counts races among the town's cars (another draw on another machine).
 static func _mark(id: String, title: String, passed: Variant, value: String, worst: String, traffic := false) -> Dictionary:
 	return {"id": id, "title": title, "pass": passed, "value": value if passed != null else "", "worst": worst if passed == false else "", "traffic": traffic}
+
+
+## Exercise Main's actual loan, rematch and return with the activity's settings.
+## The town isn't built, so the settings panel has no other rows to sync.
+class ViewLoan extends "res://scripts/main.gd":
+	func attach(ctx: RefCounted, parent: Node) -> void:
+		hud = Hud.new()
+		parent.add_child(hud)
+		settings = Settings.new()
+		settings.persistent = false
+		settings.camera_view = FollowCamera.VIEW_CABIN
+		settings.camera_above = FollowCamera.VIEW_RISING
+		fcam.set_mode(settings.camera_view, settings.camera_above)
+		ctx.settings = settings
+		ctx.lend_view = _lend_view
+
+	func _settings_state() -> Dictionary:
+		return {}
+
+	func preserves(view: int) -> bool:
+		return settings.camera_view == FollowCamera.VIEW_CABIN and settings.camera_above == FollowCamera.VIEW_RISING \
+				and _view_lent == (view >= 0) and fcam.mode == (view if view >= 0 else FollowCamera.VIEW_CABIN)

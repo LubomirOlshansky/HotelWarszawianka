@@ -58,29 +58,21 @@ const SUN_HOLD_TEXELS := 4.0
 ## not the texel count, so the coarse 1024 and 2048 maps (Medium, High) turn after one or two of
 ## their texels instead of four: 0.45 degrees on Medium's hard map would be a visible hop.
 const SUN_HOLD_MAX_DEG := 0.112
+## How often (s) the game clock's look is worked out between its once-a-second predictions: the
+## sun and ambient colour and energy, the grade and the sky move a 20th of a tick at a time instead
+## of jumping once a tick (a 1 Hz pulse at low sun, F's phone, build 21; `_ease_look`).
+const LOOK_EASE_EVERY := 0.05
 ## Loop MW-3 (vision.md 4.5): the Dawn look is Dusk's palette with the sun in the east-north-east
 ## (azimuth 67.5 degrees: yaw = 180 - azimuth, as in Live), no new shader.
 const DAWN_SUN_YAW := 112.5
-## The morning of the opening flight (F, 2026-11-16, docs/design/opening-flyover.md): on a new
-## game the city wakes up while the camera flies in. The flight's share (0..1) at which each look
-## is reached, and in between one look blends into the next: Night, held while the host says
-## "Dzień dobry, Warszawo!"; Dawn's blue hour by her weather line (the lamps fading, the windows
-## going dark one by one); SUNRISE (low gold light from the east, long shadows) by the
-## Marszałkowska line; the Day look by her last sentence. The lights only go down and the daylight
-## only up on the way, and the last frame is the Day look itself.
-const WAKE_KEYS := [[0.0, NIGHT], [0.15, NIGHT], [0.42, DAWN], [0.62, SUNRISE_LOOK], [0.88, DAY]]
 ## Where the sunrise sits in the looks (after Dawn; no mode has it).
 const SUNRISE_LOOK := 5
 ## The sunrise: Dawn's look (the grade's sunset, the sun in the east-north-east) with the sun out:
-## shadows on, the lights nearly off, brighter and warmer. Only the opening uses it.
+## shadows on, the lights nearly off, brighter and warmer: the clock's golden hour (`golden_look`).
 const SUNRISE := {
 	"shadows": 1.0, "lights_on": 0.15, "daylight": 0.72, "sun": Color("#ffbc7a"), "sun_energy": 1.85,
 	"sun_pitch": -16.0, "sun_yaw": 60.0, "ambient_energy": 0.62, "glow": 0.15, "stars": 0.0,
 }
-## A tap that skips the flight: the clock's look comes in over this many seconds, no longer than
-## the camera takes to the car (camera_shots.gd SKIP_TIME), so the sun has stopped turning when the
-## player gets the car (F, build 21: the shadows finished turning after the hand-over).
-const WAKE_SKIP := 0.3
 
 ## Each look. Colours are sRGB except the post-pass values (linear multipliers).
 ## saturation_share (the look loop, 2026-10-28): how much of the visual style's saturation
@@ -119,6 +111,8 @@ const LOOKS := [
 var mode := DAY
 ## The colour look (grades.gd: Settings → Kolory, or --grade=NAME).
 var grade := "warsaw"
+## A mission's colours (`borrow_grade`), drawn in place of `grade`, which stays the player's own; "" none.
+var lent_grade := ""
 var _day_pitch := -50.0
 var env: Environment
 var sun: DirectionalLight3D
@@ -142,6 +136,8 @@ var _sunset := 16.0
 ## Quality (main.gd): shadows and the night glow may be switched off.
 var shadows_allowed := true
 var glow_allowed := true
+var _level := 0
+var _behind := false
 var shadow_map_size := int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size"))
 ## Live: a fixed Warsaw clock to start from (--clock / --date, as Unix seconds UTC),
 ## else the device's clock; the sun's elevation and azimuth now (degrees).
@@ -152,12 +148,7 @@ var _from: Dictionary
 var _to: Dictionary
 var _t := 1.0
 var _looks: Array = []
-## The opening's morning: the seconds into it (-1: none), its length, and the seconds the current
-## blend takes (BLEND, or WAKE_SKIP after a skip).
-var _wake_t := -1.0
-var _wake_len := 0.0
-## The morning's looks: `_looks` with its last (Day) one replaced by the look it hands over to.
-var _wake_looks: Array = []
+## The seconds the current blend takes.
 var _blend_len := BLEND
 var _lit := false
 var _rain := 0.0
@@ -192,6 +183,7 @@ var hold_speed := 1.0
 var _game_utc := 0.0
 var _golden := 1.0
 var _look_every := 10.0
+var _ease_wait := 0.0
 var _sun_day := -1
 var _sun_times := Vector2(6.0, 18.0)
 ## Landmarks 0.3: `--solo` shots keep this plain background (alpha 0: the look's own sky).
@@ -213,13 +205,31 @@ func setup(environment: Environment, light: DirectionalLight3D, post_material: S
 
 
 ## The colour look (grades.gd), applied at once; the mode and its clock stay as they are.
+## A colour the player picks ends a mission's loan.
 func set_grade(name: String) -> void:
 	grade = name
+	lent_grade = ""
+	_regrade()
+
+
+## A mission's colours (mood.gd) over the player's, never saved, until `give_back_grade` or the player's own pick.
+func borrow_grade(name: String) -> void:
+	lent_grade = name
+	_regrade()
+
+
+func give_back_grade() -> void:
+	if lent_grade != "":
+		lent_grade = ""
+		_regrade()
+
+
+func _regrade() -> void:
 	_build_looks()
 	_to = _live_look() if mode == LIVE else _looks[mode]
 	_from = _to
 	_t = 1.0
-	_apply(_wake_look() if waking() else _to)
+	_apply(_to)
 
 
 ## The looks for this grade: Day, Dusk, Night, then Live (no entry of its own: it blends the
@@ -227,13 +237,13 @@ func set_grade(name: String) -> void:
 ## Also writes the `night_sky` global (night audit PR 2): this grade's Night sky made linear, for
 ## the walls' sky lift in building.gdshader at every hour; it changes only with the grade.
 func _build_looks() -> void:
-	_looks = build_looks(grade, _day_pitch)
+	_looks = build_looks(lent_grade if lent_grade != "" else grade, _day_pitch)
 	var sky: Vector3 = _looks[NIGHT]["sky_colour"]
 	RenderingServer.global_shader_parameter_set("night_sky", _linear3(Color(sky.x, sky.y, sky.z)))
 
 
-## The looks of `grade`, indexed by mode (Live's entry empty), then the opening's sunrise
-## (SUNRISE_LOOK). Static so check_opening.gd builds the same ones.
+## The looks of `grade`, indexed by mode (Live's entry empty), then the sunrise
+## (SUNRISE_LOOK). Static so checks build the same ones.
 static func build_looks(grade_name: String, day_pitch: float) -> Array:
 	var looks := Grades.apply(LOOKS, grade_name)
 	if not Grades.looks_of(grade_name)[DAY].has("sun_pitch"):
@@ -258,7 +268,6 @@ func set_mode(m: int, instant := false) -> void:
 		if m % NAMES.size() != LIVE:
 			set_hour(look_hour(m % NAMES.size()), instant)
 		return
-	_wake_t = -1.0
 	_blend_len = BLEND
 	mode = m % NAMES.size()
 	_look_ms = Time.get_ticks_msec()
@@ -299,8 +308,24 @@ func start(flags: RefCounted) -> void:
 func apply_level(quality: int) -> void:
 	shadows_allowed = bool(Tiers.value(quality, "shadows"))
 	glow_allowed = bool(Tiers.value(quality, "glow"))
-	shadow_map_size = int(Tiers.value(quality, "shadow_size"))
-	RenderingServer.directional_shadow_atlas_set_size(shadow_map_size, true)
+	_level = quality
+	_fit_map()
+
+
+## Whether the view is from behind the car (every frame, main.gd). Its shadows reach only `lens_shadow`
+## metres, so High draws them on a smaller map there: 1.4 ms less a frame by day on the Galaxy A56.
+func see_from_behind(behind: bool) -> void:
+	if behind != _behind:
+		_behind = behind
+		_fit_map()
+
+
+func _fit_map() -> void:
+	var size := int(Tiers.value(_level, "shadow_size"))
+	if _behind:
+		size = int(Tiers.value(_level, "lens_shadow_size", size))
+	shadow_map_size = size
+	RenderingServer.directional_shadow_atlas_set_size(size, true)
 
 
 ## The light the city will have, on before the build adds it (main.gd, under the title). The warm-up
@@ -349,7 +374,6 @@ func set_hour(hour: float, instant := false) -> void:
 		set_mode(parse(look_at(hour)), instant)
 		fixed_start = hour
 		return
-	_wake_t = -1.0
 	_blend_len = BLEND
 	var off := warsaw_offset(_game_utc)
 	var local := _game_utc + off
@@ -382,7 +406,6 @@ func shift_clock(minutes: float) -> void:
 		set_hour(float(local_clock()["hour"]) + minutes / 60.0, true)
 		return
 	_game_utc += minutes * 60.0
-	_wake_t = -1.0
 	_from = _current()
 	_to = _live_look()
 	_t = 1.0
@@ -524,18 +547,6 @@ func _process(dt: float) -> void:
 
 
 func _frame(dt: float) -> void:
-	if _wake_t >= 0.0:
-		_wake_t += dt
-		if _wake_t >= _wake_len:
-			_wake_t = -1.0
-			# The morning's last frame already is the clock's look (`_wake_look`): nothing blends after
-			# the landing. It blended from the fixed Day look over BLEND s, so the shadows swung to
-			# the clock's sun after the player got the car (F, build 21).
-			_t = 1.0
-			_apply(_to)
-		else:
-			_apply(_wake_look())
-		return
 	if game_clock:
 		_game_utc += dt * (hold_speed if held else speed)
 	_share_wait -= dt
@@ -555,17 +566,21 @@ func _frame(dt: float) -> void:
 		return
 	_t = minf(_t + dt / _blend_len, 1.0)
 	if game_clock and _t >= 1.0:
-		# Land exactly on the blend's destination, also after a short opening skip.
+		# Land exactly on the blend's destination.
 		_predict(_look_every)
 	_apply(_current())
 
 
 func _current() -> Dictionary:
-	if waking():
-		return _wake_look()
 	if _t >= 1.0:
-		return _to
+		return _eased_look() if game_clock and mode == LIVE and not _next_look.is_empty() else _to
 	return _blend(_from, _to, smoothstep(0.0, 1.0, _t))
+
+
+## The game clock's look between its last prediction (`_to`) and the next (`_next_look`), by how far
+## through the tick the clock is: what `_ease_look` shows, so a weather or quality refresh keeps it.
+func _eased_look() -> Dictionary:
+	return _blend(_to, _next_look, clampf(1.0 - _live_wait / _look_every, 0.0, 1.0))
 
 
 static func _blend(from: Dictionary, to: Dictionary, k: float) -> Dictionary:
@@ -578,57 +593,6 @@ static func _blend(from: Dictionary, to: Dictionary, k: float) -> Dictionary:
 		else:
 			out[key] = a.lerp(b, k)
 	return out
-
-
-## The opening's morning (WAKE_KEYS): from Night to the Day look over `seconds`, the night at once.
-## Only from the Day look (a normal launch's), so a --time= run keeps its look; false otherwise.
-func wake(seconds: float) -> bool:
-	if (mode != DAY and not game_clock) or seconds <= 0.0:
-		return false
-	_wake_len = seconds
-	_wake_t = 0.0
-	_from = _looks[DAY]
-	_to = _live_look() if game_clock else _looks[DAY]
-	_wake_looks = _looks.duplicate()
-	_wake_looks[DAY] = _to
-	_t = 1.0
-	_apply(_wake_look())
-	return true
-
-
-## The flight ended: a skip brings the clock's look in over WAKE_SKIP s from wherever the morning is; a
-## flight that ran its length has already ended the morning.
-func end_wake() -> void:
-	if not waking():
-		return
-	_from = _wake_look()
-	_wake_t = -1.0
-	_blend_len = WAKE_SKIP
-	_t = 0.0
-
-
-## True while the opening's morning plays.
-func waking() -> bool:
-	return _wake_t >= 0.0
-
-
-## The morning ends on the look it hands over to (`_to`: the game clock's at the landing hour, the
-## clock stands still while it plays), not on the fixed Day look: the sun is in its place at landing.
-func _wake_look() -> Dictionary:
-	return morning(_wake_looks, _wake_t / maxf(_wake_len, 0.001))
-
-
-## The morning's look at `e` (0..1 of the flight) from `looks` (build_looks): the two WAKE_KEYS
-## round `e`, blended with a smoothstep. Static and pure (check_opening.gd samples it).
-static func morning(looks: Array, e: float) -> Dictionary:
-	e = clampf(e, 0.0, 1.0)
-	for i in range(WAKE_KEYS.size() - 1):
-		var a: Array = WAKE_KEYS[i]
-		var b: Array = WAKE_KEYS[i + 1]
-		if e <= float(b[0]):
-			var k := smoothstep(float(a[0]), float(b[0]), e) if float(b[0]) > float(a[0]) else 1.0
-			return _blend(looks[int(a[1])], looks[int(b[1])], k)
-	return (looks[int(WAKE_KEYS[-1][1])] as Dictionary).duplicate()
 
 
 ## Live: the three looks blended by the real sun's elevation, the sun turned to its
@@ -676,7 +640,19 @@ func _step_sun(dt: float) -> void:
 		sun_azimuth = _next_sun.y
 		_predict(_live_wait + _look_every)
 		_apply(_to, false)
+		_ease_wait = LOOK_EASE_EVERY
 	_turn_sun()
+	_ease_look(dt)
+
+
+## Between two solar ticks move the look's colours, energies and grade towards the next prediction
+## (the sun's direction stays with `_turn_sun`'s hold). Without it every value jumped once a tick.
+func _ease_look(dt: float) -> void:
+	_ease_wait -= dt
+	if _ease_wait > 0.0 or mode != LIVE or _next_look.is_empty():
+		return
+	_ease_wait = LOOK_EASE_EVERY
+	_apply(_eased_look(), false, false)
 
 
 ## One texel spans about 2 / map size radians at the radius of the fitted shadow sphere.
@@ -821,7 +797,7 @@ static func sun_position(unix_utc: float) -> Vector2:
 	return Vector2(elevation, azimuth)
 
 
-func _apply(look: Dictionary, turn_sun := true) -> void:
+func _apply(look: Dictionary, turn_sun := true, book := true) -> void:
 	var r := _rain
 	var grey := r * float(look["daylight"])
 	env.background_color = (look["background"] as Color).lerp(Color("#8d97a4"), 0.6 * grey)
@@ -852,7 +828,8 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	RenderingServer.global_shader_parameter_set("daylight", look["daylight"])
 	RenderingServer.global_shader_parameter_set("sky_colour", look["sky_colour"])
 	_apply_glass_sky(look)
-	update_night_share()
+	if book:
+		update_night_share()
 	post.set_shader_parameter("tone_amount", look["tone_amount"])
 	post.set_shader_parameter("tone_shadow", look["tone_shadow"])
 	post.set_shader_parameter("tone_light", look["tone_light"])
@@ -951,7 +928,7 @@ func update_night_share() -> void:
 ## The NightLook phase a fixed look `m` started without --clock= pins (night audit PR 4): the Dusk
 ## look the game's dusk (offices still in, homes filling), the Dawn look the dawn, the others (Night,
 ## Day, whose windows are dark) the Evening, so a sheet's dusk row is the dusk a player drives
-## through. The opening's morning runs in the Day look (`wake`), so its windows keep the Evening.
+## through.
 static func fixed_phase(m: int) -> int:
 	match m:
 		DUSK:

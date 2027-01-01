@@ -52,11 +52,10 @@ const ITEMS := [
 	["bench", 176.0, -17.2, ""],
 	["lamp", 92.0, -16.2, ""], ["lamp", 122.0, -16.2, ""], ["lamp", 163.0, -16.2, ""],
 	# The start area as real Warsaw (R7, docs/design/start-area-real.md, 2026-11-01): the street
-	# name plates at the crossings (Widok by Wars, Sienkiewicza by Junior, Fangora by the museum),
+	# name plates at the crossings (Widok by Wars, Fangora by the museum; Sienkiewicza's are street_plates.gd's),
 	# the tram stop on Marszałkowska's island north of the museum (the map has its platform but no
 	# shelter), a city bike dock and bollard rows on Plac Centralny's edge.
 	["plates", -171.0, 23.4, "MARSZAŁKOWSKA|WIDOK"],
-	["plates", 168.5, 23.4, "MARSZAŁKOWSKA|SIENKIEWICZA"],
 	["plates", 192.0, -16.6, "MARSZAŁKOWSKA|FANGORA"],
 	["shelter", 272.0, 13.6, ""], ["shelter", 306.0, 13.6, ""],
 	["stop", 254.0, 12.3, ""], ["ticket", 288.0, 14.4, ""],
@@ -106,6 +105,14 @@ const PASAZ_MASTS := [[-139.53, 66.57], [-115.47, 67.32], [-106.25, 72.35], [-79
 ## tree row, the east one from the kerb to the stores' arcades. Walkers there are denser while the
 ## view is on the start (pedestrians.gd set_busy).
 const BUSY_BANDS := [[-200.0, 330.0, -30.0, -13.0], [-200.0, 330.0, 22.0, 37.0]]
+## The round concrete tubs along the east kerb, the street's signature in every photo of 2024-26
+## (31 Dec 2026), as `s` in the frame at t TUB_T: by Junior and by the towers' pavilions. Left out:
+## the crossings, the kebab ring at s 151 with room to drive up to it, the lamps and the stop.
+const TUBS := [74.6, 79.2, 83.8, 88.4, 97.2, 101.8, 106.4, 111.0, 115.6, 120.2, 129.8,
+		196.0, 200.6, 228.4, 233.0]
+const TUB_T := 23.6
+const TUB_SIZE := Vector2(1.7, 1.45)
+const TUB_FLOWERS := ["#d8475a", "#f2c94c", "#e9e4f0"]
 ## The kinds that stand on a tram island (centrum.json `platforms`): on its top
 ## (map_builder.platform_top; 0.3 m since the tram-stops pass, 2026-11-07).
 const ON_PLATFORM := ["shelter", "stop", "ticket"]
@@ -154,7 +161,8 @@ func build() -> void:
 				Props.add_ad_column(st, xf, Color(item[3]))
 			"plates":
 				var names: PackedStringArray = String(item[3]).split("|")
-				Props.add_street_plates(st, xf, names[0], names[1] if names.size() > 1 else "")
+				Props.add_street_plates(st, xf, names[0], names[1] if names.size() > 1 else "",
+						not bool(ctx.get("low", false)))
 			"shelter":
 				Props.add_tram_shelter(st, xf)
 			"stop":
@@ -188,6 +196,7 @@ func build() -> void:
 				body.add_child(shape)
 		count += 1
 	_pasaz_masts(st)
+	_kerb_tubs(st)
 	pour(st, true, "FirstSceneProps")
 	part(body)
 	part(shelter)
@@ -209,4 +218,35 @@ func _pasaz_masts(st: SurfaceTool) -> void:
 	var yaw := atan2(FRAME_T.x, FRAME_T.y)
 	for p in at:
 		Props.add_y_mast(st, Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y), p.y)))
+		count += 1
+
+
+## The tubs of TUBS: a bowl, a bush over its rim (each turned and sized a little differently) and
+## its flowers. Drive-through like the other planters. ~75 triangles each.
+func _kerb_tubs(st: SurfaceTool) -> void:
+	var yaw := atan2(FRAME_S.x, FRAME_S.y) - PI * 0.5
+	for i in TUBS.size():
+		var p := FRAME_O + FRAME_S * float(TUBS[i]) + FRAME_T * TUB_T
+		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y), p.y))
+		Props.add_planter_bowl(st, xf, TUB_SIZE, Color("#a9a398"))
+		var turned := xf.rotated_local(Vector3.UP, i * 1.9)
+		var high := 0.98 + 0.12 * (i % 3)
+		var top := turned * Vector3(0.0, high, 0.0)
+		for k in 6:
+			var a := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 6.0)
+			var b := Vector3.RIGHT.rotated(Vector3.UP, TAU * (k + 1) / 6.0)
+			var ra := 0.74 if k % 2 == 0 else 0.60
+			var rb := 0.60 if k % 2 == 0 else 0.74
+			var la := turned * (a * ra + Vector3.UP * 0.60)
+			var lb := turned * (b * rb + Vector3.UP * 0.60)
+			var ha := turned * (a * ra * 0.72 + Vector3.UP * (high - 0.10))
+			var hb := turned * (b * rb * 0.72 + Vector3.UP * (high - 0.10))
+			var green := Color("#4f7038").lightened(0.07 * (k % 3))
+			var n := (ha - la).cross(lb - la).normalized()
+			if n.dot(turned.basis * (a + b)) < 0.0:
+				n = -n
+			Props.tri(st, la, ha, hb, n, green)
+			Props.tri(st, la, hb, lb, n, green)
+			Props.tri(st, ha, top, hb, Vector3.UP, green.lightened(0.10))
+		Props.add_planter_blooms(st, xf.translated(Vector3.UP * (high - 0.68)), TUB_SIZE, Color(TUB_FLOWERS[i % 3]))
 		count += 1

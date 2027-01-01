@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (190)
+## Open (214)
 
 - 2026-11-12 (#687): the marina's card and the free ride in one of the three boats (F, 2026-11-07) cannot be reached in the game since the questlines took over the pontoon (#528): Szymek walks up and the PRZYSTAŃ pill is switched off (`walk_up_pill`), so only the test flags `--boat-race=marina` and `--boat-race=free` open them
 - 2026-11-12 (#687): a rival's boat can sit against something solid in the water near 827, -440 (`--boat-log` prints "solid at" there for half a minute) while the others finish; seen in the old script's runs too
@@ -197,3 +197,27 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-12-21 (#1807): the release gate's first real red nightly was the first time the log path ran outside the selftest
 - 2026-12-22 (#1848): aleksander triangle budget 2600 to 3300 (check_sites, check_mesh_quality) for the blocks, steps and planters (about 500)
 - 2026-12-22 (#1883): turn them back on once they cost less; `check_traffic_bodies` asserts the default
+- 2026-12-22 (#2033): `tools/object_fixes.py --check` P11 flags the viaduct forecourt's seven angled cars (job 1's branch)
+- 2026-12-22 (#1900): tools/check_sites.gd needed a row so the old box inside the zone counts as replaced
+- 2026-12-22 (#1887): re-running tools/bake_lights.py on main's own inputs changes about 12,000 pixels of lights.bin outside Norblin (the committed file is behind its inputs); left as it is here, only the lane's pixels were written
+- 2026-12-23 (#1939): three older places (Skwer Złota, Plac Pięciu Rogów, Norblin's lane) have 49 solids lower than 0.9 m, which a car can climb onto and get stuck; `check_place_scripts` now counts them (`low`) and lets no new one in
+- 2026-12-23 (#2005): 20 more streets are cut the same way under a building (`python3 -I tools/open_passages.py --list`; Ciepła, Kozia, Bagno, Widok and Warecka among them); each needs its house opened at street level before its road can be joined
+- 2026-12-23 (#1934): something drawn at (-1296, -2102) has no collider, so a car drives through it (on main too; the nightly drive-through check names it)
+- 2026-12-23 (#1941): the map data still carves those two courts and plants four planes in them (tools/planted_trees.py COURTS, PLACES norblin), hidden inside the blocks now
+- 2026-12-23 (#1962): the Mac gate in tools/release.sh repeats the local steps that the nightly already proved on the same commit (docs/build-train.md section 4)
+- 2026-12-23 (#1962): a `release` workflow could bake and build both apps on GitHub's free runners without store keys, as a trial (docs/build-train.md section 4)
+- 2026-12-23 (#1962): tools/release_evidence.py does not read the `release smoke` run that a release now dispatches
+- 2026-12-24 (#2032): check_stream_race.gd run with a renderer (the cloud's software Vulkan, not the usual headless run) hung for good in one of five runs: the main thread waited in `_join_worker` for the worker's load of s_3_-2 while the check made and freed meshes; cause not looked for
+- 2026-12-24 (#2030): about 100 functions in game/scripts are called only by the checks (`python3 -I tools/dead_code.py --kind=test-only`)
+- 2026-12-24 (#2045): parked cars along Plac Mirowski, the car park east of Hala Gwardii and the avenue's new trees come with the ground pass (`tools/hala_mirowska_ground.py`)
+- 2026-12-24 (#2033): `check_boat_race.gd`'s recorded v1 course follows the river's edge, so each change of the bank records it again
+- 2026-12-24 (#2038): the square's ground (pale setts, parked cars, wider trees) follows with the shared map batch, tools/polin_ground.py
+- 2026-12-24 (#2023): `tools/reel_traffic.py` checks every still-shot reel's vehicles against a street card (`tools/reel_streets/`): which kinds may drive there, one-ways, the right side; verify step `reeltraffic`, skill `reel-life` 1b
+- 2026-12-24 (#2018): pictures the game takes of itself during a tools/playtest.py run show the last screenshot's frame, not the live one
+- 2026-12-24 (#2015): a pedal test (tools/playtest.py `drive`) can't follow a car ahead, only the road to the arrow, so a leg of the convoy played by touches falls out of the convoy
+- 2026-12-24 (#2040): `tools/zbawiciela_ground.py` (beds, paved tracks, pavements to the kerb, hedges, trees) is ready but not yet run on the map: the map-merge thread adds it to `bake_osm.py` and `check_post_passes.py` with its next batch
+- 2026-12-25 (#2105): pani Lucyna has no portrait yet (her initial stands in), and the bus icon in QUESTS is a simple drawing made by hand; Codex pictures from 26 December
+- 2026-12-25 (#2087): `offerpairs-runs` failed once in CI on dd149ff0 and passed on the re-run and in 3 local runs of the same commit; which pair failed and why is not known
+- 2026-12-26 (#2161): the delete hook (`tools/hooks/guard_delete.py`) lets a plainly written `rm -rf` of another project in the Developer folder through; only `safe_rm.py` refuses it
+- 2026-12-26 (#2164): `tools/codex_run.py resume` fails when `--out` is a relative path (it runs in the build worktree); an absolute path works
+- 2026-12-27 (#2218): the small boats moored at the Syrenka steps (13 m from the lane) were in no list of moored hulls; now in tools/river_course.py

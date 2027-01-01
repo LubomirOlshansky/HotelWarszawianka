@@ -110,7 +110,7 @@ PHOTO = re.compile(r"refs/[^\s|]+\.(?:jpe?g|png|webp)\b", re.I)
 FAMILIES = ["office tower", "edge and crown", "floodlit stone", "residential grid",
 	"neon and letters", "screens and shop glass", "bridge and river"]
 PROFILES = ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-	"retail_podium", "glass_lantern", "industrial", "skin", "palace_warm", "office_late"]
+	"retail_podium", "glass_lantern", "industrial", "skin", "palace_warm", "office_late", "service", "office_panes", "flats_rooms"]
 ELEMENTS = ["crown", "edges", "flood", "letters", "lobby", "aviation", "screen", "stairwells"]
 LIGHT_COLUMNS = [
 	("element", r"element"),
@@ -191,7 +191,8 @@ def check_massing(body):
 		txt = line.group(1)
 		if not re.search(r"20\d\d-\d\d-\d\d", txt):
 			errs.append("S5 the 3D check line has no date (YYYY-MM-DD)")
-		if not (re.search(r"_top\.png", txt) or (re.search(r"ortho", txt) and re.search(r"no 3D view", txt, re.I))):
+		if not (re.search(r"_top\.png", txt)
+				or (re.search(r"ortho", txt) and re.search(r"no 3D view", txt, re.I))):
 			errs.append("S5 the 3D check line names no top view (SLUG_top.png, or ortho.jpg with \"no 3D view\" and why)")
 	found = None
 	for rows in tables(body):

@@ -59,6 +59,7 @@ const RaceSignals := preload("res://scripts/race_signals.gd")
 const RaceReport := preload("res://scripts/race_report.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 
 const CHALLENGE_RANGE := 15.0
 ## The Six (first hour step 5, F 2026-11-15; spec section 4 "Found on the street"): with the
@@ -315,6 +316,9 @@ var final_on := false
 ## sixth win's card offers (main.gd: the clock to 22:00, the way CZEKAM DO 21:00 does it).
 var called_out := -1
 var call_out_generation := 0
+## The called rival waits in the ring (`call_out`, from the map or the win card's NEXT): main.gd leads the player there.
+signal waiting
+var _out_status := false
 var _out_t := 0.0
 var _out_pos := Vector3.INF
 var homing := true
@@ -1108,6 +1112,8 @@ func _tick(dt: float) -> void:
 		_cooldown[i] = maxf(0.0, _cooldown[i] - dt)
 	_update_tags()
 	_rival_dot()
+	if not awaits_player():
+		_hide_out_status()
 	if state == State.RACE:
 		_signal_tick(dt)
 	elif _sig_on:
@@ -1186,7 +1192,7 @@ func _prompt_blocked() -> bool:
 
 
 func _look_for_challenge() -> void:
-	if flying or guide_hold or _prompt_blocked():
+	if flying or guide_hold or called_out >= 0 or _prompt_blocked():
 		return
 	if _rest_t > 0.0:
 		return  # The Six: a moment after a race's card
@@ -2234,9 +2240,7 @@ func _home_tick(dt: float) -> void:
 ## race beacon's ring. Its map point, or INF when it can't now (a race or a prompt on, flying, Janusz
 ## rolling up, Seba waiting for the final, a rival locked on the old ladder, no lane found).
 func call_out(i: int) -> Vector2:
-	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
-		return Vector2.INF
-	if (i == _seba and _seba_waiting) or not rung_open(i):
+	if not _may_call(i):
 		return Vector2.INF
 	end_call_out()
 	var at := car.global_position
@@ -2254,13 +2258,58 @@ func call_out(i: int) -> Vector2:
 	_marker(false)
 	_beacon.recolour(RACE_COLOUR)
 	_beacon.place(_out_pos, CALL_RADIUS - 2.0)
+	waiting.emit()
 	print("rivals: %s called out, waits %.0f m away" % [RIVALS[i]["name"], Vector2(q.x - at.x, q.y - at.z).length()])
 	return q
+
+
+## A street rival's challenge that nobody answered goes: the player pressed START on something (play_start.gd).
+func drop_prompt() -> void:
+	if state == State.PROMPT:
+		state = State.CRUISE
+		hud.hide_challenge()
+
+
+## START dismisses the prompt and the guided challenge first. A missing driver or
+## Seba already waiting at the final still cannot be called out.
+func can_post(rung: int) -> bool:
+	return state in [State.CRUISE, State.PROMPT] and _available(index_of(_rung_name(rung)))
+
+
+func _available(i: int) -> bool:
+	return i >= 0 and i < _drivers.size() and not flying and not (i == _seba and _seba_waiting) and rung_open(i)
+
+
+## Rival `i` can be called out now (`call_out`).
+func _may_call(i: int) -> bool:
+	return state == State.CRUISE and _caller < 0 and _available(i)
 
 
 ## A pin lasts for this call-out, including the ground-level ring's full arrival check.
 func call_out_live(generation: int) -> bool:
 	return called_out >= 0 and generation == call_out_generation
+
+
+func out_pin() -> Dictionary:
+	var who := str(RIVALS[called_out]["name"])
+	return Lines.entry("now", "now", Lines.Line.CAR, "Teraz · Rywal · %s" % who, "Now · Rival · %s" % who,
+			Vector2(_out_pos.x, _out_pos.z), RACE_COLOUR, Lines.NOW)
+
+
+## The quest pin to the ring where the called rival waits (main.gd `quest_pin`).
+func ring_pin() -> Dictionary:
+	var who := str(RIVALS[called_out]["name"])
+	var e := Lines.entry("rival", "rival", Lines.Line.CAR, "Rywal · %s" % who, "Rival · %s" % who, Vector2(_out_pos.x, _out_pos.z), RACE_COLOUR)
+	e["who"] = who
+	e["call_out"] = call_out_generation
+	return e
+
+
+## The quest pin went from `was` to `v`: another place, or STOP TRACKING, and this rival doesn't wait on unseen.
+func pin_changed(was: Dictionary, v: Dictionary) -> void:
+	var left := int(was.get("call_out", -1))
+	if left != int(v.get("call_out", -1)) and call_out_live(left):
+		let_go()
 
 
 func call_out_position() -> Vector3:
@@ -2274,8 +2323,41 @@ func end_call_out() -> void:
 	_drivers[called_out].held = false
 	called_out = -1
 	_out_pos = Vector3.INF
+	_hide_out_status()
 	if not _marker_on:
 		_beacon.visible = false
+
+
+## The kit's question: the race is taken, its start is still ahead. In the air it waits without a word.
+func awaits_player() -> bool:
+	return called_out >= 0 and not flying
+
+
+func let_go() -> void:
+	if called_out < 0:
+		return
+	var w: Array = FirstSteps.words("out_cancel")
+	end_call_out()
+	hud.toast(str(w[0]), str(w[1]))
+
+
+## The way to the ring, on the status line (main.gd `_show_target`): who waits, how far, what to do, and the ✕.
+func out_status(metres: int, source: String, goal: Vector3) -> void:
+	if not awaits_player() or not idle():
+		return
+	var who := str(RIVALS[called_out]["name"])
+	var title: Array = FirstSteps.words("out_title")
+	var hint: Array = FirstSteps.words("out_drive")
+	_out_status = true
+	status(Lang.pick(str(title[0]), str(title[1])) % who, "", "%d m" % metres, hint, 0.0, RACE_COLOUR, "", {}, false,
+			{"job": "call_out", "address": who, "state": Lang.pick(str(title[0]), str(title[1])).get_slice(" · ", 0),
+			"nav_goal": goal, "nav_source": source})
+
+
+func _hide_out_status() -> void:
+	if _out_status:
+		_out_status = false
+		hide_status()
 
 
 ## While a call-out waits: the car in its ring starts the race; it gives up after CALL_WAIT s.
@@ -2285,12 +2367,15 @@ func _out_tick(dt: float) -> void:
 	_out_t += dt
 	if _out_t > CALL_WAIT:
 		print("rivals: %s stopped waiting" % RIVALS[called_out]["name"])
+		var gone: Array = FirstSteps.words("out_gone")
+		hud.toast(str(gone[0]) % RIVALS[called_out]["name"], str(gone[1]) % RIVALS[called_out]["name"])
 		end_call_out()
 		return
 	if flying or not bool(free_now.call()) or bool(request_up.call()):
 		return
 	var at := car.global_position
-	if Vector2(at.x - _out_pos.x, at.z - _out_pos.z).length() < CALL_RADIUS and absf(at.y - _out_pos.y) < RACE_RISE:
+	if Vector2(at.x - _out_pos.x, at.z - _out_pos.z).length() < CALL_RADIUS and absf(at.y - _out_pos.y) < RACE_RISE \
+			and str(start_blocker.call()) == "":
 		var i := called_out
 		hud.hide_challenge()
 		start_race(i)

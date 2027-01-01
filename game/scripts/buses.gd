@@ -37,8 +37,11 @@ extends Node
 ##   flash (police.gd `trap_flashes`) on the way, finds E25.
 ## Nothing runs per frame but a timer: one tick every TICK s.
 
+const Chatter := preload("res://scripts/chatter.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+## map_builder.gd's SECTOR (m); check_buses.gd compares the two.
+const SECTOR := 512.0
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 
 const TICK := 0.5
@@ -78,6 +81,8 @@ const RACE_MAX := 360.0
 ## within STOP_RANGE of the view get figures; the day's hours; the stop bubble's reach and gaps.
 const STOP_SIDE := Vector2(1.5, 10.0)
 const STOPS_NEAR := 4
+const WAIT_SPAN := 3.4
+const WAIT_ROWS := Vector2(0.4, -0.15)
 const STOP_RANGE := 170.0
 const DAY_FROM := 6.0
 const DAY_TO := 22.0
@@ -106,7 +111,7 @@ const SERVE_PULL := 0.9
 const BOARDED_BACK := 40.0
 ## A session's figures: the pedestrian slots (the first WAIT_SLOTS wait, the rest are passengers
 ## stepping off), how many step off, how many board, the walking pace (m/s), how far they walk.
-const WAIT_SLOTS := 10
+const WAIT_SLOTS := Pedestrians.SHELTERED
 const ALIGHT := Vector2i(1, 3)
 const BOARD_MAX := 2
 const WALK_PACE := 1.5
@@ -156,6 +161,10 @@ var _tick_n := 0
 var _last_honk := -100.0
 var _last_bubble := -100.0
 var _bubbled := {}
+var _passed_bubbles := {}
+## Asked before the people at a stop beside the standing car speak, with where from (a Callable giving the
+## point): true when it took the word (roof_tricks.gd: a taxi sign or a sofa on the roof).
+var first_word := Callable()
 var _near: Array[int] = []
 var _figures_sig := ""
 ## G8: stop indexes by graph edge; {stop * 64 + bus slot: when served}; {stop: [people boarded,
@@ -177,7 +186,8 @@ var _dist_cache := {}
 var _palm := Vector2(-213.9, 238.5)
 var _palm_node := -1
 var _forced := false
-var _shelter_mesh: Mesh
+## The city's shelters by sector (the index's `shelter_footprints`), until their sector is in.
+var _shelters := {}
 
 
 func setup(data: Dictionary) -> void:
@@ -188,8 +198,13 @@ func setup(data: Dictionary) -> void:
 	graph.streets_changed.connect(func() -> void: _dist_cache.clear())
 	if data.has("shelters"):
 		add_shelters(data["shelters"])
-	if map != null and map.get("_shared") is Dictionary:
-		_shelter_mesh = (map.get("_shared") as Dictionary).get("shelter")
+	var all: Array = data.get("shelter_footprints", [])
+	for i in range(0, all.size() - 2, 3):
+		var at := Vector2(float(all[i]), float(all[i + 1]))
+		var key := Vector2i((at / SECTOR).floor())
+		if not _shelters.has(key):
+			_shelters[key] = []
+		(_shelters[key] as Array).append(at)
 	# The sectors in already (main.gd builds this after the first ones came in).
 	var held := map.get_node_or_null("Sectors") if map != null else null
 	if held != null:
@@ -253,6 +268,20 @@ static func stop_people(key: int, hour: float) -> int:
 	rng.seed = hash(key * 31 + int(hour))
 	var rush := (hour >= 7.0 and hour < 9.5) or (hour >= 15.5 and hour < 18.5)
 	return (3 if rush else 2) + rng.randi_range(0, 2)
+
+
+## Where the k-th of a stop's `full` waiting people stands under the shelter (map_builder's
+## "shelter"): m along it, spread over WAIT_SPAN between its end frames, and m from its middle
+## toward the road, every other one a row back. Both rows stay behind the front posts (0.78 m out)
+## and before the bench (0.43 m back), so nobody stands in the red frame, and from a car coming up
+## the road they don't hide each other.
+static func wait_along(k: int, full: int) -> float:
+	var gap := minf(1.3, WAIT_SPAN / float(maxi(full - 1, 1)))
+	return (float(k) - 0.5 * float(full - 1)) * gap
+
+
+static func wait_depth(k: int) -> float:
+	return WAIT_ROWS.x if k % 2 == 0 else WAIT_ROWS.y
 
 
 ## G8: how long a served stop's stand lasts (s, DWELL.x to DWELL.y), seeded by the stop and the bus.
@@ -403,54 +432,20 @@ func add_shelters(list: Array) -> void:
 		_add_stop(Vector2(float(list[i]), float(list[i + 1])))
 
 
-## A sector came in (main.gd `_on_sector_ready`): its shelters become stops. From the sector's
-## file where the game has it (the editor's runtime and --prebuilt paths: only its "shelters"
-## list is read), else from the shelters' MultiMesh instances in the prebuilt sector (the
-## exported game: shelters are not in the index; a one-off read of a few instances per sector).
+## A sector came in (main.gd `_on_sector_ready`): its shelters become stops. The places are the
+## index's. The sector's own shelters are on the graphics chip only, and reading them back made the
+## game wait for it each time a sector came in.
 func on_sector_ready(root: Node3D) -> void:
 	if graph == null or _roots.has(root.name):
 		return
 	_roots[root.name] = true
 	var n0 := stops.size()
-	var name := str(root.name)
-	var parts := name.split("_")
-	var path := "res://map/sectors/%s_%s.json" % [parts[1], parts[2]] if parts.size() >= 3 else ""
-	if path != "" and FileAccess.file_exists(path):
-		add_shelters(shelters_in(FileAccess.get_file_as_string(path)))
-	else:
-		for n in root.find_children("*", "MultiMeshInstance3D", true, false):
-			var mm := (n as MultiMeshInstance3D).multimesh
-			if mm == null or mm.mesh == null:
-				continue
-			if mm.mesh != _shelter_mesh and not mm.mesh.resource_path.ends_with("/shelter.res"):
-				continue
-			# The sector may not be in the tree yet: its own transforms, up to the root's.
-			var xf := Transform3D.IDENTITY
-			var up: Node = n
-			while up != null:
-				if up is Node3D:
-					xf = (up as Node3D).transform * xf
-				if up == root:
-					break
-				up = up.get_parent()
-			for i in mm.instance_count:
-				var o := xf * mm.get_instance_transform(i).origin
-				_add_stop(Vector2(o.x, o.z))
+	var parts := str(root.name).split("_")
+	if parts.size() >= 3:
+		for p: Vector2 in _shelters.get(Vector2i(int(parts[1]), int(parts[2])), []):
+			_add_stop(p)
 	if log_on and stops.size() > n0:
-		print("buses: sector %s: %d bus stops (%d in all)" % [name, stops.size() - n0, stops.size()])
-
-
-## The "shelters" list of a sector file's text, without parsing the rest of it.
-static func shelters_in(text: String) -> Array:
-	var at := text.find("\"shelters\"")
-	if at < 0:
-		return []
-	var open := text.find("[", at)
-	var close := text.find("]", open)
-	if open < 0 or close < 0:
-		return []
-	var v = JSON.parse_string(text.substr(open, close - open + 1))
-	return v if v is Array else []
+		print("buses: sector %s: %d bus stops (%d in all)" % [root.name, stops.size() - n0, stops.size()])
 
 
 func _add_stop(p: Vector2) -> void:
@@ -772,8 +767,8 @@ func honk() -> bool:
 	if is_inside_tree() and not bool(v[2]):
 		get_tree().call_group(HORN_GROUP, "honk", car3)
 	var turned := 0
-	if walkers != null:
-		turned = walkers.startle(car, STARTLE)
+	if walkers != null and not bool(v[2]):
+		turned = walkers.startle(car, STARTLE, 0.0, car3.y)
 	var st := _stop_at(car) if not bool(v[2]) and float(v[1]) < 1.0 else -1
 	if log_on:
 		print("buses: honk at %.0f, %.0f (%d walkers turn)%s" % [car.x, car.y, turned, ", at a stop" if st >= 0 else ""])
@@ -931,11 +926,10 @@ func _stop_figures(hour: float) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(st["key"])
 		var full := int(p[2])
-		var gap := minf(1.3, 3.6 / float(maxi(full, 1)))
 		var list: Array = []
 		for k in int(p[1]):
 			# The layout is the full crowd's: the people who boarded are the last ones, so the rest stay put.
-			var q := at + side * rng.randf_range(0.35, 0.9) + along * (float(k) - 0.5 * (float(full) - 1.0)) * gap
+			var q := at + side * (wait_depth(k) + rng.randf_range(-0.05, 0.05)) + along * wait_along(k, full)
 			var y: float = map.ground_height(q.x, q.y) if map != null else 0.0
 			var shirt := Color(Pedestrians.SHIRTS[rng.randi() % Pedestrians.SHIRTS.size()])
 			var yaw := atan2(-side.x, -side.y) + rng.randf_range(-0.5, 0.5)
@@ -1117,27 +1111,77 @@ func _session_tick() -> void:
 			walkers.set_stop(int(f["slot"]), Vector3(q.x, map.ground_height(q.x, q.y) if map != null else 0.0, q.y), atan2(-dir.x, -dir.y), f["shirt"], float(f["tr"]))
 
 
+## Where the people at stop `st` speak from.
+func _stop_mouth(st: Dictionary) -> Callable:
+	var q: Vector2 = (st["at"] as Vector2) + (st["side"] as Vector2) * 1.2
+	var y: float = map.ground_height(q.x, q.y) if map != null else 0.0
+	return func() -> Vector3: return Vector3(q.x, y + 2.0, q.y)
+
+
 func _stop_bubble(car: Vector2, kmh: float, flying: bool, hour: float) -> void:
-	if flying or kmh >= 1.0 or _now - _last_bubble < BUBBLE_GAP or dialogue == null:
+	if flying or dialogue == null:
+		return
+	if kmh >= 1.0:
+		if kmh > Chatter.STREET_KMH and kmh <= Chatter.MUTE_KMH:
+			_pass_stop(car, hour)
 		return
 	for i: int in _near:
 		var st: Dictionary = stops[i]
 		var at: Vector2 = st["at"]
 		if car.distance_to(at) > STOP_REACH or people_at(i, hour) == 0:
 			continue
+		if first_word.is_valid() and first_word.call(_stop_mouth(st)):
+			_last_bubble = _now
+			return
+		if _now - _last_bubble < BUBBLE_GAP:
+			return
 		if _now - float(_bubbled.get(i, -1000.0)) < BUBBLE_AGAIN:
+			continue
+		var night := not (hour >= DAY_FROM and hour < DAY_TO)
+		var street: bool = dialogue.has_method("street_speech") and dialogue.street_speech()
+		var anchor := _waiting_mouth(i) if street else _stop_mouth(st)
+		if not anchor.is_valid():
+			continue
+		var line: Array = dialogue.say_ambient(anchor, "", "bus_stop", "night" if night else "", 4.0, BUBBLE, 2.2, night)
+		if line.is_empty() and street:
 			continue
 		_bubbled[i] = _now
 		_last_bubble = _now
 		stop_bubbles += 1
-		var side: Vector2 = st["side"]
-		var q := at + side * 1.2
-		var y: float = map.ground_height(q.x, q.y) if map != null else 0.0
-		var night := not (hour >= DAY_FROM and hour < DAY_TO)
-		dialogue.say_ambient(func() -> Vector3: return Vector3(q.x, y + 2.0, q.y), "", "bus_stop", "night" if night else "", 4.0, BUBBLE, 2.2, night)
 		if log_on:
 			print("buses: a bus_stop line at the stop at %.0f, %.0f" % [at.x, at.y])
 		return
+
+
+## Use the occupied stops already in the waiting-figure pool. The same pool
+## invalidates the mouth when the last rider boards or the stop streams out.
+func _pass_stop(car: Vector2, hour: float) -> void:
+	if not dialogue.has_method("passing_street") or not dialogue.passing_street():
+		return
+	for i: int in _near:
+		var figures: Array = _wait_fig.get(i, [])
+		if figures.is_empty() or _now - float(_passed_bubbles.get(i, -INF)) < BUBBLE_AGAIN:
+			continue
+		var at: Vector2 = figures[0][1]
+		if car.distance_squared_to(at) > Chatter.PASS_RANGE * Chatter.PASS_RANGE:
+			continue
+		var night := not (hour >= DAY_FROM and hour < DAY_TO)
+		if not dialogue.say_ambient(_waiting_mouth(i), "", "bus_stop", "night" if night else "", 4.0, BUBBLE, 2.2, night).is_empty():
+			_passed_bubbles[i] = _now
+			stop_bubbles += 1
+			return
+
+
+func _waiting_mouth(i: int) -> Callable:
+	var figures: Array = _wait_fig.get(i, [])
+	if figures.is_empty():
+		return Callable()
+	var at: Vector2 = figures[0][1]
+	var y: float = map.ground_height(at.x, at.y) if map != null else 0.0
+	var mouth := Vector3(at.x, y + 2.0, at.y)
+	return func() -> Vector3:
+		var waiting: Array = _wait_fig.get(i, [])
+		return mouth if not waiting.is_empty() and waiting[0][1] == at else Vector3.INF
 
 
 ## --bus-log: a line on the state.

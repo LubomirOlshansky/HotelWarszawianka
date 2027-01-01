@@ -30,6 +30,8 @@ const SettingsPanel := preload("res://scripts/settings_panel.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
+const Hud := preload("res://scripts/hud.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
@@ -248,7 +250,7 @@ func _input_routes() -> void:
 	host.settings.persistent = false
 	host._pause = PauseReasons.new(self)
 	view.add_child(host)
-	host.hud = Main.Hud.new()
+	host.hud = Hud.new()
 	host.hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	view.add_child(host.hud)
 	var escape := InputEventKey.new()
@@ -311,7 +313,7 @@ func _direct_help() -> void:
 	view.size = Vector2i(2868, 1320)
 	view.disable_3d = true
 	root.add_child(view)
-	host.hud = Main.Hud.new()
+	host.hud = Hud.new()
 	host.hud.process_mode = Node.PROCESS_MODE_ALWAYS  # as Main installs the HUD
 	view.add_child(host.hud)
 	host.hud.settings_panel.closed.connect(host._pause.release.bind(PauseReasons.SETTINGS))
@@ -378,7 +380,7 @@ func _map_hint() -> void:
 	main.tod = Main.TimeOfDay.new()
 	main.car = Main.Car.new()
 	root.add_child(main.car)
-	main.hud = Main.Hud.new()
+	main.hud = Hud.new()
 	root.add_child(main.hud)
 	main.hud.setup_minimap({"areas": [], "roads": [], "landmarks": [], "bounds": [-900.0, -600.0, 900.0, 600.0]})
 	main._open_full_map()
@@ -459,7 +461,7 @@ func _menu_snapshot() -> void:
 	var lang := Lang.code
 	Lang.set_code(Lang.EN)
 	var main := Main.new()
-	main.hud = Main.Hud.new()
+	main.hud = Hud.new()
 	root.add_child(main.hud)
 	# K17-4: a window resize reaches the open Pause (it rebuilds from its own `safe`).
 	main.hud.pause_menu.safe = Rect2(0, 0, 1, 1)
@@ -472,7 +474,7 @@ func _menu_snapshot() -> void:
 	main.wallet.zl = 120
 	main.wallet.respect = 15
 	main.wallet.intro = {"tajny": 3, "qdone_tesla": 1}
-	main.stories = Main.StoryQuests.new()
+	main.stories = StoryQuests.new()
 	main.stories.wallet = main.wallet
 	var lesson_visible := [true]
 	main.stories.add({"id": "padel", "at": Vector2(900, 200), "shown": func() -> bool: return lesson_visible[0]})
@@ -583,6 +585,25 @@ func _menu_snapshot() -> void:
 	main.hud.hide_status()
 	var idle := PauseMenu.model_of(main)
 	_ok(idle.now.is_empty() and idle.next.get("face") == "Kuba", "idle Pause keeps the Phone's chapter recommendation")
+	var rally := preload("res://scripts/rally.gd").new()
+	rally.word_group = "rally"
+	rally._course_id = "karowa"
+	rally.phase = PauseMenu.Activity.Phase.RUN
+	main.activities.list.append(rally)
+	for stage in [rally.Stage.FADE_OUT, rally.Stage.COUNT, rally.Stage.HOME, rally.Stage.RESULT]:
+		rally.stage = stage
+		for code in [Lang.PL, Lang.EN]:
+			Lang.set_code(code)
+			_ok(PauseMenu.model_of(main).now.get("title") == Lang.pick("Rajd · Karowa", "Rally · Karowa"), "Pause names Karowa in stage %d (%s)" % [stage, code])
+		_ok(main._quest_quit_name().is_empty() == (stage in [rally.Stage.HOME, rally.Stage.RESULT]), "QUESTS only offers QUIT while the race can be left")
+	main._started = true
+	main.hud.race_view = true
+	main.phone.open()
+	_ok(not main.hud.phone_open(), "the phone shortcut stays closed when the race HUD owns the screen")
+	main._started = false
+	main.hud.race_view = false
+	main.activities.list.erase(rally)
+	rally.free()
 	main.quest_pin = {"id": "chosen", "at": Vector2(1500, 100), "pl": "Wybrana ulica", "en": "Chosen street", "colour": Color.RED}
 	idle = PauseMenu.model_of(main)
 	_ok(idle.now.get("title") == "Chosen street" and idle.next.get("face") == "Kuba", "a chosen pin is NOW, and the chapter is still what comes next")

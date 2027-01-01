@@ -13,7 +13,9 @@ extends SceneTree
 ##   - the save: paint and owned paints survive a save and a load (a scratch file);
 ##   - the car: `set_paint` recolours the body (its vertex colours), keeps its material and its
 ##     node count;
-##   - the shop meshes at both detail levels, with and without the GT wing;
+##   - the shop meshes at every quality, with and without the GT wing. Check the five
+##     Behind rears for plate detail and budget, the starter's visible tread, and all seven reversing overlays;
+##   - the reversing draw follows the model and speed, and the brake lights work in daylight;
 ##   - Mirek's lines (dialogue.json "garage"): every tag the card asks for, Polish and English,
 ##     at most 70 characters;
 ##   - E01 (crowds.gd `door_egg` at Lusterko, egg_book.gd `fire` with its conditions: black, a
@@ -36,12 +38,19 @@ const Crowds := preload("res://scripts/crowds.gd")
 const Car := preload("res://scripts/car.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const RoofLoads := preload("res://scripts/roof_loads.gd")
+const RoofTricks := preload("res://scripts/roof_tricks.gd")
+const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
+const Eggs := preload("res://scripts/eggs.gd")
+const Buses := preload("res://scripts/buses.gd")
+const Props := preload("res://scripts/props.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
-		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go", "bag", "bag_buy", "seat", "seat_buy", "seat_saved",
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "invite", "invite_yes", "invite_later", "gift", "take_free", "drive_off", "buy_for", "free", "on_car", "yours",
+		"roof_shelf", "whole_shop", "not_saved", "my_car_gift", "bag", "bag_buy", "seat", "seat_buy", "seat_saved",
 		"save_on", "save_off", "save_short", "save", "unsave", "save_reached", "put_on", "take_off", "bare",
-		"roof_taxi", "roof_taxi_buy", "roof_tree", "roof_tree_buy", "roof_kebab", "roof_kebab_buy", "roof_sofa", "roof_sofa_buy"]
+		"roof_taxi", "roof_taxi_buy", "roof_tree", "roof_tree_buy", "roof_kebab", "roof_kebab_buy", "roof_sofa", "roof_sofa_buy", "dashboard_boar", "boar_place", "boar_remove", "boar_on", "boar_off"]
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
@@ -50,6 +59,8 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const MirekCall := preload("res://scripts/mirek_call.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
+const Rivals := preload("res://scripts/rivals.gd")
+const BusTour := preload("res://scripts/bus_tour.gd")
 const Hud := preload("res://scripts/hud.gd")
 const FullMap := preload("res://scripts/full_map.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -57,10 +68,10 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 
 
-## Stock triangle counts before the detailed bodies, including both lamp surfaces.
+## Stock triangle counts for cars that still use a simpler body, including both lamp surfaces.
 ## Keep the baseline independent of the builder so a change at both tiers is visible.
 const STOCK_TRIANGLES := {
-	"hatch": 292, "tt": 540, "bolonez": 564, "paszat": 564, "mjata": 548,
+	"tt": 540, "bolonez": 564, "paszat": 564, "mjata": 548,
 	"kadilak": 610, "gr86": 496, "porsza": 530, "bawarka": 790, "mruczelago": 566,
 }
 
@@ -71,12 +82,14 @@ class TurnCar extends CharacterBody3D:
 		global_transform = to
 
 
-## A fixed wall clock lets a fresh session load a missed call on either side of its deadline.
-class TimedMirek extends "res://scripts/mirek_call.gd":
-	var wall_time := 1800000000.0
+## Another activity whose run just ended, as mirek_call.gd reads it.
+class Ended extends Node:
+	var tag := ""
+	var ended_story := ""
+	var end_how := "done"
+	var is_job := false
+	var replay_run := false
 
-	func _wall_time() -> float:
-		return wall_time
 
 var problems: Array[String] = []
 
@@ -90,10 +103,14 @@ func _run() -> void:
 	_check_paints()
 	_check_rules()
 	_check_place()
-	_check_call()
+	_check_marks_and_ad()
 	_check_forecourt_during_opening()
-	_check_missed_call()
-	await _check_discovery()
+	_check_earning()
+	_check_invite()
+	_check_gift()
+	await _check_roof_screen()
+	await _check_room()
+	_check_room_restart()
 	_check_card_language()
 	_check_buying()
 	for seed_value in 10:
@@ -106,12 +123,14 @@ func _run() -> void:
 	_check_shop_rules()
 	_check_shop_buying()
 	_check_shop_save()
+	_check_failed_shop_write()
 	_check_saving()
 	await _check_saving_screen()
 	await _check_shop_car()
 	await _check_looks()
 	await _check_roof_loads()
 	_check_roof_fit()
+	await _check_roof_tricks()
 	if FileAccess.file_exists(SCRATCH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
 	if problems.is_empty():
@@ -253,76 +272,21 @@ func _check_place() -> void:
 				problems.append("map: the garage should show on both maps, free and in the air")
 
 
-## Mirek's one call (mirek_call.gd, F 2026-12-10: "how do we tell the player about Mirek's garage?"):
-## due only once something is earned and the car is not already by the forecourt; it rings once per
-## save; ODBIERZ sends the player to SPOT with the kit's arrow, no second
-## card; the run ends at the forecourt; the first-earnings toast gives way to the call.
-func _check_call() -> void:
-	var hud: CanvasLayer = Fakes.Hud.new()
-	root.add_child(hud)
+## The garage on the map, in CO TERAZ? and in the radio's ad.
+func _check_marks_and_ad() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	var w := _wallet(0)
 	var g := _garage(w)
-	g.hud = hud
-	var at := [Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)]
-	var m: Node = MirekCall.new(g)
-	m.hud = hud
-	m.wallet = w
-	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
-	root.add_child(m)
-	m.setup(world)
-	m.set_process(false)
-	_expect("call: not due with nothing earned", m.due(), false)
-	g.at = Vector3(Garage.SPOT.x, 0, Garage.SPOT.y)
-	for cash in [0, 100, 120, 299, 300]:
-		w.zl = cash
-		_expect("shop promotion at %d" % cash, m.due(), cash >= 300)
-	g.story_pending = func() -> bool: return true
-	_expect("story before workshop", m.due(), false)
-	g.story_pending = Callable()
-	w.cars["bolonez"] = 1
-	w.tune = {"tyres": 3, "engine": 3}
-	_expect("owned, locked and cosmetic items cannot trigger a call", m.due(), false)
-	w.tune.clear()
-	_expect("a part still qualifies", m.due(), true)
-	at[0] = Vector3(Garage.SPOT.x + 40.0, 0.0, Garage.SPOT.y)
-	_expect("call: not due by the forecourt (found it already)", m.due(), false)
-	at[0] = Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)
-	g.call_tells = true
-	var toasts: int = hud.toasts.size()
-	g._refresh()
-	_expect("call: no first-earnings toast when the call tells", hud.toasts.size(), toasts)
-	var director := Activities.new()
-	director.add(m)
-	_expect("call: rings", m.ring(), true)
-	m._process(m.card_life + 0.1)
-	_expect("call: a real timeout puts Mirek in the inbox", director.inbox().size(), 1)
-	_expect("call: still affordable, the callback rings", director.take_from_inbox(m.tag), true)
-	hud.press(0)
-	_expect("call: ODBIERZ starts the drive, no second card", int(m.phase), int(m.Phase.RUN))
-	_expect("call: answering settles the introduction", bool(w.keep.get("mirek_called", false)), true)
-	_expect("call: due no more", m.due(), false)
-	_expect("call: the arrow leads to the forecourt", Vector2(m.target_position().x, m.target_position().z).distance_to(Garage.SPOT) < 0.5, true)
-	at[0] = Vector3(Garage.SPOT.x + Garage.RING + 1.0, 0.0, Garage.SPOT.y)
-	m._run_tick(0.1)
-	_expect("call: the drive goes on outside the garage's own ring (where WJEŻDŻAM asks)", m.has_target(), true)
-	at[0] = Vector3(Garage.SPOT.x + Garage.RING - 1.0, 0.0, Garage.SPOT.y)
-	m.vehicle = func() -> Array: return [at[0], 0.0, true, 0.0]
-	m._run_tick(0.1)
-	_expect("call: flying over the forecourt does not end the drive", m.has_target(), true)
-	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
-	m._run_tick(0.1)
-	_expect("call: the drive ends at the forecourt, the arrow down", m.idle() and not m.has_target(), true)
-	# The game joins the introduction and draws the spanner.
 	if not FileAccess.get_file_as_string("res://scripts/main.gd").contains("_join(MirekCall.new(garage), world)"):
-		problems.append("call: main.gd no longer joins Mirek's call")
+		problems.append("invite: main.gd no longer joins Mirek's invitation")
 	if not FileAccess.get_file_as_string("res://scripts/hud.gd").contains("MapIcons.POI_WRENCH:"):
 		problems.append("map: hud.gd `poi_mark` has no spanner drawing (it falls back to a square)")
 	# CO TERAZ?'s garage suggestion (garage.gd `best_buy`): something the wallet pays for now, none when broke.
 	w.zl = 0
 	_expect("best buy: nothing with 0 zł", g.best_buy().is_empty(), true)
 	w.zl = 5000
+	g._refresh()
 	_expect("best buy: a thing named with 5000 zł", g.best_buy().size() == 2 and str(g.best_buy()[0]) != "", true)
 	# CO TERAZ?'s garage row pins this entry (garage.gd `quest_entry`), also when QUESTS lists only the next stand;
 	# the radio host's ad for Mirek's (dialogue.gd `garage_ad`) is wired by the same setup and follows best_buy.
@@ -337,11 +301,9 @@ func _check_call() -> void:
 	w.zl = 0
 	_expect("radio ad: off when broke", d.garage_ad.is_valid() and bool(d.garage_ad.call()), false)
 	d.free()
-	m.free()
 	g.free()
 	w.free()
 	world.free()
-	hud.free()
 
 
 ## Mirek waits for the opening to finish even if the car stops on the forecourt.
@@ -350,7 +312,6 @@ func _check_forecourt_during_opening() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	game.wallet = _wallet(40) as Wallet
-	game.wallet.keep["mirek_called"] = true
 	game.dialogue = Dialogue.new()
 	world.add_child(game.dialogue)
 	game.hud = Hud.new()
@@ -392,92 +353,290 @@ func _check_forecourt_during_opening() -> void:
 	game.free()
 
 
-## Reload the missed call with a fresh wallet and activity director, using the original deadline.
-func _check_missed_call() -> void:
-	const PATH := "user://check_garage_missed.cfg"
-	var world := Node3D.new()
-	root.add_child(world)
-	var hud := Fakes.Hud.new()
-	root.add_child(hud)
+## A wallet read back from the disk, as after the app was closed.
+func _reopened(w: Node) -> Node:
+	var again := Wallet.new()
+	again.path = w.path
+	again.load_save()
+	return again
+
+
+func _saved_wallet(path: String, zl := 0) -> Node:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var w := Wallet.new()
+	w.path = path
+	w.zl = zl
+	w.save()
+	return w
+
+
+## Mirek's card over a fake HUD, `free[0]` saying what start_blocker says.
+func _mirek(w: Node, hud: CanvasLayer, blocked: Array) -> Node:
 	var ctx := GameCtx.new()
 	ctx.flags = {"autopilot": false}
 	ctx.hud = hud
-	ctx.world = world
-	var w := Wallet.new()
-	w.path = PATH
-	w.zl = 300
-	w.save()
 	ctx.wallet = w
-	var shop := _garage(w) as Garage
-	shop.at = Vector3(Garage.SPOT.x, 0, Garage.SPOT.y)
-	world.add_child(shop)
-	var m := TimedMirek.new(shop)
-	var director := Activities.new()
-	_expect("missed call: an earned introduction installs", m.install(ctx), true)
-	world.add_child(m)
-	m.setup_in(ctx)
-	director.add(m)
-	_expect("missed call: the purchase qualifies", m.due(), true)
-	m.ring()
-	m._process(m.card_life + 0.1)
-	_expect("missed call: it starts in the inbox", director.inbox().size(), 1)
-	_expect("missed call: it doesn't also ring by itself", m.due(), false)
-	w.zl = 299
-	_expect("missed call: spending before callback blocks the route", director.take_from_inbox(m.tag), false)
-	_expect("missed call: stale entry removed without ringing", m.idle() and director.inbox().is_empty(), true)
-	m.free()
-	w.free()
+	var g := _garage(w)
+	g.hud = hud
+	var m := MirekCall.new(g)
+	_expect("invite: it installs", m.install(ctx), true)
+	m.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, blocked.size() > 1, 0.0]
+	m.start_blocker = func() -> String: return str(blocked[0])
+	m.setup(root.get_node("mirek_world"))
+	return m
 
-	var reloaded := Wallet.new()
-	reloaded.path = PATH
-	reloaded.load_save()
-	ctx.wallet = reloaded
-	shop.wallet = reloaded
-	var resumed := TimedMirek.new(shop)
-	resumed.wall_time += OfferSlot.INBOX_LIFE - 10.0
-	var fresh := Activities.new()
-	var uptime := [0.0]
-	fresh.now = func() -> float: return uptime[0]
-	var installed := resumed.install(ctx)
-	_expect("missed call: install after restart before the deadline", installed, true)
-	if installed:
-		world.add_child(resumed)
-		resumed.setup_in(ctx)
-		shop.story_pending = func() -> bool: return true
-		_expect("missed call: a waiting chapter blocks restoration", resumed.missed_call_age(), -1.0)
-		shop.story_pending = Callable()
-		reloaded.zl = 299
-		_expect("missed call: an unaffordable shop blocks restoration", resumed.missed_call_age(), -1.0)
-		reloaded.zl = 300
-		fresh.add(resumed)
-		_expect("missed call: restored to the fresh director's inbox", fresh.inbox().size(), 1)
-		uptime[0] = 10.1
-		_expect("missed call: restart does not extend the window", fresh.inbox().size(), 0)
-	resumed.free()
-	reloaded.free()
 
-	var expired := Wallet.new()
-	expired.path = PATH
-	expired.load_save()
-	ctx.wallet = expired
-	var late := TimedMirek.new()
-	late.wall_time += OfferSlot.INBOX_LIFE + 1.0
-	var late_director := Activities.new()
-	var late_installed := late.install(ctx)
-	if late_installed:
-		late_director.add(late)
-	_expect("missed call: restart after the deadline keeps Mirek quiet", late_installed or not late_director.inbox().is_empty(), false)
-	late.free()
-	expired.free()
-	world.free()
+## What earns the free roof load (plan of 26 Dec 2026, part 1): the first settled chapter, friend's quest
+## or race, a lost one too; not a delivery, a withdrawal, a replay or the pub.
+func _check_earning() -> void:
+	var world := Node3D.new()
+	world.name = "mirek_world"
+	root.add_child(world)
+	var hud: CanvasLayer = Fakes.Hud.new()
+	root.add_child(hud)
+	for row: Array in [
+			["a race won", {"tag": "rival race", "end_how": "won"}, true],
+			["a race lost", {"tag": "rival race", "end_how": "lost"}, true],
+			["a race failed", {"tag": "rally", "end_how": "failed"}, true],
+			["a friend's quest", {"tag": "wedding"}, true],
+			["a quest failed", {"tag": "wedding", "end_how": "failed"}, false],
+			["a withdrawal", {"tag": "rival race", "end_how": "quit"}, false],
+			["a timeout", {"tag": "wedding", "end_how": "timeout"}, false],
+			["a delivery", {"tag": "jobs", "is_job": true}, false],
+			["a bus tour", {"tag": "bus_tour", "is_job": true}, true],
+			["a replay", {"tag": "wedding", "replay_run": true}, false],
+			["the pub", {"tag": "tapczan"}, false],
+			["a chapter not in the save yet", {"tag": "tajny", "ended_story": MirekCall.StoryArc.TAJNY_KEY}, false]]:
+		var w := _wallet(0)
+		var m := _mirek(w, hud, [""])
+		var a := Ended.new()
+		for k: String in row[1]:
+			a.set(k, row[1][k])
+		m.other_ended(a)
+		_expect("earning: %s" % row[0], m.garage.gift_waiting(), row[2])
+		_expect("earning: %s, the invitation" % row[0], m.pending(), row[2])
+		a.free()
+		_free_mirek(m)
+		w.free()
+	# A chapter whose app was closed on the result card is earned at the next start.
+	var paid := _wallet(0)
+	paid.intro[MirekCall.StoryArc.DONE_KEY + MirekCall.StoryArc.TAJNY_KEY] = 1
+	_expect("earning: the chapter counts as done", MirekCall.StoryArc.done_count(paid.intro, paid.jobs), 1)
+	var next := _mirek(paid, hud, [""])
+	_expect("earning: a chapter paid before the app closed", next.pending(), true)
+	_free_mirek(next)
+	paid.free()
+	# The result has paid, but the player closes the app with its card still up.
+	for kind: String in ["race", "bus_tour"]:
+		var w := _saved_wallet(SCRATCH)
+		w.intro[MirekCall.StoryArc.OPENING_RULES] = 1
+		var m := _mirek(w, hud, [""])
+		if kind == "race":
+			var rival := Rivals.new()
+			rival.wallet = w
+			rival._race_time = 45.0
+			rival._settle_win(0, 100, "race:1:Finish", true)
+			rival.free()
+		else:
+			var bus := BusTour.new()
+			bus.wallet = w
+			bus.hud = hud
+			bus.tag = kind
+			bus.is_job = true
+			bus._load()
+			bus._tour = bus.tours[0]
+			bus._bill()
+			_expect("earning: the bus bill is still open", hud.card_is(bus), true)
+			hud.hide_card()
+			bus.free()
+		_free_mirek(m)
+		var reread := _reopened(w)
+		w.free()
+		_expect("earning: the %s payout made it to disk" % kind, int(reread.jobs.get(kind, 0)), 1)
+		_expect("earning: no chapter was played before the %s result" % kind, MirekCall.StoryArc.done_count(reread.intro, reread.jobs), 0)
+		var restored := _mirek(reread, hud, [""])
+		_expect("earning: a %s paid before the app closed" % kind, restored.pending(), true)
+		_free_mirek(restored)
+		reread.free()
+	# Saves from before the gift.
+	for row: Array in [
+			["owns both starters", {"roof_tree": 1, "roof_taxi": 1}, {}, false, false],
+			["owns the tree", {"roof_tree": 1}, {}, true, true],
+			["owns the kebab", {"roof_kebab": 1}, {}, true, true],
+			["answered his old call", {}, {"mirek_called": true}, true, false],
+			["missed his old call", {}, {"mirek_missed_until": 5.0}, true, false]]:
+		var w := _wallet(0)
+		w.intro[MirekCall.StoryArc.DONE_KEY + MirekCall.StoryArc.TAJNY_KEY] = 1
+		w.tune = (row[1] as Dictionary).duplicate()
+		w.keep.merge(row[2])
+		var m := _mirek(w, hud, [""])
+		_expect("old save, %s: the gift" % row[0], m.garage.gift_waiting(), row[3])
+		_expect("old save, %s: his card" % row[0], m.pending(), row[4])
+		_free_mirek(m)
+		w.free()
 	hud.free()
+	world.free()
+
+
+func _free_mirek(m: Node) -> void:
+	m.garage.free()
+	m.free()
+
+
+## `s` seconds of the game's frames.
+func _pass_time(m: Node, s: float) -> void:
+	for i in ceili(s / 0.1):
+		m._process(0.1)
+
+
+## One invitation: at a free moment on the ground, LATER is for good, a card taken away or an app closed
+## over it asks again, one nobody read comes once more.
+func _check_invite() -> void:
+	const PATH := "user://check_garage_invite.cfg"
+	var world := Node3D.new()
+	world.name = "mirek_world"
+	root.add_child(world)
+	var hud: CanvasLayer = Fakes.Hud.new()
+	root.add_child(hud)
+	var w := _saved_wallet(PATH)
+	var why := ["the result card"]
+	var m := _mirek(w, hud, why)
+	_pass_time(m, 10.0)
+	_expect("invite: nothing earned, nothing shown", hud.card, "")
+	m.garage.earn_gift()
+	_pass_time(m, 10.0)
+	_expect("invite: it waits while something is on", m.idle() and hud.card == "", true)
+	why[0] = ""
+	why.append("in the air")
+	_pass_time(m, 10.0)
+	_expect("invite: it waits in the air", m.idle(), true)
+	why.resize(1)
+	_pass_time(m, MirekCall.SETTLE - 0.5)
+	_expect("invite: not in the very first moment", m.idle(), true)
+	_pass_time(m, 1.0)
+	_expect("invite: his card comes with two answers", hud.card == "MIREK" and hud.buttons == 2, true)
+	# The app closed over the card: asked again.
+	var w2 := _reopened(w)
+	_expect("invite: a closed app over his card keeps the question", str(w2.keep.get(Garage.INVITE, "")), Garage.INVITE_PENDING)
+	w2.free()
+	# Another card takes the place: it comes back at the next free moment, and no answer was given.
+	hud.show_card("KEBABULO", "", PackedStringArray(["OK|OK"]), Color.GOLD)
+	_pass_time(m, 0.2)
+	_expect("invite: a call takes the card's place", m.idle() and m.pending(), true)
+	hud.hide_card()
+	_pass_time(m, MirekCall.SETTLE + 1.0)
+	_expect("invite: then he asks again", int(m.phase), int(m.Phase.OFFER))
+	why.append("in the air")
+	_pass_time(m, 0.2)
+	_expect("invite: taking off puts the card away, unanswered", m.idle() and hud.card == "" and m.pending(), true)
+	why.resize(1)
+	_pass_time(m, MirekCall.SETTLE + 1.0)
+	_expect("invite: back on the ground he asks again", int(m.phase), int(m.Phase.OFFER))
+	# Unread: once more after call_cool, then never.
+	_pass_time(m, m.card_life + 0.5)
+	_expect("invite: unread, it is not an answer", m.idle() and m.pending(), true)
+	_pass_time(m, m.call_cool * 0.5)
+	_expect("invite: unread, not at once again", m.idle(), true)
+	_pass_time(m, m.call_cool * 0.5 + MirekCall.SETTLE + 1.0)
+	_expect("invite: unread, once more", int(m.phase), int(m.Phase.OFFER))
+	_pass_time(m, m.card_life + 0.5)
+	_expect("invite: unread twice is the end, the gift stays", not m.pending() and m.garage.gift_waiting(), true)
+	_free_mirek(m)
+	w.free()
+	# LATER: for good, also after a restart and after more missions.
+	w = _saved_wallet(PATH)
+	m = _mirek(w, hud, [""])
+	m.garage.earn_gift()
+	_pass_time(m, MirekCall.SETTLE + 1.0)
+	hud.press(1)
+	_expect("invite: LATER answers", not m.pending() and m.idle() and m.garage.gift_waiting(), true)
+	_free_mirek(m)
+	w2 = _reopened(w)
+	w.free()
+	m = _mirek(w2, hud, [""])
+	m.garage.earn_gift()
+	_pass_time(m, 400.0)
+	_expect("invite: never again after LATER", m.idle() and hud.card == "", true)
+	_expect("invite: the gift still waits after a restart", m.garage.gift_waiting(), true)
+	_check_close_look(m)
+	_free_mirek(m)
+	w2.free()
+	hud.free()
+	world.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
-## The workshop is discovered while the tree is paused. Opening MOJE AUTO does not discover it.
-func _check_discovery() -> void:
-	# A call only rings out once its card is really laid out (hidden rings retry), so the HUD gets a
-	# sized viewport (the phone's, like check_call_cards).
+## The closer look after the gift is the car's: taken from MY CAR in the air it waits for the ground, and
+## taking off in the middle of it ends it (code review of 27 Dec 2026, PM-06).
+func _check_close_look(m: Node) -> void:
+	var up := [false]
+	var near := func() -> bool: return m.close_shot(Vector3.ZERO).w < 1.0
+	m.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, up[0], 0.0]
+	up[0] = true
+	m.garage.mode = "remote"
+	m.garage.shop_action.emit("gift", "roof_tree", 0)
+	m.garage.closed.emit()
+	_expect("close look: never on the helicopter", near.call(), false)
+	_pass_time(m, 30.0)
+	up[0] = false
+	_expect("close look: it waited for the car", near.call(), true)
+	_pass_time(m, 0.5)
+	up[0] = true
+	_pass_time(m, 0.5)
+	up[0] = false
+	_expect("close look: taking off ends it", near.call(), false)
+	m.garage.closed.emit()
+	_pass_time(m, MirekCall.LOOK_HOLD + MirekCall.LOOK_EASE + 0.5)
+	_expect("close look: over by itself on the ground", near.call(), false)
+
+
+## One free load: whichever starter, whatever the money, in one write, once.
+func _check_gift() -> void:
+	const PATH := "user://check_garage_gift.cfg"
+	_expect("gift rule: a starter", Upgrades.rule("roof_tree", 0, {"gift": true, "tune": {}}), "gift")
+	_expect("gift rule: the kebab is never free", Upgrades.rule("roof_kebab", 0, {"gift": true, "tune": {}}), "short")
+	_expect("gift rule: no gift, no free tree", Upgrades.rule("roof_tree", 0, {"gift": false, "tune": {}}), "short")
+	var w := _saved_wallet(PATH, 7)
+	var g := _garage(w)
+	_expect("gift: not before it is earned", g.choose_item("roof_tree"), "short")
+	g.earn_gift()
+	var before := _reopened(w)
+	_expect("gift: earned survives a closed app", str(before.keep.get(Garage.GIFT, "")) + "/" + str(before.keep.get(Garage.INVITE, "")), "waiting/pending")
+	before.free()
+	# A write that fails gives nothing and takes nothing.
+	w.path = "user://no_such_folder/save.cfg"
+	var accepted: Array = []
+	g.shop_action.connect(func(_action: String, id: String, _price: int) -> void: accepted.append(id))
+	_expect("boar: failed write rolls back", [g.choose_item(Upgrades.BOAR), w.keep.has(Upgrades.BOAR), accepted], ["failed", false, []])
+	w.keep[Upgrades.BOAR] = true
+	_expect("boar: failed removal stays on", [g.choose_item(Upgrades.BOAR), Upgrades.boar_worn(w.keep), accepted], ["failed", true, []])
+	w.keep.erase(Upgrades.BOAR)
+	_expect("gift: a failed write says so", g.choose_item("roof_tree"), "failed")
+	_expect("gift: a failed write gives nothing", w.tune.has("roof_tree") or Upgrades.roof_worn(w.keep, w.tune) != "", false)
+	_expect("gift: a failed write keeps the gift", g.gift_waiting(), true)
+	w.path = PATH
+	var said: Array = []
+	g.shop_action.connect(func(action: String, id: String, price: int) -> void: said.append([action, id, price]))
+	_expect("gift: the taxi sign", g.choose_item("roof_taxi"), "gift")
+	_expect("gift: costs nothing", int(w.zl), 7)
+	_expect("gift: one line in the statistics", said, [["gift", "roof_taxi", 0]])
+	_expect("gift: on the roof", Upgrades.roof_worn(w.keep, w.tune), "roof_taxi")
+	_expect("gift: the other starter has its price again", g.choose_item("roof_tree"), "short")
+	_expect("gift: the shelf counts one", g.roof_count().x, 1)
+	g.earn_gift()
+	_expect("gift: once per save", g.gift_waiting(), false)
+	var after := _reopened(w)
+	_expect("gift: owned, worn and used up on the disk", [int(after.tune.get("roof_taxi", 0)), Upgrades.roof_worn(after.keep, after.tune),
+			str(after.keep.get(Garage.GIFT, "")), str(after.keep.get(Garage.INVITE, ""))], [1, "roof_taxi", Garage.GIFT_TAKEN, Garage.INVITE_DONE])
+	after.free()
+	g.free()
+	w.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+## The roof screen from the street and at the workshop, on the real HUD.
+func _check_roof_screen() -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1266, 585)
 	vp.disable_3d = true
@@ -489,40 +648,273 @@ func _check_discovery() -> void:
 	g.at = Vector3.ZERO
 	g.wallet = w
 	g.hud = hud
+	g.dialogue = Dialogue.new()
 	g.opened.connect(func() -> void: paused = true)
 	g.closed.connect(func() -> void: paused = false)
-	var ctx := GameCtx.new()
-	ctx.flags = {"autopilot": false}
-	ctx.wallet = w
-	ctx.hud = hud
-	var m := MirekCall.new(g)
-	_expect("discovery: the introduction installs", m.install(ctx), true)
+	root.add_child(g)
+	g.open_my_car()
+	_expect("my car: the player's own things without a gift", g.mode, "mine")
+	g.close_card()
+	g.earn_gift()
 	g.open_card("parts", "mine")
 	g.close_card()
-	_expect("discovery: MOJE AUTO leaves the introduction due", m.due(), true)
-	var director := Activities.new()
-	m._beacon = Node3D.new()
-	m.add_child(m._beacon)
-	director.add(m)
-	m.ring()
+	_expect("my car: looking at the own car is no answer to Mirek", str(w.keep.get(Garage.INVITE, "")), Garage.INVITE_PENDING)
+	g.open_my_car()
+	_expect("my car: the roof screen while the gift waits", g.mode, "remote")
+	var roof: Node = g.card._roof
+	_expect("roof screen: the tree is on first", roof.item, "roof_tree")
+	for id: String in ["roof_kebab", "roof_sofa", "roof_taxi"]:
+		roof.picked.emit(id)
+		_expect("roof screen: %s is only tried on" % id, w.tune.is_empty() and int(w.zl) == 300 and g.gift_waiting(), true)
+	_expect("roof screen: closing the app here asks again", str(w.keep.get(Garage.INVITE, "")), Garage.INVITE_PENDING)
 	for i in 3:
 		await process_frame
-	m._process(m.card_life + 0.1)
-	_expect("discovery: missed call before visiting", director.inbox().size(), 1)
+	var action: Button = roof.action_button()
+	action.pressed.emit()
+	_expect("roof screen: the gift is taken", g.gift_waiting() or not w.tune.has("roof_taxi"), false)
+	action.pressed.emit()
+	_expect("roof screen: a double tap stays on the screen", g.is_open(), true)
+	roof._process(1.0)
+	action.pressed.emit()
+	_expect("roof screen: DRIVE OFF leaves", g.is_open(), false)
+	_expect("roof screen: one load, no money", w.tune.size() == 1 and int(w.zl) == 300, true)
+	# At the workshop the waiting gift comes first; leaving without it settles his question, not the gift.
+	w.tune.clear()
+	w.keep.clear()
+	g.earn_gift()
 	# PT-91: the First Steps reward lands on `opened`, after the card drew; the header follows it.
 	var reward := func() -> void: w.pay(50)
 	g.opened.connect(reward)
 	g.open_card()
 	g.opened.disconnect(reward)
-	_expect("PT-91: the garage header shows money paid on opening", g.card._money.text, w.money(350))
-	_expect("discovery: the forecourt open is recorded synchronously", paused and bool(w.keep.get("mirek_called", false)), true)
-	_expect("discovery: visiting retires the missed invitation", director.inbox().is_empty() and not w.keep.has(MirekCall.MISSED_UNTIL), true)
+	_expect("workshop: the gift first", bool(roof.is_visible_in_tree()), true)
+	_expect("PT-91: the roof screen shows money paid on opening", roof._money.text, w.money(350))
+	roof.shop.emit()
+	_expect("workshop: a button leads on to the shop", roof.is_visible_in_tree(), false)
+	_expect("PT-91: the garage header shows it too", g.card._money.text, w.money(350))
 	g.close_card()
-	_expect("discovery: the introduction stays quiet after driving away", m.due(), false)
-	m.free()
+	_expect("workshop: a visit answers his invitation", str(w.keep.get(Garage.INVITE, "")), Garage.INVITE_DONE)
+	_expect("workshop: the gift waits on", g.gift_waiting(), true)
+	g.dialogue.free()
 	g.free()
 	w.free()
 	vp.queue_free()
+
+
+## The UI accepts a failed write from either owner API, for every kind of item.
+class FailingGarage extends Garage:
+	var blocked := false
+	var attempts := 0
+
+	func choose(id: String) -> String:
+		attempts += 1
+		return "failed" if blocked else super.choose(id)
+
+	func choose_item(id: String) -> String:
+		attempts += 1
+		return "failed" if blocked else super.choose_item(id)
+
+
+func _check_room() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var g := FailingGarage.new()
+	var w := _wallet(2500)
+	g.wallet = w
+	g.hud = hud
+	g.dialogue = Dialogue.new()
+	g.add_child(g.dialogue)
+	root.add_child(g)
+	g.process_mode = Node.PROCESS_MODE_ALWAYS
+	g.opened.connect(func() -> void: paused = true)
+	g.closed.connect(func() -> void: paused = false)
+	var actions: Array[String] = []
+	g.shop_action.connect(func(_kind: String, id: String, _price: int) -> void: actions.append(id))
+	g.open_card()
+	var card: Control = g.card
+	await process_frame
+	_expect("workshop opens in the room", card.tab, GarageCard.HUB)
+	var first_yaw: float = card.stage.yaw()
+	await process_frame
+	_expect("room car holds its angle", card.stage.yaw(), first_yaw)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	card.stage._gui_input(down)
+	var drag := InputEventMouseMotion.new()
+	drag.relative.x = 50.0
+	card.stage._gui_input(drag)
+	_expect("room car turns on drag", is_equal_approx(card.stage.yaw(), first_yaw), false)
+	_expect("room renders over the paused city", card.stage._vp.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
+	card._signs["cars"].pressed.emit()
+	card.pick_item("bolonez")
+	_expect("car name follows preview", "Bolonez" in card._car_name.text, true)
+	_expect("preview updates comparison", card._bars._now != card._bars._after, true)
+	_expect("preview only changes the display", [w.car, int(w.zl), actions.size(), g.attempts], ["hatch", 2500, 0, 0])
+	card.back_button().pressed.emit()
+	_expect("section Back undoes preview and keeps its sign chosen", [card.tab, card.stage._kind, card._last_section],
+			[GarageCard.HUB, "player", "cars"])
+	card._signs["tune"].pressed.emit()
+	card.pick_item("engine")
+	card._action.pressed.emit()
+	card._action.pressed.emit()
+	_expect("double tap buys one engine level", [w.tune.get("engine", 0), int(w.zl), actions.count("engine")], [1, 2380, 1])
+	for id: String in ["cream", "bolonez", "tyres", "nitro", "wing", "bag", "roof_kebab", Upgrades.BOAR]:
+		g.blocked = true
+		if id == "cream":
+			card.pick(id)
+		else:
+			card.pick_item(id)
+		var before: Array = [w.car, w.paint, w.tune.duplicate(), w.keep.duplicate(), w.cars.duplicate(), w.zl, actions.size()]
+		var preview: Array = [card.stage._kind, card.stage._paint, card.stage.roof_load(), card.stage.looks()]
+		card._action.pressed.emit()
+		_expect("failed %s preserves wallet" % id, [w.car, w.paint, w.tune, w.keep, w.cars, w.zl, actions.size()], before)
+		_expect("failed %s keeps the preview" % id, [card.stage._kind, card.stage._paint, card.stage.roof_load(), card.stage.looks()], preview)
+		_expect("failed %s says to retry" % id, [card._line.text, card._action.disabled], [card._words("not_saved"), false])
+		g.blocked = false
+		card._action.pressed.emit()
+		_expect("retry commits %s once" % id, actions.count(id), 1)
+	g.close_card()
+	_expect("closed room stops rendering", card.stage._vp.render_target_update_mode, SubViewport.UPDATE_DISABLED)
+	var nodes := 0
+	for i in 6:
+		g.open_card()
+		card.show_tab("style")
+		await process_frame
+		g.close_card()
+		g.open_card(GarageCard.HUB, "mine")
+		await process_frame
+		g.close_card()
+		await process_frame
+		if i == 1:
+			nodes = card.find_children("*", "", true, false).size()
+	_expect("opening again adds no nodes", card.find_children("*", "", true, false).size(), nodes)
+
+	g.open_my_car()
+	_expect("mine opens on the same room with owned sections only", [card.tab, card._signs["tune"].visible, card._purse.visible],
+			[GarageCard.HUB, false, false])
+	card._signs["cars"].pressed.emit()
+	_expect("mine says MASZ for owned cars", card._items["hatch"].find_child("price", true, false).text, card._words("yours").to_lower())
+	card.pick_item("paszat")
+	_expect("mine ignores an unowned selection", card.picked_item, "bolonez")
+	g.blocked = true
+	card.pick_item("hatch")
+	card._action.pressed.emit()
+	_expect("mine failure leaves the tried car on screen", [card.stage._kind, w.car, card._line.text],
+			["player", "bolonez", card._words("not_saved")])
+	g.blocked = false
+	card._action.pressed.emit()
+	_expect("mine can retry a switch", w.car, "hatch")
+	g.close_card()
+
+	w.car = "unknown_older_car"
+	w.cars[w.car] = 1
+	g.open_my_car()
+	card._signs["cars"].pressed.emit()
+	_expect("an unavailable saved model falls back to the hatch preview without a write", [card.stage._kind, w.car],
+			["player", "unknown_older_car"])
+	g.close_card()
+	w.cars.erase(w.car)
+	w.car = "hatch"
+
+	w.keep.erase(Garage.GIFT)
+	g.earn_gift()
+	g.open_my_car()
+	g.blocked = true
+	card._roof.picked.emit("roof_taxi")
+	card._roof.action_button().pressed.emit()
+	_expect("remote failed gift stays tried on", [card.tab, card.stage.roof_load(), g.gift_waiting(), card._roof._say_line.text],
+			[GarageCard.ROOF, "roof_taxi", true, card._words("not_saved")])
+	g.blocked = false
+	card._roof.action_button().pressed.emit()
+	_expect("remote gift can retry", g.gift_waiting(), false)
+	g.close_card()
+
+	_check_room_budget()
+	g.free()
+	w.free()
+	vp.free()
+
+
+## The way of a player whose storage is full: the paint isn't bought and Mirek says so, the second try
+## buys it, and after a restart MOJE AUTO opens on the bought car in the bought paint.
+func _check_room_restart() -> void:
+	var path := "user://check_garage_room_%d.cfg" % OS.get_process_id()
+	var tmp := ProjectSettings.globalize_path(path + ".tmp")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var w := Wallet.new()
+	w.path = path
+	w.zl = 2000
+	w.save()
+	for restarted: bool in [false, true]:
+		if restarted:
+			var before := w
+			w = _reopened(before)
+			before.free()
+		var g := Garage.new()
+		g.wallet = w
+		g.hud = hud
+		g.dialogue = Dialogue.new()
+		g.add_child(g.dialogue)
+		root.add_child(g)
+		if restarted:
+			g.open_my_car()
+			_expect("after a restart MOJE AUTO shows what was bought", [g.card.stage._kind, g.card.stage._paint, int(w.zl)],
+					["player_bolonez", Garage.find("cream")["paint"], 2000 - int(Garage.find("cream")["price"]) - Upgrades.price("bolonez", {})])
+		else:
+			g.open_card()
+			_expect("the save is obstructed", DirAccess.make_dir_absolute(tmp), OK)
+			g.card.pick("cream")
+			g.card._action.pressed.emit()
+			_expect("a full storage charges nothing and says so", [int(w.zl), w.paint, g.card._line.text],
+					[2000, Garage.DEFAULT, g.card._words("not_saved")])
+			_expect("the save is free again", DirAccess.remove_absolute(tmp), OK)
+			g.card._action.pressed.emit()
+			g.card.pick_item("bolonez")
+			g.card._action.pressed.emit()
+		g.close_card()
+		g.free()
+	w.free()
+	vp.free()
+	_expect("the room's save is cleaned up", DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
+
+
+func _check_room_budget() -> void:
+	const Room := preload("res://scripts/garage_room.gd")
+	const Stage := preload("res://scripts/car_stage.gd")
+	for rich: bool in [false, true]:
+		var geometry := Room.build(rich)
+		_expect("the room, Mirek and his neon", geometry.size(), 3)
+		var faces := 0
+		for mesh: ArrayMesh in geometry:
+			_expect("room batch is one surface", mesh.get_surface_count(), 1)
+			faces += mesh.get_faces().size() / 3
+		if rich:
+			faces += Room.mirror_cover().get_faces().size() / 3
+		# The parked Kadilak shares the room's three batches. Check the room
+		# against its original allowance and check the car on its own.
+		var car := Models.player_meshes(Models.fin(Color("#8ea6c8")), Models.fin(Color("#c9ccd1")),
+				"player_kadilak", false, false)
+		var parked_triangles := _triangles("parked Kadilak", car)
+		_expect("room geometry has %d triangles, within budget" % faces, faces - parked_triangles <= 15000 - 610, true)
+	var was := Models.rich_road
+	Models.rich_road = false
+	var stage := Stage.new()
+	root.add_child(stage)
+	stage.set_mode("garage")
+	_expect("low room has no mirror", stage._mirror_root, null)
+	_expect("room uses one camera", stage.find_children("*", "Camera3D", true, false).size(), 1)
+	var lights := stage.find_children("*", "Light3D", true, false)
+	_expect("low room has one non-shadowing light", [lights.size(), lights[0].shadow_enabled], [1, false])
+	stage.free()
+	Models.rich_road = was
 
 
 func _check_buying() -> void:
@@ -630,9 +1022,10 @@ func _check_save() -> void:
 
 
 func _check_car() -> void:
-	var car: CharacterBody3D = Car.new()
+	var car := Car.new()
 	root.add_child(car)
 	await process_frame
+	_check_rear_lights(car)
 	var body: MeshInstance3D = car.get("_body_mesh")
 	if body == null:
 		problems.append("car: no body mesh")
@@ -662,6 +1055,60 @@ func _check_car() -> void:
 	g.free()
 	w.free()
 	car.free()
+
+
+## Put the existing drive step on a flat road and check both the pedal's
+## brake output and the signed-speed switches that control the reversing draw.
+func _check_rear_lights(car: Car) -> void:
+	var reverse := car._body.get_node_or_null("Reversing") as MeshInstance3D
+	_expect("reversing node on the body", reverse != null, true)
+	if reverse == null:
+		return
+	var tail := car._tails[0]
+	_expect("reversing dark at rest", reverse.visible, false)
+	car.lights = 0.0
+	for speed: float in [8.0, -1.0, -0.2, 0.0]:
+		car.forward_speed = speed
+		car._sync_reversing()
+		_expect("reversing at %.1f m/s" % speed, reverse.visible, speed < 0.0)
+	car.forward_speed = -0.2
+	car._sync_reversing()
+	_expect("reversing does not switch back on in the dead band", reverse.visible, false)
+	car.vel = Vector3.FORWARD * 5.0
+	car.braking = true
+	car._physics_process(1.0 / 60.0)
+	_expect("pedal brakes a forward car", car.brakes_on, true)
+	_expect("day brake emission", tail.emission_energy_multiplier, 2.5)
+	car.lights = 1.0
+	_expect("night brake emission", tail.emission_energy_multiplier, 5.0)
+	car.braking = false
+	car._physics_process(1.0 / 60.0)
+	_expect("night released tail emission", tail.emission_energy_multiplier, 3.0)
+	car.lights = 0.0
+	_expect("day released tail emission", tail.emission_energy_multiplier, 0.0)
+	for handling: int in Car.PROFILES:
+		car.set_handling(handling)
+		car.vel = Vector3.BACK
+		car.braking = true
+		car._physics_process(1.0 / 60.0)
+		_expect("held pedal backs up in profile %s" % handling, car.forward_speed < -0.3, true)
+		_expect("held pedal reports no braking in reverse in profile %s" % handling, car.brakes_on, false)
+		_expect("reversing shows in profile %s" % handling, reverse.visible, true)
+		_expect("day tail stays dark in reverse in profile %s" % handling, tail.emission_energy_multiplier, 0.0)
+	car.parked = true
+	_expect("reversing hides on park", reverse.visible, false)
+	car.parked = false
+	car.braking = false
+	car.vel = Vector3.ZERO
+	car.forward_speed = 0.0
+	car._sync_reversing()
+	var hatch_mesh := reverse.mesh
+	car.set_model("paszat")
+	_expect("model swap refits the existing reverse node", reverse.mesh != null and reverse.mesh != hatch_mesh, true)
+	car.set_model("bike")
+	_expect("bike has no reverse mesh", reverse.mesh, null)
+	car.set_model("hatch")
+	car.set_handling(Car.Handling.CRUISE)
 
 
 func _check_lines() -> void:
@@ -765,7 +1212,7 @@ func _check_shop_rules() -> void:
 				problems.append("shop: %s level %d is not dearer than the last" % [p["id"], i + 1])
 	for id: String in Upgrades.ORDER:
 		var row := Upgrades.find(id)
-		var said: bool = Upgrades.kind(id) in ["look", "gear", "roof"] or (row.get("blurb", []) as Array).size() == 2
+		var said: bool = Upgrades.kind(id) in ["look", "gear", "roof", "dashboard"] or (row.get("blurb", []) as Array).size() == 2
 		if row.is_empty() or (row["name"] as Array).size() != 2 or not said:
 			problems.append("shop: %s without names or blurbs in both languages" % id)
 		# The card's tile shows the short name whole (F 2026-11-24: everything reads).
@@ -928,6 +1375,106 @@ func _check_shop_buying() -> void:
 	_expect("zł after the owned TT", int(w.zl), 10)
 	g.free()
 	w.free()
+
+
+## Block the atomic write beside a valid save, then retry against the same wallet and file.
+func _check_failed_shop_write() -> void:
+	var path := "user://check_garage_failed_%d.cfg" % OS.get_process_id()
+	var tmp := ProjectSettings.globalize_path(path + ".tmp")
+	var car := Car.new()
+	root.add_child(car)
+	var shop_state := func(w: Wallet) -> Array:
+		return [w.zl, w.paint, w.paints.duplicate(), w.car, w.cars.duplicate(),
+				w.nitro, w.tune.duplicate(), w.keep.duplicate(true)]
+	var fitted := func() -> Array:
+		return [car.model, car.paint, car.stripe, car.grip_mult, car.nitro_owned,
+				car.wing, car.roof, car.dashboard_boar]
+	var cases := [
+		["black", "buy"], ["blue", "switch"], ["gold", "switch"],
+		["mjata", "buy"], ["bolonez", "switch"], ["tyres", "buy"], ["nitro", "buy"],
+		["wing", "buy"], ["bag", "buy"], ["roof_sofa", "buy"], ["roof_tree", "switch"],
+		["roof_taxi", "worn"], ["roof_tree", "gift"], [Upgrades.BOAR, "switch"], [Upgrades.BOAR, "worn"],
+	]
+	for reason: String in ["write error", "newer", "blocked", "hold"]:
+		for row: Array in cases:
+			var id: String = row[0]
+			var result: String = row[1]
+			var label := "%s %s, %s" % [id, result, reason]
+			var w := Wallet.new()
+			w.path = path
+			w.zl = -5 if id == "blue" else 2000  # a free switch works on any saved balance
+			w.paint = "green"
+			w.paints = {"green": 20261230, "blue": 20261230}
+			w.cars = {"bolonez": 20261230}
+			w.tune = {"tyres": 1, "roof_taxi": 1, "roof_tree": 1}
+			w.keep[Upgrades.ROOF_ON] = "roof_taxi"
+			if result in ["buy", "gift"]:
+				w.keep.merge({Garage.SAVING: id, Garage.SAVING_TOLD: true})
+			if result == "gift":
+				w.tune.erase(id)
+				w.keep[Garage.GIFT] = Garage.GIFT_WAITING
+			elif id == Upgrades.BOAR and result == "worn":
+				w.keep[Upgrades.BOAR] = true
+			w.save()
+			_expect(label + " control save", w.save_error, OK)
+			var g := _garage(w, Garage.GOLD_EGGS)
+			g.car = car
+			g.apply_car()
+			g.apply_saved()
+			var paint := not Garage.find(id).is_empty()
+			var choose: Callable = g.choose.bind(id) if paint else g.choose_item.bind(id)
+			_expect(label + " rule", g.any_rule_now(id), result)
+			var price := 0
+			if result == "buy":
+				price = int(Garage.find(id)["price"]) if paint else Upgrades.price(id, w.tune)
+			var before: Array = shop_state.call(w)
+			var before_car: Array = fitted.call()
+			var before_disk := FileAccess.get_file_as_bytes(path)
+			var writes := w.write_count()
+			var money: Array = []
+			var signals: Array[String] = []
+			w.changed.connect(func(zl: int, _respect: int, delta: int) -> void:
+				var disk := ConfigFile.new()
+				var saved := disk.load(path)
+				money.append([zl, delta, saved, disk.get_value("wallet", "zl", -1)]))
+			g.painted.connect(func(_id: String) -> void: signals.append("painted"))
+			g.upgraded.connect(func(_id: String) -> void: signals.append("upgraded"))
+			g.shop_action.connect(func(_action: String, _id: String, _price: int) -> void: signals.append("shop_action"))
+			if reason == "write error":
+				_expect(label + " obstructs temp file", DirAccess.make_dir_absolute(tmp), OK)
+			w.newer = reason == "newer"
+			w.blocked = reason == "blocked"
+			if reason == "hold":
+				w.hold_save()
+			_expect(label + " result", choose.call(), "failed")
+			if reason == "hold":
+				w.release_save()
+			_expect(label + " wallet and goal", shop_state.call(w), before)
+			_expect(label + " car", fitted.call(), before_car)
+			_expect(label + " publications", [money, signals], [[], []])
+			_expect(label + " disk", FileAccess.get_file_as_bytes(path) == before_disk, true)
+			_expect(label + " writes", w.write_count() - writes, 1 if reason == "write error" else 0)
+			if reason == "write error":
+				_expect(label + " write failed", w.save_error != OK, true)
+				_expect(label + " clears temp obstruction", DirAccess.remove_absolute(tmp), OK)
+				money.clear()
+				signals.clear()
+				_expect(label + " retry", choose.call(), result)
+				var left := int(before[0]) - price
+				_expect(label + " retry balance", w.zl, left)
+				if result in ["buy", "gift"]:
+					_expect(label + " retry clears goal", w.keep.has(Garage.SAVING) or w.keep.has(Garage.SAVING_TOLD), false)
+				_expect(label + " retry HUD sees a committed debit", money,
+						[[left, -price, OK, left]] if price > 0 else [])
+				_expect(label + " retry publications", signals, ["painted" if paint else "upgraded", "shop_action"])
+				_expect(label + " retry writes once", w.write_count() - writes, 2)
+				var reopened := _reopened(w)
+				_expect(label + " retry reload", shop_state.call(reopened), shop_state.call(w))
+				reopened.free()
+			g.free()
+			w.free()
+	car.free()
+	_expect("failed shop check cleans its save", DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
 
 
 func _check_shop_save() -> void:
@@ -1122,8 +1669,12 @@ func _check_saving_screen() -> void:
 	_expect("its tile has the pin", (g.card._items["bolonez"].get_node("pin") as Control).visible, true)
 	_expect("no money was taken", int(w.zl), 185)
 	action.pressed.emit()
+	_expect("a repeated tap leaves the pin on", g.goal(), "bolonez")
+	g.card._last_action = 0
+	action.pressed.emit()
 	_expect("the button takes the pin off", g.goal(), "")
 	_expect("its tile has no pin", (g.card._items["bolonez"].get_node("pin") as Control).visible, false)
+	g.card._last_action = 0
 	action.pressed.emit()
 	g.close_card()
 	w.pay(15)
@@ -1397,10 +1948,10 @@ func _check_looks() -> void:
 	if pad != null and not pad.visible:
 		problems.append("looks: the underglow did not come back off the bike")
 	# Audit 18 Dec (PR #1687): a quality change that crosses High swaps the body only when the car
-	# stands still, never mid-drive.
+	# stands still, never mid-drive. Use a car that still has two bodies.
 	Tiers.level = Tiers.MEDIUM
 	Models.rich_road = Tiers.level >= Tiers.HIGH
-	car.set_model("hatch")
+	car.set_model("bawarka")
 	var plain: Mesh = (car.get("_body_mesh") as MeshInstance3D).mesh
 	Tiers.level = Tiers.HIGH
 	Models.rich_road = Tiers.level >= Tiers.HIGH
@@ -1449,6 +2000,10 @@ func _check_roof_loads() -> void:
 	_expect("roof: the car is still the Mjata", [str(w.car), str(car.get("model"))], ["mjata", "mjata"])
 	_expect("roof: swapping is free", int(w.zl), 110)
 	_expect("roof: no numbers changed", Upgrades.stats("mjata", w.tune, false), numbers)
+	var before_boar: int = w.write_count()
+	_expect("boar: free on the Mjata", g.choose_item(Upgrades.BOAR), "switch")
+	_expect("boar: one write, car and roof intact", [w.write_count() - before_boar, w.car, car.roof, car.dashboard_boar, w.zl],
+			[1, "mjata", "roof_sofa", true, 110])
 	# Another paint and another car keep it.
 	g.choose("cream")
 	g.choose_item("hatch")
@@ -1467,6 +2022,7 @@ func _check_roof_loads() -> void:
 	again.path = SCRATCH
 	root.add_child(again)
 	again.load_save()
+	_expect("boar: still on after swapping and reloading", [car.dashboard_boar, Upgrades.boar_worn(again.keep)], [true, true])
 	_expect("roof: the save keeps it", Upgrades.roof_worn(again.keep, again.tune), "roof_sofa")
 	again.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
@@ -1494,16 +2050,35 @@ func _check_roof_loads() -> void:
 	_expect("roof screen: too dear, saved for", g.goal(), "roof_kebab")
 	w.zl = 130
 	g.card.pick_item("roof_kebab")
+	g.card._last_action = 0
 	action.pressed.emit()
 	_expect("roof screen: bought and worn", [str(car.get("roof")), g.goal(), int(w.zl)], ["roof_kebab", "", 10])
 	g.card.pick_item("wing")
 	_expect("roof screen: the load stays on under the wing", g.card.stage.roof_load(), "roof_kebab")
 	g.card.pick_item("roof_kebab")
 	_expect("roof screen: it can be taken off", action.disabled, false)
+	g.card._last_action = 0
 	action.pressed.emit()
 	_expect("roof screen: off, and the car shown bare", [str(car.get("roof")), g.card.stage.roof_load()], ["", ""])
 	action.pressed.emit()
+	_expect("roof screen: a double tap keeps it off", car.roof, "")
+	g.card._last_action = 0
+	action.pressed.emit()
 	_expect("roof screen: on again", [str(car.get("roof")), g.card.stage.roof_load()], ["roof_kebab", "roof_kebab"])
+	g.card.pick_item(Upgrades.BOAR)
+	_expect("boar: the garage shows a still preview", g.card.stage._toy.visible and not action.disabled, true)
+	action.pressed.emit()
+	_expect("boar: removal restores the turntable and keeps the roof", [car.dashboard_boar, g.card.stage._toy.visible, car.roof, w.car],
+			[false, false, "roof_kebab", "hatch"])
+	g.close_card()
+	g.open_card("style", "mine")
+	g.card.pick_item(Upgrades.BOAR)
+	_expect("boar: MY CAR shows it owned", g.card._items[Upgrades.BOAR].visible and not action.disabled, true)
+	action.pressed.emit()
+	_expect("boar: put back in MY CAR", [car.dashboard_boar, w.car, car.roof, w.zl], [true, "hatch", "roof_kebab", 10])
+	g.card._last_action = 0
+	action.pressed.emit()
+	_expect("boar: MY CAR can also remove it", car.dashboard_boar, false)
 	g.close_card()
 	g.dialogue.free()
 	g.free()
@@ -1519,6 +2094,9 @@ func _check_roof_fit() -> void:
 	_expect("roof: the shader parts", [RoofLoads.FIXED, RoofLoads.LIT_SIGN, RoofLoads.HERO], [Models.FIXED, Models.LIT_SIGN, Models.HERO])
 	var paint := Models.fin(Color.RED, Models.HERO, 1.0)
 	var stripe := Models.fin(Color.WHITE, Models.HERO, 0.3)
+	var elevation := deg_to_rad(30.0)
+	var camera := Vector3(0.0, sin(elevation), cos(elevation))
+	var readable: Dictionary[String, Array] = {"roof_kebab": RoofLoads.KEBAB_FILL, "roof_sofa": RoofLoads.SOFA_CUSHIONS}
 	for item: Dictionary in Upgrades.CARS:
 		var kind := str(Models.PLAYER_BODIES[str(item["id"])])
 		if not RoofLoads.fits(kind):
@@ -1532,6 +2110,8 @@ func _check_roof_fit() -> void:
 			for wing: bool in [false, true]:
 				var where := "roof: %s%s%s" % [item["id"], " detailed" if rich else "", " with the wing" if wing else ""]
 				var body := Models.player_meshes(paint, stripe, kind, wing, rich)[0]
+				var body_vertices := body.surface_get_array_len(0)
+				var body_indices := body.surface_get_array_index_len(0)
 				var faces := body.get_faces()
 				var at: Dictionary = RoofLoads.AT[kind]
 				var foot := RoofLoads.FOOT
@@ -1553,16 +2133,254 @@ func _check_roof_fit() -> void:
 					var added := _triangles("%s %s" % [where, id], meshes) - _triangles(where, Models.player_meshes(paint, stripe, kind, wing, rich))
 					if added <= 0 or added > RoofLoads.MAX_TRIANGLES:
 						problems.append("%s: %s adds %d triangles (1 to %d)" % [where, id, added, RoofLoads.MAX_TRIANGLES])
-					var pos: PackedVector3Array = meshes[0].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+					var surface := meshes[0].surface_get_arrays(0)
+					var pos: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
 					var box := AABB(pos[pos.size() - 1], Vector3.ZERO)
-					for i in range((body.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), pos.size()):
+					for i in range(body_vertices, pos.size()):
 						box = box.expand(pos[i])
-					if box.position.x < -RoofLoads.HALF_WIDTH or box.end.x > RoofLoads.HALF_WIDTH:
+					if box.position.x < -RoofLoads.LOAD_HALF_WIDTH or box.end.x > RoofLoads.LOAD_HALF_WIDTH:
 						problems.append("%s: %s is %.2f to %.2f m wide" % [where, id, box.position.x, box.end.x])
 					if box.end.y > float(at["y"]) + 1.0:
 						problems.append("%s: %s stands %.2f m over the roof" % [where, id, box.end.y - float(at["y"])])
 					if spoiler != AABB() and not at.has("foot") and box.end.z > spoiler.position.z:
 						problems.append("%s: %s reaches %.2f, into the wing at %.2f" % [where, id, box.end.z, spoiler.position.z])
+					if not readable.has(id):
+						continue
+					# HERO excludes the rack. Godot's clockwise front faces give c × b for outward area.
+					var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+					var colours: PackedColorArray = surface[Mesh.ARRAY_COLOR]
+					var parts: PackedVector2Array = surface[Mesh.ARRAY_TEX_UV]
+					var by_colour: Dictionary[int, float] = {}
+					var total := 0.0
+					for i in range(body_indices, indices.size(), 3):
+						var a := indices[i]
+						if parts[a].x != RoofLoads.HERO:
+							continue
+						var b := pos[indices[i + 1]] - pos[a]
+						var c := pos[indices[i + 2]] - pos[a]
+						var area := c.cross(b).dot(camera) * 0.5
+						if area <= 0.0:
+							continue
+						var colour := colours[a].to_rgba32()
+						by_colour[colour] = by_colour.get(colour, 0.0) + area
+						total += area
+					var featured := 0.0
+					for hex: String in readable[id]:
+						featured += by_colour.get(Color(hex).to_rgba32(), 0.0)
+					var share := featured / total if total > 0.0 else 0.0
+					if share < 0.25:
+						problems.append("%s: %s shows %.1f%% filling or upholstery (need 25%%)" % [where, id, share * 100.0])
+
+
+## A car for the roof tricks: its load, and what keeps a trick away.
+class TrickCar extends CharacterBody3D:
+	var roof := ""
+	var parked := false
+	var in_water := false
+	var lent := false
+
+	func borrowed() -> bool:
+		return lent
+
+
+## The HUD's context can be set (0 free roam, 1 a quest, 2 a race or a chase).
+class TrickHud extends Fakes.Hud:
+	var context := 0
+	var ringing := false
+
+	func context_now() -> int:
+		return context
+
+	func call_showing() -> bool:
+		return ringing
+
+
+## The loads' tricks (roof_tricks.gd): each once per cause, GAP s apart, none where it does not belong; a bus
+## stop's own line is not used up by one; and the kebab's pigeons queue, order once, and still fly off.
+func _check_roof_tricks() -> void:
+	var words := Dialogue.new()
+	root.add_child(words)
+	for row: Dictionary in Upgrades.ROOFS:
+		var id := str(row["id"])
+		_expect("roof trick: a first line for " + id, words.line("roof_tricks", "first_" + id, true).size() >= 2, true)
+		_expect("roof trick: lines for " + id, words.line("roof_tricks", id, true).size() >= 2, true)
+		_expect("roof trick: how to for " + id, words.line("garage", "trick_" + id, true).size() >= 2, true)
+	# The tree speaks to a moving car: messages.gd drops a longer caption there without a word.
+	for l: Array in words.lines["roof_tricks"]:
+		if "roof_tree" in (l[2] as Dictionary)["only"]:
+			_expect("roof trick: short enough to read in reverse: " + str(l[1]), maxi(Messages.word_count(l[0]), Messages.word_count(l[1])) <= int(Messages.BURST), true)
+	words.free()
+	var car := TrickCar.new()
+	var hud := TrickHud.new()
+	var said := Fakes.Dialogue.new()
+	said.say_words = ["…", "…"]
+	var w := _wallet()
+	var now := [Vector3.ZERO, 0.0, false, 0.0]
+	var t: Node = RoofTricks.new()
+	t.car = car
+	t.hud = hud
+	t.dialogue = said
+	t.wallet = w
+	t.vehicle = func() -> Array: return now
+	t.set_process(false)
+	for n: Node in [car, hud, said, t]:
+		root.add_child(n)
+	var tricks: Array[String] = []
+	t.tricked.connect(func(id: String) -> void: tricks.append(id))
+	var run := func(kmh: float, ahead: float, seconds: float) -> void:
+		now[1] = kmh
+		now[3] = ahead
+		for i in roundi(seconds / 0.1):
+			t._process(0.1)
+	# The tree: once per reversing, GAP apart, the clinks all played out.
+	car.roof = "roof_tree"
+	run.call(10.0, -3.0, 2.0)
+	_expect("tree: not before the car has driven", tricks, [] as Array[String])
+	run.call(20.0, 5.0, 1.0)
+	run.call(10.0, -3.0, 60.0)
+	_expect("tree: once while it reverses", [tricks, said.said], [["roof_tree"] as Array[String], ["roof_tricks:first_roof_tree"] as Array[String]])
+	_expect("tree: the rattle ends", t._rattle.size(), 0)
+	run.call(20.0, 5.0, 1.0)
+	run.call(10.0, -3.0, 1.0)
+	_expect("tree: again after GAP, its other lines", said.said[-1], "roof_tricks:roof_tree")
+	run.call(20.0, 5.0, 1.0)
+	run.call(10.0, -3.0, 1.0)
+	_expect("tree: not within GAP", tricks.size(), 2)
+	_expect("tree: kept as seen", w.keep.get(RoofTricks.SEEN, []), ["roof_tree"])
+	var budget: RefCounted = Chatter.new()
+	budget.sense(false, 25.0, false)
+	_expect("tree: the chatter budget lets it speak at a car's reversing speed", budget.allows(Chatter.REACTION, 0, RoofTricks.KEY), true)
+	# Where none belongs: then the same reversing works.
+	run.call(20.0, 5.0, 45.0)
+	var gates := {"a race": func(on: bool) -> void: hud.context = 2 if on else 0, "a card": func(on: bool) -> void: hud.card = "X" if on else "",
+			"a call": func(on: bool) -> void: hud.ringing = on, "a lent car": func(on: bool) -> void: car.lent = on,
+			"a held car": func(on: bool) -> void: car.parked = on, "the air": func(on: bool) -> void: now[2] = on,
+			"a bare roof": func(on: bool) -> void: car.roof = "" if on else "roof_tree"}
+	for what: String in gates:
+		gates[what].call(true)
+		run.call(10.0, -3.0, 2.0)
+		_expect("tree: none in or with " + what, tricks.size(), 2)
+		gates[what].call(false)
+		run.call(0.0, 0.0, 0.1)
+	said.say_words = []
+	run.call(10.0, -3.0, 2.0)
+	_expect("tree: a line the budget refused is no trick", tricks.size(), 2)
+	said.say_words = ["…", "…"]
+	run.call(10.0, -3.0, 2.0)
+	_expect("tree: tried again while it reverses", tricks.size(), 3)
+	# The bus stop: the taxi sign gets the word, once; the stop's own line stays for the next.
+	tricks.clear()
+	said.forget()
+	var b: Buses = Buses.new()
+	b.dialogue = said
+	b.first_word = t.at_stop
+	var key := 0
+	while Buses.stop_people(key, 12.0) == 0:
+		key += 1
+	b.stops.append({"at": Vector2(5.0, 0.0), "key": key, "side": Vector2.UP, "e": 0, "s": 0.0})
+	b._near = [0]
+	car.roof = "roof_taxi"
+	run.call(30.0, 8.0, 45.0)
+	now[1] = 0.0  # the stop asks in the first frame the car stands, before roof_tricks has seen it stand
+	b._now = 100.0
+	b._stop_bubble(Vector2.ZERO, 0.0, false, 12.0)
+	_expect("taxi: a fare at the stop", [tricks, said.said], [["roof_taxi"] as Array[String], ["roof_tricks:first_roof_taxi"] as Array[String]])
+	_expect("taxi: the stop's own line is kept", b._bubbled.is_empty(), true)
+	b._now = 200.0
+	run.call(0.0, 0.0, 60.0)
+	b._stop_bubble(Vector2.ZERO, 0.0, false, 12.0)
+	_expect("taxi: once per stop, then the stop's own line", [tricks.size(), said.said[-1].get_slice(":", 0)], [1, "bus_stop"])
+	b.free()
+	# The sofa: a standing person near, not a sitting one or one up on a roof.
+	tricks.clear()
+	said.forget()
+	var c: Crowds = Crowds.new()
+	t.crowds = c
+	car.roof = "roof_sofa"
+	for bad: Array in [[Vector3(4, 0, 0), 0.0, 1], [Vector3(4, 40, 0), 0.0, 0], [Vector3(30, 0, 0), 0.0, 0]]:
+		c.sites = [{"inst": [bad]}] as Array[Dictionary]
+		run.call(30.0, 8.0, 45.0)
+		run.call(0.0, 0.0, 2.0)
+		_expect("sofa: nobody at %s, pose %d" % [bad[0], bad[2]], tricks.size(), 0)
+	c.sites = [{"inst": [[Vector3(4, 0, 0), 0.0, 0]]}] as Array[Dictionary]
+	run.call(0.0, 0.0, 60.0)
+	_expect("sofa: a buyer, once while the car stands", tricks, ["roof_sofa"] as Array[String])
+	c.free()
+	# The kebab: the real flock on a flat square.
+	tricks.clear()
+	said.forget()
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	var e: Eggs = Eggs.new()
+	e.map = map
+	e.wallet = w
+	e.hud = hud
+	root.add_child(e)
+	e.set_process(false)
+	for i in Eggs.PIGEONS:
+		var at := Vector3(cos(i * 1.7), 0.0, sin(i * 1.7)) * (1.0 + i * 0.17)
+		e._home.append(at)
+		e._pos.append(at)
+		e._vel.append(Vector3.ZERO)
+		e._yaw.append(0.0)
+		e._phase.append(float(i))
+	e._ground_mm = e._pigeon_mm(Props.pigeon(false))
+	e._air_mm = e._pigeon_mm(Props.pigeon(true))
+	t.eggs = e
+	car.roof = "roof_kebab"
+	car.position = Vector3(0, 0, 20)
+	await physics_frame
+	now[0] = car.position
+	var both := func(speed: float, seconds: float) -> void:
+		e.player = car.position
+		e.player_vel = Vector3(0, 0, speed)
+		now[1] = absf(speed) * 3.6
+		now[3] = -speed
+		for i in roundi(seconds / 0.05):
+			e._t += 0.05
+			e._pigeons(0.05)
+			t._process(0.05)
+	both.call(-8.0, 45.0)
+	both.call(0.0, 12.0)
+	_expect("kebab: they queue and one orders, once", [tricks, said.said], [["roof_kebab"] as Array[String], ["roof_tricks:first_roof_kebab"] as Array[String]])
+	_expect("kebab: the flock's state", e._flock, Eggs.Flock.QUEUE)
+	var out_of_line := 0
+	for i in Eggs.PIGEONS:
+		if e._pos[i].distance_to(e._line[e._place[i]]) > 0.2 or e._pos[i].z < car.position.z + 2.0:
+			out_of_line += 1
+	_expect("kebab: birds not in their place behind the car", out_of_line, 0)
+	both.call(0.0, 60.0)
+	_expect("kebab: one order while it stands", tricks.size(), 1)
+	both.call(-6.0, 0.2)
+	_expect("kebab: driving off flushes them", e._flock, Eggs.Flock.AIR)
+	both.call(0.0, 1.0)
+	_expect("kebab: not back at once", e._flock, Eggs.Flock.AIR)
+	# Taken off the roof in the middle of a queue: they go home and settle.
+	both.call(-8.0, 45.0)
+	both.call(0.0, 12.0)
+	_expect("kebab: a second queue", [tricks.size(), e._flock], [2, Eggs.Flock.QUEUE])
+	car.roof = ""
+	both.call(0.0, 30.0)
+	_expect("kebab: home when it is off the roof", e._flock, Eggs.Flock.GROUND)
+	# Too fast past them with the kebab on: they fly, as ever.
+	car.roof = "roof_kebab"
+	car.position = Vector3(0, 0, 8)
+	both.call(-10.0, 0.2)
+	_expect("kebab: a fast car still scares them", e._flock, Eggs.Flock.AIR)
+	# Backing up at the queue, too slowly to scare them by speed: they are up before the bumper is there.
+	car.position = Vector3(0, 0, 20)
+	both.call(-8.0, 45.0)
+	both.call(0.0, 12.0)
+	_expect("kebab: a third queue", e._flock, Eggs.Flock.QUEUE)
+	car.position.z += 0.2
+	both.call(0.5, 0.1)
+	_expect("kebab: a small roll back leaves them", e._flock, Eggs.Flock.QUEUE)
+	car.position.z += 0.4
+	both.call(0.5, 0.1)
+	_expect("kebab: slowly backing at them flushes them", e._flock, Eggs.Flock.AIR)
+	for n: Node in [e, map, t, said, hud, car, w]:
+		n.queue_free()
+	await process_frame
 
 
 ## The highest point of `faces` over (x, z), -1 for none.
@@ -1595,12 +2413,17 @@ func _check_finishes(id: String, surface: Array) -> void:
 	var wing := false
 	var striped := {}
 	for i in positions.size():
-		if uv[i] != Vector2(Models.HERO, 0.25) or colours[i] != Color.YELLOW:
-			continue
 		var p := positions[i]
+		var glow := 0.25
+		if id == "hatch" and p.z > 1.7 and p.y < 1.05:
+			glow *= 0.5
+		if not uv[i].is_equal_approx(Vector2(Models.HERO, glow)) or colours[i] != Color.YELLOW:
+			continue
 		var side := "left" if p.x < 0 else "right"
 		if id != "hatch" or p.y > 1.55:
 			wing = true
+		elif p.y > 1.35 and p.z > 1.3:
+			striped[side + " spoiler"] = true
 		elif p.y > 1.35:
 			striped[side + " roof"] = true
 		elif p.z < -1.8 and p.y < 0.75:
@@ -1611,7 +2434,7 @@ func _check_finishes(id: String, surface: Array) -> void:
 			striped[side + " tailgate"] = true
 	_expect(id + " GT wing colour and glow", wing, id not in ["bawarka", "mruczelago"])
 	if id == "hatch":
-		_expect("twin stripes across four panels", striped.size(), 8)
+		_expect("twin stripes across five panels", striped.size(), 10)
 
 
 ## The card is kept between visits, including when the language changes between them.
@@ -1625,14 +2448,15 @@ func _check_card_language() -> void:
 	var before: String = lang.code
 	lang.set_code("pl")
 	garage.open_card()
-	_expect("A24 the Polish garage opens with Polish tabs", UiKit.pill_text(garage.card._tab_buttons["paint"]), "LAKIER")
+	_expect("A24 the Polish garage opens with Polish tabs", (garage.card._signs["paint"] as Button).text, "LAKIER")
 	garage.close_card()
 	lang.set_code("en")
 	garage.open_card()
+	garage.card._signs["paint"].pressed.emit()
 	var paint: Button = garage.card._swatches["red"]
 	var paint_name: Label = paint.find_child("name", true, false)
-	_expect("A24 reopened garage tab after switching to English", UiKit.pill_text(garage.card._tab_buttons["paint"]), "PAINT")
-	_expect("A24 reopened garage paint after switching to English", paint_name.text, str(Garage.PAINTS[0]["name"][1]).get_slice(" ", 0))  # screens v3: the tile shows the first word
+	_expect("A24 reopened garage tab after switching to English", (garage.card._tabs["paint"] as Button).text, "PAINT")
+	_expect("A24 reopened garage paint after switching to English", paint_name.text, str(Garage.PAINTS[0]["name"][1]))
 	garage.close_card()
 	lang.set_code(before)
 	garage.wallet.free()
@@ -1663,15 +2487,157 @@ const RICH_LENGTHS := {"hatch": 4.0, "bolonez": 4.34, "paszat": 4.67, "mjata": 3
 		"kadilak": 5.6, "bawarka": 4.5, "mruczelago": 4.58}
 
 
+## Required on every road tier, independently of the models' quality switch.
+const REAR_PLATES := {"hatch": "WWA 0873", "bolonez": "WWF 1989", "paszat": "W0 TEDEI",
+		"mjata": "W0 MJATA", "kadilak": "W0 SOFA"}
+const BEHIND_EYE := Vector3(0, 6.5, 11.5)
+
+
+## Measure visible tread from Behind on the rear bumper plane. Follow the
+## road contact and the bottom of the silhouette on each side of the car.
+func _check_rear_tyres(body: ArrayMesh) -> void:
+	var faces := body.get_faces()
+	var plane := body.get_aabb().end.z
+	var tyre := Models.HeroBody.AXLE_Y
+	const REQUIRED := 6
+	for side: float in [-1.0, 1.0]:
+		var contact := AABB()
+		for p in faces:
+			if p.x * side > 0.5 and p.z > 0.9 and absf(p.y) < 0.001:
+				contact = AABB(p, Vector3.ZERO) if contact == AABB() else contact.expand(p)
+		_expect("hatch rear tyre %d on road" % side, contact.size.x > 0.06, true)
+		var patch := contact.get_center()
+		var start := BEHIND_EYE.lerp(patch, (BEHIND_EYE.z - plane) / (BEHIND_EYE.z - patch.z))
+		for p in faces:
+			if p.y < 0.12 and absf(p.x - patch.x) < 0.11 and absf(p.z - patch.z) < 0.3:
+				start.y = minf(start.y, BEHIND_EYE.lerp(p, (BEHIND_EYE.z - plane) / (BEHIND_EYE.z - p.z)).y)
+		var visible := 0
+		for cm in range(REQUIRED + 1):
+			var closest := _rear_hit(faces, BEHIND_EYE, start + Vector3.UP * (cm * 0.01 + 0.001) - BEHIND_EYE)
+			var axle := Vector2(patch.z, tyre)
+			var radius := Vector2(closest.z, closest.y).distance_to(axle)
+			if closest.z < patch.z or absf(radius - tyre) > 0.01:
+				break
+			visible = cm
+		_expect("hatch rear tyre %d visible for at least %d cm (%d cm)" % [side, REQUIRED, visible], visible >= REQUIRED, true)
+
+
+## Sample low and mid-height on the outer corners from behind. The raised
+## cutaways left these rays looking straight through the rear overhang.
+func _check_rear_bumper(id: String, body: ArrayMesh) -> void:
+	const CORNERS := {"bolonez": Vector3(0.74, 0.28, 0.42), "paszat": Vector3(0.75, 0.23, 0.39),
+			"mjata": Vector3(0.72, 0.26, 0.418), "kadilak": Vector3(0.77, 0.328, 0.43)}
+	var corner: Vector3 = CORNERS[id]
+	var faces := body.get_faces()
+	var end := body.get_aabb().end.z
+	for side: float in [-1.0, 1.0]:
+		for y: float in [corner.y, corner.z]:
+			var hit := _rear_hit(faces, Vector3(side * corner.x, y, end + 0.3), Vector3.FORWARD)
+			_expect("%s rear bumper reaches side %d at %.3f m" % [id, side, y], hit.z >= end - 0.15, true)
+
+
+## Nearest triangle on a ray towards the back of the car.
+func _rear_hit(faces: PackedVector3Array, eye: Vector3, direction: Vector3) -> Vector3:
+	var closest := Vector3(0.0, 0.0, -INF)
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(eye, direction, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null and (hit as Vector3).z > closest.z:
+			closest = hit
+	return closest
+
+
+## The strip locates the plate. Each glyph rectangle must be actual dark
+## geometry above the plate and visible from the Behind lens.
+func _check_rear_plate(id: String, body: ArrayMesh) -> void:
+	var surface := body.surface_get_arrays(0)
+	var colours: PackedColorArray = surface[Mesh.ARRAY_COLOR]
+	var vertices: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var strip := Rect2()
+	var z := 0.0
+	for i in vertices.size():
+		var v := vertices[i]
+		if v.z > 1.7 and colours[i].is_equal_approx(Color("#21549b")):
+			var point := Vector2(v.x, v.y)
+			strip = Rect2(point, Vector2.ZERO) if z == 0.0 else strip.expand(point)
+			z = v.z
+	_expect(id + " rear plate has a blue strip", strip.size.x > 0.035 and strip.size.y > 0.10, true)
+	if not strip.has_area():
+		return
+	var label: String = REAR_PLATES[id]
+	var px := 0.475 / Models.PixelFont.width(label)
+	var faces := body.get_faces()
+	for r in Models._text_rects(label):
+		var x := strip.end.x + 0.019 + px * r.position.x
+		var y := strip.end.y - 0.019 - 0.012 * (r.position.y - Models.PixelFont.BODY)
+		var sample := Vector3(x + px * r.size.x * 0.37, y - 0.012 * r.size.y * 0.43, z)
+		var dark := false
+		for i in vertices.size():
+			var p := vertices[i]
+			if is_equal_approx(p.z, z) and is_equal_approx(p.x, x) \
+					and (is_equal_approx(p.y, y - 0.012 * r.size.y) or is_equal_approx(p.y, y)) \
+					and colours[i].is_equal_approx(Color("#101117")):
+				dark = true
+				break
+		var hit := _rear_hit(faces, BEHIND_EYE, sample - BEHIND_EYE)
+		if not dark or not is_equal_approx(hit.z, z):
+			problems.append("%s rear plate %s: a glyph is missing or covered at %s" % [id, label, r.position])
+			break
+
+
+## All seven lamp pairs stay within the coachwork. The separate draw also
+## contains the full fan, whose vertices stay on the road and fade independently.
+func _check_reverse_mesh(id: String, kind: String, body: ArrayMesh, bounds: AABB) -> void:
+	var night := Models.reversing_mesh(kind, bounds.end.z)
+	var day := Models.reversing_mesh(kind, bounds.end.z, 0)
+	_expect(id + " reverse mesh cached", night == Models.reversing_mesh(kind, bounds.end.z), true)
+	_expect(id + " reverse lamp and fan use one surface", night != null and night.get_surface_count() == 1, true)
+	if night == null or night.get_surface_count() != 1 or day == null or day.get_surface_count() != 1:
+		return
+	var surface := night.surface_get_arrays(0)
+	var vertices: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = surface[Mesh.ARRAY_COLOR]
+	var day_colours: PackedColorArray = day.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var left := false
+	var right := false
+	var fan := 0.0
+	var fade := 0.0
+	for i in vertices.size():
+		var p := vertices[i]
+		if colours[i].a == 1.0:
+			var fits := p.x >= bounds.position.x and p.x <= bounds.end.x and p.z >= bounds.end.z - 0.35 and p.z <= bounds.end.z + 0.02
+			_expect(id + " reversing pane fits coachwork", fits and day_colours[i].a == 1.0, true)
+			left = left or p.x < 0.0
+			right = right or p.x > 0.0
+		else:
+			_expect(id + " reverse fan clears the road and disappears by day", is_equal_approx(p.y, Models.REVERSE_FAN_UP) and day_colours[i].a == 0.0, true)
+			fan = maxf(fan, p.z - bounds.end.z)
+			fade = maxf(fade, colours[i].a)
+	_expect(id + " has two reversing panes", left and right, true)
+	var opaque := body.get_faces()
+	var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	for i in range(0, indices.size(), 3):
+		if colours[indices[i]].a < 1.0:
+			continue
+		var pane := (vertices[indices[i]] + vertices[indices[i + 1]] + vertices[indices[i + 2]]) / 3.0
+		var lens := _rear_hit(opaque, pane + Vector3.BACK * 0.1, Vector3.FORWARD)
+		var clearance := pane.z - lens.z
+		_expect(id + " white pane 1 to 1.5 cm in front of its clear block", clearance >= 0.01 and clearance <= 0.015, true)
+	_expect(id + " fan reaches about 4.5 m and has a translucent peak", fan > 4.4 and fan < 4.7 and fade > 0.0, true)
+
+
 ## Exercise the road default on either side of the quality cut and the car sheet
 ## override while on Medium. Include the bought wing in the budget.
 func _check_meshes() -> void:
 	var before := Tiers.level
+	var was_blocks := Tiers.blocks
+	Tiers.blocks = false
 	var paint := Models.fin(Color.RED, Models.HERO, 1.0)
 	var stripe := Models.fin(Color.WHITE, Models.HERO, 0.3)
 	for item: Dictionary in Upgrades.CARS:
 		var id := str(item["id"])
 		var kind := str(Models.PLAYER_BODIES.get(id, ""))
+		var always := REAR_PLATES.has(id)
+		_expect(id + " detailed road tiers", kind in Models.ALWAYS_RICH, always)
 		var own_wing: Array = []
 		for wing: bool in [false, true]:
 			var label := id + (" with wing" if wing else "")
@@ -1679,7 +2645,7 @@ func _check_meshes() -> void:
 			Models.rich_road = Tiers.level >= Tiers.HIGH
 			var low := Models.player_meshes(paint, stripe, kind, wing)
 			var stock := _triangles(label + " Medium", low)
-			if not wing:
+			if not wing and not always:
 				_expect(label + " stock triangles", stock, STOCK_TRIANGLES.get(id, -1))
 			var sheet := Models.player_meshes(paint, stripe, kind, wing, true)
 			var preview := _triangles(label + " car sheet", sheet)
@@ -1690,31 +2656,52 @@ func _check_meshes() -> void:
 			_expect(label + " car sheet detail", preview, rich)
 			if Models.has_rich_body(kind):
 				_expect(label + " rich body built once", Models.player_meshes(paint, stripe, kind, wing)[0] == high[0], true)
-			if rich > 10000:
-				problems.append("%s: %d triangles at High (budget 10000)" % [label, rich])
+			var budget := 6500 if always else 10000
+			if rich > budget:
+				problems.append("%s: %d triangles at High (budget %d)" % [label, rich, budget])
 			var detailed := RICH_LENGTHS.has(id)
 			_expect(label + " detailed body registered", Models.has_rich_body(kind), detailed)
 			if detailed:
-				_expect(label + " has a detailed body", rich > stock, true)
+				if always:
+					_expect(label + " detailed on Medium", low == high, true)
+				else:
+					_expect(label + " has a detailed body", rich > stock, true)
 				if not high.is_empty() and high[0] != null:
+					if always and not wing:
+						if id == "hatch":
+							_check_rear_tyres(high[0])
+						else:
+							_check_rear_bumper(id, high[0])
+						_check_rear_plate(id, high[0])
 					var bounds := high[0].get_aabb()
 					for m in high:
 						if m != null:
 							bounds = bounds.merge(m.get_aabb())
 					_expect(label + " bumper length", is_equal_approx(bounds.size.z, float(RICH_LENGTHS[id])), true)
 					_expect(label + " width", bounds.position.x >= -0.9 and bounds.end.x <= 0.9, true)
+					if not wing:
+						_check_reverse_mesh(id, kind, high[0], bounds)
+						var starts: Array[Vector3] = []
+						Models.headlight_pools(2.0, 0.58, 17.0, true, 0.4, high[2], false, false, starts)
+						_expect(label + " tail streaks start at the outer lamps", starts.size() == 2 and absf(starts[0].x) > 0.4 and absf(starts[1].x) > 0.4, true)
 				if id in ["mruczelago", "bawarka"] and not high.is_empty() and high[0] != null:
 					if wing:
 						_expect(label + " retains its own wing", high[0].surface_get_arrays(0) == own_wing, true)
 					else:
 						own_wing = high[0].surface_get_arrays(0)
-				print("%s triangles: %d stock, %d detailed" % [label, stock, rich])
+				print("%s triangles: %d Medium, %d detailed" % [label, stock, rich])
 				for level: int in [Tiers.LOW, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
 					Tiers.level = level
 					Models.rich_road = Tiers.level >= Tiers.HIGH
 					var meshes := Models.player_meshes(paint, stripe, kind, wing)
 					var count := _triangles(label + " " + Tiers.NAMES[level], meshes)
-					_expect(label + " " + Tiers.NAMES[level], count, stock if level == Tiers.LOW else rich)
+					_expect(label + " " + Tiers.NAMES[level], count, stock if level == Tiers.LOW and not always else rich)
+					if always and level == Tiers.LOW:
+						_expect(label + " detailed on Low", meshes == high, true)
+						Tiers.blocks = true
+						var blocks := Models.player_meshes(paint, stripe, kind, wing)
+						Tiers.blocks = false
+						_expect(label + " Blocks simplifies the car", _triangles(label + " Blocks", blocks) < rich, true)
 			else:
 				_expect(label + " unchanged triangles", rich, stock)
 				for i in mini(high.size(), low.size()):
@@ -1722,5 +2709,8 @@ func _check_meshes() -> void:
 					var b := high[i]
 					if a != null and b != null and a.get_surface_count() == 1 and b.get_surface_count() == 1:
 						_expect(label + " same surface %d" % i, a.surface_get_arrays(0) == b.surface_get_arrays(0), true)
+	for kind: String in ["player_bike", "player_ogorek", "player_tt", "player_rajdowka", "player_toilet_truck"]:
+		_expect(kind + " has no reversing mesh", Models.reversing_mesh(kind, 2.0), null)
 	Tiers.level = before
+	Tiers.blocks = was_blocks
 	Models.rich_road = Tiers.level >= Tiers.HIGH

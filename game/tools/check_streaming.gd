@@ -7,6 +7,7 @@ extends SceneTree
 ##     (every instance), the colliders' faces, the roof and picking grids and the landmark cards.
 ## parked requires a refreshed bake and readable MultiMesh buffers. parked-legacy checks runtime
 ## slots and compatibility with an older untagged bake, including under the headless renderer.
+## tangents checks the saved city meshes and proxies against the materials that draw them.
 ## (a) pixels: renders SPOTS (10, five of them on sector borders: kerbs and markings, a bridge
 ##     deck over the river, the water, the stadium) in the real game twice, with --monolithic
 ##     and with the prebuilt sectors streamed (the car jumps to each spot, --spots), the same
@@ -28,9 +29,10 @@ extends SceneTree
 ##     does): no frame may show proxies over PROXY_SHARE of the view's ground (a proxy close up),
 ##     jump may load at once. Each prints the frames with a proxy in the view, the nearest's
 ##     distance from the view's centre and the most of the view's ground they covered.
-## Needs a renderer (the pixels, and the meshes' data): a window opens.
+## stats and oracle run headless. The pixel and mesh checks need a renderer.
+##   godot --headless --path game --script res://tools/check_streaming.gd --quit-after 1000 -- --nosave --only=oracle
 ##   godot --path game --resolution 1280x720 --script res://tools/check_streaming.gd
-##       [-- --only=stats,identity,parked,parked-legacy,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
+##       [-- --only=stats,oracle,identity,blocks,parked,parked-legacy,tangents,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
 ##       --barriers=classic|typed|panels (W2, W4: the whole city, the sectors and the game runs in that look; bake
 ##       the prebuilt city in it first)]
 ## Prints `check_streaming: OK` (exit 0) or the problems (exit 1). --soak=15 is the 15-minute
@@ -42,6 +44,10 @@ const Models := preload("res://scripts/models.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
+const BakeCity := preload("res://tools/bake_city.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+const ErrorTrap := preload("res://scripts/error_trap.gd")
 ## x, z, heading (degrees: the camera looks that way): the spawn, then sector borders.
 const SPOTS := [
 	[-911.6, 278.6, 0.0],     # the spawn (Plac Defilad), inside sector -2,0
@@ -70,7 +76,7 @@ const SPOT_FRAMES := 150
 var problems: Array[String] = []
 ## What the OK line says (each part's result).
 var notes: Array[String] = []
-var only: PackedStringArray = ["identity", "parked", "pixels", "soak", "pass"]
+var only: PackedStringArray = ["oracle", "identity", "blocks", "parked", "tangents", "pixels", "soak", "pass"]
 ## The passes part (d) runs (--passes=): the strict ones (no frame may miss a sector in the view,
 ## none load at once) and the loading fix's (no proxy over PROXY_SHARE of the view's ground).
 var passes: PackedStringArray = ["heli", "car", "heli-low", "switch", "start", "look", "jump"]
@@ -101,13 +107,20 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	await _runtime_stats()
+	if only != PackedStringArray(["oracle"]):
+		await _runtime_stats()
+	if "oracle" in only:
+		_selection_oracle()
 	if "identity" in only:
 		_identity()
+	if "blocks" in only:
+		_blocks_whole()
 	if "parked" in only:
 		_parked_sectors(false)
 	if "parked-legacy" in only:
 		_parked_sectors(true)
+	if "tangents" in only:
+		_prebuilt_tangents()
 	if "pixels" in only:
 		_pixels()
 	if "soak" in only:
@@ -123,6 +136,38 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_streaming: %d problems" % problems.size())
 		quit(1)
+
+
+func _prebuilt_tangents() -> void:
+	var paths: Array[String] = ["res://map/proxies.scn"]
+	for file in DirAccess.get_files_at("res://map/sectors"):
+		if file.begins_with("s_") and file.ends_with(".scn"):
+			paths.append("res://map/sectors/".path_join(file))
+	if paths.size() == 1:
+		problems.append("tangents: no prebuilt sector scenes")
+		return
+	var surfaces := 0
+	var shaders := {}
+	for path in paths:
+		var packed := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+		if packed == null:
+			problems.append("tangents: cannot load " + path)
+			continue
+		var sector := packed.instantiate() as Node3D
+		var uses := BakeCity.mesh_tangent_uses(sector, shaders)
+		for mesh: ArrayMesh in uses:
+			var keep: PackedByteArray = uses[mesh]
+			for i in mesh.get_surface_count():
+				surfaces += 1
+				var format := mesh.surface_get_format(i)
+				if format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES:
+					continue  # the proxies: normal and tangent share their bytes there, nothing to save
+				if format & Mesh.ARRAY_FORMAT_TANGENT and not keep[i]:
+					problems.append("unused tangents: %s surface %d" % [mesh.resource_path, i])
+		sector.free()
+	if surfaces == 0:
+		problems.append("tangents: no city mesh surfaces found")
+	notes.append("%d prebuilt mesh surfaces checked for tangents" % surfaces)
 
 
 ## Leave a sector pending so the counters can be exercised without loading map assets.
@@ -176,7 +221,455 @@ func _runtime_stats() -> void:
 	notes.append("frame and proxy diagnostics")
 
 
+## A sloped surface for the screen-centre ray and slot bookkeeping without GPU textures.
+class SelectionMaps extends SectorStreamer.CityMaps:
+	func _set_table(_key: Vector2i, _value: int) -> void:
+		pass
+
+
+## Use empty sectors and a scripted handover so both scans see exactly the same worker timings.
+class SelectionFixture extends SectorStreamer:
+	var forced_requests: Array[Vector2i] = []
+	var release_requests: Array[Vector2i] = []
+	var worker_choice: Variant
+	var loading_key: Variant
+	var reach_tests := 0
+	var centre_calls := 0
+
+	func seed(at: Vector3) -> void:
+		map = MapBuilder.new()
+		# One sloped plane under every sector: 24 m at the origin, rising to the east and the north.
+		map._terrain = {"x0": -8000.0, "z0": -8000.0, "step": 16000.0, "nx": 2, "nz": 2}
+		map._t_h = PackedFloat32Array([40.0, 136.0, -88.0, 8.0])
+		add_child(map)
+		map.city_maps = SelectionMaps.new()
+		_sectors = Node3D.new()
+		add_child(_sectors)
+		capture_stats = true
+		for x in range(7, -8, -1):
+			for z in range(-4, 4):
+				var key := Vector2i(x, z)
+				keys.append(key)
+				_state[key] = {"s": QUEUED}
+				map.sector_heights[key] = Vector2(-15 + z, 35 + posmod(x + z, 4) * 55)
+				map.sector_ground[key] = 35.0
+				if _in_reach(key, at, CAR_REACH):
+					_load_now(key)
+		var far_key := Vector2i(7, 0)
+		_state[far_key] = {"s": WANTED, "ahead": 2}
+		_state[Vector2i(7, -1)]["ahead"] = 1
+		loading_key = Vector2i(7, 1)
+		_state[loading_key]["s"] = LOADING
+		_start_adding(Vector2i(7, 2), Node3D.new())
+		_load_now(Vector2i(7, 3))
+		_last_focus = at - Vector3(3, 0, 0)
+		_focus_vel = Vector3(90, 0, 0)
+
+	func begin_frame() -> void:
+		forced_requests.clear()
+		release_requests.clear()
+		worker_choice = null
+		reach_tests = 0
+		centre_calls = 0
+
+	func _in_reach(key: Vector2i, at: Vector3, reach: float) -> bool:
+		if reach == LOAD_REACH and at == _focus:
+			reach_tests += 1
+		return super._in_reach(key, at, reach)
+
+	func _view_centre() -> Vector2:
+		centre_calls += 1
+		return super._view_centre()
+
+	func _make(key: Vector2i) -> void:
+		_task_root = Node3D.new()
+		_task_root.name = MapBuilder.sector_name(key)
+
+	func _load_now(key: Vector2i) -> void:
+		forced_requests.append(key)
+		super._load_now(key)
+
+	func _unload(key: Vector2i) -> void:
+		release_requests.append(key)
+		super._unload(key)
+
+	func _poll_worker(focus: Vector3) -> bool:
+		if loading_key != null or _any_adding():
+			return true
+		var best := INF
+		for key in keys:
+			if _state[key]["s"] == WANTED:
+				var priority: float = _state[key].get("prio", (Vector2(key) + Vector2(0.5, 0.5)).distance_squared_to(
+						Vector2(focus.x, focus.z) / SECTOR))
+				if priority < best:
+					worker_choice = key
+					best = priority
+		return true
+
+	func advance_worker() -> void:
+		if loading_key != null:
+			if frame % 4 == 0:
+				if _state[loading_key]["s"] == LOADING:
+					_load_for_adding(loading_key)
+				loading_key = null
+			return
+		if _any_adding():
+			if frame % 3 == 0:
+				for key in keys:
+					if _state[key]["s"] == ADDING:
+						_finish(key)
+						break
+		elif worker_choice != null:
+			loading_key = worker_choice
+			_state[loading_key]["s"] = LOADING
+
+	## The exhaustive update from 5dcc8f4b1da5, with an explicit typed assignment for no camera.
+	func update_exhaustive(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
+		var t0 := Time.get_ticks_usec()
+		_focus = focus
+		_car = car
+		# Astra bug hunt 2026-12-07 D09: keep per-frame timing samples only for a requested capture.
+		var capture := log or capture_stats
+		if capture:
+			frame_usec.append(t0 - _last_tick)
+		_last_tick = t0
+		frame += 1
+		_open_gate()
+		if capture and _window_on and frame > WARM_UP:
+			_window_max = maxi(_window_max, frame_usec[-1])
+		if log:
+			if _thread != null:
+				_task_ticks.append(t0)
+				_task_phases.append(_stamps.duplicate())
+			_stamps.fill(0)
+		_worked = false
+		if load_all:
+			if capture:
+				stream_usec.append(0)
+				busy_usec.append(0)
+			return
+		var switching := not _switch_keys.is_empty()
+		if switching:
+			_view_ok = false
+			_view_planes = []
+		else:
+			_switch_source = []
+			if cam != null:
+				_view_planes = cam.get_frustum()
+			else:
+				_view_planes = []
+			_view_box(cam)
+		_look_ahead(focus)
+		var focus2 := focus + ahead
+		var car_key := MapBuilder.sector_of(car.x, car.z)
+		var missing := false
+		# The car's own sector must be in, and any within CAR_REACH of it (their colliders): load them
+		# now if a jump put the car somewhere new.
+		for key in keys:
+			if _state[key]["s"] != IN and (key == car_key or _in_reach(key, car, CAR_REACH)):
+				missing = true
+				forced += 1
+				_count_again(key)
+				_load_now(key)
+				_jump_left = JUMP_FRAMES
+		_clock += get_process_delta_time()
+		while not _expect.is_empty() and float(_expect[0][1]) < _clock:
+			_expect.pop_front()
+		var centre := _view_centre()
+		var first_waits := false
+		if proxies_only:
+			if capture:
+				stream_usec.append(Time.get_ticks_usec() - t0)
+				busy_usec.append(stream_usec[-1] if _worked else 0)
+			return
+		var in_full := 0
+		var shown: Array[Vector2i] = []
+		for ki in keys.size():
+			var key := keys[ki]
+			var st: Dictionary = _state[key]
+			if st["s"] == IN or st["s"] == ADDING:
+				in_full += 1
+			# Loop 3d-2b: the cheap square tests first, the view's only where they don't decide (the
+			# view tests were most of the streamer's frame once the look-ahead doubled them).
+			# The car's own too (loaded above): it can be far from the focus (a car put somewhere while a venue off the map has the view).
+			var near: bool = _in_reach(key, focus, LOAD_REACH) or st["s"] == IN and _in_reach(key, car, CAR_REACH)
+			var want := near
+			var keep := near or _in_reach(key, focus, KEEP_REACH)
+			var seen := false
+			# The loading fix: the view's rectangle first (cheap), the planes only for a sector over it.
+			if _rect_meets(key, VIEW_KEEP, _view_rect):
+				if (not want or st["s"] != IN) and _rect_meets(key, VIEW_GROW, _view_rect) and _in_view(key, VIEW_GROW):
+					want = true
+					seen = st["s"] != IN and _in_view(key, 0.0)  # in the view itself: it shows its proxy
+				if not keep and (want or _in_view(key, VIEW_KEEP)):
+					keep = true
+			var expected := switching and _switch_keys.has(key)
+			var expect_prio := 0.0 if expected else INF
+			if expected:
+				want = true
+				keep = true
+			for e: Array in _expect:
+				var order: Variant = (e[0] as Dictionary).get(key)
+				if order != null:
+					expected = true
+					expect_prio = minf(expect_prio, float(e[2]) * 100.0 + float(order))
+					want = true
+					keep = true
+			# And where the focus will be: its square, the view moved there. A quarter of the sectors a
+			# frame (the answer is seconds ahead; a frame's delay is nothing), kept in between.
+			var later: int = st.get("ahead", 0)
+			if ahead == Vector3.ZERO:
+				later = 0
+			elif (ki + frame) % AHEAD_EVERY == 0:
+				var ahead_range := _rect_meets(key, VIEW_KEEP, Rect2(_view_rect.position + Vector2(ahead.x, ahead.z), _view_rect.size))
+				later = 0
+				if _in_reach(key, focus2, LOAD_REACH) or (ahead_range and _in_view(key, VIEW_GROW, _ahead_planes)):
+					later = 2
+				elif _in_reach(key, focus2, KEEP_REACH) or (ahead_range and _in_view(key, VIEW_KEEP, _ahead_planes)):
+					later = 1
+			st["ahead"] = later
+			want = want or later == 2
+			keep = keep or want or later >= 1
+			st["want"] = want
+			# The loading fix: which wanted sector loads first: one in the view now (nearest the view's
+			# centre), then one a coming view needs, then the nearest the focus ahead.
+			var mid := Vector2(key) + Vector2(0.5, 0.5)
+			if seen:
+				st["prio"] = FIRST_SEEN + mid.distance_squared_to(centre / SECTOR)
+			elif expected:
+				st["prio"] = FIRST_EXPECTED + expect_prio
+			else:
+				st["prio"] = FIRST_REST + mid.distance_squared_to(Vector2(focus2.x, focus2.z) / SECTOR)
+			if want and st["s"] == QUEUED:
+				_state[key] = {"s": WANTED, "t0": Time.get_ticks_usec(), "ms": 0.0, "want": true, "prio": st["prio"], "ahead": later}
+			elif not keep and st["s"] != QUEUED:
+				_unload(key)
+			elif seen and st["s"] != IN and _jump_left > 0 and ground_in_view(key, 0.0, 25.0, _view_planes):
+				# The loading fix: just after a jump, a sector whose ground is in the view loads at once
+				# (the frame of the cut is already a stall: better the city than its proxy for a second).
+				forced += 1
+				jump_loads += 1
+				_load_now(key)
+			elif seen and st["s"] != IN:
+				missing = true
+				# Astra bug hunt 2026-12-07 D14: clipping the proxy footprint is capture-only.
+				if capture:
+					shown.append(key)
+			if _state[key]["s"] == WANTED and float(_state[key].get("prio", FIRST_REST)) < FIRST_REST:
+				first_waits = true
+			if capture and (not seen or st["s"] == IN):
+				st.erase("vis_from")
+		if not shown.is_empty():
+			_count_proxies(shown)
+		if missing:
+			missing_frames += 1
+		if switching:
+			_switch_keys.clear()
+		_jump_left = maxi(_jump_left - 1, 0)
+		var urgent := missing or first_waits or (_thread != null and _state.has(_task_key) \
+				and float(_state[_task_key].get("prio", FIRST_REST)) < FIRST_REST)
+		_pieces_per_frame = HURRY_PIECES if hurry else (URGENT_PIECES if urgent else CALM_PIECES)
+		_check_abort(first_waits)
+		max_loaded = maxi(max_loaded, in_full)
+		var t1 := Time.get_ticks_usec()
+		# One step a frame: a finished sector handed over (its state applied, its nodes queued), or
+		# its queued nodes added within the budget.
+		if not _poll_worker(focus):
+			_add_nodes(t0)
+		var t2 := Time.get_ticks_usec()
+		if capture:
+			stream_usec.append(t2 - t0)
+			busy_usec.append(t2 - t0 if _worked else 0)
+		_window_on = capture and (_thread != null or _any_adding())
+		if log and t2 - t0 > BUDGET_USEC:
+			print("stream: frame %d took %.2f ms (the tests %.2f, loading and adding %.2f)" % [frame, (t2 - t0) / 1000.0,
+					(t1 - t0) / 1000.0, (t2 - t1) / 1000.0])
+
+
+## Compare decisions per key, including queued prediction. Queued priorities cannot reach the worker.
+func _selection_difference(old: SelectionFixture, new: SelectionFixture) -> String:
+	var defaults := {"s": SectorStreamer.QUEUED, "want": false, "ahead": 0}
+	var adding := 0
+	for key in old.keys:
+		var a: Dictionary = old._state[key]
+		var b: Dictionary = new._state[key]
+		for field in defaults:
+			var default: Variant = defaults[field]
+			if a.get(field, default) != b.get(field, default):
+				return "%s %s was %s, got %s" % [key, field, a.get(field, default), b.get(field, default)]
+		if a["s"] != SectorStreamer.QUEUED and a.get("prio") != b.get("prio"):
+			return "%s priority was %s, got %s" % [key, a.get("prio"), b.get("prio")]
+		adding += int(b["s"] == SectorStreamer.ADDING)
+	if new._adding_count != adding:
+		return "adding count was %d, expected %d" % [new._adding_count, adding]
+	for field in ["worker_choice", "forced_requests", "release_requests", "missing_frames", "missing_log",
+			"proxy_near", "proxy_share", "proxy_share_frames", "proxy_run", "proxy_run_key", "max_loaded",
+			"forced", "jump_loads", "_jump_left", "_pieces_per_frame", "_switch_keys", "_switch_source", "_expect"]:
+		if old.get(field) != new.get(field):
+			return "%s was %s, got %s" % [field, str(old.get(field)), str(new.get(field))]
+	return ""
+
+
+## Cover exact edges and both sides, then moves that change yaw, speed, altitude and focus independently.
+func _selection_oracle() -> void:
+	var errors := ErrorTrap.new()
+	OS.add_logger(errors)
+	var start := Vector3(-512, 0, -512)
+	var distant := Vector3(2250, 0, -1180)
+	var landing := Vector3(-2600, 0, 1250)
+	var old := SelectionFixture.new()
+	var new := SelectionFixture.new()
+	for s in [old, new]:
+		root.add_child(s)
+		s.seed(start)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	root.add_child(viewport)
+	var camera := Camera3D.new()
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	camera.far = 1550.0
+	viewport.add_child(camera)
+
+	# [case, focus, vehicle, camera position, pitch, yaw, ortho size (0 for perspective)]
+	var steps: Array[Array] = []
+	for offset in [-0.25, 0.0, 0.25]:
+		var car := start + Vector3(offset - SectorStreamer.CAR_REACH, 0, offset)
+		steps.append(["car reach edge", start, car, Vector3.INF, 0.0, 0.0, 0.0])
+	for i in 36:
+		var x := 8.0 * (i if i < 18 else 36 - i)
+		var at := start + Vector3(x, 0, i * 3.0)
+		steps.append(["accelerate, turn, reverse", at, at, at + Vector3(0, 28, 20), -32.0, i * 11.0, 0.0])
+	for i in 8:
+		steps.append(["stationary yaw", start, start, start + Vector3(0, 35, 0), -35.0, i * 45.0, 0.0])
+	for i in 12:
+		var at := start + Vector3(i * 12.0, 45.0 + i * 50.0, 0)
+		steps.append(["helicopter climb", at, at, at + Vector3(0, 40, 70), -58.0, i * 15.0, 0.0])
+	steps.append(["expected shot", start, start, start + Vector3.UP * 200, -90.0, 0.0, 90.0])
+	steps.append(["cancel and expire", start, start, start + Vector3.UP * 200, -90.0, 0.0, 90.0])
+	steps.append(["lens switch", start, start, distant + Vector3.UP * 200, -75.0, 20.0, 230.0])
+	steps.append(["remote camera", start, start, distant + Vector3.UP * 200, -70.0, 20.0, 400.0])
+	steps.append(["remote focus", distant, start, distant + Vector3.UP * 200, -70.0, 20.0, 400.0])
+	for i in 4:
+		steps.append(["race jump", landing, landing, landing + Vector3.UP * 200, -90.0, 0.0, 900.0])
+	for i in 48:
+		var at := landing + Vector3(i * 0.1, 0, 0)
+		steps.append(["settling" if i < 36 else "settled", at, at, at + Vector3.UP * 200, -90.0, 0.0, 60.0])
+	steps.append(["upward view", landing, landing, landing + Vector3.UP * 500, 80.0, 0.0, 0.0])
+	steps.append(["proxies only", start, start, start + Vector3.UP * 200, -90.0, 0.0, 90.0])
+	steps.append(["load all", distant, distant, distant + Vector3.UP * 200, -90.0, 0.0, 90.0])
+
+	var pred_phases := {}
+	var asks: Array[Array] = []
+	var skipped := old.keys.size()
+	var settled_frames := 0
+	var seen_samples := 0
+	var switch_consumed := false
+	var failure := ""
+	for step in steps:
+		var label: String = step[0]
+		var focus: Vector3 = step[1]
+		var car: Vector3 = step[2]
+		var eye: Vector3 = step[3]
+		var lens: Camera3D = camera if eye.is_finite() else null
+		if lens != null:
+			camera.position = eye
+			camera.rotation_degrees = Vector3(step[4], step[5], 0)
+			camera.projection = Camera3D.PROJECTION_ORTHOGONAL if step[6] > 0.0 else Camera3D.PROJECTION_PERSPECTIVE
+			if camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+				camera.size = step[6]
+		match label:
+			"expected shot":
+				for s in [old, new]:
+					asks.append([s._add_expect({Vector2i(6, -4): 0.0, Vector2i(6, 3): 1.0}, 10.0, 1),
+							s._add_expect({Vector2i(6, -4): 2.0}, 10.0, 0)])
+			"cancel and expire":
+				for i in 2:
+					var s: SelectionFixture = [old, new][i]
+					var requests: Array[Array] = []
+					requests.assign(asks[i])
+					s.drop_expected(requests)
+					s._add_expect({Vector2i(7, -4): 0.0}, -1.0, 0)
+			"lens switch":
+				var planes := camera.get_frustum()
+				if old.prepare_switch(planes) != new.prepare_switch(planes) or old.resident(planes) != new.resident(planes):
+					failure = "switch readiness differs"
+					break
+				switch_consumed = not new._switch_keys.is_empty()
+			"settling", "settled":
+				old.look_ahead = false
+				new.look_ahead = false
+			"proxies only":
+				old.proxies_only = true
+				new.proxies_only = true
+			"load all":
+				old.load_all = true
+				new.load_all = true
+		old.begin_frame()
+		new.begin_frame()
+		old.update_exhaustive(focus, car, lens)
+		new.update(focus, car, lens)
+		var difference := _selection_difference(old, new)
+		if not difference.is_empty():
+			failure = "frame %d (%s), %s" % [new.frame, label, difference]
+			break
+		if new.ahead != Vector3.ZERO:
+			pred_phases[new.frame % SectorStreamer.AHEAD_EVERY] = true
+		if label == "lens switch":
+			switch_consumed = switch_consumed and new._switch_keys.is_empty()
+		if new.centre_calls > 1:
+			failure = "frame %d sampled the ground centre more than once" % new.frame
+			break
+		seen_samples += new.centre_calls
+		if label == "settled":
+			if new.centre_calls != 0:
+				failure = "frame %d sampled the ground centre with the view settled" % new.frame
+				break
+			settled_frames += 1
+			skipped = mini(skipped, old.reach_tests - new.reach_tests)
+		old.advance_worker()
+		new.advance_worker()
+	if failure.is_empty() and not errors.errors.is_empty():
+		failure = errors.errors[0]["text"]
+	if failure.is_empty() and (pred_phases.size() != SectorStreamer.AHEAD_EVERY or not switch_consumed
+			or new.jump_loads == 0 or new.missing_frames == 0 or seen_samples == 0 or settled_frames == 0 or skipped < new.keys.size() / 2.0):
+		failure = "coverage: %d prediction phases, switch consumed %s, %d jump loads, %d missing frames, %d centre samples, %d skips over %d settled frames" % [
+				pred_phases.size(), switch_consumed, new.jump_loads, new.missing_frames, seen_samples, skipped, settled_frames]
+	if failure.is_empty():
+		notes.append("selection oracle: %d frames, at least %d of %d sectors skipped on each of %d settled frames" % [
+				new.frame, skipped, new.keys.size(), settled_frames])
+	else:
+		problems.append("selection oracle: " + failure)
+	old.free()
+	new.free()
+	viewport.free()
+	OS.remove_logger(errors)
+
+
 # --- (c) identity ---------------------------------------------------------------------------
+
+## The monolithic diagnostic goes through the same Blocks conversion as the sectors.
+func _blocks_whole() -> void:
+	var before := Tiers.blocks
+	Tiers.blocks = true
+	var whole := MapBuilder.new()
+	whole.solo_site = "hotel_warszawa"  # Exercise the whole-map builder with one real landmark.
+	root.add_child(whole)
+	whole.build("res://map/centrum.json", ShaderMaterial.new(), ShaderMaterial.new())
+	var buildings := 0
+	var detailed := 0
+	for child in whole.get_children():
+		var node := child as MeshInstance3D
+		if BlockCity.is_building(node, whole.building_material):
+			buildings += 1
+			if not node.mesh.has_meta(BlockCity.BUILT):
+				detailed += 1
+	if buildings == 0 or detailed != 0:
+		problems.append("monolithic Blocks: %d buildings, %d still detailed" % [buildings, detailed])
+	else:
+		notes.append("monolithic Blocks: %d converted building meshes" % buildings)
+	whole.free()
+	Tiers.blocks = before
+
 
 func _identity() -> void:
 	var t0 := Time.get_ticks_msec()

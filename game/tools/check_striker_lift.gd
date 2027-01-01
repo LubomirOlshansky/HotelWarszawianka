@@ -14,10 +14,11 @@ extends SceneTree
 ##  6. nothing of it is left drawn after a run, once the player has gone.
 ##  7. the life round it: the party is on the club's real deck, big, and nobody stands on the sofa's rug or in the
 ##     furniture; the police stand off every road and out of every wall.
-##  8. with a screen to play them on, a pixel film comes when the sofa hooks on and one at the set-down; the goal is
-##     not shown again on the pitch, only the cheering, and he is still paid once.
+##  8. the opening holds take-off, a resume skips it, and the pickup film holds the load until the live lift;
+##     at set-down each entry shows its own goal once and pays once. All three films pause the clock.
 ##   godot --headless --path game --script res://tools/check_striker_lift.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
+const DialogueScript := preload("res://scripts/dialogue.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
@@ -48,14 +49,23 @@ class TowerMap extends Fakes.FlatMap:
 		return StrikerLift.CLUB_DECK if Vector2(x, z).distance_to(StrikerLift.CLUB) < 20.0 else 0.0
 
 
+class StrikerDialogue extends Fakes.Dialogue:
+	func line(group: String, tag := "", prefer := false) -> Array:
+		var recorded := super(group, tag, prefer)
+		return DialogueScript.words(group, tag) if group == "striker_lift" else recorded
+
+
 var bad: Array[String] = []
 var _hud: Fakes.Hud
 var _wallet: Wallet
 var _dialogue: Fakes.Dialogue
+var _sfx: Fakes.Sfx
 var _heli: Heli
 var _director: Activities
 var _lift: StrikerLift
 var _flying := false
+var _takeoffs := 0
+var _scene_up: Callable
 
 
 func _init() -> void:
@@ -75,9 +85,17 @@ func _run() -> void:
 	_places(data)
 	_life(data)
 	_make()
+	await _interrupt_and_resume()
+	_lift.set("_scene_up", Callable())
 	_whole_run()
 	_late_run()
-	_filmed_run()
+	_lift.set("_scene_up", _scene_up)
+	await _filmed_run("oskar_goal", 0.0)
+	await _filmed_run("oskar_goal_bench", 50.0)
+	await _filmed_run("oskar_goal_stoppage", 120.0)
+	_unfilmed_run(true)
+	_unfilmed_run(false)
+	_lift.set("_scene_up", Callable())
 	_given_up()
 	_wallet.free()
 	if FileAccess.file_exists(SCRATCH):
@@ -216,16 +234,18 @@ func _make() -> void:
 	_hud = Fakes.Hud.new()
 	_wallet = Wallet.new()
 	_wallet.path = SCRATCH
-	_dialogue = Fakes.Dialogue.new()
+	_dialogue = StrikerDialogue.new()
+	_sfx = Fakes.Sfx.new()
 	_heli = Heli.new()
 	_heli.bounds = Rect2(-9000, -9000, 18000, 18000)
 	var map := TowerMap.new()
-	for n: Node in [_hud, _dialogue, _heli, map]:
+	for n: Node in [_hud, _dialogue, _sfx, _heli, map]:
 		world.add_child(n)
 	_heli.top_height = map.top_height
 	_heli.set_physics_process(false)
 	_heli.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_director = Activities.new()
+	_director.wallet = _wallet
 	_director.world_free = func() -> bool: return true
 	var ctx := GameCtx.new()
 	ctx.flags = DevFlags.new()
@@ -233,11 +253,17 @@ func _make() -> void:
 	ctx.hud = _hud
 	ctx.wallet = _wallet
 	ctx.dialogue = _dialogue
+	ctx.sfx = _sfx
+	ctx.pause = GameCtx.PauseReasons.new(self)
+	_scene_up = ctx.scene_up
 	ctx.map = map
 	ctx.heli = _heli
+	ctx.tod = Fakes.Clock.new()
+	world.add_child(ctx.tod)
 	ctx.vehicle = func() -> Array: return [_heli.global_position, _heli.speed() * 3.6, _flying, _heli.speed()]
 	ctx.hour = func() -> float: return 15.0
 	ctx.take_off = func() -> void:
+		_takeoffs += 1
 		_flying = true
 		_heli.place(Vector3(StrikerLift.CLUB.x - 200.0, 2.0, StrikerLift.CLUB.y + 60.0), 0.0, Heli.CRUISE)
 	_lift = StrikerLift.new()
@@ -248,6 +274,39 @@ func _make() -> void:
 	_director.add(_lift)
 	_lift.joined(ctx)
 	_lift.invites["striker"] = ["x", "x"]
+	_lift.resume_rings["striker"] = _lift.ring
+
+
+## Leave a taken run before the hook, then give a fresh activity its saved run mark.
+func _interrupt_and_resume() -> void:
+	_wallet.persistent = false
+	_hud.vehicle_shown = true
+	_ok(_lift.ring() and _lift.answer_now(), "Halina's call starts the run")
+	var intro: Dictionary = _wallet.intro.duplicate()
+	_ok(Activity.QuestBook.cut_short(intro, "striker"), "the accepted flight survives process exit")
+	var go: String = _lift._w("go")[1]
+	var hints := _hud.toasts_en.count(go)
+	_ok(not _flying and _takeoffs == 0, "the opening must come before take-off")
+	await _film("oskar_intro")
+	_ok(_flying and _takeoffs == 1 and _hud.toasts_en.count(go) == hints + 1,
+			"skipping the opening takes off once and gives the go hint")
+	_ok(_hud.status_title != "" and _hud.hint_en != "", "the accepted flight immediately names the mission and its next action")
+	_lift.drop(true)
+	_ok(not Activity.QuestBook.cut_short(_wallet.intro, "striker"), "an explicit quit clears the resume mark")
+	_wallet.intro = intro
+	_flying = false
+	_lift._resume_seen = false
+	for i in int((Activity.RESUME_SETTLE + 1.0) / DT):
+		_lift._process(DT)
+	_ok(_lift.stage == StrikerLift.Stage.FLY and _flying and _takeoffs == 2 and not _hud.card_showing() and _lift.pixel_scenes == null,
+			"the saved flight restarts at pickup through the kit without an opening film")
+	if _lift.phase == Activity.Phase.RUN:
+		_heli.place(_lift.club_at + Vector3(-55.0, -45.0, 0.0), 0.0, 80.0)
+		_lift._fly(0.1)
+		_ok("▲" in _hud.status and "▲" in _hud.hint_en and not _lift.sling.attached,
+				"below the roof: keep the mission title and tell the pilot to climb in both languages")
+		_lift.drop(true)
+	_flying = false
 
 
 ## Frames of flight: the stick towards `to` as a player holds it, `side` a sideways wobble. Stops when `done` says so.
@@ -279,15 +338,20 @@ func _whole_run() -> void:
 	_ok(_lift.ring(), "Halina does not ring")
 	_hud.press(0)
 	_hud.press(0)
+	_ok(StrikerLift.GameTime.in_hours(_lift.clock_node.hour, StrikerLift.HOURS), "taking the striker at night waits until the club opens")
 	_ok(_lift.phase == Activity.Phase.RUN and _flying and _lift.stage == StrikerLift.Stage.FLY, "taking the job does not take off")
 	_ok(_lift.party != null, "nobody parties on the roof")
 	_ok(_director.load_words().is_empty(), "before the pickup landing is not free")
 	_hook()
 	_ok(_director.load_words().size() == 2 and str(_director.load_words()[0]) != "", "the helicopter may land with a sofa under it")
 	var goal := StadiumMatch.CENTRE
+	_ok(not _lift.has_target(), "a new target at the hook sends the camera away from the lift")
 	_fly(goal, 3.0)
 	_ok(_lift._at.y > StrikerLift.CLUB_DECK - 0.1, "the sofa left the roof through it: %.0f m" % _lift._at.y)
-	_ok(_hud.status_title.contains(" · "), "the status line does not name him and the clock: %s" % _hud.status_title)
+	_fly(goal, 1.5)
+	_ok(_lift.has_target(), "the stadium is never marked")
+	_ok(_hud.status_title.contains("Oskar") and _hud.count != "" and _hud.hint_en != "",
+			"the status line names Oskar, the clock and the next action")
 	_ok(_fly(goal, 200.0, 0.0, func() -> bool: return _lift.sling.lowering), "over the pitch the rope does not pay out")
 	_ok(_lift.match_scene != null, "the stadium is empty")
 	_ok(_lift.match_scene != null and _lift.match_scene.has_node("MatchPolice"), "no police at the stadium")
@@ -301,6 +365,8 @@ func _whole_run() -> void:
 	_ok(spare > 8.0 and spare < 45.0, "a straight flight leaves %.0f s of the clock" % spare)
 	_ok(_wallet.zl == zl + int(_lift.last["pay"]) and int(_wallet.jobs.get("striker_lift", 0)) == 1, "the pay is not in the wallet once")
 	_ok(_heli.sling == 0.0 and not _lift.sling.visible, "set down: the rope is still there or the helicopter still heavy")
+	_ok(_hud.status_title.contains("Oskar") and _hud.hint_en != "" and not _lift.has_target(),
+			"after set-down: keep the mission and next action visible through the goal")
 	_ok(not _lift.takes_abort(), "he is paid, and the ✕ can still give the run up")
 	_ok(_fly(goal, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card after the goal")
 	_ok(_lift._scored and _lift.match_scene.act == StadiumMatch.Act.GOAL, "he does not score")
@@ -331,29 +397,89 @@ func _late_run() -> void:
 	_hud.press(0)
 
 
-func _filmed_run() -> void:
-	var up: Array[bool] = []
-	_lift.set("_scene_up", func(on: bool) -> void: up.append(on))
+func _film(id: String, tap := true) -> void:
+	var film := _lift.pixel_scenes
+	_ok(film != null and film.id == id and paused and not _hud.visible, "%s must pause and cover the game" % id)
+	if film == null:
+		return
+	var secs := _lift.sling.secs
+	var run_t := _lift._run_t
+	var show_t := _lift._show_t
+	_lift.set_process(true)
+	await create_timer(0.2).timeout
+	_lift.set_process(false)
+	_ok(film.frame > 0 and _lift.sling.secs == secs and _lift._run_t == run_t and _lift._show_t == show_t,
+			"%s must play while the flight and match clocks stand" % id)
+	if tap:
+		film._age = 1.0
+		var touch := InputEventScreenTouch.new()
+		touch.pressed = true
+		root.push_input(touch)
+	else:
+		for i in 240:
+			if _lift.pixel_scenes == null:
+				break
+			film._process(0.1)
+	_ok(_lift.pixel_scenes == null and not paused and _hud.visible, "%s must return to the game once" % id)
+	await process_frame
+
+
+func _filmed_run(goal_film: String, delay: float) -> void:
 	_heli.place(Vector3(StrikerLift.CLUB.x - 60.0, 140.0, StrikerLift.CLUB.y), 0.0, 140.0)
-	_lift.start()
-	_hook()
-	_ok(_lift.pixel_scenes != null and _lift.pixel_scenes.id == "oskar_pickup", "the pick-up's film does not play when the sofa hooks on")
-	if _lift.pixel_scenes != null:
-		_lift.pixel_scenes._age = 1.0  # past the moment in which a tap doesn't count
-		_lift.pixel_scenes.skip()
-	var zl := _wallet.zl
-	_ok(_fly(StadiumMatch.CENTRE, 260.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.SHOW), "the filmed flight never lands")
-	_ok(_lift.pixel_scenes != null and _lift.pixel_scenes.id == "oskar_goal", "the goal's scene does not play at the set-down")
-	if _lift.pixel_scenes != null:
-		_lift.pixel_scenes._age = 1.0  # past the moment in which a tap doesn't count
-		_lift.pixel_scenes.skip()
-	_ok(up == [true, false, true, false], "the game was not held and let go once for each film: %s" % [up])
-	_fly(StadiumMatch.CENTRE, DT)
-	_ok(_lift._scored, "after the scene he runs and shoots again on the pitch")
-	_ok(_fly(StadiumMatch.CENTRE, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card after the scene")
-	_ok(_wallet.zl == zl + int(_lift.last["pay"]), "with the scenes the pay is not in the wallet once")
+	_lift.intent = "play_now"
+	_ok(_lift.ring() and _lift.open_offer_now(), "QUESTS opens Halina's offer")
 	_hud.press(0)
-	_lift.set("_scene_up", Callable())
+	await _film("oskar_intro")
+	_hook()
+	_ok(_lift.sling.attached and _lift.sling.resting and _lift.sling.secs == 0.0, "pickup must play at the hook on the deck")
+	_ok(_lift.party != null and _lift.party._wave_until > _lift.party._t, "the rooftop dancers wave as the sofa lifts")
+	var pos := _heli.global_position
+	var load := _lift.sling.p
+	await _film("oskar_pickup", goal_film != "oskar_goal")
+	_ok(_lift.sling.attached and _lift.sling.resting and _lift.sling.secs == 0.0
+			and _heli.global_position == pos and _lift.sling.p == load and _lift.sling.churn == 0.0,
+			"the hook position, load, clock and churn must hold until the film ends")
+	var goal := StadiumMatch.CENTRE
+	_ok(_fly(goal, 15.0, 0.0, func() -> bool:
+		return StrikerLift._flat(_lift.sling.p, _lift.club_at) > StrikerLift.CLUB_CLEAR or _lift.pixel_scenes != null),
+			"the sofa never leaves the roof under the live rope")
+	_ok(_lift.pixel_scenes == null and not _lift.sling.resting and _lift.sling.visible
+			and _lift.sling.secs > 0.0 and _lift.sling.churn < Sling.CAREFUL and _lift.party != null
+			and is_equal_approx(Sling.anchor_of(_heli).distance_to(_lift.sling.p), _lift.sling.length),
+			"departure must lift the sofa smoothly in gameplay, with the party still on the roof")
+	_lift.sling.secs += delay  # leave the flight alone and exercise each match entry
+	var zl := _wallet.zl
+	var jobs := int(_wallet.jobs.get("striker_lift", 0))
+	var cheers := _sfx.played.count(["crowd_cheer", Vector3.INF])
+	_ok(_fly(goal, 260.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.SHOW), "the filmed flight never lands")
+	_ok(not _lift._scored, "the pitch starts the goal behind the ending")
+	await _film(goal_film, goal_film != "oskar_goal_bench")
+	_ok(_lift._scored and _lift.match_scene.act == StadiumMatch.Act.GOAL and _lift.match_scene.ball_at.is_equal_approx(StrikerLift.TOP_CORNER),
+			"the pitch must start at the cheering after " + goal_film)
+	_ok(_fly(goal, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card after " + goal_film)
+	_hud.press(0)
+	_ok(_wallet.zl == zl + int(_lift.last.get("pay", 0)) and int(_wallet.jobs.get("striker_lift", 0)) == jobs + 1,
+			"the filmed delivery pays once for " + goal_film)
+	_ok(_sfx.played.count(["crowd_cheer", Vector3.INF]) == cheers + 1, "the stadium celebrates once after " + goal_film)
+
+
+func _unfilmed_run(replay: bool) -> void:
+	_flying = false
+	_lift.intent = "replay" if replay else ""
+	_lift.autopilot = not replay
+	_lift.start()
+	_ok(_flying and _lift.pixel_scenes == null, "replay and autopilot take off without the opening")
+	_hook()
+	var goal := StadiumMatch.CENTRE
+	_ok(_lift.sling.resting and _lift.pixel_scenes == null, "replay and autopilot hook on the deck without a scene")
+	_ok(_fly(goal, 260.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.SHOW or _lift.pixel_scenes != null),
+			"the unfilmed flight never lands")
+	_ok(_lift.pixel_scenes == null and not _lift._scored and _lift.stage == StrikerLift.Stage.SHOW,
+			"replay and autopilot start the pitch sequence before the goal")
+	_ok(_fly(goal, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card without a scene")
+	_ok(_lift._scored and _lift.match_scene.act == StadiumMatch.Act.GOAL, "the pitch scores its own goal without a film")
+	_hud.press(0)
+	_lift.autopilot = false
 
 
 func _given_up() -> void:
@@ -365,3 +491,12 @@ func _given_up() -> void:
 	_lift.drop(true)
 	_ok(_wallet.zl == zl and _heli.sling == 0.0 and not _lift.sling.visible and _lift._rig.is_empty() and _lift.match_scene == null and _lift.party == null,
 			"given up with a load: something of it is left, or it was paid")
+	var rows := Activity.QuestBook.story_facts([_lift.story_def()], [15.0, 1], _wallet.intro, _wallet.jobs)
+	_ok(bool(rows[0].get("can_call")) and _director.inbox().is_empty(),
+			"after quitting, Halina can be called from QUESTS without a missed call")
+	_ok(_lift.ring(), "Halina must be callable again after quitting")
+	_lift._process(_lift.life_now() + 1.0)
+	_ok(_lift.idle() and _lift.ring(), "ignoring Halina's call must not lose the mission")
+	_hud.press(1)
+	_ok(_lift.ring(), "declining Halina's call must not lose the mission")
+	_lift.set_aside()

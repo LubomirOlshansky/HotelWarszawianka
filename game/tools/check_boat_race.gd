@@ -30,6 +30,7 @@ const BoatRace := preload("res://scripts/boat_race.gd")
 const V2 := preload("res://scripts/boat_race_v2.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Main := preload("res://scripts/main.gd")
+const Rivals := preload("res://scripts/rivals.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Boat := preload("res://scripts/boat.gd")
 const BoatStreaks := preload("res://scripts/boat_streaks.gd")
@@ -338,6 +339,7 @@ func _make_race(map: WaterMap, hud: Fakes.Hud, v2 := false) -> Node:
 func _race(map: WaterMap, hud: Fakes.Hud) -> Node:
 	var race := _make_race(map, hud)
 	race.board()
+	_ok(not race.v2 and race.v2_states.is_empty() and not race.v2_camera(), "the classic race starts without the behind-boat camera")
 	var t := 0.0
 	var stuck_t := 0.0
 	var last_li := 0.0
@@ -1040,10 +1042,10 @@ func _police_boat_flag(expected: bool) -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var rhs := source.get_slice("police.flying = ", 1).get_slice("\n", 0).get_slice("#", 0).strip_edges()
 	var flag := Expression.new()
-	if flag.parse(rhs, ["flying", "boat_race", "boating"]) != OK:
+	if flag.parse(rhs, ["flying", "boat_race", "venues"]) != OK:
 		_fail("B-09 could not read Main's police flag")
 		return
-	var ignored: Variant = flag.execute([false, _r, _r.busy()])
+	var ignored: Variant = flag.execute([false, _r, preload("res://scripts/venues.gd").new()])
 	_ok(not flag.has_execute_failed() and ignored == expected,
 			"B-09 police ignore the player on the drive to the pontoon (flag %s, want %s)" % [ignored, expected])
 
@@ -1051,7 +1053,7 @@ func _police_boat_flag(expected: bool) -> void:
 ## Main's boat input keeps the Classic arrow ramp across frames.
 func _p_classic_steering() -> void:
 	var main := Main.new()
-	var hud := Main.Hud.new()
+	var hud := Hud.new()
 	main.hud = hud
 	main.car = Main.Car.new()
 	main.boat_race = BoatRace.new()
@@ -1074,7 +1076,7 @@ func _p_classic_steering() -> void:
 ## Point and Fixed throttle is analogue, crosses the rocket-start threshold, and releases for Fotka.
 func _p_player_input() -> void:
 	var main := Main.new()
-	main.hud = Main.Hud.new()
+	main.hud = Hud.new()
 	main.car = Main.Car.new()
 	main.heli = Main.Heli.new()
 	main.boat_race = BoatRace.new()
@@ -2043,7 +2045,7 @@ func _frame_growth(v2: bool) -> Vector2:
 	_rig(1, v2)
 	_r.autopilot = true
 	_r.set_process(false)
-	var hud := Main.Hud.new()
+	var hud := Hud.new()
 	_pw.add_child(hud)
 	_r.hud = hud
 	var camera := Camera3D.new()
@@ -2217,7 +2219,7 @@ func _p_boat_road_flags() -> void:
 	game.boat_race = _r
 	game.traffic = Main.Traffic.new()
 	game.trams = Main.Trams.new()
-	game.rivals = Main.Rivals.new()
+	game.rivals = Rivals.new()
 	game._feed_life(Vector3.ZERO)
 	_ok(game.traffic.player_on_road and game.trams.player_on_road, "driving to the pontoon still affects road traffic")
 	_r.board()

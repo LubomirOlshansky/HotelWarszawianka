@@ -9,8 +9,8 @@ extends SceneTree
 ## lite copy (no specular lobe) more than ground.gdshader.
 ##
 ## This estimates that cost from the source (includes resolved, comments dropped). The estimate
-## also counts ternaries. It checks every spatial shader in res://shaders and the generated lite
-## building shader. The budgets sit a little under the first count that failed on the phone:
+## also counts ternaries. It checks the spatial shaders in res://shaders and its Blocks directory,
+## plus the generated lite building shader. The budgets sit a little under the first count that failed on the phone:
 ## ground.gdshader passed at 275 and failed at 285 (lit), building's lite copy passed at 508 and
 ## failed at 518, led_screen.gdshader (unshaded) passes at 309.
 ## Prints each shader's cost and `check_shader_budget: OK`, else the shaders over and exit 1.
@@ -18,6 +18,7 @@ extends SceneTree
 
 const DIR := "res://shaders/"
 const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
+const BLOCKS_SHADERS := [GPU_QUIRKS.BLOCKS_BUILDING, GPU_QUIRKS.BLOCKS_GROUND, "res://shaders/blocks/foliage.gdshader"]
 const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 418}
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
@@ -36,7 +37,9 @@ const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd", "promo_reel_mlotek.gd", 
 ## glass tables cost 0.88 ms of GPU on the Galaxy A56 (2026-12-23).
 const TABLE_ROWS := 16
 const NO_GLASS := "#define NO_GLASS_TABLES\n"
-const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
+## Keep the Blocks polish within the existing fragment control-flow cost.
+const CAPS := {"building.gdshader": 419, "panel.gdshader": 200, "chain_front.gdshader (Blocks)": 37,
+		"blocks/building.gdshader": 131, "blocks/foliage.gdshader": 38, "blocks/ground.gdshader": 138}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
 var _flow := RegEx.create_from_string("\\bif\\s*\\(|\\bfor\\s*\\(|\\bwhile\\s*\\(|\\breturn\\b|\\?|&&|\\|\\|")
@@ -46,15 +49,36 @@ var _call := RegEx.create_from_string("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
 func _init() -> void:
 	var over: PackedStringArray = []
 	var files := DirAccess.get_files_at(DIR)
+	for file in DirAccess.get_files_at(DIR.path_join("blocks")):
+		files.append("blocks/" + file)
 	var building_file := GPU_QUIRKS.BUILDING.get_file()
 	if not files.has(building_file):
 		over.append("%s is missing" % building_file)
+	for path: String in BLOCKS_SHADERS:
+		if not files.has(path.trim_prefix(DIR)):
+			over.append("%s is missing from the shader budget" % path.trim_prefix(DIR))
 	for f in files:
 		if not f.ends_with(".gdshader"):
 			continue
 		var code := _strip(_resolve(DIR + f, {}))
 		# The source as the compiler sees it: blocks its defines switch off are not in it.
 		var variants := {f: preprocess(code)}
+		if f == "windscreen.gdshader":
+			var simple := preprocess("#define SIMPLE_GLASS\n" + code)
+			variants[f + " (Low / Blocks)"] = simple
+			if simple.contains("hint_screen_texture") or simple.contains("hint_depth_texture") or simple.contains("textureLod("):
+				over.append("Low and Blocks windscreen must paint drops without screen or depth reads")
+		if DIR + f == GPU_QUIRKS.CHAIN_FRONT:
+			var blocks := preprocess(GPU_QUIRKS.BLOCKS_FRONT_DEFINE + "\n" + code)
+			variants[f + " (Blocks)"] = blocks
+			if not blocks.contains("render_mode unshaded") or blocks.contains("BAYER["):
+				over.append("chain_front.gdshader (Blocks) needs unshaded lighting and arithmetic dither")
+			var wall := preprocess(_strip(_resolve(GPU_QUIRKS.BLOCKS_BUILDING, {})))
+			var threshold := "if (dither < BLOCK_GHOST_THRESHOLD(fade, ghost_keep))"
+			var definition := "#define BLOCK_GHOST_THRESHOLD(fade, keep)"
+			if not blocks.contains(threshold) or not wall.contains(threshold) \
+					or not blocks.contains(definition) or not wall.contains(definition):
+				over.append("Blocks walls and storefronts must use the shared ghost discard threshold")
 		if f == building_file:
 			if code.count(GPU_QUIRKS.BUILDING_MODE) != 1:
 				over.append("%s must have exactly one lite anchor \"%s\"" % [f, GPU_QUIRKS.BUILDING_MODE])
@@ -77,6 +101,11 @@ func _init() -> void:
 					var count := pattern.search_all(calls).size()
 					if count != 1:
 						over.append("%s has %d call sites for %s, expected one" % [label, count, callee])
+			# Upscaling runs at display resolution. It must reuse the container's
+			# source texture with one tap and no screen copy.
+			if label == "upscale.gdshader":
+				if source.count("texture(TEXTURE,") != 1 or source.contains("hint_screen_texture") or _flow.search(source) != null:
+					over.append("upscale.gdshader must be branchless and use one viewport texture sample")
 			if not source.contains("shader_type spatial"):
 				continue
 			if f in FILM_ONLY:
@@ -89,8 +118,9 @@ func _init() -> void:
 			print("%s: %d of %d%s" % [label, cost, budget, " (unshaded)" if unshaded else ""])
 			if cost > budget:
 				over.append("%s %d > %d" % [label, cost, budget])
-			if CAPS.has(f) and cost >= int(CAPS[f]):
-				over.append("%s %d, its cap is under %d" % [label, cost, CAPS[f]])
+			var cap := int(CAPS.get(label, CAPS.get(f, 0)))
+			if cap > 0 and cost >= cap:
+				over.append("%s %d, its cap is under %d" % [label, cost, cap])
 	for f: String in FILM_SCRIPTS:
 		over.append_array(_shipped_in("scripts/" + f))
 	# The frozen copies old Adrenos draw: neither they nor the includes they share may grow (each links on

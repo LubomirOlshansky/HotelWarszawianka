@@ -38,6 +38,7 @@ const QualityKeep := preload("res://scripts/quality_keep.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Main := preload("res://scripts/main.gd")
+const Rivals := preload("res://scripts/rivals.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -76,6 +77,35 @@ class FakeMain:
 		quality = auto_quality if choice == Tiers.AUTO else choice
 		keep.applied(quality)
 		applied += 1
+
+
+## Drive the real street trial with a scripted wall clock, cap and thermometer.
+class StreetDrive:
+	extends RefCounted
+	var _keep := QualityKeep.new()
+	var quality := Tiers.LOW
+	var quality_choice := Tiers.LOW
+	var settings := Settings.new()
+	var flags := {"bench": false, "probe": false, "view_bench": ""}
+	var _phone_bench := false
+	var _cap := 60
+	var title: Object
+	var _opening_on := false
+	var car := {"vel": Vector3.FORWARD * 5.0}
+	var cap_updates := 0
+	var style_updates := 0
+
+	func _apply_fps(_keep_window: bool) -> void:
+		cap_updates += 1
+		_cap = Tiers.frame_cap(quality, settings.fps, _keep.enhanced_street(quality_choice, quality), -1, false)
+
+	func _apply_style() -> void:
+		style_updates += 1
+
+	func drive(fps: int, seconds: int, own_street := true) -> void:
+		_keep.heat = Thermal.status()
+		for i in fps * seconds:
+			_keep.street_frame(self, 1.0 / fps, own_street)
 
 
 ## What block_swap.gd reads and calls of main.gd, with the real wallet, settings and QualityKeep on scratch files.
@@ -280,9 +310,49 @@ func _city_sampling() -> void:
 	main._govern()
 	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05) and main._keep._sec_t == 0.0,
 			"a short stale sample across a long tick gap earns no verdict time")
+	_live_bench_pause(main)
 	_blocking_load(main)
 	await _population_drop(main)
 	main.free()
+
+
+func _live_bench_pause(main: TestGame) -> void:
+	var previous_flags := main.flags
+	var previous_stats := main._stats
+	main.flags = Main.DevFlags.new()
+	main.flags.m = main
+	main.flags.parse_with(PackedStringArray(["--view-bench=live"]))
+	var stats := Main.BenchStats.new()
+	main._stats = stats
+	stats.view_rid = main.sv.get_viewport_rid()
+	stats.screen_rid = root.get_viewport_rid()
+	stats.profile = true
+	stats.start()
+	var speed := Main.BenchStats.LIVE_SPEED + 1.0
+	var cap := Main.BenchStats.LIVE_CAP
+	for interruption in ["map pause", "background"]:
+		stats._last_usec -= 600_000_000
+		stats._ticks_at -= 1200
+		if interruption == "map pause":
+			main._pause.hold(Main.PauseReasons.MAP)
+			main._pause.release(Main.PauseReasons.MAP)
+		else:
+			var choice := main.quality_choice
+			main.quality_choice = Tiers.LOW
+			main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+			main.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+			main.quality_choice = choice
+		var ticks_before := stats._ticks
+		var frames_before := stats.frames.size()
+		var moving := stats.sample_live(cap, speed)
+		_expect(moving == 0.0 and stats.frames.size() == frames_before and stats._ticks == ticks_before
+				and stats._ticks_at == Engine.get_physics_frames(), "%s: live view bench discards the gap while the car keeps its speed" % interruption)
+		frames_before = stats.frames.size()
+		stats._last_usec -= 33_333
+		_expect(stats.sample_live(cap, speed) > 0.0 and stats.frames.size() == frames_before + 1,
+				"%s: the next moving frame is scored" % interruption)
+	main.flags = previous_flags
+	main._stats = previous_stats
 
 
 func _blocking_load(main: TestGame) -> void:
@@ -302,7 +372,10 @@ func _blocking_load(main: TestGame) -> void:
 	main.governor.reset(main._clock_s())
 	var played: float = main._keep._auto_s
 	var settle: float = main._keep._live_settle
+	stats.profile = true
+	stats.start()
 	stats._last_post = 1000000
+	stats._phys0 = 1005000
 	stats._proc0 = 1012000
 	stats._pre = 1014000
 	stats._record_post_draw(1016000)
@@ -326,6 +399,47 @@ func _blocking_load(main: TestGame) -> void:
 	_expect(main.governor.sample_ms == 16.0 and is_equal_approx(main._keep._auto_s, played + 0.016)
 			and is_equal_approx(main._keep._live_settle, settle - 0.016),
 			"the next clean draw resumes Auto sampling")
+	var samples := stats._samples
+	_expect(samples.physics_ms[0] == 7.0 and samples.submit_ms[0] == 2.0
+			and Main.BenchStats.distribution(samples.process_ms).p95 == 384.0,
+			"the moving diagnostic still records the process spike and separates physics and submission")
+	var old_mode := main.fcam.mode
+	main.fcam.set_mode(Main.FollowCamera.VIEW_HIGH)
+	main._camera_source = "vehicle"
+	stats.last_ms = 50.0
+	main._govern()
+	_expect(is_equal_approx(main._keep._auto_s, played + 0.016), "a temporary tunnel camera earns no Auto verdict time")
+	main.settings.quality_pending = true
+	main._keep._pending_s = QualityKeep.PENDING_CLEAR_S - 0.04
+	var air := main._keep._air_s
+	main.flying = true
+	main._wide = true
+	main.governor.tick(main._clock_s(), true)  # the take-off boundary discards one sample
+	stats.last_ms = 50.0
+	main._govern()
+	_expect(is_equal_approx(main._keep._air_s, air + 0.05) and not main.settings.quality_pending,
+			"flight with Behind selected still counts air time and clears pending quality")
+	main.flying = false
+	main._wide = false
+	main.governor.tick(main._clock_s(), false)
+	main.fcam.set_mode(old_mode)
+	main._camera_source = "player"
+	# The fixture has no city owners (sky, traffic, etc.) to profile.
+	stats = Main.BenchStats.new()
+	stats.view_rid = main.sv.get_viewport_rid()
+	stats.screen_rid = root.get_viewport_rid()
+	stats.profile = true
+	stats.start()
+	stats._last_usec -= 600000000
+	_expect(stats.sample_live(30, 0.0) == 0.0 and stats.frames.is_empty(),
+			"ten minutes parked cannot complete a live drive")
+	_expect(stats.sample_live(30, 8.0) == 0.0 and stats.frames.is_empty(),
+			"moving again starts a fresh interval")
+	stats._last_usec -= 33000
+	_expect(stats.sample_live(30, 8.0) >= 0.033 and stats.frames.size() == 1,
+			"live time counts the moving wall interval")
+	_expect(stats.sample_live(60, 8.0) < 0 and stats.frames.size() == 1,
+			"a changed cap invalidates live scoring before the next sample")
 	main.streamer = null
 	streamer.free()
 
@@ -356,6 +470,12 @@ func _population_drop(main: TestGame) -> void:
 			"trimmed Medium to Low decreases both actual populations")
 	main._set_quality(Tiers.LOW, false)
 	_expect(main.governor.cpu == 0, "switching to manual Low keeps the active governor trims")
+	var platform := Tiers.blocks_platform_override
+	Tiers.blocks_platform_override = "iOS"
+	main._set_quality(Tiers.BLOCKS, false)
+	Tiers.blocks_platform_override = platform
+	_expect(main.quality_choice == Tiers.LOW and main.quality == Tiers.LOW,
+			"an in-session Blocks choice on iOS applies and keeps Low")
 	main._set_quality(Tiers.HIGH, false)
 	_expect(main.governor.cpu == Main.Governor.TOP and main.governor.gpu == Main.Governor.TOP,
 			"a manual High choice restores its own extras")
@@ -381,7 +501,7 @@ func _road_body_swaps(main: TestGame) -> void:
 	main.car.process_mode = Node.PROCESS_MODE_DISABLED
 	map.add_child(main.car)
 	main.trams = Main.Trams.new()
-	main.rivals = Main.Rivals.new()
+	main.rivals = Rivals.new()
 	var car := traffic.add_car(0, 0, 30.0, 1, Color.SLATE_GRAY, Main.Traffic.DRESS_WEDDING)
 	var taxi := traffic.add_crazy(0, 0, 55.0, 3)
 	var patrol := traffic.add_police(0, 1, 40.0)
@@ -600,6 +720,7 @@ func _initialize() -> void:
 
 	await _experimental_guard()
 	_wall_windows()
+	_street_trial()
 	_live_boundaries()
 	_live_steps()
 	_race_view()
@@ -621,6 +742,70 @@ func _initialize() -> void:
 		for line in problems:
 			print("check_quality_keep: FAIL %s" % line)
 		quit(1)
+
+
+## The fallback changes only the rendering trial, once per launch. Seven slow
+## seconds in a complete window are fine. The eighth must come from moving play.
+func _street_trial() -> void:
+	QualityKeep._session_street_fallback = ""
+	var drive := StreetDrive.new()
+	var keep := drive._keep
+	keep.strong = true
+	Thermal.forced = Thermal.NONE
+	drive.settings.fps = 60
+	drive.settings.quality = Tiers.LOW
+	drive.drive(40, 5)
+	_expect(keep._street_slow.is_empty(), "the first five seconds are settle and never counted")
+	drive.drive(40, 7)
+	drive.drive(50, 3)
+	_expect(keep.street_fallback.is_empty() and keep._street_slow.count(true) == 7,
+			"only rates strictly below 50 count, and seven slow moving seconds are allowed")
+	drive.drive(40, 10, false)
+	keep.borrowed = true
+	drive.drive(40, 10)
+	keep.borrowed = false
+	drive.car.vel = Vector3.ZERO
+	drive.drive(40, 10)
+	_expect(keep.street_fallback.is_empty() and keep._street_slow.count(true) == 7,
+			"flight, borrowed and stopped seconds do not enter the moving window")
+	drive.car.vel = Vector3.FORWARD * 5.0
+	drive.drive(60, 7)
+	drive.drive(45, 7)
+	_expect(keep.street_fallback.is_empty(), "seven slow seconds among the latest ten still qualify")
+	drive.drive(45, 1)
+	_expect(not keep.enhanced_street(Tiers.LOW, Tiers.LOW) and not keep.enhanced_street(Tiers.MEDIUM, Tiers.MEDIUM)
+			and drive._cap == 30 and drive.cap_updates == 1 and drive.style_updates == 1
+			and drive.settings.quality == Tiers.LOW and drive.quality == Tiers.LOW,
+			"eight of ten restores the ordinary cap and image together, leaving the tier saved")
+	drive.drive(60, 20)
+	_expect(drive.cap_updates == 1 and drive.style_updates == 1 and not keep.street_fallback.is_empty(),
+			"a cool fast stretch cannot restart the trial in the same session")
+
+	var hot := StreetDrive.new()
+	hot._keep.strong = true
+	_expect(not hot._keep.enhanced_street(Tiers.LOW, Tiers.LOW), "the fallback survives a city scene reload")
+	QualityKeep._session_street_fallback = ""
+	hot.quality = Tiers.MEDIUM
+	hot.quality_choice = Tiers.MEDIUM
+	hot.settings.fps = 30
+	hot._cap = 30
+	Thermal.forced = Thermal.MODERATE
+	hot.drive(30, 20)
+	_expect(hot._keep.enhanced_street(Tiers.MEDIUM, Tiers.MEDIUM) and hot.style_updates == 0,
+			"the player's 30 fps choice keeps the enhanced image even in heat")
+	hot.settings.fps = 60
+	hot._cap = 60
+	hot.drive(60, 1)
+	_expect(hot._keep.street_fallback.begins_with("heat") and hot.style_updates == 1 and hot._cap == 60,
+			"moderate heat falls back immediately on Medium without lowering its cap")
+	QualityKeep._session_street_fallback = ""
+	hot.quality = Tiers.LOW
+	hot.quality_choice = Tiers.LOW
+	hot._cap = 60
+	hot.drive(60, 1, false)
+	_expect(hot._keep.street_fallback.begins_with("heat") and hot._cap == 30, "heat in Classic brings hand-picked Low's own cap back")
+	QualityKeep._session_street_fallback = ""
+	Thermal.forced = Thermal.NONE
 
 
 ## `seconds` of frames at `fps` (each frame dt = 1/fps), `late` of the refreshes missed.

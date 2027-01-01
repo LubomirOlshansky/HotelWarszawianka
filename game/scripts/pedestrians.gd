@@ -4,6 +4,7 @@ extends Node3D
 ## appear and vanish out of view like the traffic, walk along a footway, carry on
 ## into a footway that joins it, or turn back at a dead end.
 
+const ViewGraphics := preload("res://scripts/view_graphics.gd")
 const Models := preload("res://scripts/models.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
@@ -18,6 +19,8 @@ const FIXED := 12
 ## Loop MW-4: guests (city_life.gd: the dog walkers, runners, Kolka, the Hyrax loop, the dog's
 ## photographers) after the fixed people, written by their owner: +0 draw calls.
 const GUESTS := 48
+## The first stop rows: people waiting under a bus shelter's roof (buses.gd `WAIT_SLOTS`).
+const SHELTERED := 10
 ## The night-buses loop: people waiting at the bus stops (buses.gd `set_stop`), after the guests:
 ## +0 draw calls.
 const STOPS := 16
@@ -154,6 +157,11 @@ var _alive := PackedByteArray()
 ## Walkers born so far (each one's look comes from it, Models.person_look).
 var _births := 0
 var _pos := PackedVector3Array()
+## 1: stands beside a car that crosses the pavement (traffic.gd `across`) until it is gone.
+var _waits := PackedByteArray()
+var _across: Array = []
+## Metres they keep from its sides.
+const ACROSS_GAP := 0.5
 var _alive_count := 0
 var _filled := false
 var _full_time := 0.0
@@ -213,6 +221,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	traffic = traffic_node
 	if traffic != null and "walker_index" in traffic:
 		_walker_index = traffic.walker_index
+		_across = traffic.across  # the same array, kept up to date there
 		_walker_index.add_publisher(_publish_now)
 	_rng.seed = seed_value
 	var water: Array[PackedVector2Array] = []
@@ -225,6 +234,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 			water.append(ring)
 			water_box.append(MapBuilderStatic._poly_box(ring).grow(0.01))
 	var ends := {}
+	var crossings := {}
 	for p in data.get("paths", []):
 		await LoadYield.tick("pedestrian footways")  # the loading bar
 		if p["k"] != "foot":
@@ -246,6 +256,17 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 		if wet:
 			continue
 		var i := _first.size()
+		if _street and dk == -1 and Rect2(-976, -1840, 48, 63).has_point(line[0]):
+			# The Freta and court ways stop at opposite jambs of the mapped
+			# building. Join their local copies through the new passage.
+			if line[-1].distance_to(Vector2(-955.7, -1835.2)) < 0.1:
+				line.append(Vector2(-952.7, -1836.0))
+			if line[0] in [Vector2(-962.7, -1833.4), Vector2(-959.8, -1834.1), Vector2(-959.3, -1834.3),
+					Vector2(-952.7, -1836.0), Vector2(-931.5, -1829.4), Vector2(-931.8, -1834.0)]:
+				if line[0] != Vector2(-959.8, -1834.1) or line[-1] == Vector2(-959.3, -1834.3):
+					crossings[i] = MapBuilderStatic.Landmarks.BARB_STREET
+			elif line[0] in [MapBuilderStatic.CityBarriers.PODWALE_BRIDGE, Vector2(-965.4, -1781.4), Vector2(-964.2, -1780.4)]:
+				crossings[i] = MapBuilderStatic.CityBarriers.PODWALE_LEVEL
 		_first.append(_pts.size())
 		_count.append(line.size())
 		var run := 0.0
@@ -278,6 +299,16 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 			s += CELL * 0.5
 		_index_ahead_segments(i)
 	_carry_lids()
+	# Reuse the sampled height cache. Beyond each landing the path rises
+	# onto terrain again. Keep the walking line between the stone stops.
+	for i: int in crossings:
+		var samples := PackedFloat32Array()
+		var n := maxi(2, ceili(_len[i] / LID_STEP) + 1)
+		for k in n:
+			var p := _at(i, _len[i] * k / (n - 1))
+			samples.append(maxf(crossings[i], map.deck_height(-1, p.x, p.y)))
+		_lid_h[i] = samples
+		_width[i] = minf(_width[i], 1.25)
 	# The underpasses' ways in: a footway each, joined at its street end like the mapped ones.
 	for e: Dictionary in MapBuilderStatic.SUNKEN:
 		var walk := PackedVector2Array(e.get("walk", []))
@@ -334,6 +365,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	_dive_o.resize(MAX)
 	_dive_yaw.resize(MAX)
 	_dive_kind.resize(MAX)
+	_waits.resize(MAX)
 	_phase.resize(MAX)
 	_alive.resize(MAX)
 	_alive.fill(0)
@@ -594,6 +626,18 @@ func take_guests(buf: PackedFloat32Array) -> void:
 	_guests_new = true
 
 
+## The umbrellas' copy of the drawn buffer: the people waiting under a bus shelter (the first
+## SHELTERED stop rows) have none, an open one stuck out of the roof (31 Dec 2026).
+func _no_umbrella_under_roofs(drawn: PackedFloat32Array) -> PackedFloat32Array:
+	var out := drawn.duplicate()
+	var first := MAX + FIXED + GUESTS
+	for k in _order.size():
+		if _order[k] >= first and _order[k] < first + SHELTERED:
+			for j: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+				out[k * 16 + j] = 0.0
+	return out
+
+
 ## The night-buses loop: stop figure `i` (0..STOPS-1) at `at` facing `yaw` (as set_fixed).
 func set_stop(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) -> void:
 	var b := i * 16
@@ -629,28 +673,35 @@ func clear_scene(i: int) -> void:
 	_stops_new = true
 
 
+signal person_disturbed
+
+
 ## The night-buses loop (the player's horn): walkers within `r` m of `at` walking towards it turn
-## round. Returns how many did.
-func startle(at: Vector2, r: float) -> int:
+## round. Returns how many did. With `run` (m/s) all of them take to their heels, for as long as they are there.
+## A finite `level` leaves out walkers on another deck.
+func startle(at: Vector2, r: float, run := 0.0, level := INF) -> int:
 	var n := 0
 	for k in MAX:
 		if _alive[k] == 0:
 			continue
 		var q := Vector2(_pos[k].x, _pos[k].z)
-		if q.distance_squared_to(at) > r * r:
+		if (is_finite(level) and absf(_pos[k].y - level) > DIVE_LEVEL) or q.distance_squared_to(at) > r * r:
 			continue
 		var i := _path[k]
+		_speed[k] = maxf(_speed[k], run)
 		var ahead := _at(i, clampf(_s[k] + _dir[k], _lo[i], _hi[i]))
 		if ahead.distance_squared_to(at) < q.distance_squared_to(at):
 			_dir[k] = -_dir[k]
 			n += 1
+	if n > 0:
+		person_disturbed.emit()
 	return n
 
 
 ## F's scooter chaos (2026-11-19): walkers within `r` m of a Kukuryźnik at `at` heading `dir` (unit)
 ## and ahead of it leap to the far side of their footway (a hop of JUMP_H, JUMP_T s), and the ones
 ## walking into it turn round. Returns how many leapt (the shout's chance is the caller's).
-func leap(at: Vector2, dir: Vector2, r: float) -> int:
+func leap(at: Vector2, dir: Vector2, r: float, related := false, level := INF) -> int:
 	var n := 0
 	var side := Vector2(-dir.y, dir.x)
 	for k in MAX:
@@ -658,7 +709,7 @@ func leap(at: Vector2, dir: Vector2, r: float) -> int:
 			continue
 		var q := Vector2(_pos[k].x, _pos[k].z)
 		var d := q - at
-		if d.length_squared() > r * r or d.dot(dir) < -0.5:
+		if d.length_squared() > r * r or d.dot(dir) < -0.5 or (is_finite(level) and absf(_pos[k].y - level) > DIVE_LEVEL):
 			continue
 		var i := _path[k]
 		var w := _width[i] * 0.45
@@ -672,6 +723,8 @@ func leap(at: Vector2, dir: Vector2, r: float) -> int:
 		if ahead.distance_squared_to(at) < q.distance_squared_to(at):
 			_dir[k] = -_dir[k]
 		n += 1
+	if related and n > 0:
+		person_disturbed.emit()
 	return n
 
 
@@ -701,6 +754,8 @@ func dive(car: Vector3, vel: Vector2, half_w := 0.9) -> Array[Vector3]:
 			out.append(p)
 			if Exposure.active != null:
 				_report_dive(k)
+	if not out.is_empty():
+		person_disturbed.emit()
 	return out
 
 
@@ -823,6 +878,7 @@ func _dive_from(k: int, side: Vector2, lat: float, half_w: float) -> void:
 	_dive_o[k] = Vector2(_off[k], to_o)
 	_dive_yaw[k] = atan2(-way.x, -way.y) if way.length_squared() > 0.0001 else 0.0
 	_jump[k] = 0.0
+	_waits[k] = 0
 	_dive_kind[k] = dive_kind(k, i, _umb != null and _umb.visible)
 	_buf[k * 16 + 15] = pose_alpha(_buf[k * 16 + 15], POSE_STILL)
 	dives += 1
@@ -892,7 +948,8 @@ func _process(dt: float) -> void:
 	var right: Vector2 = traffic.view_right
 	var ahead: Vector2 = traffic.view_ahead
 	var half: Vector2 = traffic.view_half + Vector2.ONE * MARGIN
-	_cull_far(centre, right, ahead, half)
+	if not traffic.view_switch:
+		_cull_far(centre, right, ahead, half, traffic.birth_front)
 	# Advance existing walkers before placing births. Each birth writes its validated pose directly
 	# to this frame's buffer, even at a join where walking can change the offset and elevation.
 	# Births join the people index on their next frame (the cut look covers the gap).
@@ -916,14 +973,14 @@ func _process(dt: float) -> void:
 		for n in MAX:
 			if _alive[n] == 1:
 				_walk(n, dt)
-	var busy := cam.size < 160.0 and busy_now()
+	var busy := ViewGraphics.overhead_size(cam) < 160.0 and busy_now()
 	var target := _target(busy)
 	if _filled and target > 0 and _alive_count == target:
 		_full_time += dt
 	else:
 		_full_time = 0.0
 	var recycle := _full_time + 0.000001 >= RECYCLE_WAIT
-	if _alive_count != target or recycle:
+	if not traffic.view_switch and (_alive_count != target or recycle):
 		var player: Vector3 = traffic.player_pos
 		var car := Vector2(player.x, player.z)
 		var vel3: Vector3 = traffic.player_vel
@@ -966,7 +1023,7 @@ func _process(dt: float) -> void:
 	_mm.visible_instance_count = _order.size()
 	var wet := weather != null and bool(weather.raining())
 	if wet:
-		Models.rain_sync(_umb, _mmi, true, drawn)
+		Models.rain_sync(_umb, _mmi, true, _no_umbrella_under_roofs(drawn))
 	elif _umb.visible:
 		Models.rain_sync(_umb, _mmi, false)
 	last_usec = Time.get_ticks_usec() - t0
@@ -976,16 +1033,21 @@ func _target(busy: bool) -> int:
 	# Tiny people mean nothing in a wide view; fewer of them there.
 	if busy:
 		return mini(MAX, roundi(limit * BUSY_BOOST))
-	return limit if cam.size < 160.0 else int(limit * 0.5)
+	return limit if ViewGraphics.overhead_size(cam) < 160.0 else int(limit * 0.5)
 
 
-func _cull_far(centre: Vector2, right: Vector2, ahead: Vector2, half: Vector2) -> void:
+func _cull_far(centre: Vector2, right: Vector2, ahead: Vector2, half: Vector2, clear_front := -INF) -> void:
+	var front := maxf(half.y, clear_front + AHEAD_SEARCH + 8.0) + 25.0
+	var back := -half.y - 25.0
+	var side := half.x + 25.0
 	for n in MAX:
 		if _alive[n] == 0:
 			continue
-		var q := Vector2(_pos[n].x, _pos[n].z) - centre
-		var far := absf(q.dot(right)) > half.x + 25.0 or absf(q.dot(ahead)) > half.y + 25.0
-		if far and _dive[n] <= 0.0 and _jump[n] <= 0.0 and not traffic.on_screen(_pos[n], 1.8):
+		var p := _pos[n]
+		var q := Vector2(p.x, p.z) - centre
+		var along := q.dot(ahead)
+		var far := absf(q.dot(right)) > side or along < back or along > front
+		if far and _dive[n] <= 0.0 and _jump[n] <= 0.0 and not traffic.birth_visible(p, 1.8):
 			_kill(n)
 
 
@@ -997,7 +1059,7 @@ func _trim(target: int, car: Vector2, forward: Vector2, behind_only: bool) -> vo
 			continue
 		if behind_only and (Vector2(_pos[n].x, _pos[n].z) - car).dot(forward) >= 0.0:
 			continue
-		if not traffic.on_screen(_pos[n], 1.8):
+		if not traffic.birth_visible(_pos[n], 1.8):
 			_kill(n)
 
 
@@ -1008,7 +1070,7 @@ func _rear_walker(car: Vector2, forward: Vector2) -> int:
 		if _alive[n] == 0 or _dive[n] > 0.0 or _jump[n] > 0.0:
 			continue
 		var behind := (car - Vector2(_pos[n].x, _pos[n].z)).dot(forward)
-		if behind >= furthest and not traffic.on_screen(_pos[n], 1.8):
+		if behind >= furthest and not traffic.birth_visible(_pos[n], 1.8):
 			retire = n
 			furthest = behind
 	return retire
@@ -1157,10 +1219,17 @@ func _try_spawn_ahead(player: Vector3, vel: Vector2, forward: Vector2, centre: V
 	var side := Vector2(-forward.y, forward.x)
 	var origin := car + side * _rng.randf_range(-AHEAD_LATERAL, AHEAD_LATERAL)
 	# Exit the padded view rectangle along the car's line, through whichever edge it meets.
-	var edge := half - Vector2.ONE * MARGIN + Vector2(cam.size * 0.06, (half.y - MARGIN) * 0.12)
+	var zoom := ViewGraphics.overhead_size(cam)
+	var width := (half.x - MARGIN) * 2.0 if zoom == 0.0 else zoom
+	var edge := half - Vector2.ONE * MARGIN + Vector2(width * 0.06, (half.y - MARGIN) * 0.12)
 	var local := origin - centre
 	var across := forward.dot(right)
 	var along := forward.dot(ahead)
+	## On a long straight, probe past the clear lens to find an unseen footway.
+	var clear_front: float = traffic.birth_front
+	if along > 0.0 and clear_front + 6.0 > edge.y:
+		edge.y = clear_front + 6.0
+		half.y = maxf(half.y, clear_front + AHEAD_SEARCH + 8.0)
 	var sx := (signf(across) * edge.x - local.dot(right)) / across if absf(across) > 0.001 else INF
 	var sy := (signf(along) * edge.y - local.dot(ahead)) / along if absf(along) > 0.001 else INF
 	var exit_dist := minf(sx, sy)
@@ -1217,7 +1286,7 @@ func _ahead_footway(p: Vector2, car: Vector2, forward: Vector2, level: float, ce
 				if score >= best_score or is_wet(i) or s < _lo[i] or s > _hi[i]:
 					continue
 				var at := Vector3(q.x, _height(i, s, q), q.y)
-				if Exposure.on_level(at, level) and not traffic.on_screen(at, 1.8):
+				if Exposure.on_level(at, level) and not traffic.birth_visible(at, 1.8):
 					best = Vector2(i, s)
 					best_score = score
 	return best
@@ -1240,7 +1309,7 @@ func _spawn_ahead(i: int, s: float, size: int, level: float, centre: Vector2, ri
 		var off := _rng.randf_range(-0.3, 0.3) * _width[i]
 		var q := _at(i, at_s, off)
 		var pos := Vector3(q.x, _height(i, at_s, q), q.y)
-		if not Exposure.on_level(pos, level) or traffic.on_screen(pos, 1.8) or not _in_spawn_band(q, centre, right, ahead, half):
+		if not Exposure.on_level(pos, level) or traffic.birth_visible(pos, 1.8) or not _in_spawn_band(q, centre, right, ahead, half):
 			return
 		for other: Vector3 in positions:
 			if pos.distance_squared_to(other) < SPAWN_CLEAR_SQ:
@@ -1292,7 +1361,7 @@ func _spawn_on(i: int, s: float, centre: Vector2, right: Vector2, ahead: Vector2
 	var off := _rng.randf_range(-0.3, 0.3) * _width[i]
 	var q := _at(i, s, off)
 	var pos := Vector3(q.x, _height(i, s, q), q.y)
-	if not anywhere and traffic.on_screen(pos, 1.8):
+	if not anywhere and traffic.birth_visible(pos, 1.8):
 		return
 	if not _in_spawn_band(q, centre, right, ahead, half) or not _spawn_clear(pos):
 		return
@@ -1313,6 +1382,7 @@ func _place_walker(n: int, i: int, s: float, off: float, pos: Vector3, dir: floa
 	_off[n] = off
 	_jump[n] = 0.0
 	_dive[n] = 0.0
+	_waits[n] = 0
 	_phase[n] = _rng.randf() * TAU
 	var k := _segment_at(i, s)
 	var heading := (_pts[k + 1] - _pts[k]) * dir
@@ -1409,6 +1479,14 @@ func _walk(n: int, dt: float) -> void:
 		else:
 			_dir[n] = -_dir[n]
 			s = clampf(s, _lo[i], _hi[i])
+	if not _across.is_empty() and _jump[n] <= 0.0 and _car_in_way(_pos[n], _at(i, s, _off[n])):
+		if _waits[n] == 0:
+			_waits[n] = 1
+			_buf[n * 16 + 15] = pose_alpha(_buf[n * 16 + 15], POSE_STILL)
+		return
+	if _waits[n] == 1:
+		_waits[n] = 0
+		_buf[n * 16 + 15] = walk_alpha(_buf[n * 16 + 15])
 	if not _kept_on.is_empty() and _kept_on.has(i):
 		for r: Vector2 in _kept_on[i]:
 			if s > r.x and s < r.y:
@@ -1431,6 +1509,23 @@ func _walk(n: int, dt: float) -> void:
 	var step := Vector2(q.x - _pos[n].x, q.y - _pos[n].z)
 	var yaw := atan2(-step.x, -step.y) if step.length_squared() > 0.000001 else 0.0
 	_write_walk_pose(n, Vector3(q.x, y, q.y), yaw)
+
+
+## A car across the pavement in the walker's next step towards it. One it has caught may walk on out.
+func _car_in_way(from: Vector3, to: Vector2) -> bool:
+	for d: Object in _across:
+		var at: Vector3 = d.pos
+		if absf(at.x - to.x) > 5.0 or absf(at.z - to.y) > 5.0 or absf(at.y - from.y) > 2.0:
+			continue
+		var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
+		var room := Vector2(d.size.x * 0.5 + ACROSS_GAP, d.length * 0.5 + ACROSS_GAP)
+		var a := Vector2(from.x - at.x, from.z - at.z)
+		var b := to - Vector2(at.x, at.z)
+		var side := absf(b.dot(fwd.orthogonal()))
+		if side < room.x and absf(b.dot(fwd)) < room.y and side < absf(a.dot(fwd.orthogonal())) \
+				and not (absf(a.dot(fwd.orthogonal())) < d.size.x * 0.5 and absf(a.dot(fwd)) < d.length * 0.5):
+			return true
+	return false
 
 
 func _write_walk_pose(n: int, pos: Vector3, yaw: float) -> void:

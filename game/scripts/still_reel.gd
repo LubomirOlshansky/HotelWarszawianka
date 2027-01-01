@@ -1,9 +1,9 @@
 class_name StillReel
 extends Node3D
-## The posed cast of a still-shot reel (F 2026-12-23, "bring life into all of this"), --reel=still,NAME[,START]: one locked
-## frame, and the cars, cyclists and people of data/still_reels/NAME.json moving through it in a loop
+## The posed cast of a still-shot reel (F 2026-12-23, "bring life into all of this"), --reel=still,NAME[,START]:
+## the cars, cyclists and people of data/still_reels/NAME.json moving through the frame in a loop
 ## that closes. Videos only: built by promo_mode.gd `make_video_rigs` when the flag is given, left out
-## of every store export, and the camera is not touched (use --cam / --yaw / --pitch / --size).
+## of every store export. The camera uses --cam / --yaw / --pitch / --size and an optional "cam" path.
 ##
 ## Why it closes. Everything is a function of one clock, and every mover is a row of identical copies
 ## exactly one loop apart: when the loop ends, each copy stands where the one ahead of it stood at the
@@ -36,14 +36,20 @@ extends Node3D
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
 ## "match": a match day in Stadion Leguminy (match_show.gd, and match_ultras.gd for one with "flares", have the line's format).
 ## "rave": a techno rave under a bridge, with a lens of its own (rave_show.gd has the line's format).
+## "cam": [[second, [x, y, z] in the middle of the picture, metres of height], ...]: the camera's way, at the frame's own angle.
+## "air": true on a mover or a figure: it flies, so it touches nobody and may be faster than a car.
+## "lift": a camera on a bridge that a boar knocks over, then a flight to the skyline (lift_show.gd).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
 ## Karowa's night rally: still_reel_rally.gd IDS; Fabryka Norblina's conga and its choir: still_reel_norblin.gd IDS.
+## Hotel Warszawa's star and its roof snow: still_reel_hotel.gd IDS.
+## Towarowa in a few years, its flying cars: still_reel_future.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## "sway": [degrees, times a loop] of a mover that leans from side to side as it goes, everybody together: a choir.
 ## "marks": [[x, z, x, z, ...], ...]: dark tyre marks on what one walks on there (a bridge's deck), each one brush of rubber.
+## "door": true lets one walk into a house: its way ends inside a real doorway.
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 ## A rowing boat is four movers on one road: "eight" (the hull and cox) with "eight_crew", "eight_port" and
@@ -63,7 +69,9 @@ const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const MatchShow := preload("res://scripts/match_show.gd")
 const MatchUltras := preload("res://scripts/match_ultras.gd")
+const MatchBear := preload("res://scripts/match_bear.gd")
 const RaveShow := preload("res://scripts/rave_show.gd")
+const LiftShow := preload("res://scripts/lift_show.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
@@ -76,6 +84,8 @@ const Evening := preload("res://scripts/still_reel_evening.gd")
 const Knit := preload("res://scripts/still_reel_knit.gd")
 const Rally := preload("res://scripts/still_reel_rally.gd")
 const Norblin := preload("res://scripts/still_reel_norblin.gd")
+const Future := preload("res://scripts/still_reel_future.gd")
+const Hotel := preload("res://scripts/still_reel_hotel.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -85,8 +95,8 @@ const FENCE_CELL := 16.0
 ## Half the wheelbase each kind is pitched and turned on (m), and half its length and width for `overlaps`.
 ## Coats, knitted hats and scarves: the reels so far are summer ones; a winter figure asks for its `look`.
 const WINTER := 1 << Models.LOOK_COAT | 1 << Models.LOOK_BEANIE | 1 << Models.LOOK_SCARF
-const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0, "tram": 3.2}
-const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3), "tram": Vector2(5.2, 1.2)}
+const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "line": 0.2, "bus": 3.0, "tram": 3.2}
+const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "line": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3), "tram": Vector2(5.2, 1.2)}
 ## What cannot stand where something else stands: people may stand close, a car needs its own room.
 const SOLID := ["car", "bus", "bike", "tram"]
 
@@ -96,7 +106,8 @@ var fps := 30.0
 var first_frame := 0
 var last_frame := 0
 var span := 0.0  ## the loop, s
-var view := PackedFloat32Array()  ## the frame `pops` looks at: x, y, z, yaw, pitch, size
+var view := PackedFloat32Array()  ## the starting frame: x, y, z, yaw, pitch, size
+var _camera_way: Array = []
 var roads := {}  ## name -> {"p": PackedVector2Array, "y": PackedFloat32Array}
 var movers: Array[Dictionary] = []
 var cast: Array[Dictionary] = []
@@ -105,6 +116,7 @@ var _main: Node = null
 var _show: Node3D = null  ## the match day, if the place has one
 var _clear: Array = []  ## the parked cars still to be taken away: [x, z]
 var _t := 0.0
+var shown := 0.0  ## the second that this picture shows
 var _rolling := false  ## the first frame of the take has been told
 var _pools := {}  ## mesh name -> {"mm": MultiMesh, "n": int, "at": int} or {"nodes": Array}
 
@@ -138,6 +150,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 	fps = float(spec.get("fps", 30.0))
 	span = frames / fps
 	view = PackedFloat32Array(spec.get("view", []))
+	_camera_way = spec.get("cam", [])
 	_clear = (spec.get("clear", []) as Array).duplicate()
 	for id: String in spec["roads"]:
 		roads[id] = _road(spec["roads"][id])
@@ -147,6 +160,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 	var winter: bool = spec.get("season", "") == "winter"
 	if winter:
 		Winter.bare_trees(map)
+		Winter.snowy_edge(map)
 	for d: Dictionary in spec["movers"]:
 		for one: Dictionary in _train(d):
 			movers.append(_mover(one.merged({"winter": winter})))
@@ -168,9 +182,19 @@ func setup(spec: Dictionary, map: Node) -> void:
 		_tyre_marks(spec["marks"])
 	_build_pools()
 	if spec.has("match") and map != null:
-		_show = MatchUltras.new() if (spec["match"] as Dictionary).has("flares") else MatchShow.new()
+		var day: Dictionary = spec["match"]
+		_show = MatchBear.new() if day.has("bear") else (MatchUltras.new() if day.has("flares") else MatchShow.new())
 		add_child(_show)
 		_show.call("setup", spec["match"], map)
+	elif spec.has("lift") and map != null:
+		_show = LiftShow.new()
+		add_child(_show)
+		_show.call("setup", spec["lift"], map)
+	elif not _camera_way.is_empty() and map != null:
+		var fly := Flight.new()
+		fly.way = _camera_way
+		fly.reel = self
+		add_child(fly)
 	elif spec.has("rave") and map != null:
 		_show = RaveShow.new()
 		add_child(_show)
@@ -200,6 +224,7 @@ func _process(dt: float) -> void:
 		(_main.get("sv") as SubViewport).scaling_3d_scale = clampf(float(OS.get_environment("AW_SS")), 1.0, 2.0)
 	if Engine.get_process_frames() % 5 == 0:
 		_hide_marks()
+	shown = _t
 	_place(_t)
 	_t += dt
 
@@ -350,9 +375,9 @@ static func _kind(mesh: String) -> String:
 		return "bus"
 	if mesh in ["bike", "roadie", "moto", "scooter", "sledge", "mounted"]:
 		return "bike"
-	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sling", "spray", "flash", "flood_pool"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
+	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool", "camera_flash", "star_shades", "star_chain", "star_hat", "roof_slab", "roof_burst", "roof_heap", "snow_lump"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
-	return "car" if mesh in ["car", "taxi", "van", "police", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
+	return "car" if mesh in ["car", "taxi", "van", "police", "teslo", "teslo_fly", "city_sedan", "city_suv", "city_hatch", "city_van", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
 
 ## A mover with its timetable: the second it passes each STEP of its way, from the speeds eased between
@@ -460,7 +485,7 @@ func figures(t: float) -> Array:
 				one.basis *= Basis.from_scale(Vector3(1.0, 1.1 + sin(TAU * (float(c["flap"]) * t / span + i * 0.37)), 1.0))
 			if c.has("pose"):
 				one *= _boar_pose(c, t)
-			out.append([c["id"], c["kind"], c["mesh"], one, _boar_rest(c, t) if c.has("pose") else _paint(c)])
+			out.append([c["id"], c["kind"], c["mesh"], one, _boar_rest(c, t) if _is_boar(c["mesh"]) else _paint(c)])
 	return out
 
 
@@ -483,9 +508,9 @@ static func _boar_step(m: Dictionary, s: float) -> Color:
 ## the game; here every move closes with the loop.
 func _boar_pose(c: Dictionary, t: float) -> Transform3D:
 	var k := 0.55 if c["mesh"] == "piglet" else 1.0
-	var own := float(hash(str(c["id"])) % 100) * 0.01
+	var own := float(hash(str(c.get("on", c["id"]))) % 100) * 0.01
 	var sway := sin(TAU * (12.0 * t / span + own))
-	match str(c["pose"]):
+	match str(c.get("pose", "")):
 		"yoga", "fall":
 			var u := fposmod(5.0 * t / span, 1.0) * span / 5.0
 			var falls: bool = c["pose"] == "fall"
@@ -506,8 +531,8 @@ func _boar_pose(c: Dictionary, t: float) -> Transform3D:
 func _boar_rest(c: Dictionary, t: float) -> Color:
 	var kind := BoarModels.PIGLET if c["mesh"] == "piglet" else BoarModels.SOW
 	var key := hash(str(c["id"]))
-	var graze := 0.5 + 0.5 * sin(TAU * (5.0 * t / span + key % 7 * 0.1)) if c["pose"] == "graze" else 0.0
-	return BoarModels.custom(kind, fposmod(key % 10 * 0.1 + 15.0 * t / span, 1.0), 0.6 if c["pose"] == "back" else 0.0, graze, true, fposmod(key * 0.013, 1.0))
+	var graze := 0.5 + 0.5 * sin(TAU * (5.0 * t / span + key % 7 * 0.1)) if c.get("pose") == "graze" else 0.0
+	return BoarModels.custom(kind, fposmod(key % 10 * 0.1 + 15.0 * t / span, 1.0), 0.6 if c.get("pose") == "back" else 0.0, graze, true, fposmod(key * 0.013, 1.0))
 
 
 ## The value at `s` of [[metres, value], ...], eased between the marks and held at both ends.
@@ -600,6 +625,8 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 static func _mesh(id: String) -> ArrayMesh:
 	if id in MatchShow.IDS:
 		return MatchShow.mesh(id)
+	if id in MatchUltras.CAST:
+		return MatchUltras.sausages()
 	if id.begins_with("tram_"):
 		return _tram_meshes(id)[int(id.get_slice("/", 1))]
 	if id in Winter.IDS:
@@ -616,6 +643,10 @@ static func _mesh(id: String) -> ArrayMesh:
 		return Rally.mesh(id)
 	if id in Norblin.IDS:
 		return Norblin.mesh(id)
+	if id in Future.IDS:
+		return Future.mesh(id)
+	if id in Hotel.IDS:
+		return Hotel.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
 		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), "#" + id.get_slice("#", 1) if "#" in id else "")
 	match id:
@@ -1033,7 +1064,7 @@ func _hero_nodes(id: String, n: int) -> Array:
 
 func _place(t: float) -> void:
 	if _show != null:
-		_show.call("pose", fposmod(t, span) if _show is RaveShow else fposmod(t + 8.0, span) - 8.0)  # the lead-in before the first second is before the show
+		_show.call("pose", fposmod(t, span) if _show is RaveShow or _show is LiftShow else fposmod(t + 8.0, span) - 8.0)  # the lead-in before the first second is before the show
 	var used := {}
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and has_node("TyreMarks"):
@@ -1073,8 +1104,12 @@ func faults() -> PackedStringArray:
 				out.append("%s rides on %s, who is not in the cast" % [m["id"], m["on"]])
 			seen["%s and %s" % [m["on"], m["id"]]] = true
 			seen["%s and %s" % [m["id"], m["on"]]] = true
+	var air := {}
+	for m: Dictionary in movers + cast:
+		if m.get("air", false):
+			air[m["id"]] = true
 	for n in range(first_frame, last_frame, 3):
-		var figs := figures(n / fps)
+		var figs := figures(n / fps).filter(func(f: Array) -> bool: return not air.has(f[0]))
 		# Only a car, a bus or a bike can be in the way, so a crowd of thousands is not compared with itself.
 		for i in figs.size():
 			if not figs[i][1] in SOLID:
@@ -1127,6 +1162,9 @@ func crossings() -> PackedStringArray:
 			for j in range(floori(lo.y), floori(hi.y) + 1):
 				(near.get_or_add(Vector2i(i, j), []) as Array).append(w)
 	var seen := {}
+	for m in movers + cast:
+		if m.has("door") or m.get("air", false):
+			seen[m["id"]] = true
 	var was := {}
 	for n in range(first_frame, last_frame + 1, 3):
 		var count := {}
@@ -1187,23 +1225,23 @@ func pops() -> PackedStringArray:
 		return out
 	var behind := {}
 	for d: Dictionary in movers + cast:
-		if d.has("behind") or d.has("spin"):  # blades that turn never face the same way twice
+		if d.has("behind") or d.has("spin") or d.get("air", false):  # blades that turn never face the same way twice
 			behind[d["id"]] = true
 	var was := figures(first_frame / fps)
 	var was_by := _by_id(was)
 	for n in range(first_frame + 1, last_frame + 1):
 		var now := figures(n / fps)
 		var now_by := _by_id(now)
-		for way: Array in [[now, was, "appears", was_by], [was, now, "vanishes", now_by]]:
+		for way: Array in [[now, was, "appears", was_by, n], [was, now, "vanishes", now_by, n - 1]]:
 			# Only what looks the same can be the same: a crowd of hundreds is not compared one by one.
 			var alike := {}
 			for f: Array in way[1]:
 				(alike.get_or_add(_same_look(f), []) as Array).append(f)
 			for f: Array in way[0]:
-				if _stands(f, way[3].get(f[0], [])):  # itself a frame away, as nearly always
+				if behind.has(f[0]) or f[1] == "line" or _stands(f, way[3].get(f[0], [])):
 					continue
-				var at := _picture((f[3] as Transform3D).origin)
-				if not behind.has(f[0]) and f[1] != "line" and Rect2(0.0, 0.0, 1080.0, 1920.0).has_point(at) and not _stands(f, alike.get(_same_look(f), [])):
+				var at := _picture((f[3] as Transform3D).origin, float(way[4]) / fps)
+				if Rect2(0.0, 0.0, 1080.0, 1920.0).has_point(at) and not _stands(f, alike.get(_same_look(f), [])):
 					out.append("%s %s at %.1f s (picture %d, %d)" % [f[0], way[2], n / fps, at.x, at.y])
 		was = now
 		was_by = now_by
@@ -1235,11 +1273,17 @@ static func _same_look(f: Array) -> Array:
 	return [f[2]] if _is_boar(f[2]) else [f[2], f[4]]
 
 
-## Where a place in the city lies in the 1080x1920 picture.
-func _picture(p: Vector3) -> Vector2:
+## Where a place in the city lies in the 1080x1920 picture at the second it is drawn.
+func _picture(p: Vector3, second: float) -> Vector2:
 	var turn := Basis(Vector3.UP, deg_to_rad(view[3])) * Basis(Vector3.RIGHT, deg_to_rad(view[4]))
-	var q := turn.inverse() * (p - Vector3(view[0], view[1], view[2]))
-	return Vector2(540.0, 960.0) + Vector2(q.x, -q.y) * 1920.0 / view[5]
+	var focus := Vector3(view[0], view[1], view[2])
+	var size := float(view[5])
+	if not _camera_way.is_empty():
+		var q := Flight.sample(_camera_way, second)
+		focus = Vector3(q[0], q[1], q[2])
+		size = exp(q[3])
+	var local := turn.inverse() * (p - focus)
+	return Vector2(540.0, 960.0) + Vector2(local.x, -local.y) * 1920.0 / size
 
 
 static func _touch(a: Array, b: Array) -> bool:
@@ -1276,3 +1320,61 @@ func report() -> PackedStringArray:
 	var bad := faults()
 	out.append("layout OK" if bad.is_empty() else "layout FAIL: " + "; ".join(bad))
 	return out
+
+
+## Moves the game's camera along the reel's "cam" without turning it, after the game has placed it.
+class Flight extends Node:
+	var way: Array = []
+	var reel: Node = null
+	var _far := NAN  ## how far the camera stands behind the picture's plane
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func _process(_dt: float) -> void:
+		var cam := get_viewport().get_camera_3d()
+		if cam == null or cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
+			return
+		var b := cam.global_basis
+		var from: Array = way[0][1]
+		var start := Vector3(from[0], from[1], from[2])
+		if is_nan(_far):
+			_far = (cam.global_position - start).dot(b.z)
+		var q := sample(way, float(reel.get("shown")))
+		var p := Vector3(q[0], q[1], q[2])
+		p -= b.z * (p - start).dot(b.z)
+		cam.global_transform = Transform3D(b, p + b.z * _far)
+		cam.size = exp(q[3])
+
+	## The same repeating camera path for drawing and for the layout check.
+	static func sample(keys: Array, second: float) -> Array[float]:
+		return at(keys, fposmod(second, float(keys[-1][0])))
+
+	## x, y, z and the logarithm of the height at second `t`: a smooth curve through the keys that never swings past one.
+	static func at(keys: Array, t: float) -> Array[float]:
+		var i := 0
+		while i < keys.size() - 2 and t > float(keys[i + 1][0]):
+			i += 1
+		var h := float(keys[i + 1][0]) - float(keys[i][0])
+		var u := clampf((t - float(keys[i][0])) / h, 0.0, 1.0)
+		var out: Array[float] = []
+		for c in 4:
+			var slope := [0.0, 0.0]
+			for e in 2:
+				var j := i + e
+				if j == 0 or j == keys.size() - 1:
+					continue
+				var a := (_part(keys[j], c) - _part(keys[j - 1], c)) / (float(keys[j][0]) - float(keys[j - 1][0]))
+				var b := (_part(keys[j + 1], c) - _part(keys[j], c)) / (float(keys[j + 1][0]) - float(keys[j][0]))
+				slope[e] = 0.0 if a * b <= 0.0 else 2.0 * a * b / (a + b)
+			out.append(_curve(_part(keys[i], c), _part(keys[i + 1], c), slope[0] * h, slope[1] * h, u))
+		return out
+
+	static func _part(key: Array, c: int) -> float:
+		return log(float(key[2])) if c == 3 else float(key[1][c])
+
+	## The curve from `a` to `b` that leaves with slope `m` and arrives with slope `n`.
+	static func _curve(a: float, b: float, m: float, n: float, u: float) -> float:
+		var u2 := u * u
+		var u3 := u2 * u
+		return (2.0 * u3 - 3.0 * u2 + 1.0) * a + (u3 - 2.0 * u2 + u) * m + (3.0 * u2 - 2.0 * u3) * b + (u3 - u2) * n

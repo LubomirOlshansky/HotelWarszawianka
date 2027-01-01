@@ -252,7 +252,8 @@ def load() -> tuple:
     files = {}
     for n in tracked:
         p = ROOT / n
-        if n.startswith("docs/") or n.startswith("game/map/") or p.is_symlink() or not p.is_file():
+        # The keep list names what it keeps: read as code, it would be its own rows' only user.
+        if n == "tools/dead_code_keep.txt" or n.startswith("docs/") or n.startswith("game/map/") or p.is_symlink() or not p.is_file():
             continue
         if p.suffix in TEXT_EXT or p.suffix == ".md":
             files[n] = p.read_text(encoding="utf-8", errors="replace")

@@ -6,7 +6,7 @@ Usage:
     python3 -I tools/still_place.py film STATE.md                                 # may this checkout be filmed? exit 1 = no
     python3 -I tools/still_place.py bake STATE.md                                 # only the sectors the game loads for this frame
     python3 -I tools/still_place.py shot STATE.md OUT_DIR [--season=summer|winter|both] [--quality=high] [--frames=90]
-    python3 -I tools/still_place.py take STATE.md CAST OUT_DIR [--season=summer|winter] [--open=1.5] [--seconds=8] [--rough]
+    python3 -I tools/still_place.py take STATE.md CAST OUT_DIR [--season=summer|winter] [--date=20260915] [--open=1.5] [--seconds=8] [--rough]
     python3 -I tools/still_place.py --selftest
 
 Skill `still-reel` leads. STATE.md is /mnt/project-files/place-reels/SLUG/state.md: the camera, one row a stage, one
@@ -264,7 +264,7 @@ def shot(state, out, season, quality, frames):
     return bad
 
 
-def take(state, cast, out, season, first, seconds, rough):
+def take(state, cast, out, season, first, seconds, rough, date=""):
     """The film of one cast: pictures from the Movie Maker, checked, then one lossless master and one encode."""
     spec_path = os.path.join(ROOT, "game", "data", "still_reels", cast + ".json")
     if not os.path.exists(spec_path):
@@ -289,7 +289,8 @@ def take(state, cast, out, season, first, seconds, rough):
     w, h = (540, 960) if rough else (1080, 1920)
     lead, body, loop = lead_s * fps, round(seconds * fps), spec["frames"] / spec["fps"]
     view = re.sub(r"--(?:season|date|weather|lines|camview)=\S+", "", state["camera"])
-    args = ["--rendering-method", "forward_plus", "--fixed-fps", str(fps), "--quit-after", str(lead + body + 2),
+    # Movie Maker writes the boot frames as well. Leave room for them, then trim from the reel's own start.
+    args = ["--rendering-method", "forward_plus", "--fixed-fps", str(fps), "--quit-after", str(lead + body + 8),
             "--write-movie", os.path.join(pictures, "f.png"), "--", "--nosave", "--notitle", "--nohud", "--no-touch", "--no-input", "--prebuilt",
             "--governor=off", "--quality=" + ("low" if rough else "max"), "--lines=%d" % h, "--camview=0", "--no-traffic", "--people=0", "--crowd=0",
             "--bikes=0", "--life=0", "--place-scenes=0", "--no-parodies", "--reel=still,%s,%.3f" % (cast, (first - lead_s) % loop)]
@@ -301,21 +302,25 @@ def take(state, cast, out, season, first, seconds, rough):
         with open(override, "w") as f:
             f.write("[display]\nwindow/size/viewport_width=%d\nwindow/size/viewport_height=%d\nwindow/size/window_width_override=540\n"
                     "window/size/window_height_override=960\nwindow/size/always_on_top=true\nwindow/stretch/mode=\"viewport\"\n" % (w, h))
-        godot(args + view.split() + SEASONS[season].split(), log)
+        godot(args + view.split() + (re.sub(r"--date=\S+", "--date=" + date, SEASONS[season]) if date else SEASONS[season]).split(), log)
     finally:
         os.remove(override)
     with open(log, errors="replace") as f:
         text = f.read()
     names = sorted(n for n in os.listdir(pictures) if n.endswith(".png"))
-    bad = take_problems(text, len(spec.get("clear", [])), (w, h), len(names), lead + body)
+    roll = rolling_picture(text)
+    start = lead + (roll if roll is not None else 0)
+    bad = take_problems(text, len(spec.get("clear", [])), (w, h), len(names), start + body)
+    if roll is None:
+        bad.append("the reel did not say which picture it started on")
     if not bad:
-        bad = repeated([os.path.join(pictures, n) for n in names[lead:lead + body]])
+        bad = repeated([os.path.join(pictures, n) for n in names[start:start + body]])
     if bad:
         for b in bad:
             print("  FAIL " + b)
         sys.exit("still_place: take refused, see " + log)
     digits = len(names[0]) - len("f.png")
-    source = ["-framerate", str(fps), "-start_number", str(int(names[lead][1:-4])), "-i", os.path.join(pictures, "f%%0%dd.png" % digits), "-frames:v", str(body)]
+    source = ["-framerate", str(fps), "-start_number", str(int(names[start][1:-4])), "-i", os.path.join(pictures, "f%%0%dd.png" % digits), "-frames:v", str(body)]
     master, film = os.path.join(out, cast + "-master.mkv"), os.path.join(out, cast + ("-rough.mp4" if rough else "-take.mp4"))
     if rough:
         run_ffmpeg(source + ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "20", film])
@@ -340,6 +345,12 @@ def window_problem(spec, first, seconds):
 def run_ffmpeg(args):
     if subprocess.run(["ffmpeg", "-v", "error", "-y"] + args).returncode:
         sys.exit("still_place: ffmpeg failed")
+
+
+def rolling_picture(log):
+    """The zero-based Movie Maker picture on which the rig's clock starts."""
+    match = re.search(r"^still reel: second [\d.]+ of the loop is frame (\d+), drawn at x", log, re.M)
+    return int(match[1]) if match else None
 
 
 def take_problems(log, bays, size, pictures, wanted):
@@ -408,6 +419,8 @@ def selftest():
     assert "in [Vector2i(1, -2)]:\n\t\t\tkeys.append(" in out
     good = "still reel: layout OK\nstill reel: the bay at 1.0, 2.0 is free\nquality: Max x1 \u00b7 image 1920x1080\n"
     assert take_problems(good, 1, (1080, 1920), 360, 360) == []
+    assert rolling_picture(good) is None
+    assert rolling_picture(good + "still reel: second 22.00 of the loop is frame 3, drawn at x2\n") == 3
     lost = good + "ERROR: Cannot open file 'res://map/sectors/s_-1_-4.scn'.\n"
     assert take_problems(lost, 1, (1080, 1920), 360, 360) == ["sectors not baked: -1_-4 (run bake again)"]
     assert len(take_problems(good, 2, (540, 960), 300, 360)) == 3
@@ -460,7 +473,7 @@ def main(argv):
         bad = [] if rough else film_problems(state, merged_numbers(), os.path.dirname(os.path.abspath(args[1])))
         if bad:
             sys.exit("still_place: do NOT film:\n  " + "\n  ".join(bad))
-        take(state, args[2], args[3], season, float(opts.get("open", "1.5")), float(opts.get("seconds", "8")), rough)
+        take(state, args[2], args[3], season, float(opts.get("open", "1.5")), float(opts.get("seconds", "8")), rough, opts.get("date", ""))
     else:
         season = opts.get("season", "both")
         if season not in ("summer", "winter", "both"):

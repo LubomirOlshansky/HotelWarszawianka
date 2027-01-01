@@ -10,6 +10,7 @@ extends RefCounted
 ## blocks/building.gdshader draws the windows and the grain from the world position.
 
 const Models := preload("res://scripts/models.gd")
+const LandmarksShared := preload("res://scripts/landmarks/shared.gd")
 
 const CELL := 2.0         ## a block's width, metres
 const STEP := 2.0         ## a block's height
@@ -36,6 +37,10 @@ const TAG := -4000.0
 const QUAD := 8            ## numbers a face (`faces`)
 const KEPT := 10          ## numbers a kept triangle
 const FINE := 32.0        ## a kept corner's steps in a metre
+const WIRE_UV := Vector2(-20.0, -9000.0)  ## a contact wire's corner carries its way from the middle round this (map_builder.gd WIRE_UV)
+const WIRE_UNDER := -8000.0  ## no other face has a UV.y under it
+const WIRE_HALVES: Array[float] = [6.0, 5.0, 2.5]  ## half a wire's width there, centimetres: map_builder.gd's three wires
+const WIRE_AT := 18       ## the bits of a kept triangle's colour that say so (`_pack_wire`)
 const FACES: Array[Vector3] = [Vector3.UP, Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
 ## Whether a face's corners run counter-clockwise seen from outside, (size a) x (size b) along its normal.
 const TURNED: Array[bool] = [false, true, false, false, true]
@@ -56,7 +61,7 @@ const GLASS_MODES := [6, 7, 8, 12, 13]
 const STONE_MODES := [2, 3, 9, 14]
 
 
-## The blocks of `mesh` (null when it has no triangles). Safe on a worker thread.
+## The blocks of `mesh` (null when it has no triangles). Reads the mesh on the main thread.
 static func build(mesh: Mesh) -> ArrayMesh:
 	if mesh == null or mesh.get_surface_count() == 0:
 		return null
@@ -92,14 +97,15 @@ static func piece_path(path: String) -> String:
 	return path.trim_suffix(".res") + "b.res"
 
 
-## A sector's nodes as blocks: its building meshes turned, the painted signs that lay on the old walls
-## gone. On the streamer's worker, before the nodes join the tree.
+## A sector's nodes as blocks: turn the building meshes and remove the painted wall slogans.
+## Chain fronts are shop geometry, including the kebab stands that have no separate booth.
+## The streamer does this on the main thread before the nodes join the tree.
 static func convert(root: Node3D, building: Material) -> void:
 	for node in root.get_children():
 		var mi := node as MeshInstance3D
 		if mi == null or mi.mesh == null or mi.mesh.get_surface_count() == 0:
 			continue
-		if mi.name in [&"ChainFronts", &"Slogans"]:
+		if mi.name == &"Slogans":
 			root.remove_child(mi)
 			mi.free()
 		elif is_building(mi, building):
@@ -141,6 +147,13 @@ static func faces(arrays: Array) -> Dictionary:
 	var w := floori(box.end.x / CELL) + 3 - x0
 	var d := floori(box.end.z / CELL) + 3 - z0
 	var n := w * d
+	var porch := _hotel_porch_cells().intersection(Rect2i(x0, z0, w, d))
+	var exact := PackedByteArray()
+	if porch.has_area():
+		exact.resize(n)
+		for z in range(porch.position.y, porch.end.y):
+			for x in range(porch.position.x, porch.end.x):
+				exact[(x - x0) + (z - z0) * w] = 1
 	var lo := PackedFloat32Array()
 	var hi := PackedFloat32Array()
 	var roof := PackedFloat32Array()      # the roof's height at the cell's middle
@@ -258,7 +271,8 @@ static func faces(arrays: Array) -> Dictionary:
 	var solid := PackedByteArray()
 	solid.resize(n)
 	for k in n:
-		if hi[k] > EMPTY and hi[k] - base[k] > LOW and (run[k] > THIN or roof[k] > EMPTY):
+		if hi[k] > EMPTY and hi[k] - base[k] > LOW and (run[k] > THIN or roof[k] > EMPTY) \
+				and (exact.is_empty() or exact[k] == 0):
 			solid[k] = 1
 	_leave_small(solid, hi, base, w, d)
 	# Round the outside at street level: a roof cell it reaches hangs over a passage or a forecourt and
@@ -371,17 +385,32 @@ static func faces(arrays: Array) -> Dictionary:
 		var k := home[t]
 		if k < 0 or solid[k] == 1:
 			continue
-		if thin[t] == 0 and minf(pos[idx[t * 3]].y, minf(pos[idx[t * 3 + 1]].y, pos[idx[t * 3 + 2]].y)) - base[k] > LOW \
+		if (exact.is_empty() or exact[k] == 0) and thin[t] == 0 \
+				and minf(pos[idx[t * 3]].y, minf(pos[idx[t * 3 + 1]].y, pos[idx[t * 3 + 2]].y)) - base[k] > LOW \
 				and (solid[k + 1] == 1 or solid[k - 1] == 1 or solid[k + w] == 1 or solid[k - w] == 1):
 			continue
 		for e in 3:
-			var p := pos[idx[t * 3 + e]] * FINE
+			var p := (pos[idx[t * 3 + e]] - _wire_off(uv[idx[t * 3 + e]])) * FINE  # a wire's corners are kept as its middle
 			kept.append_array([roundi(p.x), roundi(p.y), roundi(p.z)])
 		var c := col[idx[t * 3]]
-		kept.append(_pack(Vector3(c.r, c.g, c.b)))
+		kept.append(_pack(Vector3(c.r, c.g, c.b)) | _pack_wire(uv[idx[t * 3]], uv[idx[t * 3 + 1]], uv[idx[t * 3 + 2]]))
 	if quads.is_empty() and kept.is_empty():
 		return {}
 	return {"quads": _columns(quads, QUAD), "kept": _columns(kept, KEPT)}
+
+
+## The hotel's steps and lintel fall in the same columns. Keep the model through
+## the porch's whole depth so there is open space between them at car height.
+static func _hotel_porch_cells() -> Rect2i:
+	var axis := LandmarksShared.HW_A
+	var out := Vector2(-axis.y, axis.x)
+	var corner_a := LandmarksShared.HW_O + axis * (LandmarksShared.HW_PORCH.x - 1.0) - out * 0.25
+	var corner_b := LandmarksShared.HW_O + axis * (LandmarksShared.HW_PORCH.y + 1.0) + out * (LandmarksShared.HW_PORCH_DEPTH + 1.8)
+	var a := grid() * Vector3(corner_a.x, 0.0, corner_a.y) / CELL
+	var b := grid() * Vector3(corner_b.x, 0.0, corner_b.y) / CELL
+	var first := Vector2i(floori(minf(a.x, b.x)), floori(minf(a.z, b.z)))
+	var last := Vector2i(ceili(maxf(a.x, b.x)), ceili(maxf(a.z, b.z)))
+	return Rect2i(first, last - first)
 
 
 ## Rows of `width` numbers turned to columns.
@@ -455,10 +484,13 @@ static func mesh_of(f: Dictionary) -> ArrayMesh:
 		o_pos[at] = a
 		o_pos[at + 1] = b
 		o_pos[at + 2] = c
+		var wire := (kept[m * 9 + i] >> WIRE_AT) != 0
 		for k in 3:
-			o_nrm[at + k] = normal
+			o_nrm[at + k] = Vector3.UP if wire else normal
 			o_col[at + k] = colour
-			o_uv[at + k] = kept_tag
+			o_uv[at + k] = _wire_uv(kept[m * 9 + i], k) if wire else kept_tag
+			if wire:
+				o_pos[at + k] += _wire_off(o_uv[at + k])
 			o_idx[ix + k] = at + k
 		at += 3
 		ix += 3
@@ -508,6 +540,34 @@ static func _pack(c: Vector3) -> int:
 
 static func _unpack(p: int) -> Color:
 	return Color(((p >> 12) & 63) / 63.0, ((p >> 6) & 63) / 63.0, (p & 63) / 63.0)
+
+
+## A contact wire's corners (map_builder.gd `_wire`: UV = the way from the middle) in the bits over the colour:
+## its direction across in 64 steps of a turn, its width, which corners lie that way, and a bit that says wire. 0 for the rest.
+static func _pack_wire(a: Vector2, b: Vector2, c: Vector2) -> int:
+	if a.y > WIRE_UNDER:
+		return 0
+	var across := a - WIRE_UV
+	var wide := 0 if across.length() > 5.5 else 1 if across.length() > 3.75 else 2
+	var out := 1 | (roundi(fposmod(across.angle(), TAU) / TAU * 64.0) % 64) << 4 | wide << 10
+	for k in 2:
+		if (([b, c][k] as Vector2) - WIRE_UV).dot(across) > 0.0:
+			out |= 2 << k
+	return out << WIRE_AT
+
+
+## The way from a wire's middle to a corner with that UV, on the grid's axes. Zero for any other face.
+static func _wire_off(uv: Vector2) -> Vector3:
+	if uv.y > WIRE_UNDER:
+		return Vector3.ZERO
+	var off := (uv - WIRE_UV) * 0.01
+	return grid() * Vector3(off.x, 0.0, off.y)
+
+
+static func _wire_uv(packed: int, corner: int) -> Vector2:
+	var bits := packed >> WIRE_AT
+	var way := 1.0 if corner == 0 or bits & (1 << corner) else -1.0
+	return WIRE_UV + Vector2.from_angle(((bits >> 4) & 63) / 64.0 * TAU) * WIRE_HALVES[bits >> 10] * way
 
 
 ## A block's plain colour: a near-grey is grey (a big face of it reads as mint or lilac), anything else a step
@@ -651,14 +711,16 @@ static func _span(k: int, m: int, part: int, solid: PackedByteArray, foot: Packe
 static func crown() -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for part: Array in [[Vector3(0, 3.1, 0), Vector3(5.0, 2.4, 5.0)], [Vector3(0, 5.0, 0), Vector3(3.6, 1.6, 3.6)],
-			[Vector3(0, 6.3, 0), Vector3(1.8, 1.2, 1.8)]]:
+	var tiers: Array[Array] = [[Vector3(0, 3.1, 0), Vector3(5.0, 2.4, 5.0)], [Vector3(0, 5.0, 0), Vector3(3.6, 1.6, 3.6)],
+			[Vector3(0, 6.3, 0), Vector3(1.8, 1.2, 1.8)]]
+	for tier in tiers.size():
+		var part := tiers[tier]
 		var at: Vector3 = part[0]
 		var h: Vector3 = (part[1] as Vector3) * 0.5
 		for axis in 3:
 			for sgn: float in [-1.0, 1.0]:
-				if axis == 1 and sgn < 0.0:
-					continue  # nobody looks up into a crown
+				if axis == 1 and sgn < 0.0 and tier > 0:
+					continue  # only the lowest underside is exposed to a street camera
 				var normal := Vector3.ZERO
 				normal[axis] = sgn
 				var u := Vector3.ZERO

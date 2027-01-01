@@ -76,6 +76,24 @@ var _auto_start_level := Tiers.LOW
 var _pending_s := -1.0
 ## The device's own level (auto_level's `base`), for `resumed`.
 var _base := -1
+var strong := false
+
+## A single trial for the session. Retain completed moving seconds when play is
+## interrupted, and never turn a pause or a stationary frame into evidence.
+const STREET_SETTLE := 5.0
+const STREET_WINDOW := 10
+const STREET_SLOW_SECONDS := 8
+const STREET_MIN_FPS := 50.0
+const STREET_MOVING := 2.0
+## Blocks and New Game replace Main's scene. Only a process launch clears the latch.
+static var _session_street_fallback := ""
+var street_fallback: String:
+	get: return _session_street_fallback
+var _street_level := -1
+var _street_settle := STREET_SETTLE
+var _street_s := 0.0
+var _street_frames := 0
+var _street_slow: Array[bool] = []
 ## Code review 13 Dec: the live drops taken while the phone was cool (a hot drop earns no saved step), and whether the
 ## session's verdict was a struggle (a later cool drop is then saved at once).
 var _cool_steps := 0
@@ -144,6 +162,7 @@ func launch(m: Object) -> void:
 ## above it they earned. Back from the background (`launching` false) only a level already risen to stays.
 func auto_level(m: Object, base: int, launching := true) -> int:
 	_base = base
+	strong = Tiers.strong_device(base, OS.get_name(), Tiers.mac)
 	if launching:
 		_forget_old(m.settings, base)
 	_rise_on = int(m.settings.auto_rise) > 0 and int(m.settings.auto_drop) == 0 and can_rise(base) and (launching or _rise_on)
@@ -293,7 +312,7 @@ func _auto_verdict(m: Object) -> void:
 			# Code review 13 Dec: the cool steps taken live count too (High to Low is two, not one), so the next
 			# launch starts where this session ended; a hot drop earns nothing.
 			s.auto_drop = mini(int(s.auto_drop) + maxi(1, _cool_steps), 3)
-		elif not Tiers.blocks and not Tiers.mac and _auto_floor > _auto_s * STRUGGLE_SHARE:
+		elif Tiers.blocks_available() and not Tiers.blocks and not Tiers.mac and _auto_floor > _auto_s * STRUGGLE_SHARE:
 			# Nothing lower but the blocks: from the next launch (tiers.gd wants_blocks). A second time on one build
 			# keeps them until the next build: the city must not change its look every few launches.
 			s.auto_blocks = 2 if int(s.auto_blocks) < 0 else 1
@@ -364,6 +383,7 @@ func paused(m: Object) -> void:
 ## The player picked a level (main.gd `_set_quality`, after the start): saved, Experimental too.
 ## Restore Defaults passes save_now false and saves all rows together (A27).
 func chosen(m: Object, save_now := true) -> void:
+	_street_level = -1
 	if (m.settings.quality == Tiers.AUTO) != (m.quality_choice == Tiers.AUTO):
 		_live_reset()
 		_auto_reset(int(m.auto_quality))
@@ -399,8 +419,76 @@ func applied(level: int) -> void:
 		print("quality: per-option overrides %s" % Tiers.overrides)
 
 
+## The image and cap must agree on whether the richer street profile is available.
+func enhanced_street(choice: int, level: int) -> bool:
+	return street_fallback.is_empty() and Tiers.enhanced_street(level, choice, strong, Tiers.blocks)
+
+
+## The sample must describe settled driving in the player's own lens. In tests
+## and at a sub-50 cap there is no valid trial of the enhanced 60 fps picture.
+func street_frame(m: Object, dt: float, own_street: bool) -> void:
+	if not enhanced_street(m.quality_choice, m.quality):
+		return
+	var trial: bool = m.settings.fps > 30 and not m.flags.bench and not m.flags.probe and m.flags.view_bench == "" \
+			and (m._cap == 0 or m._cap >= STREET_MIN_FPS)
+	var level: int = m.quality if trial else -1
+	if level != _street_level:
+		_street_level = level
+		_street_settle = STREET_SETTLE
+		_street_slow.clear()
+		_street_s = 0.0
+		_street_frames = 0
+	# Low's cap is lifted in every view, so heat ends the trial in every view.
+	var reason := _street_heat(heat) if trial else ""
+	if reason.is_empty():
+		if not trial or not own_street or m.title != null or m._opening_on or m._phone_bench or borrowed:
+			_street_s = 0.0
+			_street_frames = 0
+			return
+		reason = _street_sample(dt, m.car.vel.length() >= STREET_MOVING, heat)
+	if not reason.is_empty():
+		_session_street_fallback = reason
+		m._apply_fps(true)
+		m._apply_style()
+
+
+static func _street_heat(temperature: int) -> String:
+	return "heat: " + Thermal.name_of(temperature) if Thermal.hot(temperature) else ""
+
+
+## Thermal pressure can end the trial even while stopped or settling. For
+## performance, require ten complete valid seconds before judging the window.
+func _street_sample(dt: float, moving: bool, temperature: int) -> String:
+	var hot := _street_heat(temperature)
+	if not hot.is_empty():
+		return hot
+	if dt <= 0.0 or dt >= Governor.GAP:
+		_street_s = 0.0
+		_street_frames = 0
+		return ""
+	if _street_settle > 0.000001:
+		_street_settle -= dt
+		return ""
+	if not moving:
+		_street_s = 0.0
+		_street_frames = 0
+		return ""
+	_street_s += dt
+	_street_frames += 1
+	if _street_s < 1.0 - 0.000001:
+		return ""
+	_street_slow.append(float(_street_frames) + 0.000001 < _street_s * STREET_MIN_FPS)
+	_street_s = 0.0
+	_street_frames = 0
+	if _street_slow.size() > STREET_WINDOW:
+		_street_slow.pop_front()
+	if _street_slow.size() == STREET_WINDOW and _street_slow.count(true) >= STREET_SLOW_SECONDS:
+		return "%d of the last %d moving seconds below %.0f fps" % [_street_slow.count(true), STREET_WINDOW, STREET_MIN_FPS]
+	return ""
+
+
 ## Once a frame, from main.gd `_govern`: the guard's clearing and the heavy level's one note.
-func frame(m: Object, dt: float) -> void:
+func frame(m: Object, dt: float, temporary_camera := false) -> void:
 	# The bench clock can span a load or a suspended app. Never score that as slow play.
 	if dt <= 0.0 or dt >= Governor.GAP:
 		_live_reset()
@@ -415,7 +503,8 @@ func frame(m: Object, dt: float) -> void:
 	if m.title == null and not m._opening_on:
 		heat = Thermal.status()
 	# A manual High governor also counts while held for the heavy note below.
-	if m._wide or m.flying or m.title != null or m._opening_on or (m.quality_choice == Tiers.AUTO and m.governor.held):
+	# A borrowed ground picture cannot teach Auto. Flights still have their own tally.
+	if temporary_camera or m._wide or m.flying or m.title != null or m._opening_on or (m.quality_choice == Tiers.AUTO and m.governor.held):
 		_live_reset()
 		if m.quality_choice == Tiers.AUTO and (m._wide or m.flying) and m.title == null and not m._opening_on and not m.governor.held:
 			_air_frame(m, dt)

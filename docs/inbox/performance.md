@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (149)
+## Open (166)
 
 - 2026-11-12 (#676): `game/audio/sfx` grew from 14 MB to 22 MB in the repo (the beds are longer); in memory they are QOA like before
 - 2026-11-12 (#684): Passes traffic still fails on the full bench: Pani Halina waits 6.2 s behind two cars that move off side by side from the lights 20 m before the junction, where no pass is allowed in the last 40 m of a street (Wybrzeże Kościuszkowskie, `--at=385,-683`); on the quick bench the mark turns with the draw of the town's cars and is recorded unsteady (step 4b: a pass through a junction, and a way past by the lane that clears first)
@@ -156,3 +156,20 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-12-22 (#1886): the log says how much was kept: `pipelines: N KB kept from earlier launches` at the start of the build and `pipelines: N KB on disk for the next launch` at its end. 0 on iPhones: the engine keeps no file on Metal
 - 2026-12-22 (#1847): after the next release, check in PostHog that `ram_gb` is over 0 on Android and that Mali-G68 phones hold 28 fps or more on Low
 - 2026-12-23 (#1839): check_street_meet's stadium tick cap (2 ms) failed once in three runs with 14.5 ms on an unchanged stadium path (a loaded machine); the cap may flake under load
+- 2026-12-22 (#1902): shader pipelines (TD-48), measured one by one: a vertex layout with a second UV or bones, or another kind of StandardMaterial3D, costs a pipeline (two with shadows); a MultiMesh, an index or no shadow costs none. About 15 of today's 94 could go by giving the glow, foliage and poster meshes one layout and merging the unshaded materials, not the 65 the plan hoped for. It helps the first launch only, so it waits for the phones' numbers
+- 2026-12-22 (#1919): the game's own rain is still the flat streaks; a cheap version for phones needs an A56 bench (limit +0.25 ms)
+- 2026-12-22 (#1926): in the game itself puddles still do not react to the wheels; a cheap version for phones needs an A56 bench (limit +0.25 ms)
+- 2026-12-22 (#1910): the street-level views (DEV) see far more of the city than the game's camera; their frame time on the phones is not measured yet
+- 2026-12-23 (#1982): the high view's frame time on the phones is not measured; the low one ran at 37.6 fps on the A56
+- 2026-12-23 (#1993): the police officers and taxi drivers by Plac Zbawiciela (`zbawiciela_night.gd`) and other placed people are still the old box figures in the game; the filmed ones (`cast_models.gd`) could take their place, within +0.25 ms on the A56
+- 2026-12-23 (#2118): that is a fault of Godot 4.7.2 (`pipeline_cache_serialize` returns the longer buffer), fixed in its master since
+- 2026-12-23 (#1966): the tower glass (#1804) costs up to 0.88 ms of GPU on the Galaxy A56; bring it back on Ultra and Max only, after its own phone test (remove NO_GLASS_TABLES there)
+- 2026-12-23 (#1972): the plain helicopter of Low and Medium is 31 separate boxes, so 31 draw calls and as many again in the shadow pass; joined into one mesh it would look the same and cost 4
+- 2026-12-23 (#1980): the new figures cost the A56 1.5 ms of GPU at High for 0.22 M triangles; lighter ones far from the camera or out of the shadow pass could bring them to High
+- 2026-12-23 (#2002): section 6d says a brief never describes how a facade looks, while the brief template (6e) has a heading "What the photos show"; read together: only from the photos, never from memory
+- 2026-12-24 (#2031): Adreno 650-690 phones (Galaxy S21 FE) sit at Low's 30 fps cap with time to spare; Medium there needs a picture check on an old Adreno first
+- 2026-12-24 (#2031): iPhone 12 Pro Max ran High at 44 fps on build 21 with nearly the 16 Pro Max's pixels; look again at build 23's numbers
+- 2026-12-26 (#2184): the first visit to the stadium builds everything in one frame, 817 ms on the Samsung A56 (build it over several frames behind a title picture)
+- 2026-12-26 (#2160): the stadium's frame note in a tools/playtest.py run gives an old frame's draw calls and logs an error (the tool stops drawing between moves); a normal run draws 15 of 20
+- 2026-12-26 (#2119): loading main.tscn takes about 6 MB more on 4.8 than on 4.7.2 (785 MB after #2142); check_load_memory.gd keeps its 800
+- 2026-12-26 (#2155): no .xcarchive of our app is kept on the Mac, so the .symbols files of the shipped iPhone builds lie only in Xcode's temp folders (XcodeDistPipeline.*); the release should save them, or iPhone crash reports can't be read

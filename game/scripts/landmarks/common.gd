@@ -11,6 +11,7 @@ const Neon := preload("res://scripts/neon_signs.gd")  # the dusk loop: sign size
 
 const GOLD := Color("#e8b632")
 
+const MeasuredGroundKit := preload("res://scripts/ground_kit.gd")
 var data: Dictionary
 ## Replaced zones: {"key", "zone": Array[PackedVector2Array] (drop what stands inside),
 ## "keep": Array[PackedVector2Array] (but not inside these), "box": Rect2}.
@@ -33,9 +34,6 @@ var _xm_pick := PackedByteArray()
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
 ## a site appends its own ring; filled anew by each `build`.
 var pocket_rings: Array[PackedVector2Array] = []
-## The city objects plan, step 4: the site being built, the hint its colliders hand map_builder's
-## `_solid` (game/tools/check_colliders.gd names the site in a finding).
-var _r2 := {}
 ## Circles ([centre, radius]) no tree may grow in: a landmark's overhang (Powiśle's saucer).
 var tree_free: Array = []
 ## Laser-scanned trees a landmark re-sizes ([centre, near, top, radius, kind], world x, z, metres
@@ -46,6 +44,11 @@ var tree_set: Array = []
 ## Plans ([ring, its box], world x, z) no parked car stands in: a market or a fair on a car park
 ## (Jarmark Warszawski on Plac Defilad), read by map_builder's parked cars on both city paths.
 var parked_free: Array = []
+## Plans ([ring, its box], world x, z) where mapped street furniture would be inside a new wall.
+var prop_free: Array = []
+## Mapped tram islands whose road-side railings belong to a landmark, keyed by the
+## first vertex of the unchanged platform outline.
+var platform_railings: Dictionary[Vector2, bool] = {}
 ## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
 ## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
@@ -169,6 +172,11 @@ func _xmas_end(box: Rect2) -> void:
 ## Car collision along a ring at street level (like map_builder's buildings). A
 ## shared party wall can be left open by walking its exterior from seam to seam.
 func _collide(ring: PackedVector2Array, closed := true) -> void:
+	if closed:
+		_solids.append(ring)
+		if _close_low and not _over_tunnel(ring):
+			_collide_tall(ring)  # a raised house stands on a slope: straight from corner to corner misses its middle
+			return
 	for i in ring.size() if closed else ring.size() - 1:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -181,6 +189,15 @@ func _collide(ring: PackedVector2Array, closed := true) -> void:
 				break
 		var p0 := a
 		var g0: float = _collide_foot(a)
+		# So does an edge whose ground dips under the straight line between its feet: a car drove in below the wall
+		# (the seminary's garden front on the escarpment, check_colliders.gd kind T, 2026-12-27).
+		var g_end: float = _collide_foot(b)
+		for k in range(1, n):
+			if steps == n:
+				break
+			var mid := a.lerp(b, float(k) / n)
+			if map.terrain_height(mid.x, mid.y) < lerpf(g0, g_end, float(k) / n):
+				steps = n
 		for k in range(1, steps + 1):
 			var p1 := a.lerp(b, float(k) / steps)
 			var g1: float = _collide_foot(p1)
@@ -188,6 +205,37 @@ func _collide(ring: PackedVector2Array, closed := true) -> void:
 					Vector3(p0.x, g0, p0.y), Vector3(p1.x, g1 + 6.0, p1.y), Vector3(p0.x, g0 + 6.0, p0.y)], _r2)
 			p0 = p1
 			g0 = g1
+
+
+## Trace the measured retail row along the piers and the recessed glass.
+func _measured_shop_row(left: float, right: float, foot: float, top: float, levels: Array[float],
+		spec: Dictionary) -> void:
+	var kit := MeasuredGroundKit.on(self)
+	var records: Array[Dictionary] = kit.kit_ground_row(left, right, foot, top, levels, spec)
+	var wall := PackedVector2Array([_w(left, 0.0)])
+	for opening: Dictionary in records:
+		var span: Vector2 = opening.u
+		wall.append_array(PackedVector2Array([_w(span.x, 0.0), _w(span.x, -0.32),
+			_w(span.y, -0.32), _w(span.y, 0.0)]))
+	wall.append(_w(right, 0.0))
+	_collide(wall, false)
+
+
+## Set each modern bay's threshold at its own pavement sample in the current facade frame.
+func _pavement_shop_row(left: float, right: float, top: float, spec: Dictionary) -> Array[Dictionary]:
+	var kit := MeasuredGroundKit.on(self)
+	var units: Array[Dictionary] = kit.kit_ground_units(right - left, spec)
+	var levels: Array[float] = []
+	var x := left
+	var foot := _ground_under(PackedVector2Array([_w(left, _face), _w(right, _face)]))
+	for unit: Dictionary in units:
+		var width := float(unit.w)
+		var at := _w(x + width * 0.5, _face)
+		var y: float = map.terrain_height(at.x, at.y)
+		levels.append(y)
+		foot = minf(foot, y)
+		x += width
+	return kit.kit_ground_row(left, right, foot - 0.4, top, levels, spec.merged({"units": units}, true))
 
 
 ## The foot of a landmark's collision ring: a metre under the ground, but never down into a
@@ -200,12 +248,66 @@ func _collide_foot(p: Vector2) -> float:
 
 
 ## Loop 3b: car collision along a ring between two heights.
-func _collide_span(ring: PackedVector2Array, y0: float, y1: float) -> void:
-	for i in ring.size():
+func _collide_span(ring: PackedVector2Array, y0: float, y1: float, closed := true) -> void:
+	if closed:
+		_solids.append(ring)
+	for i in ring.size() if closed else ring.size() - 1:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y),
 				Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
+
+
+## Car collision in front of a part that stands out from the current front (`_w` frame) by `v`: a balcony or
+## an awning from `y0` to `y1`. The outline's collider stands on the wall, so a car would drive into the part;
+## where its height over the ground meets a car (rising ground brings an upper part down to one), it is solid.
+func _collide_proud(u0: float, u1: float, v: float, y0: float, y1: float) -> void:
+	if v < 0.5:
+		return
+	var ground := -INF
+	for u: float in [u0, (u0 + u1) * 0.5, u1]:
+		var p := _w(u, v)
+		ground = maxf(ground, map.terrain_height(p.x, p.y))
+	if y0 > ground + 1.25 or y1 < ground + 0.35:
+		return
+	var path := PackedVector2Array([_w(u0, 0.0), _w(u0, v), _w(u1, v), _w(u1, 0.0)])
+	for i in 3:
+		var a := path[i]
+		var b := path[i + 1]
+		var low_a := _collide_foot(a)
+		var low_b := _collide_foot(b)
+		map._solid(&"landmark", [Vector3(a.x, low_a, a.y), Vector3(b.x, low_b, b.y), Vector3(b.x, y1, b.y),
+				Vector3(a.x, low_a, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
+
+
+## Car collision round a tall house on uneven ground: one wall from under the lowest ground along the ring
+## to 6 m over the highest. `_collide` runs straight between the ground at an edge's two ends, and where
+## that differs by metres (Arkadka's plaza, 7 m over the avenue) the wall passes over or under a car midway.
+func _collide_tall(ring: PackedVector2Array) -> void:
+	var low := INF
+	var high := -INF
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			var y: float = map.terrain_height(p.x, p.y)
+			low = minf(low, y)
+			high = maxf(high, y)
+	_collide_span(ring, low - 1.0, high + 6.0)
+
+
+func _over_tunnel(ring: PackedVector2Array) -> bool:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			if not is_nan(map.tunnel_floor_under(p.x, p.y)):
+				return true
+	return false
 
 
 ## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
@@ -216,10 +318,216 @@ func _collide_low(ring: PackedVector2Array, h: float) -> void:
 
 
 func _ground_under(poly: PackedVector2Array) -> float:
+	var at := _stood_ground(poly, str(_r2.get("site", "")))
+	if at.y > 0.0:
+		_plinths.append([poly, at.x, at.x + at.y])
+	return at.x + at.y
+
+
+## The lowest ground under `poly` and how far over it the site `key` stands. It builds nothing and takes the site by
+## name: a question asked between sites (landmarks.gd `_eaves_of`) got the last built site's rule, so walls depended
+## on which sector was built before (check_sector_order.gd, 2027-01-01).
+func _stood_ground(poly: PackedVector2Array, key: String) -> Vector2:
 	var g := INF
 	for q in poly:
 		g = minf(g, map.terrain_height(q.x, q.y))
-	return g if g < INF else 0.0
+	if g == INF:
+		return Vector2.ZERO
+	return Vector2(g, _stand_lift(poly, Vector2.ZERO, g) if stand_sites().has(key) else 0.0)
+
+
+## The hand-built sites that stand on their pavement instead of the lowest corner of their outline ({key: true},
+## game/data/stand_sites.json, chosen by tools/pick_stand_sites.py from what check_entrances.gd measures): on a slope
+## their ground floor lay in the ground (2026-12-31). The outlines of the site being built that were raised wait in
+## `_plinths` ([outline, lowest ground, new level]) for `_build_plinths`, which closes the low side under them.
+static var _stand_sites: Dictionary = {}
+static var _stand_read := false
+const CLOSE_SPAN := 0.8  ## the shortest piece of a low wall that counts
+const CLOSE_SITES: Array[String] = ["palac_blekitny", "karowa_14_16", "wielopolskich", "ambasada_wegier", "church_barbara",
+		"urzad_miasta", "spire", "prezydencki", "jablonowskich",
+		"jagiellonska_lyceum", "inflancka_pools", "the_form"]
+var _plinths: Array = []
+## The closed rings a car can't enter in the site being built: a foot is laid under these alone.
+var _solids: Array[PackedVector2Array] = []
+
+
+static func stand_sites() -> Dictionary:
+	if not _stand_read:
+		_stand_read = true
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/stand_sites.json"))
+		if parsed is Dictionary:
+			for key: String in parsed["sites"]:
+				_stand_sites[key] = true
+	return _stand_sites
+
+
+## Raises every hand-built site: how tools/pick_stand_sites.py finds out which of them it helps. The rows of
+## street_fronts.json and the photo fronts have their own rule (`_mf_site`, fronts.gd).
+static func stand_every_site(all: Array) -> void:
+	stand_sites()
+	for site: Dictionary in all:
+		var key := str(site["key"])
+		if not (key.begins_with("sf_") or key.begins_with("blk_") or key.begins_with("pf_")):
+			_stand_sites[key] = true
+
+
+## A stone foot under every raised outline of the site just built, a hand's breadth inside its walls. Some sites
+## take their level from their whole plot: there the foot stands under the houses alone, since one under the yard
+## was a slab that a car drove into from its high side (asbud, 85 m of it, 2026-12-31).
+func _build_plinths() -> void:
+	var done := {}
+	for p: Array in _plinths:
+		var poly: PackedVector2Array = p[0]
+		if poly.size() < 3 or done.has(poly[0]):
+			continue
+		done[poly[0]] = true
+		var held := 0.0
+		var houses: Array[PackedVector2Array] = []
+		for ring in _solids:
+			for piece in Geometry2D.intersect_polygons(ring, poly):
+				var area := absf(_ring_area2(piece))
+				if area > 4.0:
+					held += area
+					houses.append(piece)
+		if held >= 0.8 * absf(_ring_area2(poly)):
+			houses = [poly]
+		for house in houses:
+			_build_foot(house, float(p[1]), float(p[2]))
+	_plinths.clear()
+	if _close_low:
+		_close_low_walls()
+	_solids.clear()
+
+
+func _build_foot(house: PackedVector2Array, low: float, level: float) -> void:
+	var foot := Geometry2D.offset_polygon(house, -0.08)
+	if foot.size() != 1:
+		return
+	_mode = M_STONE
+	_prism(kit_ccw(foot[0]), low - 0.8, level + 0.02, STAND_STONE, STAND_STONE)
+	# Under an arcade or a wall on posts the foot stands free: where any side of it is higher than a kerb (asked every
+	# 4 m), a car stops at all of it, since from its flush side it would drive on into the slab.
+	var ring: PackedVector2Array = foot[0]
+	for i in ring.size():
+		var from := ring[i]
+		var to := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(from.distance_to(to) / 4.0))
+		for k in n + 1:
+			var at := from.lerp(to, float(k) / n)
+			if level - float(map.terrain_height(at.x, at.y)) > 0.35:
+				_collide_span(ring, low - 0.8, level + 1.0)
+				return
+	# Or where the ground dips inside it, in a court the outline closes.
+	var box := Rect2(ring[0], Vector2.ZERO)
+	for at in ring:
+		box = box.expand(at)
+	for i in ceili(box.size.x / 4.0):
+		for j in ceili(box.size.y / 4.0):
+			var at := box.position + Vector2(i + 0.5, j + 0.5) * 4.0
+			if level - float(map.terrain_height(at.x, at.y)) > 0.35 and Geometry2D.is_point_in_polygon(at, ring):
+				_collide_span(ring, low - 0.8, level + 1.0)
+				return
+
+
+## Sites whose drawn low walls stop a car wherever they stand outside the site's own colliders: a pedestal, a terrace,
+## a stair's cheek. The raised sites are all among them, since the lift brings such pieces out of the ground.
+static func closes_low_walls(key: String) -> bool:
+	stand_sites()
+	return _stand_sites.has(key) or CLOSE_SITES.has(key)
+
+
+## The upright triangles between a kerb and a bumper that lie outside every ring in `_solids`, made solid as drawn.
+func _close_low_walls() -> void:
+	var out := PackedVector3Array()
+	for i in range(0, _low_walls.size(), 3):
+		var a := _low_walls[i]
+		var b := _low_walls[i + 1]
+		var c := _low_walls[i + 2]
+		var low := minf(a.y, minf(b.y, c.y))
+		var high := maxf(a.y, maxf(b.y, c.y))
+		var free := false
+		for edge: Array in [[a, b], [b, c], [c, a]]:
+			var from := Vector2(edge[0].x, edge[0].z)
+			var to := Vector2(edge[1].x, edge[1].z)
+			var length := from.distance_to(to)
+			if free or length < CLOSE_SPAN:
+				continue  # a post, a pot, a letter
+			# Every 4 m: a long wall's middle can be over other ground, or inside, where its ends are not.
+			var n := ceili(length / 4.0)
+			for k in n:
+				var at := from.lerp(to, (k + 0.5) / n)
+				var ground: float = map.terrain_height(at.x, at.y)
+				if low < ground + 1.2 and high > ground + 0.35 and not _held(at):
+					free = true
+					break
+		if free:
+			out.append_array([a, b, c])
+	if not out.is_empty():
+		map._solid(&"landmark", out, _r2)
+	_low_walls.clear()
+
+
+## Whether a point is behind a collider ring of this site, or so near it that the ring stops the car.
+func _held(at: Vector2) -> bool:
+	for ring in _solids:
+		if Geometry2D.is_point_in_polygon(at, ring) or _ring_gap(at, ring) < 0.5:
+			return true
+	return false
+
+
+static func _ring_gap(at: Vector2, ring: PackedVector2Array) -> float:
+	var gap := INF
+	for i in ring.size():
+		gap = minf(gap, at.distance_to(Geometry2D.get_closest_point_to_segment(at, ring[i], ring[(i + 1) % ring.size()])))
+	return gap
+
+
+static func _ring_area2(ring: PackedVector2Array) -> float:
+	var sum := 0.0
+	for i in ring.size():
+		sum += ring[i].cross(ring[(i + 1) % ring.size()])
+	return sum * 0.5
+
+
+const STAND_STONE := Color("#8d8a84")
+
+
+## The least a house has to stand under its pavement before it is lifted (m), and the most it may be.
+const STAND_LEAST := 0.15
+const STAND_MOST := 5.0
+
+
+## How far over `_g` (a house's lowest corner) its pavement lies along `line` (plan points in order): the level
+## that 85 % of the line's length is at or under, as map_builder.gd `_pavement_levels` has it for the plain
+## houses. `out` is the side the street is on; without it `line` is a whole outline and its outside counts. 0 where the two agree, and
+## where they differ by more than a storey and a half (a house over a cutting).
+func _stand_lift(line: PackedVector2Array, out := Vector2.ZERO, low := _g) -> float:
+	var samples: Array[Vector2] = []
+	var total := 0.0
+	var ring := out == Vector2.ZERO
+	for i in line.size() if ring else line.size() - 1:
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		var length := a.distance_to(b)
+		if length < 0.3:
+			continue
+		var t := (b - a) / length
+		var side := Vector2(-t.y, t.x) if ring else out
+		if ring and Geometry2D.is_point_in_polygon((a + b) * 0.5 + side * 0.2, line):
+			side = -side
+		var steps := maxi(1, ceili(length / 4.0))
+		for k in steps:
+			var p := a.lerp(b, (k + 0.5) / steps) + side * 1.2
+			samples.append(Vector2(map.terrain_height(p.x, p.y), length / steps))
+			total += length / steps
+	samples.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+	var sum := 0.0
+	for q in samples:
+		sum += q.y
+		if sum >= total * 0.85:
+			var lift := q.x - low
+			return lift if lift >= STAND_LEAST and lift <= STAND_MOST else 0.0
+	return 0.0
 
 
 # --- The Palace's venues (F, 2026-11-07: "add the entertainment the Palace has, Bar Studio and the others")
@@ -408,10 +716,6 @@ const RYNEK_FOUNTAIN := Vector2(-806.5, -1745.5)
 const RYNEK_FENCE := Color("#4f3424")
 
 const RYNEK_STONE_HI := Color("#e0dac8")
-const RYNEK_BRONZE := Color("#7ba892")
-const RYNEK_BRONZE_SHADE := Color("#5a8873")
-const RYNEK_BRONZE_DEEP := Color("#3f6656")
-const RYNEK_BRONZE_HI := Color("#a8d0bb")
 const RYNEK_TABLE := Color("#ece6d8")
 const RYNEK_CHAIR := Color("#5a3b26")
 
@@ -1087,6 +1391,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       the eave and slopes up from its open edges to the ridge, straight gables on party walls
 ##   roof_in (optional, pitched): how far the slopes run in from the eaves (default 1.43 x the rise);
 ##       near half the house's depth it is a low gable with a ridge (Muranów's felt roofs)
+##   roof_under (optional): [eave height, colour]: flat roofs of this colour on volumes at or
+##       below that height, where a lower wing or terrace has a different finish from the main roof
 ##   course (optional): a colour: a flat band at every floor line of the dressed faces
 ##   vents (optional): [metres apart, colour]: low chimney slabs lying across the roof behind each long wall
 ##   huts (optional): [[x, z, half along, half across, height]]: lift houses on the roof, square to the longest wall
@@ -1100,48 +1406,383 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   dormers: metres between the dormers of a sloped street roof
 ##   party: colour for non-open, undressed faces under a pitched roof
 ##   facades: [{at: [x,z], ...}] matches a mapped edge within 0.85 m of its anchor:
-##       bays: [{at: fraction, width, from, to, depth, balcony}]: projecting flat window bays
-##       gable: {at, width, rise, run, windows, depth, color, rim}; arched and pediments index floors (-1 is top)
+##       bays: [{at: fraction, width, from, to, depth, balcony, bowed}]: projecting window bays,
+##       flat by default or bowed with three casements per storey
+##       gable: one crown or an array of crowns {at, width, rise, run, windows, depth, color, rim, shape, scrolled};
+##       shape can be "triangle"
+##       arched and pediments index floors (-1 is top); flat_windows uses two planes per casement
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
-##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
+##       rustication: [course spacing, height, groove color]; pilasters: {at: [fractions], width, base, top, depth, color}
+##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor;
+##       recess uses the lean kit loggia with a shaded back and solid rail, stone: true the bracketed stone balcony
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
-##       shops: {widths: [relative widths], color, awning, arches}: deep shop bays with projecting signs
-##       firewall: {color, stripes, above}: blind wall with pale flues rising above the eave
+##       panel_loggias: [{at, width, depth, color}] recessed columns through all the upper storeys
+##       stair: [face fraction, half width] for an independently lit stair window strip
+##       shops: {widths: [relative widths], color, awning, arches, signs, span, lettering}: deep shop bays with signs;
+##           signs goes by bay: text starting with "#" is a fascia colour, other text is a word from the sign
+##           atlas, null or "" keeps the default band; span is [start fraction, end fraction] with regular
+##           ground windows outside it.
+##       shops.shallow: continuous fascia with lit display windows and optional lit_letters by bay
+##       solid_base: skip the default retail ribbon where an attached pavilion fronts the wall
+##       shops mesh_signs: true uses luminous kit lettering in the building surface.
+##       firewall: {color, stripes, above, mural, patches}: blind wall with flues, painted polygons
+##           (face fractions) or render repairs
+##       lean: two-plane casements, with optional mullion; folds: [count, color, color] for metal panels
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
+##       ribbon: [start fraction, end fraction, pane pitch] for a lean strip of glazing; give the
+##       adjacent punched bays separately in rhythm. stairs: [[face fraction, width]] for stair
+##       glazing in blind bays. night: a kit night profile for that face's upper glazing.
+##       shops.flush puts the lean kit shop band over a continuous plinth
+##       strip: [start fraction, end fraction, pane height, bay pitch]: window ribbon in place of the
+##       storey's bays; stair_strips: [[face fraction, half width]]: lit stair strips, bays make way
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
-##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
+##       floor, ground: override storey and shop heights on the face; panes: single lit quads.
+##       yard: [start fraction, end fraction, glazing?] for upright windows; [] for a blank wall. glazing is
+##       "sash" (simple sash frames) or "bare" (panes without a frame)
+##       grooves: [course spacing, height, upper?]. Set upper to continue above the ground floor.
+##       gate: [half width, spring height] frames a gateway on this face.
+##       cornice_brackets: pitch in metres under the cornice. parapet: height above the eave.
+##       roof_panels: [[start, end, near, far, color]] in fractions of the eave and pitch.
+##       retail: ground-floor shop panes follow the retail clock, with the upper floors on their own profile.
+##       stair: [face fraction, half width]. Stacks may set curved: true for shallow curved
+##       iron balconies. A chamfer is a face and takes its own profile.
+##   night: kit lighting profile for the house; a facade can override it with its own night key.
+##       panels: [[centre fraction, width, sill, height, color, arch?]] for doors and other
+##           shallow face panels, measured from the building's foot; arch adds a rounded head.
+##       dress is window surround projection in m.
+##       hoods: {straight, triangular}, floor indexes for deep lintels and pediments on dressed windows.
+##       columns: {span: [left fraction, right fraction], count, radius, depth, color, round, drop}
+##       pediment: {at: fraction, width, rise, run, depth, rim, oculus}; run is the depth of its roof.
+##       shops.fixed uses widths once. shops.portals maps bay index to [half width, spring height, arched].
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
+##   curtain_wall: [bay pitch, sill above foot, head below eave, glass, spandrel] for a glazed face.
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
+##       A fourth value "chamfer" clips a corner to one straight face rather than a rounded arc.
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
+##       A fourth entry [[x,z], ...] in a setback row moves only the edges at those anchors.
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
-##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
+##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed, well}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
-##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
-##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
+##   shop_band: false for a separately modelled foot. flat_width: 0 gives the kit separate panes.
+##   skin_use sets the occupancy of the punched skin on unmodeled sides.
+##       skip lists zero-based dormer positions to leave free for larger gables.
+##       flat_windows uses the dormer face as the window frame, with a single pane.
+##       well is a flat [x, z, ...] outline inside the ridge ring for a court recessed to eave height.
+##       deck paints a flat ridge deck separately from the sloping roof faces.
+##   roof_step: [[dx, dz], strip depth, strip rise, strip color]: a shallow lean-to on one
+##       side of a roof, below the main deck at the surveyed ridge or the roof's attic.rise.
+##       Dormers take at_fractions in place of step and style pavilion for a hipped cap.
+##       attic.finish: zinc seams, tile, or worn tile; finish_pitch: [width, course depth] in m.
+##       attic.slopes overrides the sloped edges by [{at: [x,z]}]. roof_parts: [{at, color, attic}] by volume.
+##   rooflights: [{at: [x,z], groups: [count per group], width, length, gap?}]
+##   volume_looks: [{at: [x, z], roof: color, floor: metres}] overrides either or both
+##       values on the mapped volume containing the point, after cuts.
+##   rooftop: [[kind, x, z, half length, half depth, height, color?, cap color or heading?]].
+##       The eighth value is a cap colour when it is text and a heading when it is a number, in degrees
+##       from +x toward +z; without a heading the piece stands parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
+##       For a "ring" roof exit, half length and half depth give the outer and inner radii.
+##       A "monitor" has four gables with dark vents; cap color paints its folded roof.
+## A part may supply its own `roof` colour for a separately roofed wing.
+##   Rondo Waszyngtona parts can supply `rondo` for the five landmarks' bands, boards and masts.
+##   villa (optional): photo-built villas and one-storey cafés (docs/design/villa-kit.md).
+##       faces: [{at: [x,z], cols: [window centre fractions], ...}]; u runs in kit_front_out's frame.
+##           stair: {u, width, from, to, style, proud, above, color}, style ladder, block or strip.
+##           ribbon, porthole: [{span or u, width, from, to, sill, height}]; corner windows use joined
+##           ribbons with span reaching 0 or 1 on both sides. A stair or special window reserves its bay.
+##           loggia: [{span, from, to, depth, projection, slab, parapet, color, pipes, top_pipe, cheeks, pane}].
+##           ground: {shops, canopy, awnings, door}; plinth: [height, color, basement centre fractions].
+##           ivy: [start fraction, end fraction, lower m, upper m, color].
+##       sills: false omits the projecting sill strips on the ordinary casements.
+##       balconies: [{at: [x,z], u, arc, radius, depth, segments, from, to, slab, pipes, color}].
+##           Half-round uses u on a face; quarter and three-quarter use a corner anchor.
+##       curves: [[x,z,reach]] dresses the short chords of existing corners or a mapped curve.
+##       roof: {hip, inset, eaves, thickness, fascia, rails, hut, pergola, drum, upper, upper_frame, metal, upper_band}.
+##           rails: true or edge anchors; hut/pergola: [x,z,half length,half depth,height].
+##           parapet_edges and setback_edges anchor solid guards on the first and intermediate terraces.
+##           drum: [x,z,half length,half depth,rise,shoulder,kind?,heading?]; kind is half-drum or barrel.
+##           upper: wall colour of the setback storey; metal adds seams, upper_band sets ribbon height.
+##           seams: flat roof seam spacing; fixtures: [[x,z,half length,half depth,height,color,kind?,heading?]].
+##           Use kind "skylight" for a glazed top.
+##       pavilion: {base, eaves, pane, color}; the mapped ring (including any corners) is glazed.
+##       Villa floor 0 starts look.ground metres above grade, or 0.6 m up for flats at grade.
+##       Floor ranges are inclusive; every and phase optionally stagger balcony rows.
+##       Solar rows append the panel count and use the kit's photovoltaic rack on a flat roof.
+##   night: the kit's room lighting profile for a street front.
+##       party_stack runs across the longest edge and has a projecting cap.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
-func _mf_site(site: Dictionary, look: Dictionary) -> void:
+func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> void:
 	var parts: Array = site["parts"]
 	_g = INF
 	for bld in parts:
 		_g = minf(_g, _ground_under(_pts(bld["p"])))
 	var g := _g
-	for bld in parts:
+	var masses := _mf_masses(site, look)
+	_fp_local = ""
+	_fp_face_auto = false
+	_fp_shift = 0.0
+	_mf_begin_faces(site, look, masses)
+	for part: Array in masses:
+		var poly: PackedVector2Array = part[0]
+		var foot: float = part[1]
+		var y0 := g + (foot if foot > 6.0 else 0.0)
+		for vol: Array in part[2]:
+			if build_part.is_valid():
+				build_part.call(vol[0], g, y0, g + float(vol[1]), vol[2], vol[3])
+			else:
+				_mf_part(vol[0], g, y0, g + float(vol[1]), vol[2], vol[3])
+		_collide(poly)
+		if foot < 0.5:
+			pocket_rings.append(poly)  # its notches and the slits to its neighbours are closed for a sliding car (PT-7)
+	_mode = M_STONE
+
+
+## Resolve the same volumes for the facade survey and the build, including measured roof cuts.
+## Each part holds its outline, mapped foot and resolved volumes (ring, height, look and roof).
+func _mf_masses(site: Dictionary, look: Dictionary) -> Array[Array]:
+	var masses: Array[Array] = []
+	for bld: Dictionary in site["parts"]:
 		var poly := _mf_outline(bld, look)
 		if poly.size() < 3:
 			continue
 		var foot := float(bld.get("mh", 0.0))
-		var y0 := g + (foot if foot > 6.0 else 0.0)
 		var h := float(bld["h"])
 		var roof := {}
 		var rise := float(bld.get("ridge", 0.0)) - float(bld.get("eave", 0.0))
 		if look.get("roof_shape", "flat") == "pitched" and float(bld.get("eave", 0.0)) > 2.5 and rise >= 1.5 and rise <= 6.0:
 			h = float(bld["eave"])   # the walls stop at LoD2's eave; the roof rises to its ridge
 			roof = {"rise": rise, "open": bld.get("open", [])}
-		for vol: Array in _mf_volumes(poly, h, look):
-			_mf_part(vol[0], g, y0, g + float(vol[1]), look if vol.size() < 3 else look.merged({"wall": vol[2]}, true), roof)
-		_collide(poly)
-	_mode = M_STONE
+		var part_look := look
+		if bld.has("roof"):
+			part_look = part_look.merged({"roof": Color(bld["roof"])}, true)
+		if bld.has("rondo") and site["key"].begins_with("sf_rondo_waszyngtona_"):
+			part_look = part_look.merged({"rondo": bld["rondo"]}, true)
+		var lower: Array = look.get("roof_under", [])
+		var volumes: Array[Array] = []
+		for vol: Array in _mf_volumes(poly, h, part_look):
+			var height := float(vol[1])
+			var finish := part_look if vol.size() < 3 else part_look.merged({"wall": vol[2]}, true)
+			var vol_roof := roof
+			if not lower.is_empty() and height <= float(lower[0]):
+				finish = finish.merged({"roof": lower[1], "roof_shape": "flat", "attic": {}}, true)
+				vol_roof = {}
+			volumes.append([vol[0], height, finish, vol_roof])
+		masses.append([poly, foot, volumes])
+	return masses
+
+
+const FP_PAVEMENT_CLEAR := 0.45
+const FP_SHOP_ROOM := 2.6
+const FP_GRADE_EPS := 0.005
+
+var _fp_first := NAN
+var _fp_face_auto := false
+var _fp_shift := 0.0
+
+
+## Ground openings emitted by street fronts, including their built levels and pavement samples.
+var fp_openings: Array[Dictionary] = []
+## The first storey datum and full storey count on each automatically graded face.
+var fp_storeys: Array[Dictionary] = []
+
+
+## The new emitters preserve openings within the street-front survey's burial tolerance.
+const FP_BURIED := 0.25
+## Match S_PUNCHED's row and frame in both building shaders.
+const FP_PUNCHED_PITCH := 2.95
+const FP_PUNCHED_SILL := FP_PUNCHED_PITCH * 0.3
+const FP_PUNCHED_RIM := FP_PUNCHED_PITCH * 0.27
+const FP_PUNCHED_HEAD := FP_PUNCHED_PITCH * 0.775
+
+var _fp_local := ""
+
+
+func _mf_street_front() -> bool:
+	return str(_r2.get("site", "")).begins_with("sf_")
+
+
+func _fp_shop_first(pavement: float, head_drop: float) -> float:
+	return pavement + FP_SHOP_ROOM + head_drop
+
+
+func _fp_first_over_sill(pavement: float, sill_above_first: float) -> float:
+	return pavement + FP_PAVEMENT_CLEAR - sill_above_first
+
+
+func _fp_portal_first(nominal: float, pavement: float, spring: float) -> float:
+	return nominal + pavement - _g + maxf(0.0, 2.05 - spring)
+
+
+func _fp_gate_pavement(width: float, half: float) -> float:
+	var mid := width * 0.5
+	return float(_fp_pavement(Vector2(mid - half, mid + half)).max())
+
+
+func _fp_on_grade() -> bool:
+	return _fp_face_auto and not is_nan(_fp_first)
+
+
+func _fp_storey_record(first: float, floors: int, top: float) -> void:
+	fp_storeys.append({"site": _r2["site"], "first": first, "floors": floors, "has_line": first < top - 0.01})
+
+
+func _fp_pavement(span: Vector2, intervals := 2) -> Array[float]:
+	var samples: Array[float] = []
+	for i in intervals + 1:
+		var u := (span.x + span.y) * 0.5 if intervals == 2 and i == 1 else lerpf(span.x, span.y, float(i) / intervals)
+		var p := _w(u, 0.5)
+		samples.append(map.terrain_height(p.x, p.y))
+	return samples
+
+
+## The pilot's opening record, with the finished glass or clear portal span for generated units.
+func _fp_record(span: Vector2, kind: String, samples: Array[float], threshold: float, sill: float,
+		head: float, clear_head: float, first: float, source := "") -> void:
+	fp_openings.append({"site": _r2["site"], "u": span, "kind": kind, "threshold": threshold, "sill": sill,
+			"head": head, "clear_head": clear_head, "first": first, "face": PackedVector2Array([_o, _w(_front_w, 0.0)]),
+			"samples": samples, "auto": true, "source": source})
+
+
+func _fp_sill_sampler(ground_row: bool, first: float) -> Callable:
+	return _fp_grade_sill.bind(first) if ground_row else Callable()
+
+
+func _fp_grade_sill(span: Vector2, nominal: float, head: float, first: float) -> float:
+	return _fp_unit_sill(span, nominal, head, first, "window", FP_PAVEMENT_CLEAR)
+
+
+func _fp_band_sill(span: Vector2, nominal: float, head: float, first: float) -> float:
+	return _fp_unit_sill(span, nominal, head, first, "shop", 0.0)
+
+
+func _fp_unit_sill(span: Vector2, nominal: float, head: float, first: float, kind: String, clearance: float) -> float:
+	var samples := _fp_pavement(span)
+	var pavement: float = samples.max()
+	var sill := _fp_lift_sill(nominal, pavement, clearance)
+	if kind == "shop" or head > sill or kind == "door":
+		_fp_record(span, kind, samples, pavement, sill, head, head, first, _fp_local)
+	return sill
+
+
+func _fp_lift_sill(nominal: float, pavement: float, clearance: float) -> float:
+	var buried := not _fp_local.is_empty() and pavement > nominal + FP_BURIED
+	return maxf(nominal, pavement + clearance) if _fp_on_grade() or buried else nominal
+
+
+## Keep the spring level with its trim and let the feet reach their own pavement.
+func _fp_gateway(mid: float, g: float, spring: float, half: float, bottom: float, first: float,
+		top: float, arched := true) -> Array[float]:
+	var threshold := g
+	# A walker passes under the middle half of an arch, which stands this far over its springing.
+	var crown := half * 0.866 if arched else 0.0
+	if _fp_face_auto:
+		var span := Vector2(mid - half, mid + half)
+		var samples := _fp_pavement(span)
+		threshold = _fp_lift_sill(g, float(samples.max()), 0.0) if not _fp_on_grade() else float(samples.max())
+		if _fp_on_grade() or threshold > g:
+			spring = minf(top - (half + 0.35 if arched else 0.31), maxf(spring, threshold + 2.05 - crown))
+			_fp_threshold_step(span, bottom, threshold, samples.min())
+		_fp_record(span, "portal", samples, threshold, threshold, spring + (half if arched else 0.0), spring + crown, first, _fp_local)
+	return [threshold, spring]
+
+
+## A dark stone tread reaches the pavement sample line. Its skirt runs down into the terrain.
+func _fp_threshold_step(span: Vector2, bottom: float, threshold: float, low: float) -> void:
+	if threshold - low < 0.005:
+		return
+	var foot := minf(bottom, low - 0.10)
+	var stone := PAL_GREY_STONE   # a dark step read as a hole under the door
+	_fp_deck(span.x, span.y, 0.0, 0.5, threshold, stone, Vector3.UP)
+	_wall(_w(span.x, 0.5), _w(span.y, 0.5), foot, threshold, _b, stone)
+	_wall(_w(span.x, 0), _w(span.x, 0.5), foot, threshold, -_a, stone)
+	_wall(_w(span.y, 0.5), _w(span.y, 0), foot, threshold, _a, stone)
+
+
+func _fp_deck(u0: float, u1: float, v0: float, v1: float, y: float, color: Color, normal: Vector3, far_y := INF) -> void:
+	var y1 := y if far_y == INF else far_y
+	_quad(_fp_point(u0, v0, y), _fp_point(u1, v0, y), _fp_point(u1, v1, y1), _fp_point(u0, v1, y1), normal, color)
+
+
+func _fp_point(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, y, p.y)
+
+
+## Survey the legacy dressed faces before drawing them, using the same datum and room as
+## the profiled fronts. Wait for a buried unit before moving the house's first storey.
+func _mf_begin_faces(_site: Dictionary, look: Dictionary, masses: Array[Array]) -> void:
+	_fp_first = NAN
+	if not _mf_street_front() or look.has("villa"):
+		return
+	var first := -INF
+	var buried := false
+	for part: Array in masses:
+		if float(part[1]) > 6.0:
+			continue
+		for vol: Array in part[2]:
+			var ring: PackedVector2Array = vol[0]
+			var height: float = vol[1]
+			for i in ring.size():
+				var a := ring[i]
+				var b := ring[(i + 1) % ring.size()]
+				var width := a.distance_to(b)
+				if width < 2.6:
+					continue
+				var out := _out(ring, a, b)
+				var dress := _mf_face_look(a, b, out, height, vol[2], vol[3])
+				var style: String = dress[0]
+				if style in ["", "blank"]:
+					continue
+				kit_front_out(a, b, out)
+				var levels := _mf_legacy_levels(width, height, dress[1], style)
+				first = maxf(first, levels.x)
+				buried = buried or levels.y > FP_BURIED
+	if buried:
+		_fp_first = first
+
+
+func _mf_legacy_levels(width: float, height: float, look: Dictionary, style: String) -> Vector2:
+	var ground: float = look["ground"]
+	var nominal := _g + (ground if ground > 0.0 else 0.6)
+	var first := nominal
+	var depth := 0.0
+	var gate: Array = look.get("gate", [])
+	if not gate.is_empty():
+		var pavement := _fp_gate_pavement(width, float(gate[0]))
+		depth = maxf(depth, pavement - _g)
+		first = maxf(first, _fp_portal_first(nominal, pavement, float(gate[1])))
+	for span: Vector2 in _mf_legacy_shops(width, ground, look, gate):
+		if span.y - span.x < 1.5:
+			continue
+		var pavement: float = _fp_pavement(span, ceili((span.y - span.x) / 0.5)).max()
+		if pavement > _g + 0.4 + FP_BURIED:
+			depth = maxf(depth, pavement - (_g + 0.4))
+			first = maxf(first, _fp_shop_first(pavement, 0.8))
+	if height < nominal - _g + float(look["floor"]) + 0.5:
+		return Vector2(first, depth)
+	var widths := _mf_units(width - 0.8, float(look["unit_w"]), look["unit"])
+	var cols := kit_rhythm(0.4, width - 0.4, widths)
+	var win: Array = look.get("win", [0.8, 1.5, 0.95])
+	for i in cols.size():
+		var loggia := is_equal_approx(float(widths[i]), 1.5) and style != "windows"
+		if not loggia and style == "stacks":
+			continue
+		var half := 1.5 * 0.62 if loggia else float(win[0])
+		var sill := 0.15 if loggia else float(win[2])
+		var pavement: float = _fp_pavement(Vector2(cols[i] - half, cols[i] + half)).max()
+		if pavement > nominal + sill + FP_BURIED:
+			depth = maxf(depth, pavement - (nominal + sill))
+			first = maxf(first, _fp_first_over_sill(pavement, sill))
+	return Vector2(first, depth)
+
+
+func _mf_legacy_shops(width: float, ground: float, look: Dictionary, gate: Array) -> Array[Vector2]:
+	if ground <= 0.0 or width < 8.0 or not look.get("shop_band", true):
+		return []
+	if gate.is_empty():
+		return [Vector2(0.3, width - 0.3)]
+	var mid := width * 0.5
+	return [Vector2(0.3, mid - float(gate[0]) - 0.6), Vector2(mid + float(gate[0]) + 0.6, width - 0.3)]
 
 
 func _mf_outline(part: Dictionary, look: Dictionary) -> PackedVector2Array:
@@ -1158,9 +1799,13 @@ func _mf_outline(part: Dictionary, look: Dictionary) -> PackedVector2Array:
 				continue
 			var a := p.move_toward(poly[posmod(i - 1, poly.size())], minf(float(row[2]), p.distance_to(poly[posmod(i - 1, poly.size())]) * 0.42))
 			var b := p.move_toward(poly[(i + 1) % poly.size()], minf(float(row[2]), p.distance_to(poly[(i + 1) % poly.size()]) * 0.42))
-			for j in 5:
-				var t := j * 0.25
-				ring.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
+			if row.size() > 3 and row[3] == "chamfer":
+				ring.append(a)
+				ring.append(b)
+			else:
+				for j in 5:
+					var t := j * 0.25
+					ring.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
 			found = true
 			break
 		if not found:
@@ -1196,17 +1841,36 @@ func _mf_volumes(poly: PackedVector2Array, h: float, look: Dictionary) -> Array:
 	return out
 
 
+## The style and look the wall emitter and pavement survey use for the same edge.
+func _mf_face_look(a: Vector2, b: Vector2, out: Vector2, height: float, look: Dictionary, roof: Dictionary) -> Array:
+	var style := ""
+	var face_look := look
+	for f: Array in look["fronts"]:
+		if out.dot(f[0]) > 0.6:
+			style = f[1]
+			face_look = look.merged(f[2], true) if f.size() > 2 else look
+	if height >= float(look.get("skin_over", INF)) or height < float(look.get("skin_under", 0.0)):
+		style = ""   # a tower shaft stays all skin, and so does a low podium
+	var wall: Color = look["wall"]
+	if style == "" and look.has("party") and not roof.is_empty() and not _mf_open(a, b, roof["open"]):
+		style = "blank"
+		wall = look["party"]
+	return [style, face_look, wall]
+
+
 ## One part: walls from `y0` (over the ground `g` for a part that bridges a gate) to `top`, the
 ## faces dressed by `look`, a roof with a parapet and a plant room; or, with `roof` ({"rise": m,
 ## "open": [[x0, z0, x1, z1]] the outline edges that face a street or court, front_set.py roofs),
 ## LoD2's pitched roof: slopes up from the open edges, straight gables on the party walls.
 func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: Dictionary, roof := {}) -> void:
-	var wall: Color = look["wall"]
 	var bridged := y0 > g + 0.5
 	var n := poly.size()
 	var slope: Array[bool] = []   # per edge: a street front (a mansard slopes over it)
 	slope.resize(n)
 	slope.fill(false)
+	var rondo: Dictionary = look.get("rondo", {})
+	if top - g < float(rondo.get("min_height", 0.0)):
+		rondo = {}
 	for i in n:
 		var a := poly[i]
 		var b := poly[(i + 1) % n]
@@ -1214,41 +1878,326 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 			continue
 		var out := _out(poly, a, b)
 		var width := kit_front_out(a, b, out)
-		var style := ""
-		var face_look := look
-		for f: Array in look["fronts"]:
-			if out.dot(f[0]) > 0.6:
-				style = f[1]
-				face_look = look.merged(f[2], true) if f.size() > 2 else look
-		if top - g >= float(look.get("skin_over", INF)) or top - g < float(look.get("skin_under", 0.0)):
-			style = ""   # a tower shaft stays all skin, and so does a low podium
-		var face_wall := wall
-		if style == "" and look.has("party") and not roof.is_empty() and not _mf_open(a, b, roof["open"]):
-			style = "blank"
-			face_wall = look["party"]
+		_fp_local = ""
+		if not rondo.is_empty() and _mf_rondo_face(width, g, top, look, rondo, bridged):
+			continue
+		var dress := _mf_face_look(a, b, out, top - g, look, roof)
+		var style: String = dress[0]
+		var face_look: Dictionary = dress[1]
+		var face_wall: Color = dress[2]
 		slope[i] = style not in ["", "blank"]
 		if look.has("profiled") and _mf_profile_face(width, g, y0, top, face_look, style, bridged):
 			continue
 		var field := Vector2.ZERO   # the panel's band on this face (y from, y to)
 		var dressed := style not in ["", "blank"] and width >= 2.6
 		if dressed:
+			_fp_face_auto = _mf_street_front() and not bridged and not look.has("profiled")
+			_fp_local = "legacy" if _fp_face_auto else ""
 			field = _mf_face(width, g, y0, top, face_look, style, bridged)
+			_fp_face_auto = false
+			_fp_local = ""
 			_mf_trimmings(width, g, top, face_look, bridged)
 		# Faces off the street carry no parts: the punched-window tower skin draws their floors.
-		_mode = M_STONE if style in ["full", "windows", "blank"] else M_SKIN + float(S_PUNCHED) / 16.0
+		_mode = M_STONE if style in ["full", "windows", "blank"] else skin_use(
+				S_PUNCHED, int(look.get("skin_use", Use.LEGACY)))
 		var base := y0 - (0.0 if bridged else 0.4)
 		if dressed and not bridged and face_look.has("base"):   # the ground floor's own stone
 			var stone_top := minf(g + float(face_look["base"][1]), top - 1.0)
-			_wall(_w(0.0, 0.0), _w(width, 0.0), base, stone_top, _b, face_look["base"][0])
+			_mf_skin_wall(width, base, stone_top, face_look["base"][0])
 			base = stone_top
 		if field.y > field.x:
-			_wall(_w(0.0, 0.0), _w(width, 0.0), base, field.x, _b, face_wall)
-			_wall(_w(0.0, 0.0), _w(width, 0.0), field.x, field.y, _b, look["panel"][0])
-			_wall(_w(0.0, 0.0), _w(width, 0.0), field.y, top, _b, face_wall)
+			_mf_skin_wall(width, base, field.x, face_wall)
+			_mf_skin_wall(width, field.x, field.y, look["panel"][0])
+			_mf_skin_wall(width, field.y, top, face_wall)
 		else:
-			_wall(_w(0.0, 0.0), _w(width, 0.0), base, top, _b, face_wall)
+			_mf_skin_wall(width, base, top, face_wall)
 	_mode = M_STONE
 	_mf_part_top(poly, slope, g, y0, top, look, roof, bridged)
+	if not rondo.is_empty() and look.has("huts"):
+		_mf_roofscape(poly, top + 0.2, 0.0, look)
+	if rondo.has("crown"):
+		_mf_rondo_crown(top + 0.2, rondo["crown"])
+
+
+## Keep the punched skin's upper rhythm. Close only rows that the pavement buries, using
+## plain wall on the same surface below the first complete row above the pavement.
+func _mf_skin_wall(width: float, bottom: float, top: float, wall: Color) -> void:
+	var end := _w(width, 0.0)
+	if _mf_street_front() and int(_mode) == int(M_SKIN) and width > 0.6 and top > bottom:
+		var relative := bottom - _g
+		var row := floorf(relative / FP_PUNCHED_PITCH) * FP_PUNCHED_PITCH
+		if relative >= row + FP_PUNCHED_HEAD:
+			row += FP_PUNCHED_PITCH
+		var sill := _g + maxf(relative, row + FP_PUNCHED_SILL)
+		if sill < top:
+			var span := Vector2(0.0, width)
+			var samples := _fp_pavement(span, maxi(2, ceili(width / 0.5)))
+			var pavement: float = samples.max()
+			if pavement > sill:
+				row = ceili((pavement - _g - FP_PUNCHED_RIM) / FP_PUNCHED_PITCH) * FP_PUNCHED_PITCH
+				sill = _g + row + FP_PUNCHED_SILL
+				var skin := _mode
+				var original := bottom
+				_mode = M_STONE
+				bottom = minf(top, _g + row + FP_PUNCHED_RIM)
+				_wall(_o, end, original, bottom, _b, wall)
+				_mode = skin
+			if sill < top:
+				_fp_record(span, "shader window", samples, pavement, sill, top, top, top, "skin")
+	_wall(_o, end, bottom, top, _b, wall)
+
+
+## Rondo's billboards and continuous fronts are anchored to an edge before ordinary facades.
+func _mf_rondo_row(width: float, details: Dictionary) -> Dictionary:
+	var end := _w(width, 0.0)
+	for row: Dictionary in details.get("faces", []):
+		var at: Array = row["at"]
+		var anchor := Vector2(at[0], at[1])
+		if anchor.distance_to(Geometry2D.get_closest_point_to_segment(anchor, _o, end)) <= 0.32:
+			return row
+	return {}
+
+
+func _mf_rondo_inner(arc: Dictionary) -> bool:
+	var street: Array = arc["street"]
+	return _b.dot(Vector2(street[0], street[1])) >= 0.0
+
+
+func _mf_rondo_grade(first: float, _pitch: float, floors: int, _top: float, _bridged: bool) -> Dictionary:
+	return {"first": first, "floors": floors}
+
+
+## The arc blocks have shops on the inner curve and flats over entrances on the outer curve.
+func _mf_rondo_face(width: float, g: float, top: float, look: Dictionary, details: Dictionary, bridged: bool) -> bool:
+	var end := _w(width, 0.0)
+	var wall: Color = look["wall"]
+	var frame: Color = look["frame"]
+	_mode = M_STONE
+	var row := _mf_rondo_row(width, details)
+	if not row.is_empty():
+		if row.has("board"):
+			_wall(_o, end, g - 0.4, top, _b, Color(row.get("wall", wall)))
+			_mf_rondo_board(width, g, row["board"])
+		elif row.has("gallery"):
+			_mf_rondo_gallery(width, g, top, look, row["gallery"], bridged)
+		elif row.has("ribbon"):
+			_mf_rondo_slab(width, g, top, look, row["ribbon"], bridged)
+		elif row.has("return"):
+			_wall(_o, end, g - 0.4, top, _b, wall)
+			var side: Array = row["return"]
+			var grade := _mf_rondo_grade(g + 5.03, 2.73, 6, top, bridged)
+			_mf_rondo_returns(g + (float(grade["first"]) - (g + 5.03)), top, look, float(side[0]), float(side[1]))
+		else:
+			_wall(_o, end, g - 0.4, top, _b, Color(row.get("wall", wall)))
+		return true
+	if not details.has("arc"):
+		return false
+	var arc: Dictionary = details["arc"]
+	if not _mf_rondo_inner(arc):
+		_mf_rondo_arc_flats(width, g, top, look, arc, bridged)
+		return true
+	var original := g + float(look["ground"])
+	var pitch := (top - original - 0.45) * 0.5
+	var grade := _mf_rondo_grade(original, pitch, 2, top, bridged)
+	var ground: float = grade["first"]
+	var base := Color(arc["base"])
+	_wall(_o, end, g - 0.4, ground, _b, base)
+	if width > 0.6:
+		kit_shop_band(0.1, width - 0.1, g + 0.46, ground - 0.68, 3.6, PAL_GLASS_STEEL, -1.0,
+				grade.get("shop", Callable()))
+		var street: Array = arc["street"]
+		if width > 2.2 and _b.dot(Vector2(street[0], street[1])) > 0.25:
+			var awning := Color(arc["awning"]).lightened(fposmod(_o.x * 0.73, 0.14))
+			kit_ledge(0.23, width - 0.23, ground - 0.6, 0.19, awning, 0.76)
+			_collide_proud(0.23, width - 0.23, 0.76, original - 0.6, original - 0.41)
+	_mode = M_STONE
+	var foot := ground
+	for k in int(grade["floors"]):
+		var sill := ground + k * pitch + 0.83
+		var head := sill + 1.54
+		_wall(_o, end, foot, sill, _b, Color(arc["band"]))
+		_wall(_o, end, sill, head, _b, PAL_GLASS_DARK)
+		var bays := maxi(1, roundi(width / 1.28))
+		for bay in bays:
+			var u := width * (bay + 0.5) / bays
+			var half := minf(width * 0.13, 0.075 if bay % 3 else 0.135)
+			_kquad(u - half, u + half, sill, head, 0.045, frame)
+		foot = head
+	_wall(_o, end, foot, top, _b, wall)
+	return true
+
+
+## The outer crescent's thin white piers and slab edges form a grid around the flats.
+func _mf_rondo_arc_flats(width: float, g: float, top: float, look: Dictionary, arc: Dictionary, bridged: bool) -> void:
+	var frame := Color(arc["grid"])
+	var panels: Array = arc["panels"]
+	var original := g + 2.66
+	var pitch := (top - original - 0.24) / 3.0
+	var grade := _mf_rondo_grade(original, pitch, 3, top, bridged)
+	var first: float = grade["first"]
+	var door_levels: Callable = grade.get("door", Callable())
+	_wall(_o, _w(width, 0.0), g - 0.4, first, _b, Color(arc["back_base"]))
+	_wall(_o, _w(width, 0.0), first, top, _b, frame)
+	if width < 0.86:
+		return
+	kit_flat(5.5)
+	var bays := maxi(1, roundi(width / 3.45))
+	var step := width / bays
+	var seed := absi(roundi(_o.x * 2.0 + _o.y * 3.0))
+	for bay in bays:
+		var u := step * (bay + 0.5)
+		var half := step * 0.5 - 0.12
+		var pattern := (seed + bay) % 5
+		if pattern < 3 and step > 1.45:
+			var garage := pattern == 0 and step > 2.6
+			var door := minf(half - 0.08, 1.13 if garage else 0.49)
+			var sill := g + 0.08
+			var door_top := g + (2.13 if garage else 2.24)
+			if door_levels.is_valid():
+				var opening: Array[float] = door_levels.call(Vector2(u - door, u + door), sill, door_top, g - 0.4)
+				sill = opening[0]
+				door_top = opening[1]
+			_kquad(u - door - 0.08, u + door + 0.08, sill - 0.01, door_top + 0.1, 0.033, frame.darkened(0.15))
+			_kquad(u - door, u + door, sill, door_top, 0.067, Color(arc["doors"]))
+		var reach := (0.74 if pattern < 3 else 0.42) if step > 1.7 else 0.0
+		for level in int(grade["floors"]):
+			var y := first + level * pitch
+			var sill := y + 0.59
+			var head := y + pitch - 0.22
+			_kquad(u - half, u + half, y + 0.17, head, 0.027, frame.darkened(0.37))
+			if step > 2.65:
+				kit_casement(u, sill, head - sill - 0.08, minf(half - 0.13, 1.06), frame,
+						PAL_GLASS_DARK, Bars.MULLION, false)
+			else:
+				_kquad(u - half + 0.07, u + half - 0.07, sill, head, 0.065, PAL_GLASS_DARK, _lit_flat(u, sill))
+			var color := Color(panels[(seed + bay + (1 if level == 2 else 0)) % panels.size()])
+			if reach > 0.0:
+				kit_ledge(u - half, u + half, y + 0.18, 0.18, frame, reach)
+				_collide_proud(u - half, u + half, reach, original + level * pitch + 0.18, original + level * pitch + 1.03)
+				_kbox(u - half + 0.04, u + half - 0.04, reach - 0.11, reach - 0.015,
+						y + 0.18, y + 1.03, color)
+			else:
+				_kquad(u - half, u + half, y + 0.16, y + 0.56, 0.071, color)
+
+
+## Printed abstract art on a shallow billboard so the end still reads as a blank concrete wall.
+func _mf_rondo_board(width: float, g: float, board: Array) -> void:
+	var half := minf(width * 0.5 - 0.22, float(board[0]) * 0.5)
+	var mid := width * 0.5
+	var low := g + float(board[1])
+	var high := low + float(board[2])
+	var ink := Color(board[3])
+	var paper := Color(board[4])
+	_kbox(mid - half, mid + half, -0.04, 0.18, low, high, Color("#d4d0c7"))
+	_kquad(mid - half + 0.14, mid + half - 0.14, low + 0.14, high - 0.14, 0.215, paper)
+	var h := high - low
+	_ktri(mid - half * 0.79, low + h * 0.2, mid + half * 0.78, low + h * 0.36,
+			mid + half * 0.1, low + h * 0.85, 0.25, ink)
+	_ktri(mid - half * 0.22, low + h * 0.30, mid + half * 0.8, low + h * 0.50,
+			mid + half * 0.65, low + h * 0.79, 0.286, ink.lightened(0.27))
+	_kquad(mid - half * 0.68, mid + half * 0.67, low + h * 0.11, low + h * 0.15, 0.25, ink.darkened(0.12))
+
+
+## Continuous balcony slabs with alternating solid and open panels, shifted by a bay each floor.
+func _mf_rondo_gallery(width: float, g: float, top: float, look: Dictionary, spec: Array, bridged: bool) -> void:
+	var wall: Color = look["wall"]
+	var dark := wall.darkened(0.60)
+	var rail := Color("#414345")
+	var grade := _mf_rondo_grade(g + 1.65, 2.73, 5, top, bridged)
+	var first: float = grade["first"]
+	var shift := first - (g + 1.65)
+	var ground_sill: Callable = grade.get("window", Callable())
+	_wall(_o, _w(width, 0), g - 0.4, g + 1.55 + shift, _b, wall.darkened(0.29))
+	_wall(_o, _w(width, 0), g + 1.55 + shift, top, _b, dark)
+	var count := int(spec[0])
+	var phase := int(spec[1])
+	var bay := (width - 0.44) / count
+	var edge := 1.23
+	kit_flat(6.0)
+	for k in int(grade["floors"]):
+		var y := first + 2.73 * k
+		_kbox(0.16, width - 0.16, -0.03, edge, y - 0.19, y, wall)
+		_collide_proud(0.16, width - 0.16, edge, y - shift - 0.19, y - shift + 0.92)
+		for i in count:
+			var left := 0.22 + i * bay
+			var right := left + bay
+			var centre := (left + right) * 0.5
+			var sill := y + 0.21
+			var height := 1.92
+			if k == 0 and ground_sill.is_valid():
+				var adjusted := float(ground_sill.call(Vector2(centre - bay * 0.4, centre + bay * 0.4), sill, sill + height))
+				height -= adjusted - sill
+				sill = adjusted
+			kit_casement(centre, sill, height, bay * 0.4, look["frame"], PAL_GLASS_DARK, Bars.THIRDS, false)
+			if (i + k + phase) % 2 == 0:
+				_kquad(left, right, y, y + 0.92, edge, wall)
+			else:
+				_kquad(left, right, y + 0.86, y + 0.92, edge, rail)
+				var pickets := maxi(3, roundi(bay / 0.31))
+				for j in pickets:
+					var u := lerpf(left, right, (j + 0.5) / pickets)
+					_kquad(u - 0.024, u + 0.024, y, y + 0.86, edge, rail)
+		for u: float in [0.2, width - 0.2]:
+			var normal := -_a if u < 1.0 else _a
+			_wall(_w(u, 0.02), _w(u, edge), y, y + 0.91, normal, wall.darkened(0.11))
+
+
+## Francuska's other slab has warm infill between wide windows and stacked concrete end balconies.
+func _mf_rondo_slab(width: float, g: float, top: float, look: Dictionary, spec: Array, bridged: bool) -> void:
+	var wall: Color = look["wall"]
+	var left := float(spec[0])
+	var right := float(spec[1])
+	var bays := int(spec[2])
+	var grade := _mf_rondo_grade(g + 5.03, 2.73, 6, top, bridged)
+	var first: float = grade["first"]
+	var shift := first - (g + 5.03)
+	_wall(_o, _w(width, 0), g - 0.4, g + 1.43 + shift, _b, Color("#505051"))
+	_wall(_o, _w(width, 0), g + 1.43 + shift, top, _b, wall)
+	if width > 4.0:
+		kit_shop_band(0.28, width - 0.28, g + 1.61, g + 4.47 + shift, 2.6, PAL_GLASS_STEEL, -1.0,
+				grade.get("shop", Callable()))
+		kit_ledge(0.10, width - 0.10, g + 1.2 + shift, 0.21, Color("#535456"), 0.48)
+	kit_flat(6.0)
+	for k in int(grade["floors"]):
+		var y := first + 2.73 * k
+		var pitch := (right - left) / bays
+		_kquad(left, right, y + 0.67, y + 2.08, 0.045, look["accent"])
+		kit_face(0.065)
+		for j in bays:
+			kit_casement(left + (j + 0.5) * pitch, y + 0.69, 1.36, pitch * 0.39,
+					look["frame"], PAL_GLASS_DARK, Bars.THIRDS, false)
+		kit_face(0.0)
+	if left > 1.6:
+		_mf_rondo_returns(g + shift, top, look, 0.14, left - 0.14)
+	if width - right > 1.6:
+		_mf_rondo_returns(g + shift, top, look, right + 0.14, width - 0.14)
+
+
+func _mf_rondo_returns(g: float, top: float, look: Dictionary, left: float, right: float) -> void:
+	for k in 6:
+		var y := g + 5.2 + 2.73 * k
+		if y + 1.1 < top:
+			kit_balcony_run(left, right, y, Rail.SOLID, look["wall"], look["wall"], 1.16)
+
+
+func _mf_rondo_crown(y: float, crown: Dictionary) -> void:
+	var steel := Color("#484b4e")
+	var rail: Array = crown["rail"]
+	var ring := _circle(Vector2(rail[0], rail[1]), float(rail[2]), 16)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_ledge(0.04, width - 0.04, y + 0.86, 0.09, steel, 0.05)
+		kit_ledge(0.04, width - 0.04, y + 0.39, 0.07, steel, 0.05)
+		var u := width * 0.5
+		_kbox(u - 0.04, u + 0.04, -0.04, 0.05, y, y + 0.86, steel)
+	for mast: Array in crown["masts"]:
+		var foot := Vector3(mast[0], y, mast[1])
+		var tip := foot + Vector3.UP * float(mast[2])
+		_beam(foot, tip, 0.17, steel, false, M_STONE)
+		var arm := Vector3(float(mast[3]), 0.0, float(mast[4]))
+		_beam(tip - arm - Vector3.UP * 0.26, tip + arm - Vector3.UP * 0.26, 0.11, steel, false, M_STONE)
 
 
 func _mf_profile_face(_width: float, _ground: float, _foot: float, _top: float, _look: Dictionary, _style: String, _bridged: bool) -> bool:
@@ -1283,6 +2232,11 @@ func _mf_part_top(poly: PackedVector2Array, slope: Array[bool], g: float, y0: fl
 		var edge: Array = look["eaves"]
 		_ring_slab(poly, top - float(edge[1]), top + 0.2, float(edge[0]), edge[2])
 		_cap(poly, top + 0.2, look["roof"])
+		for i in n:
+			var a := poly[i]
+			var b := poly[(i + 1) % n]
+			if a.distance_to(b) > 0.5:
+				_mf_low_rail(0.0, kit_front_out(a, b, _out(poly, a, b)), top - float(edge[1]), top + 0.2, float(edge[0]))
 	else:
 		_parapet(poly, top, 0.7, wall)
 	if look.has("skylight") and Geometry2D.is_point_in_polygon(look["skylight"][0], poly):
@@ -1309,6 +2263,13 @@ func _mf_tiers(poly: PackedVector2Array, height: float, look: Dictionary) -> Arr
 	var ring := poly
 	for row: Array in rows:
 		var rings := Geometry2D.offset_polygon(ring, -float(row[0]), Geometry2D.JOIN_MITER)
+		if row.size() > 3:
+			var selected: Array[bool] = []
+			for i in ring.size():
+				selected.append(_mf_edge_at(ring[i], ring[(i + 1) % ring.size()], row[3]))
+			if not selected.has(true):
+				return []
+			rings = [_mf_top_ring(ring, selected, float(row[0]))]
 		if rings.size() != 1 or _area(rings[0]) < 6.0:
 			return []
 		ring = kit_ccw(_simplify(rings[0], 0.25))
@@ -1316,6 +2277,15 @@ func _mf_tiers(poly: PackedVector2Array, height: float, look: Dictionary) -> Arr
 		tiers.append([ring, low, high, row[2]])
 		low = high
 	return tiers
+
+
+## A data anchor on an edge, away from its ends so it selects a single face.
+func _mf_edge_at(a: Vector2, b: Vector2, anchors: Array) -> bool:
+	for at: Array in anchors:
+		var p := Vector2(at[0], at[1])
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= 0.55:
+			return true
+	return false
 
 
 ## The look's tenement dress on the current face (`_mf_site`: base, cornice, gable).
@@ -1496,14 +2466,35 @@ func _mf_skylight(poly: PackedVector2Array, at: Vector2, half: float, top: float
 ## gap. Where the top ring would fold over itself (a narrow part) the inset is tried smaller twice
 ## (a steeper roof); then false, nothing drawn, and the caller roofs it flat.
 func _mf_slopes(poly: PackedVector2Array, slope: Array[bool], top: float, rise: float, inset: float, look: Dictionary) -> bool:
-	if not slope.has(true):
+	var ring := _mf_slope_ring(poly, slope, inset)
+	if ring.is_empty():
 		return false
+	_mf_roof_faces(poly, ring, slope, top, top + rise, look)
+	return true
+
+
+func _mf_slope_ring(poly: PackedVector2Array, slope: Array[bool], inset: float) -> PackedVector2Array:
+	if not slope.has(true):
+		return PackedVector2Array()
 	for k in 3:
 		var ring := _mf_top_ring(poly, slope, inset * pow(0.6, k))
 		if not ring.is_empty():
-			_mf_roof_faces(poly, ring, slope, top, top + rise, look)
-			return true
-	return false
+			return ring
+	return PackedVector2Array()
+
+
+## Height of the closed roof at a point inside its outline, including its inclined faces.
+func _mf_roof_y(p: Vector2, poly: PackedVector2Array, ring: PackedVector2Array, top: float, rise: float) -> float:
+	if rise == 0.0 or Geometry2D.is_point_in_polygon(p, ring):
+		return top + rise
+	for i in poly.size():
+		var j := (i + 1) % poly.size()
+		var a := poly[i]
+		var out := _out(poly, a, poly[j])
+		var d := (a - ring[i]).dot(out)
+		if d > 0.04 and Geometry2D.is_point_in_polygon(p, PackedVector2Array([a, poly[j], ring[j], ring[i]])):
+			return top + rise * clampf((a - p).dot(out) / d, 0.0, 1.0)
+	return top
 
 
 ## True when the edge a-b lies along one of `open` ([x0, z0, x1, z1] segments, within 0.8 m).
@@ -1580,23 +2571,27 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 	var wall: Color = look["wall"]
 	var floor_h: float = look["floor"]
 	var ground: float = look["ground"]
-	var first := y0 + 0.3 if bridged else g + (ground if ground > 0.0 else 0.6)
+	var nominal := y0 + 0.3 if bridged else g + (ground if ground > 0.0 else 0.6)
+	var first := maxf(nominal, _fp_first) if _fp_on_grade() else nominal
+	var shift := first - nominal
 	# `gate` [half width, height to the springing]: an arched gateway (brama) in the middle of the
 	# street face, the shop band either side of it and no window over its head (Wilcza 35's wing).
 	var gate: Array = look.get("gate", []) if not bridged else []
 	var gate_top := -INF
 	var mid := width * 0.5
 	if not gate.is_empty():
-		kit_gateway(mid, g, float(gate[1]), float(gate[0]), wall.darkened(0.12))
-		gate_top = g + float(gate[1]) + float(gate[0]) + 0.3
-	if not bridged and ground > 0.0 and width >= 8.0:
-		var spans: Array[Vector2] = [Vector2(0.3, width - 0.3)]
-		if not gate.is_empty():
-			spans = [Vector2(0.3, mid - float(gate[0]) - 0.6), Vector2(mid + float(gate[0]) + 0.6, width - 0.3)]
-		for span in spans:
+		var spring := float(gate[1])
+		var half := float(gate[0])
+		var portal := _fp_gateway(mid, g, g + spring + shift, half, y0 - 0.4, first, top)
+		var height := portal[1] - portal[0] if _fp_on_grade() or portal[0] > g else spring
+		kit_gateway(mid, portal[0], height, half, wall.darkened(0.12))
+		gate_top = g + spring + half + 0.3
+	if not bridged:
+		var sampler := _fp_band_sill.bind(first) if _fp_face_auto else Callable()
+		for span: Vector2 in _mf_legacy_shops(width, ground, look, gate):
 			if span.y - span.x >= 1.5:
-				kit_shop_band(span.x, span.y, g + 0.4, g + ground - 0.8, 3.3, PAL_GLASS_STEEL)
-				kit_ledge(span.x + 0.15, span.y - 0.15, g + ground - 0.55, 0.3, wall.darkened(0.12), 0.1)
+				kit_shop_band(span.x, span.y, g + 0.4, g + ground - 0.8 + shift, 3.3, PAL_GLASS_STEEL, -1.0, sampler)
+				kit_ledge(span.x + 0.15, span.y - 0.15, g + ground - 0.55 + shift, 0.3, wall.darkened(0.12), 0.1)
 	var widths := _mf_units(width - 0.8, float(look["unit_w"]), look["unit"])
 	var cols := kit_rhythm(0.4, width - 0.4, widths)
 	var floors := floori((top - 0.5 - first) / floor_h)
@@ -1610,9 +2605,9 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 	if look.has("awning") and ground > 0.0 and not bridged:
 		for c in cols.size():
 			var hw := minf(1.5, width / cols.size() * 0.42)
-			_kbox(cols[c] - hw, cols[c] + hw, _face - 0.04, _face + 0.95, g + ground - 1.15, g + ground - 0.95, look["awning"])
+			_kbox(cols[c] - hw, cols[c] + hw, _face - 0.04, _face + 0.95, g + ground - 1.15 + shift, g + ground - 0.95 + shift, look["awning"])
 	var band := Vector2.ZERO
-	kit_flat(float(look["unit_w"]) * 0.67)
+	kit_flat(float(look.get("flat_width", float(look["unit_w"]) * 0.67)))
 	var bands: bool = look["bands"] and style != "windows" and width >= 6.0
 	var rail: Rail = look["rail"]
 	if style == "full" and look.has("panel") and floors > int(look["panel"][2]) + 1:
@@ -1627,11 +2622,13 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 		span += float(w)
 	for k in floors:
 		var y := first + floor_h * k
+		var old_y := nominal + floor_h * k
+		var sampler := _fp_sill_sampler(_fp_face_auto and k == 0, first)
 		if look.get("course") is Color:
 			_kquad(0.0, width, y - 0.22, y + 0.05, _face + 0.045, look["course"])
 		if bands:
 			kit_balcony_run(0.25, width - 0.25, y + 0.1, rail, look["accent"], wall.darkened(0.08), 1.1, wall)
-			_mf_low_rail(0.25, width - 0.25, y + 0.1, g, 1.1)
+			_mf_low_rail(0.25, width - 0.25, old_y - 0.08, old_y + 1.1, 1.1)
 		var balc_floor := not balc.is_empty() and in_unit and style == "full" and k >= int(look.get("balc_from", 1)) \
 				and k <= int(look.get("balc_to", floors - 1))
 		for c in cols.size():
@@ -1640,12 +2637,21 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 				if hw > 0.6:
 					kit_balcony_run(cols[c] - hw, cols[c] + hw, y + 0.1, rail, look["accent"], wall.darkened(0.08),
 							float(look.get("balc_d", 1.1)), wall)
-					_mf_low_rail(cols[c] - hw, cols[c] + hw, y + 0.1, g, float(look.get("balc_d", 1.1)))
+					_mf_low_rail(cols[c] - hw, cols[c] + hw, old_y - 0.08, old_y + 1.1, float(look.get("balc_d", 1.1)))
 			if is_equal_approx(float(widths[c]), 1.5) and style != "windows":
-				kit_loggia(cols[c], y + 0.1, floor_h - 0.35, 1.5, rail, look["accent"], wall)
+				kit_loggia(cols[c], y + 0.1, floor_h - 0.35, 1.5, rail, look["accent"], wall,
+						PAL_GLASS_DARK, 0.42, true, sampler)
 			elif style != "stacks" and not (not gate.is_empty() and absf(cols[c] - mid) < float(gate[0]) + 0.6 \
 					and y + float(win[2]) < gate_top):
-				kit_casement(cols[c], y + float(win[2]), float(win[1]), float(win[0]), look["frame"], PAL_GLASS_DARK, look["bars"], false, trim)
+				var sill := y + float(win[2])
+				var tall := float(win[1])
+				var half := float(win[0])
+				if sampler.is_valid():
+					var adjusted := _fp_grade_sill(Vector2(cols[c] - half, cols[c] + half), sill, sill + tall, first)
+					tall -= adjusted - sill
+					sill = adjusted
+				if tall > 0.0:
+					kit_casement(cols[c], sill, tall, half, look["frame"], PAL_GLASS_DARK, look["bars"], false, trim)
 				if look.has("heads"):
 					_kquad(cols[c] - float(win[0]) - 0.22, cols[c] + float(win[0]) + 0.22, y + float(win[2]) + float(win[1]) + 0.1,
 							y + float(win[2]) + float(win[1]) + 0.36, _face + 0.13, look["heads"])
@@ -1653,13 +2659,24 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 	return band
 
 
-## A balcony on the ground storey stands at bumper height, `depth` out of the wall and its collider: it
-## stops the car too. `y` is the balcony's floor, `g` the ground.
-func _mf_low_rail(u0: float, u1: float, y: float, g: float, depth: float) -> void:
+## What stands `depth` out of the wall and its collider between the heights `low` and `high` (a balcony, an
+## awning, a front drawn forward) stops the car where it is at bumper height. A house's own ground is the
+## lowest under it, so on a slope an upper balcony can meet the street: the ground is read in front of every
+## 4 m piece.
+func _mf_low_rail(u0: float, u1: float, low: float, high: float, depth: float) -> void:
 	const BUMPER := 1.2
-	if y - 0.18 < g + BUMPER:
-		var v := _face + depth
-		_collide(PackedVector2Array([_w(u0, 0.0), _w(u0, v), _w(u1, v), _w(u1, 0.0)]), false)
+	const KERB := 0.4
+	var v := _face + depth
+	var n := maxi(1, ceili((u1 - u0) / 4.0))
+	for k in n:
+		var a := lerpf(u0, u1, float(k) / n)
+		var b := lerpf(u0, u1, float(k + 1) / n)
+		for u: float in [a, (a + b) * 0.5, b]:
+			var p := _w(u, v + 0.3)
+			var ground: float = map.terrain_height(p.x, p.y)
+			if low < ground + BUMPER and high > ground + KERB:
+				_collide(PackedVector2Array([_w(a, 0.0), _w(a, v), _w(b, v), _w(b, 0.0)]), false)
+				break
 
 
 ## `unit` (a `kit_rhythm` list) repeated as often as `length` holds units `unit_w` metres wide;

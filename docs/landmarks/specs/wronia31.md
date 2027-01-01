@@ -12,7 +12,7 @@ Identity pin: footprint centre x=-2627, z=193, east of Warsaw Spire's square acr
 
 ## 2. Massing
 
-3D check: refs/dasz_area/3dtiles/dasz_area_top.png 2026-12-24
+3D check: refs/europejski/3dtiles/europejski_top.png 2027-01-01; the blade over the wider block with the planted step agrees.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ No new material or draw call.
 
 ## 6. Ground
 
-The city's pavement; the car collision follows the mapped outline.
+The city's pavement and the mapped building collision. The corner lobby backing is recessed so the entrance drawn by `europejski_fronts` can show its reception and warm ceiling. The separately placed east FROGS bay keeps its original wall.
 
 ## 7. Night and hours
 
@@ -65,7 +65,7 @@ By day and in rain: the blade takes the evening sun on its round front; the wet 
 
 ## 8. Detail level and budget
 
-L2, triangle budget 2500.
+L2, triangle budget 1500 for the shell. The street-entry mesh is budgeted in `europejski_fronts`.
 
 Shots: `tools/turntable.sh wronia31`, `tools/closeups.sh wronia31`.
 

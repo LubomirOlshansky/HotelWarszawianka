@@ -7,7 +7,8 @@ extends SceneTree
 ## night by the plan's Q2, are listed below). Crown materials use the mapped parts on a flat
 ## test map, with no sector bake or renderer.
 ## Prints `check_night_kit: OK`, else what failed, and exits 0 / 1.
-##   godot --headless --path game --script res://tools/check_night_kit.gd
+## `--part=I/N` checks every N-th reel site. Part 1 also runs the non-reel checks.
+##   godot --headless --path game --quit-after 60000 --script res://tools/check_night_kit.gd -- --nosave [--part=I/N]
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const TOD := preload("res://scripts/time_of_day.gd")
@@ -19,16 +20,52 @@ const SHADER := "res://shaders/building.gdshader"
 const ALL_NIGHT := ["0.85 * lights_on"]
 ## Position, normal, colour, UV and material stream at 5c100c1.
 const KEEP_MESH := {
-	"palace": "20aeb74884b653bbb12ad7f64d2c9ec1595ae4992234e59dc70d8bace3cb74c5",  # 2026-12-25: the south porches
+	"palace": "c880d6c7fba428641edd690cc3bf81e6e336bf0928373b05038d6af7fb3da500",  # 2026-12-26: the wings, roofs and terraces from the 3D view
 	"zlota44": "94817ffd1ed87ae83b2f9da060cc57a2e208c5fc21ad8f958b54b6e05ce96089",  # 2026-12-25: the outline measured from the 3D view
 	"warsaw_towers": "dd645540f0c544f1099468685089fd0767c8c5c9aed0e6a7ccdd97597efdb851",
-	"asbud": "ae2b989080b5be5acfa6f1661694ab3ea4fb24230c3ce9661bb17ce60c73bde6",
+	"asbud": "2851e714757eb9265032e1c6dc6092b3881e4f95e4ead5c4fd45049e7e7c3f83",  # 2026-12-27: the quarter rebuilt whole, asbud.md
 }
 
 var _fails: PackedStringArray = []
 
 
 func _initialize() -> void:
+	var part := 1
+	var parts := 1
+	for a: String in OS.get_cmdline_user_args():
+		if not a.begins_with("--part="):
+			continue
+		var pn := a.trim_prefix("--part=").split("/")
+		if pn.size() == 2 and pn[0].is_valid_int() and pn[1].is_valid_int():
+			part = int(pn[0])
+			parts = int(pn[1])
+			if part >= 1 and part <= parts:
+				continue
+		print("check_night_kit: invalid part %s (expected --part=I/N with 1 <= I <= N)" % a)
+		quit(1)
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if not data is Dictionary:
+		print("check_night_kit: missing map/centrum.json for the crown and reel materials")
+		quit(1)
+		return
+	if part == 1:
+		_check_clock_and_kit()
+		_check_crowns(data)
+	_check_reel_sites(data, part, parts)
+	if part == 1:
+		_check_tall_fallback()
+	if _fails.is_empty():
+		print("check_night_kit: OK")
+		quit(0)
+	else:
+		for f in _fails:
+			print("  " + f)
+		print("check_night_kit: %d failed" % _fails.size())
+		quit(1)
+
+
+func _check_clock_and_kit() -> void:
 	var size := Vector2(990, 876)
 	if UiKit.rail_rect(size, 3, UiKit.R_TICKET) != Rect2(42, 3, 900, 6) or UiKit.rail_rect(size, 3, UiKit.R_SHEET) != Rect2(48, 3, 894, 6):
 		_fails.append("the ticket or sheet rail crosses a curve or the cut")
@@ -87,17 +124,6 @@ func _initialize() -> void:
 	_check_kit()
 	_check_occupancy(code, sunset)
 	_check_houses()
-	_check_crowns()
-	_check_reel_sites()
-	_check_tall_fallback()
-	if _fails.is_empty():
-		print("check_night_kit: OK")
-		quit(0)
-	else:
-		for f in _fails:
-			print("  " + f)
-		print("check_night_kit: %d failed" % _fails.size())
-		quit(1)
 
 
 ## B1 and B2: the pane packer round-trips; each profile's lit share at the Evening, Late and Dead phases
@@ -304,11 +330,7 @@ class CrownRecorder extends MeshProbe.Recorder:
 
 ## Inspect emitted wall materials. The swatches identify which faces the builders clad as crowns
 ## and strips. WTT uses the neutral S_TILE branch and its real glass ring stays windowed.
-func _check_crowns() -> void:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	if not data is Dictionary:
-		_fails.append("missing map/centrum.json for the crown materials")
-		return
+func _check_crowns(data: Dictionary) -> void:
 	var map := Fakes.BuilderMap.new()
 	var marks_script: GDScript = load("res://scripts/landmarks.gd")
 	var marks: RefCounted = marks_script.new(map, data)
@@ -352,14 +374,13 @@ func _check_crowns() -> void:
 
 ## The reel's light table (facade_kit.gd `reel_sites`): a filmed site builds the same geometry with
 ## every listed pane dark, each row can be lit from its place and size alone, and a game build lists nothing.
-func _check_reel_sites() -> void:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	if not data is Dictionary:
-		return  # _check_crowns says so
+func _check_reel_sites(data: Dictionary, part: int, parts: int) -> void:
 	var map := Fakes.BuilderMap.new()
 	var landmarks: GDScript = load("res://scripts/landmarks.gd")
-	for key: String in ["smolna_10", "smolna_10a", "szczygla_slab", "foksal_10", "foksal_city", "okolnik_9", "okolnik_9a", "szczygla_8",
-			"kopernika_6", "kopernika_8"]:
+	var sites: Array[String] = ["smolna_10", "smolna_10a", "szczygla_slab", "foksal_10", "foksal_city",
+			"okolnik_9", "okolnik_9a", "szczygla_8", "kopernika_6", "kopernika_8"]
+	for site_index in range(part - 1, sites.size(), parts):
+		var key := sites[site_index]
 		var plain := CrownRecorder.new()
 		landmarks.new(map, data).build(plain, Rect2(), key)
 		KIT.reel_sites = {key: []}
@@ -417,7 +438,7 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 	if KIT.unpack_pane(kit._lit(0.5, 6.0)).x != KIT.PANE_OFFICE_ROOM:
 		_fails.append("kit_front lost the office profile on the return")
 
-	var offices := ["gpxz", "v_tower", "prosta_office", "gbc", "intraco", "intraco_prime",
+	var offices := ["gpxz", "v_tower", "prosta_office", "gbc", "intraco", "intraco_prime", "metropolitan",
 			"central_point", "pepeo_tower", "blk_238772839", "blk_105154470",
 			"blk_947207791", "blk_947207792"]
 	var seeded := ["blk_31002630", "blk_305521858"]
@@ -430,7 +451,7 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 		"v_tower": [Color("#253b58").darkened(0.16)],
 		"lim": [Color("#1b1d20")],
 		"forest": [Color("#2b2d2f")],
-		"metropolitan": [Color("#aab5ba").lightened(0.08)],
+		"metropolitan": [Color("#56747f"), Color("#dfe3e6"), Color("#d9dde2")],
 	}
 	var sites := {}
 	for key: String in offices + seeded + service.keys():

@@ -24,12 +24,15 @@ const OLD_BUILDING := "res://shaders/old_adreno/building.gdshader"
 ## The Blocks level's (tiers.gd `blocks`), on any GPU.
 const BLOCKS_BUILDING := "res://shaders/blocks/building.gdshader"
 const BLOCKS_GROUND := "res://shaders/blocks/ground.gdshader"
+const CHAIN_FRONT := "res://shaders/chain_front.gdshader"
+const BLOCKS_FRONT_DEFINE := "#define BLOCKS_FRONT"
 const Tiers := preload("res://scripts/tiers.gd")
 const GROUND := "res://shaders/ground.gdshader"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
 static var _lite := -1
+static var _blocks_front: Shader
 
 
 ## Whether this GPU needs the lite shaders: an Adreno numbered below 700 (5xx and 6xx share the
@@ -61,7 +64,9 @@ static func is_old_adreno(adapter: String) -> bool:
 
 ## The prebuilt city's baked materials keep their surfaces; only their shaders follow the adapter
 ## (the old copies on the GPUs that need them). main.gd calls this when it opens the streamed city.
-static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null) -> void:
+static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null, fronts: ShaderMaterial = null) -> void:
+	if fronts != null:
+		fronts.shader = chain_front_shader()
 	if Tiers.blocks:
 		give_building(building)
 		if ground != null:
@@ -71,6 +76,17 @@ static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMater
 		give_building(building)
 	if lite() and ground != null and ground.shader != null and ground.shader.resource_path == GROUND:
 		ground.shader = ground_shader()
+
+
+## The same tier shader for freshly built and packed storefronts and their carts.
+static func chain_front_shader() -> Shader:
+	var shader := load(CHAIN_FRONT) as Shader
+	if not Tiers.blocks:
+		return shader
+	if _blocks_front == null:
+		_blocks_front = Shader.new()
+		_blocks_front.code = shader.code.replace(SPATIAL, SPATIAL + "\n" + BLOCKS_FRONT_DEFINE)
+	return _blocks_front
 
 
 ## The ground's shader for this GPU.
@@ -90,13 +106,15 @@ static func street_shader(shader: Shader, solid := false) -> Shader:
 	var key := shader.resource_path + ("+" if solid else "")
 	if not _street.has(key):
 		var made := Shader.new()
-		made.code = shader.code.replace(SPATIAL, SPATIAL + "\n#define STREET_LENS" + ("\n#define STREET_LENS_SOLID" if solid else ""))
+		made.code = shader.code.replace(SPATIAL, SPATIAL + "\n#define STREET_LENS" + ("\n#define STREET_LENS_SOLID" if solid else "") + street_off)
 		_street[key] = made
 	return _street[key]
 
 
 const SPATIAL := "shader_type spatial;"
 static var _street := {}
+## Parts of the houses' windows left out of that view, to measure what each costs (`--street-off=depth,frames,doors,shops`).
+static var street_off := ""
 
 
 ## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes

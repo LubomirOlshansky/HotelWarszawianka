@@ -69,9 +69,21 @@ class LandingMap extends Fakes.FlatMap:
 		return Vector2(x, z)
 
 
+## Snapshot the first packed transform at each real upload. The dummy
+## renderer cannot read the submitted buffers back.
+class UploadTraffic extends Traffic:
+	var capture := false
+	var sent := {}
+
+	func _send(mm: MultiMesh, k: int) -> void:
+		if capture:
+			sent[mm] = _buf[k].slice(0, 12)
+		super._send(mm, k)
+
+
 ## The living town's rules are off in the shipped game (traffic.gd TOWN_MANNERS). They are checked here with them on.
-func _living_traffic() -> Traffic:
-	var traffic := Traffic.new()
+func _living_traffic() -> UploadTraffic:
+	var traffic := UploadTraffic.new()
 	traffic.town_manners = true
 	return traffic
 
@@ -110,6 +122,7 @@ func _run() -> void:
 	await _check_spawn_contract(data, map, cam)
 	_check_avoidance_reset(traffic)
 	_check_lamp_contract(traffic)
+	_check_lens_rows(traffic, cam)
 	_check_manner_profiles()
 	var focus := Vector3(AT.x, 0.0, AT.y)
 	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
@@ -734,10 +747,85 @@ func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void
 		if repeat == 0:
 			first = digests[1]
 			_check_unseen_parked(traffic)
+			_check_clear_lens(traffic, cam)
 		elif digests[1] != first:
 			problems.append("same-seed traffic looks diverged after pool reuse")
 		traffic.free()
 	print("traffic spawn digest %s; same-seed paint digest %s" % [PARENT_SPAWN_DIGEST, first])
+
+
+## The same road slot must be rejected down the clear lens and accepted just off screen.
+## A stalled car at that slot goes back to the pool only once it leaves the picture.
+func _check_clear_lens(t: Traffic, cam: Camera3D) -> void:
+	var before := cam.global_transform
+	var was := Tiers.level
+	Tiers.level = Tiers.HIGH
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	t.street_view = true
+	var slot := t._slot_e.size() >> 1
+	var e := t._slot_e[slot]
+	var s := t._slot_s[slot]
+	var q := t.graph.point_at(e, s)
+	var at := Vector3(q.x, t.graph.height(e, s), q.y)
+	cam.global_transform = Transform3D(Basis.IDENTITY, at + Vector3(0.0, 1.0, 150.0))
+	t.player_pos = cam.global_position
+	t._update_view()
+	t._slot_e = PackedInt32Array([e])
+	t._slot_s = PackedFloat32Array([s])
+	t._slot_sum = PackedFloat32Array([1.0])
+	var rolls := t._rng.state
+	if t.on_screen(at, 1.8) or not t.birth_visible(at, 1.8) or t._try_spawn(false):
+		problems.append("High street allowed a birth 150 m down the clear lens or raised the simulation sight")
+	var off_screen := Vector3(35.0, 0.0, -175.0)
+	cam.position += off_screen
+	t.player_pos = cam.global_position
+	t._update_view()
+	t._rng.state = rolls
+	if not t._try_spawn(false):
+		problems.append("High street rejected the same nearby off-screen road slot")
+	else:
+		var d := t.drivers().back() as Traffic.Driver
+		d.still = 46.0
+		d.visible = false
+		t.density = 0.0
+		cam.position -= off_screen
+		t._update_view()
+		t._manage()
+		if not d.active:
+			problems.append("High street recycled a stalled car 150 m down the clear lens")
+		else:
+			cam.position += off_screen
+			t._update_view()
+			t._manage()
+			if d.active:
+				problems.append("High street held the stalled car after it left the lens")
+	_check_long_spawn_band(t, cam)
+	t.street_view = false
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.global_transform = before
+	Tiers.level = was
+
+
+## The clear Max lens reaches past the normal band on Marszałkowska. There must still be lane
+## samples beyond it, with the same population target as the normal band.
+func _check_long_spawn_band(t: Traffic, cam: Camera3D) -> void:
+	Tiers.level = Tiers.EXPERIMENTAL
+	t.density = 0.22
+	t.player_pos = Vector3(-756.0, 0.0, 713.0)
+	cam.global_transform = Transform3D(Basis.IDENTITY, t.player_pos + Vector3(0.0, 6.5, 11.5))
+	t._update_view()
+	var target := t._count_target()
+	var far := false
+	for k in range(t._local_slots, t._slot_e.size()):
+		var e := t._slot_e[k]
+		var s := t._slot_s[k]
+		var p := t.graph.point_at(e, s)
+		if (Vector3(p.x, t.graph.height(e, s), p.y) - cam.global_position).dot(-cam.global_basis.z) > 265.0:
+			far = true
+			break
+	t.birth_front = 0.0
+	if not far or t._count_target() != target:
+		problems.append("Max street needs slots beyond the clear lens with the original density target")
 
 
 ## A lane held by an unseen parked car (ev_tow.gd `_hold_lane`) gives its driver back: each one kept made the
@@ -1383,6 +1471,100 @@ func _check_lamp_contract(traffic: Traffic) -> void:
 		for i in 16:
 			traffic._buf[k][i] = 0.0
 	traffic._write()
+
+
+## Hide slot zero, give its render row to slot one, release and reuse zero.
+## Night fans precede body pitch. Going back above must clear the packed holes.
+func _check_lens_rows(t: UploadTraffic, cam: Camera3D) -> void:
+	var old := Tiers.level
+	Tiers.level = Tiers.LOW
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.far = 140.0
+	t._update_view()
+	if t._compact:
+		problems.append("lens rows: a borrowed camera packed the traffic")
+	t.street_view = true
+	t._update_view()
+	var kind := Traffic.Kind.CAR
+	var a := t.add_car(0, 0, t.graph.e_s0[0], 0, Color.RED)
+	var b := t.add_car(0, 0, t.graph.e_s0[0], 1, Color.BLUE)
+	a.pos = Vector3(0, 0, 80)
+	a.indicator = Traffic.Indicator.LEFT
+	b.pos = Vector3(3, 0, -12)
+	b.visible = true
+	b.brake_pitch = 0.1
+	b.hazard_lamp_until = t.graph.clock + Manners.BUMP_HAZARDS
+	t._brake_visuals.append(b)
+	t._beam_mmi[kind].visible = true
+	t.profile = true
+	t.capture = true
+	t._write(0.1)
+	t.capture = false
+	var fan: PackedFloat32Array = t.sent.get(t._beam_mm[kind], PackedFloat32Array())
+	var body: PackedFloat32Array = t.sent.get(t._mm[kind], PackedFloat32Array())
+	if fan.size() != 12 or body.size() != 12 or fan[5] != 1.0 or fan[6] != 0.0 or fan[7] != b.pos.y \
+			or not Vector3(fan[3], fan[7], fan[11]).is_equal_approx(b.pos) \
+			or not is_equal_approx(body[5], cos(b.brake_pitch)) or body[6] <= 0.0 or body[7] <= fan[7] \
+			or body != t._buf[kind].slice(0, 12):
+		problems.append("lens rows: only the submitted body should pitch on the packed fan row")
+	t.sent.clear()
+	if a.row != -1 or b.row != 0 or b.slot == 0 or t._drawn[kind] != 1 or a._indicator_age <= 0.0:
+		problems.append("lens rows: the hidden slot took a row or stopped blinking")
+	if t._beam_mm[kind].visible_instance_count != 1 or t._buf[kind][7] <= 0.0 \
+			or int(t._buf[kind][15]) & Traffic.INDICATOR_MASK != Traffic.INDICATOR_MASK:
+		problems.append("lens rows: hazard, brake pitch or night beam missed the packed car")
+	if t.costs.bytes != 2 * Traffic.POOL[kind] * (80 if InstanceBuffers.widen else 64):
+		problems.append("lens rows: empty families should send nothing, occupied ones the full buffer")
+	var hidden := Traffic.Driver.new()
+	hidden.kind = Traffic.Kind.BIKE
+	hidden.slot = 0
+	hidden.pos = a.pos
+	hidden.yaw = 0.2
+	hidden.v = 12.0
+	t._active.append(hidden)
+	t._write(0.1)
+	if hidden.row >= 0 or hidden.lean_yaw != hidden.yaw or hidden.lean == 0.0:
+		problems.append("lens rows: a hidden bike stopped leaning")
+	hidden.kind = Traffic.Kind.POLICE
+	hidden.lights_drawn = true
+	t._write()
+	if hidden.lights_drawn:
+		problems.append("lens rows: a hidden police car left a halo")
+	t._active.pop_back()
+	hidden.kind = Traffic.Kind.BUS
+	hidden.lorry = true
+	if not t._submit(hidden):
+		problems.append("lens rows: the tractor alone hid an articulated trailer")
+	var before := t._buf[kind].slice(0, 16)
+	t._release(a)
+	if before != t._buf[kind].slice(0, 16):
+		problems.append("lens rows: release erased a neighbour")
+	a = t.add_car(0, 0, t.graph.e_s0[0], 0, Color.RED)
+	a.pos = Vector3(0, 0, 14)
+	t._write()
+	if a.slot != 0 or a.row != 1 or t._drawn[kind] != 2:
+		problems.append("lens rows: a fan reaching the lens from behind was dropped on slot reuse")
+	t._beam_mmi[kind].visible = false
+	t._write()
+	if a.row != -1 or t._drawn[kind] != 1:
+		problems.append("lens rows: the day retained an offscreen fan")
+	a.pos = Vector3(0, 0, -137)
+	t._write()
+	if a.row < 0:
+		problems.append("lens rows: simulation sight clipped the far road")
+	t._release(a)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	t._update_view()
+	t._write()
+	if b.row != b.slot or t._buf[kind][5] != 0.0 or t._buf[kind][b.slot * 16 + 7] <= 0.0:
+		problems.append("lens rows: returning above left a ghost or lost the pitched car")
+	t._release(b)
+	t._write()
+	if t._drawn[kind] or t._beam_mm[kind].visible_instance_count:
+		problems.append("lens rows: empty family still draws")
+	t.profile = false
+	t.street_view = false
+	Tiers.level = old
 
 
 func _shader_expression(source: String, name: String, argument := "instance_bits") -> Expression:
@@ -2942,7 +3124,7 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	await traffic.setup(g, map, cam, {})
 	traffic.spawning = false
 	var focus := Vector3(70.0, 0.0, 0.0)
-	var moves := traffic._lane_moves
+	var moves: Manners.LaneMoves = traffic._lane_moves
 	traffic.player_pos = Vector3(234.0, 0.0, 0.0)
 	var cold := g._move_first.count(-1)
 	moves.step(traffic)
@@ -3143,7 +3325,7 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 ## The actual town drive step observes lead time and trajectory on every update.
 func _check_smooth_move(traffic: Traffic, d: Traffic.Driver, focus: Vector3) -> void:
 	var g := traffic.graph
-	var moves := traffic._lane_moves
+	var moves: Manners.LaneMoves = traffic._lane_moves
 	var dt := 1.0 / 60.0
 	traffic.player_pos = Vector3(212.0, 0.0, 19.0)
 	_edge_view(traffic, Vector3(212.0, 0.0, 0.0))
@@ -3621,7 +3803,7 @@ func _check_overtake_contention(traffic: Traffic, d: Traffic.Driver, lead: Traff
 	var g := traffic.graph
 	g.warm_road_rules(d.edge)
 	_edge_view(traffic, d.pos)
-	var moves := traffic._lane_moves
+	var moves: Manners.LaneMoves = traffic._lane_moves
 	var slow_gap := lead.s - d.s - (lead.length + d.length) * 0.5
 	traffic.player_pos = d.pos + Vector3(0.0, 0.0, 65.0)
 	lead.v = 15.6
@@ -4744,7 +4926,7 @@ func _brake_crossing(traffic: Traffic, d: Traffic.Driver, ttc: float, speed: flo
 
 func _check_scene_glances(traffic: Traffic) -> void:
 	var g := traffic.graph
-	var hint := traffic.scene_hint
+	var hint: Manners.SceneHint = traffic.scene_hint
 	hint.edge = 0
 	hint.lane = 1
 	hint.span = Vector2(140.0, 155.0)

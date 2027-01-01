@@ -64,12 +64,13 @@ varying float layer;
 // (sRGB, the colour its depth shading starts from; at night it keeps the old one).
 const vec3 GRASS_TINT = vec3(0.86, 1.0, 1.2);
 const float GRASS_CHROMA = 0.88;
+const vec3 GRASS_STREET = vec3(0.62, 0.56, 0.78);
 const vec3 BRICK = vec3(0.6, 0.31, 0.28);
 const vec3 DAY_WATER = vec3(0.41, 0.6, 0.6);
 // The deck ghost: a deck's surface this far over the car's ground or more is cut (a car on the
 // deck itself, or on a ramp beside it, keeps its road), keeping building.gdshader's ghost_keep.
 const float DECK_GHOST_OVER = 2.5;
-const float DECK_GHOST_KEEP = 0.19;
+const float DECK_GHOST_KEEP = 0.0;
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 // Lot paint drapes onto the terrain with the fill. Its depth bias clears both
 // MINOR_ROAD_BIAS and the higher, more coarsely draped road surface inside a lot.
@@ -77,6 +78,9 @@ const float LOT_PAINT_BIAS = 0.46;
 // Under a street-level lens no layer lies more than this many metres higher than it is; the thin ones, which only have to
 // clear the grass, get their share first.
 const float LENS_LIFT = 0.14;
+// Road paint and rails on top of that: 8 mm over the asphalt was less than its long pieces sag, and zebras and rails
+// broke up into crumbs from behind the car (2026-12-31).
+const float PAINT_LIFT = 0.04;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -91,7 +95,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + min(0.18 * bias, LENS_LIFT * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, (LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
@@ -213,17 +217,18 @@ vec3 start_frame(vec2 wp) {
 }
 
 // K6 (2026-11-01): the carriageway of Krakowskie Przedmieście (and the top of Nowy Świat) is
-// granite setts, not asphalt. KP_LINE is the street's centreline from the map (a 15-point
-// simplification of the mapped ways, from the Castle Square end to Nowy Świat); the setts show
+// granite setts, not asphalt. KP_LINE is the street's centreline from the map (a 17-point
+// simplification of the mapped ways, from the Castle Square end to Świętokrzyska); the setts show
 // where an asphalt fragment lies within KP_HALF of it. The box test keeps the cost off every
 // other road.
-const vec4 KP_BOX = vec4(-740.0, -440.0, -1350.0, -450.0);   // x0, x1, z0, z1
+const vec4 KP_BOX = vec4(-740.0, -406.0, -1350.0, -338.0);   // x0, x1, z0, z1
 const float KP_HALF = 7.0;
-const vec2 KP_LINE[15] = vec2[15](
+const vec2 KP_LINE[17] = vec2[17](
 	vec2(-717.0, -1333.0), vec2(-696.0, -1279.0), vec2(-680.0, -1206.0), vec2(-666.0, -1095.0),
 	vec2(-650.0, -1041.0), vec2(-621.0, -973.0), vec2(-600.0, -922.0), vec2(-577.0, -867.0),
 	vec2(-555.0, -812.0), vec2(-530.0, -752.0), vec2(-500.0, -673.0), vec2(-471.0, -600.0),
-	vec2(-446.0, -534.0), vec2(-436.0, -493.0), vec2(-434.0, -465.0));
+	vec2(-446.0, -534.0), vec2(-436.0, -493.0), vec2(-434.0, -465.0),
+	vec2(-421.6, -378.2), vec2(-413.4, -334.4));
 
 // 1 where wp lies on Krakowskie Przedmieście's carriageway, else 0.
 float kp_setts_at(vec2 wp) {
@@ -231,7 +236,7 @@ float kp_setts_at(vec2 wp) {
 		return 0.0;
 	}
 	float best = 1e4;
-	for (int i = 0; i < 14; i++) {
+	for (int i = 0; i < 16; i++) {
 		vec2 a = KP_LINE[i];
 		vec2 ab = KP_LINE[i + 1] - a;
 		float t = clamp(dot(wp - a, ab) / dot(ab, ab), 0.0, 1.0);
@@ -409,9 +414,9 @@ const vec4 PLAC_BOX = vec4(-890.0, -695.0, -890.0, -678.0);  // x0, x1, z0, z1
 const vec2 PLAC_ORIGIN = vec2(-800.0, -790.0);
 const vec2 PLAC_U = vec2(0.969445, -0.245307);              // -14.2° from +x towards +z
 const vec2 PLAC_V = vec2(0.245307, 0.969445);
-const vec3 PLAC_LIGHT = vec3(184.0, 184.0, 179.0) / 255.0;
-const vec3 PLAC_DARK = vec3(166.0, 166.0, 161.0) / 255.0;
-const vec3 PLAC_BAND = vec3(138.0, 139.0, 136.0) / 255.0;
+const vec3 PLAC_LIGHT = vec3(203.0, 206.0, 209.0) / 255.0;
+const vec3 PLAC_DARK = vec3(178.0, 182.0, 187.0) / 255.0;
+const vec3 PLAC_BAND = vec3(150.0, 153.0, 156.0) / 255.0;
 const vec3 PLAC_BORDER = vec3(125.0, 126.0, 123.0) / 255.0;
 const vec3 PLAC_WALK = vec3(196.0, 194.0, 187.0) / 255.0;
 const vec3 PLAC_WALK_JOINT = vec3(169.0, 168.0, 162.0) / 255.0;
@@ -512,7 +517,7 @@ void fragment() {
 	bool under_deck = world_pos.y < deck_y - 1.5;
 #ifndef STREET_LENS
 	// The deck ghost (F, 2026-11-07): a deck's road, walks and markings between the car under it
-	// and the camera keep only the ghost's thin dither, as a building's walls do; the ground under
+	// and the camera go in the ghost, as a building's walls do; the ground under
 	// the deck (under_deck) and everything near the car's own height stay whole.
 	if (all(bvec3(surf.a > 0.0, !under_deck, world_pos.y > ghost_car_y + DECK_GHOST_OVER))) {
 		float cut = ghost_fade(VERTEX.xy, wp);
@@ -545,6 +550,9 @@ void fragment() {
 			float joint = step(0.44, f.x) + step(0.4, f.y);
 			shade = 0.95 + 0.07 * hash12(floor(q)) - 0.07 * min(joint, 1.0);
 		}
+		// Behind the car the pale walks lay on the grey pavement as stripes (F, 2026-12-31: "what sticks out"): a
+		// Warsaw pavement is one grey from kerb to wall. From above they stay pale, to tell streets from yards.
+		base = mix(base, srgb_to_linear(PAVEMENT), id == 4 ? 0.75 * step(0.8, COLOR.b) * (1.0 - PROJECTION_MATRIX[3].w) : 0.0);
 		float pzd = id == 4 ? pz_dist(wp) : 1e4;
 		if (pzd < 11.0) {
 			// Próżna's walk: pale grey granite slabs 0.6 x 0.4 m, the kerb stone darker and wider.
@@ -609,19 +617,22 @@ void fragment() {
 			}
 		} else if (any(bvec2(kp_setts_at(wp) > 0.5, pz_dist(wp) < PZ_HALF + 0.35))) {
 			// Granite setts, 0.12 x 0.1 m in rows broken like bricks; each stone its own grey
-			// or warm pink; dark joints.
+			// or warm pink; dark joints. Krakowskie's roadway is the plain blue-grey one
+			// (street photos of 2021 and 2026), Próżna's (west of KP_BOX) the warm one.
 			vec2 q = wp / vec2(0.12, 0.1);
 			q.x += 0.5 * mod(floor(q.y), 2.0);
 			vec2 f = abs(fract(q) - 0.5);
 			float joint = step(0.42, f.x) + step(0.4, f.y);
 			float pick = hash12(floor(q));
 			vec3 stone = mix(vec3(0.6, 0.59, 0.57), vec3(0.7, 0.62, 0.58), step(0.7, pick));
+			stone = mix(stone, vec3(0.6 + 0.07 * step(0.7, pick)), step(KP_BOX.x, wp.x));
 			base = srgb_to_linear(stone);
 			shade = 0.9 + 0.2 * hash12(floor(q) + 7.3) - 0.22 * min(joint, 1.0);
 		}
 	} else if (id == 1) {
 		vec4 grass = grass_at(wp, base);
-		base = grass.rgb;
+		// Lime-green slabs between grey stones and autumn trees read as paint from the car: a deeper, duller green there.
+		base = grass.rgb * mix(GRASS_STREET, vec3(1.0), PROJECTION_MATRIX[3].w);
 		shade = grass.a;
 	} else if (id == 5) {
 		// Cycle lanes and crossings: Warsaw brick red (the look loop; the mapped coral read
@@ -902,7 +913,10 @@ void fragment() {
 		// over but never ploughed. Hard-edged patches read as a camouflage pattern on so wide a surface.
 		float s_lot = float(any(bvec2(id == 22, id == 23)));
 		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21))) + s_lot;
+		// The road's edge that the surface map calls ground (a texel is wider than a kerb) is bank too:
+		// left bare it showed as a row of grey wedges along the kerb.
 		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);
+		s_bank = max(s_bank, step(surf.r, 0.0) * step(surf.a, 0.0) * (1.0 - step(0.2, surf.b) * step(surf.b, 0.6)));
 		float keep = s_soft * 1.5 + s_walk * 1.05 + s_road * s_bank + float(id == 14) * 0.95 + float(id == 8) * 0.55;
 		float s_patch = value_noise(wp * 0.45 + 1.3);
 		if (simple_snow < 0.5) {

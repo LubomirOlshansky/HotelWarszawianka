@@ -142,6 +142,12 @@ func _welcome_hud() -> void:
 			_expect(not hud._phone_button.visible and hud._vehicle_locked, "GO keeps the phone for the first delivery")
 			g._on_first_dropped("x")
 			_expect(hud._phone_button.visible and hud._vehicle_locked and is_equal_approx(hud._vehicle_button.modulate.a, 0.45), "a let-go first order opens Phone alone")
+		hud.clear_all()
+		hud._vehicle_button.pressed.emit()
+		var hint := str(hud._toast_item.get("text_en" if pick else "text_pl", ""))
+		_expect(not hud.call_showing() and not hint.is_empty() and hud._toast.text == hint
+				and ("from the map" in hint if pick else "Odblokujesz go" in hint),
+				"locked HELI explains how to earn flight before and after the phone unlocks")
 		hud.set_flying(true)
 		_expect(not hud._vehicle_locked and not hud.refuse_locked(), "CAR stays available")
 		hud.set_flying(false)
@@ -169,7 +175,7 @@ func _check_delivery_hud(hud: Hud) -> void:
 	jobs.pickup_status(20, true)
 	_expect(hud._status_title.text == Lang.pick("Wyląduj", "Land first"), "short airborne cue")
 	jobs.pickup_status(20, false)
-	_expect(hud._status_title.text == Lang.pick("Stań w kręgu", "Stop in the ring"), "short stand cue")
+	_expect(hud._status_title.text == Lang.pick("Wjedź w krąg", "Drive into it"), "short stand cue")
 	jobs.clear_pickup()
 	jobs.stage = Jobs.Stage.DELIVER
 	jobs._order = {"name": "Marszałkowska 136", "customer": "Krzysiek", "fair": 120.0, "ring": Vector3(100, 0, 20)}
@@ -381,7 +387,15 @@ func _drive_lesson() -> void:
 	guide._lesson_frame(0.1)
 	_expect(hud.lesson_step() == LessonSteps.LessonStep.STEER and not hud._lesson_done,
 			"lesson: a brush of the thumb, or steering inside the dead zone, cannot complete STEER")
+	_expect(hud._lesson_sides == 0, "lesson: a brush leaves the arrow blinking")
+	for i in 3:
+		car.steer = 0.0 if i % 2 == 0 else -1.0
+		guide._lesson_frame(0.12)
+		car.steer = 1.0
+		guide._lesson_frame(0.12)
+		_expect(hud._lesson_sides == 0 and not hud._lesson_done, "lesson: taps and reversals cannot share a steering hold")
 	guide._lesson_frame(First10.LESSON_STEER_HOLD)
+	_expect(hud._lesson_sides == 1, "lesson: only the held arrow turns green")
 	_expect(hud.lesson_success_visible(LessonSteps.LessonStep.STEER), "lesson: one held turn at rest, without GAS, completes STEER")
 	hud.steer_picked.emit("pads", 1)
 	car.steer = 0.0
@@ -572,7 +586,7 @@ func _road_lesson() -> void:
 					"road %s: the pill says it skips the tips, not just this lesson" % case)
 			car.steer = -1.0 if side < 0 else 1.0  # the wrong way (positive is left)
 			guide._lesson_frame(First10.LESSON_STEER_HOLD)
-			_expect(not hud._lesson_done, "road %s: steering away from the turn does not finish it" % case)
+			_expect(not hud._lesson_done and hud._lesson_sides == 0, "road %s: steering away does not turn an arrow green" % case)
 			if case == "missed":
 				car.steer = 0.0
 				jobs.turn = {}
@@ -817,6 +831,11 @@ func _check_career(w: Wallet, label: String, lesson: bool, phone: bool, flight: 
 
 func _due() -> void:
 	var w := _fresh()
+	var director := Main.Activities.new()
+	director.wallet = w
+	w.intro[Main.Activities.StoryArc.OPENING_RULES] = 1
+	_expect(not director.passive_admitted(), "the protected opening suppresses passive road scoring")
+	w.intro.erase(Main.Activities.StoryArc.OPENING_RULES)
 	_expect(First10.guide_due(w), "a fresh save gets the guide")
 	w.intro["finger"] = 20261031
 	_expect(First10.guide_due(w), "a save with only the finger seen gets the guide again")
@@ -887,7 +906,7 @@ class Toy:
 	var job_from := INF       # an extra job of the player's own
 	var job_to := INF
 	var scripted := false
-	var heli_call_at := INF
+	var roof_call_at := INF
 	var rescue_ok := true
 	var flies_at := INF       # flies the helicopter by themselves at this second
 	var flies := true         # flies when the guide says so (the heli intro)
@@ -941,7 +960,7 @@ class Toy:
 		return {"input": t >= input_at, "free": not busy, "free_for": free_for,
 				"ordered": ordered, "delivered_t": delivered_t,
 				"raced": raced, "calling": t < calling_until, "trap": trap, "rang": rang,
-				"rescued": rescued, "heli_call": t >= heli_call_at and not rescued,
+				"rescued": rescued, "roof_call": t >= roof_call_at and not rescued,
 				"powisle": powisle, "garage": garage, "earned": earned, "garage_ready": earned, "scripted": scripted,
 				"steps": steps(), "want": want, "retry_t": 0.0, "ways": ways,
 				"jobs_since": jobs_n > jobs_at_intro}
@@ -1266,7 +1285,7 @@ func _scripted() -> void:
 	_expect(ways.get("garage") == "fired", "the replay toy (it earns) still gets the garage intro: %s" % ways.get("garage"))
 	var heli := Toy.new()
 	heli.input_at = 1.0
-	heli.heli_call_at = 100.0
+	heli.roof_call_at = 100.0
 	var h: Dictionary = _play(heli, 200.0)[0]
 	_expect(absf(_at(h, "heli") - 100.0) < 0.3, "a helicopter-only call brings the helicopter's toast at once: %.1f" % _at(h, "heli"))
 	_summary.append("replay toy OK")
@@ -1431,6 +1450,9 @@ func _steps_saved_at_event() -> void:
 			"the first kebab and ride save their step rewards and third-step paint before the next poll")
 	garage.opened.emit()
 	_expect(not w.intro.has("fs_garage"), "opening My Car does not count as a garage visit")
+	garage.mode = "remote"
+	garage.opened.emit()
+	_expect(not w.intro.has("fs_garage"), "Mirek's roof screen in the street does not count as a garage visit")
 	garage.mode = "mirek"
 	garage.opened.emit()
 	loaded.free()
@@ -2802,7 +2824,7 @@ func _first_minute() -> void:
 	_win_free(r)
 	# Pure: the controls line per input, every one short.
 	for id: String in ["fm_ctl_gas", "fm_ctl_arrows", "fm_ctl_point", "fm_ctl_key", "fm_ctl_key_point", "fm_ctl_pad", "fm_ctl_pad_point",
-			"fm_title", "fm_tag", "fm_go", "fm_pickup", "fm_handover", "fm_door", "fm_door_cold", "fm_city", "fm_wait"]:
+			"fm_title", "fm_tag", "fm_go", "fm_pickup", "fm_handover", "fm_door", "fm_exhibit", "fm_door_cold", "fm_city", "fm_wait"]:
 		var words: Array = FirstSteps.words(id)
 		_expect(str(words[0]) != id and str(words[1]) != "", "dialogue.json has %s" % id)
 		for l: String in words:

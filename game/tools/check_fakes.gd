@@ -53,12 +53,12 @@ const VIRTUALS := ["_init", "_ready", "_process", "_physics_process", "_enter_tr
 		"_input", "_unhandled_input", "_draw", "_to_string", "_get", "_set", "_get_property_list"]
 ## The functions that are a stand-in's own (a check calls them; the game's script has no such function).
 const OWN := {
-	"Hud": ["press"],
+	"Hud": ["press", "tap_nitro"],
 	"Dialogue": ["count", "forget"],
 	"Calls": ["put"],
 }
 ## The functions that make a class a stand-in for the HUD, and for the dialogue or the bubbles.
-const HUD_MARKS := ["toast", "ambient_toast", "show_note", "show_card", "show_side_card", "show_call", "show_status",
+const HUD_MARKS := ["toast", "ambient_toast", "show_note", "show_card", "show_side_card", "show_call", "show_invite", "show_status",
 		"show_pill", "show_banner", "show_challenge", "set_minimap_route", "set_minimap_dots",
 		"set_quest_dots"]
 const TALK_MARKS := ["say", "say_ambient", "say_reaction"]

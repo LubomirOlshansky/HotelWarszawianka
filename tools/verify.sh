@@ -37,6 +37,8 @@
 # answer's table (collide_rules.gd: monotonic in the angle, never more speed out than in, the traffic
 # shares), and the real car into a wall at 12 cases with v1 (today's block gives exactly the v1
 # table) and mid (the car applies the table); no map, ~1 s.
+# `startcircle` runs game/tools/check_start_circle.gd (2026-12-26): a mission's circle in the street starts a chosen
+# mission and asks a passing car at any speed from 8 to 200 km/h, once, and never from the air.
 # `stopassist` runs game/tools/check_stop_assist.gd (2026-10-31): the car brakes itself into a
 # quest's ring from 30-90 km/h and holds for the quest's hold, never touches a car passing or driving
 # away, lets BRAKE reverse out; the quests share the ring and "stopped" (no map; CI too).
@@ -124,6 +126,8 @@
 # map's outline (random moves, four flights past the inner corner), the rescue spots inside the
 # outline, the minimap's mesh over the corner left outside, and (2026-11-22) every job target (orders,
 # rides, EV tow, crash scenes) 80 m inside the outline; centrum.json only (CI too).
+# `laneworks` runs game/tools/check_lane_works.gd: works that take one lane of a street, and cars and a bus
+# merging past them on four real streets.
 # The edge roadworks (2026-11-02): `roadworks` runs game/tools/check_edge_roadworks.gd: every road
 # leaving the map closed by roadworks, the traffic shut there, rays through the barriers, the budget;
 # centrum.json only (CI too). `roadworks-prebuilt` runs game/tools/check_edge_prebuilt.gd: the prebuilt
@@ -146,7 +150,8 @@
 # `fuelstations` checks the petrol stations' layouts (game/data/fuel_stations.json) and drives a car box past what they build.
 # `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
 # game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
-# mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
+# mesh (no shadow, shared material, within the triangle cap), the runtime path builds the same,
+# and the Blocks streamer still draws each front.
 # Loop jobs-2: `jobs2` runs game/tools/check_side_jobs.gd: the courier race (night, 1 in 4, the
 # 1.6 × detour rule, the rider's way and speed, a win's +30 zł +30 respect once), the Leżak round-up
 # (the pay, the boot of 5, the depots, ten Leżaks on the real map, late, ✕, back by morning), the
@@ -205,6 +210,8 @@
 # three shapes in one surface (the ambulance), the `crash_scene` and KEBAB FM lines, spots on the real
 # lane graph (main roads, 2+ lanes, no overlaps), the real traffic queueing and going round a scene,
 # the timer (first, life, gap); centrum.json only (CI too).
+# The road works kit (2026-12-31): `workskit` runs game/tools/check_works_kit.gd: a site keeps inside its lane on
+# straight, bent and sloping kerbs, its barriers close it, it goes when cleared, the crew stops for the player (CI too).
 # The place scenes (2026-12-23): `placescenes` runs game/tools/check_place_scenes.gd: every scene's file and
 # lines, no jumps in its clips, nobody on the road or under a car, the surprise's timing; centrum.json only (CI too).
 # Road life (2026-11-23): `roadlife` runs game/tools/check_road_life.gd: the ambulance respect rules
@@ -413,9 +420,12 @@
 # `rally` runs game/tools/check_rally.gd (2026-12-25): the rally stage laid, driven, left in every way.
 # `boarrush` runs game/tools/check_boar_rush.gd (2026-12-26): the boar round-up caught, called, timed, left in every way.
 # `toiletrun` runs game/tools/check_toilet_run.gd (2026-12-26): the portable toilets' load, their run back, the end, every way out.
+# `nighttour` runs game/tools/check_night_tour.gd (2026-12-26): Latarnik's rainy night drive, its three tasks, and the player's own
+# weather, colours, station and sound back after every way out (centrum.json only).
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
+# `filmstreet` runs game/tools/check_film_street.gd (2026-12-26): every street-level place for reel takes builds.
 # `bustours` runs game/tools/check_bus_tours.gd (2026-12-25): the sightseeing bus's words, ways and three whole
 # tours, a careless one, a lost one and one given up at every stage; `busroutes` runs tools/bake_bus_routes.py
 # --check (data/bus_routes.json is what the map and data/bus_tours.json give).
@@ -534,6 +544,8 @@
 # footbridge over Nowogrodzka and the gallery along Oxford Tower level at the gallery's height, not pinned
 # to the ground at its ends, on columns clear of the lanes, one flight up, the three car parks surfaced;
 # the deck's height over the ground and the road needs terrain.json from the map pack).
+# `railcovers` checks the bridge covers and samples Zawiszy's terrain and drive heights at 1 m
+# intervals with the railway cutting loaded (needs terrain.json from the map pack).
 # The obelisk's semicircle north of the Palace (F, 2026-11-17): `defiladobelisk` runs
 # tools/defilad_obelisk.py --check (no mapped wall loop, service ramp, zebra or garage door left on it;
 # no map beyond centrum.json, CI too).
@@ -604,6 +616,7 @@
 # roast, when the opening is due, KEBAB U KEMALA's line, every line and time it asks for; no map (CI too).
 # `tajny-run` (local, slow) plays it headless with --tajny --autopilot from the call to the CO DALEJ? card.
 # `opening-drive` (smoke, slow; local until 20 Dec: the first minutes now break a pull request, not a night) plays the production first delivery on the prebuilt city and answers the ring at road speed.
+# `opening-play` (smokelong, slow) plays the same minutes as a new player does: tools/opening_play.py, touches only, from the title.
 # `kebabstand` runs game/tools/check_kebab_stand.gd (the Tajny klient's 2D stand, phase 2): the stands'
 # menus, the pour (dry, good, jacket, auto-pour), an order to the end, the words and the buttons' fit,
 # and the view playing a whole order by itself.
@@ -1227,6 +1240,32 @@ if [[ -z ${NW_NO_SETUP:-} ]] && ! python3 -I $ROOT/tools/check_map_data.py --fre
 	fi
 fi
 ## skip_prebuilt NAME: true (and a WARN row) when the prebuilt city could not be baked here.
+# A new player's first minutes with touches only, both quests of the first choice (tools/opening_play.py),
+# side by side: from the title, in the view from behind, with the player's own collisions and fences.
+opening_play() {
+	local pick t0=$EPOCHREALTIME
+	local -a pids homes picks=(story boars)
+	for pick in $picks; do
+		# Each its own user folder: two games that start together make the same shader cache folder, and one fails.
+		homes+=($(mktemp -d ${TMPDIR:-/tmp}/opening-play-XXXXXX))
+		XDG_DATA_HOME=$homes[-1] GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
+		pids+=($!)
+	done
+	local i code
+	for i in {1..$#picks}; do
+		pick=$picks[$i] code=0
+		wait $pids[$i] || code=$?
+		local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+		local line=$(grep -m1 '^opening-play: ' $logs/opening-play-$pick.log)
+		if (( code == 0 )) && [[ $line == 'opening-play: OK '* ]]; then
+			row PASS "opening-play $pick" $secs "${line#opening-play: OK }"
+		else
+			row FAIL "opening-play $pick" $secs "exit $code: ${line:-no verdict line} ($logs/opening-play-$pick.log)"
+		fi
+	done
+	for i in $homes; do python3 -I tools/safe_rm.py --root ${TMPDIR:-/tmp} $i > /dev/null; done
+}
+
 skip_prebuilt() {
 	(( no_prebuilt )) || return 1
 	row WARN "$1" 0 "skipped: no display to bake the prebuilt city (install xvfb, or run on the Mac)"
@@ -1332,13 +1371,14 @@ for s in $want; do
 			t0=$EPOCHREALTIME
 			# And the viewer's WebGL2 port of building.gdshader (glslang, ~1 s): it broke on 16 Dec and only the
 			# nightly deploy showed it, red for 4 days (week review, 20 Dec).
-			{ GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check \
+			{ python3 -I $ROOT/tools/check_model_tracker.py \
+				&& GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check \
 				&& python3 -I $ROOT/tools/model_tracker.py --shader; } > $logs/tracker.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "tracker" $secs "$(grep -m1 '^tracker:' $logs/tracker.log)" ;;
-				*) row FAIL "tracker" $secs "$(grep -m1 -A1 -E '^(tracker|viewer shader):' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
+				*) row FAIL "tracker" $secs "$(grep -m1 -A1 -E '^(tracker( viewer)?|viewer shader):' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
 			esac ;;
 		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
 		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
@@ -1627,7 +1667,7 @@ for s in $want; do
 			esac ;;
 		railcovers)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/rail_covers.py --check > $logs/railcovers.log 2>&1
+			GODOT=$GODOT python3 -I $ROOT/tools/rail_covers.py --check > $logs/railcovers.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
@@ -1755,11 +1795,13 @@ for s in $want; do
 		objecttypes)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1 && \
-				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1
+				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/fence_pass.py --selftest >> $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/fence_pass.py --check >> $logs/objecttypes.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
-				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
+				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers|fence_pass): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
 				*) row FAIL "objecttypes" $secs "$(tail -2 $logs/objecttypes.log | tr '\n' ' ') ($logs/objecttypes.log)" ;;
 			esac ;;
 		objects)
@@ -2104,7 +2146,10 @@ for s in $want; do
 		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
 		# F (2026-12-20, Kino Muranów "the cinema doors are buried"): a site's own floors put the ground at its
 		# doors' sill with no mound or step at their edges, and the site alone builds the flights it claims.
+		floorlevel) check floorlevel '^check_floor_level:' --script res://tools/check_floor_level.gd ;;
 		siteground) check siteground '^check_site_ground:' --script res://tools/check_site_ground.gd ;;
+		# Entrance finder regression fixtures, independent of current city defects and map assets.
+		entrances) check entrances '^check_entrances:' --script res://tools/check_entrances.gd --quit-after 120 -- --nosave --gate ;;
 		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --quit-after 200000 --script res://tools/check_lane_drive.gd -- --nosave ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
@@ -2120,7 +2165,7 @@ for s in $want; do
 				check walk '^check_walk:' --script res://tools/check_walk.gd
 			fi ;;
 		workerbuild) check workerbuild '^check_worker_build:' --script res://tools/check_worker_build.gd ;;
-		chainbuild) check chainbuild '^check_chain_stores:' --script res://tools/check_chain_stores.gd ;;
+		chainbuild) check chainbuild '^check_chain_stores:' --quit-after 60000 --script res://tools/check_chain_stores.gd -- --nosave ;;
 		steering) check steering 'check_steering:' --fixed-fps 60 --script res://tools/check_steering.gd ;;
 		colliderules) check colliderules '^check_collide_rules:' --fixed-fps 60 --script res://tools/check_collide_rules.gd ;;
 		stats) check stats '^check_stats:' --script res://tools/check_stats.gd ;;
@@ -2130,13 +2175,14 @@ for s in $want; do
 		# The quest stop assist: the car brakes itself into a quest's ring and holds for the hold.
 		handling) check handling '^check_handling:' --fixed-fps 60 --script res://tools/check_handling.gd ;;
 		grounded) check grounded '^check_grounded:' --fixed-fps 60 --script res://tools/check_grounded.gd ;;
+		startcircle) check startcircle '^start_circle:' --script res://tools/check_start_circle.gd ;;
 		stopassist) check stopassist '^check_stop_assist:' --fixed-fps 60 --script res://tools/check_stop_assist.gd ;;
 		# G12: the car and heli quest lines (quest_lines.gd) and G10's START RIDE reach.
 		questlines) check questlines '^check_quest_lines:' --script res://tools/check_quest_lines.gd ;;
 		# 2026-11-17 (F's QUESTS screen): the tabs and items quest_book.gd builds from the facts, the
 		# words of every key, the icons and the beta card's tiles (pure, no map, ~1 s).
 		questbook) check questbook '^check_quest_book:' --script res://tools/check_quest_book.gd ;;
-		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps and featured quests for made-up facts, the
+		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps, jobs and one card for made-up facts, the
 		# words of every key, and phone_hub.gd's card (buttons of 44 pt, presses handed back; pure, ~1 s).
 		phonehub) check phonehub '^check_phone_hub:' --script res://tools/check_phone_hub.gd ;;
 		# Wątki (2026-11-07): the questlines' hours, starts, map badges, quest focus, the WĄTKI tab and
@@ -2164,7 +2210,13 @@ for s in $want; do
 		# F 2026-12-10: wet-night tail streaks on every car, not only the player's (source + mesh; CI too).
 		tailstreaks) check tailstreaks '^check_tail_streaks:' --script res://tools/check_tail_streaks.gd ;;
 		wetstreaks) check wetstreaks '^check_wet_streaks:' --script res://tools/check_wet_streaks.gd ;;
-		nightkit) check nightkit '^check_night_kit:' --script res://tools/check_night_kit.gd ;;
+		# The street lenses' wheel water: dry, stop, sky, snow and road gates, caps and interpolated births.
+		wheelspray) check wheelspray '^check_wheel_spray:' --quit-after 600 --script res://tools/check_wheel_spray.gd -- --nosave ;;
+		# The two cabin panes: metre fit and opaque depth, timed rubber contact, dry and camera handoffs.
+		windscreen) check windscreen '^check_windscreen:' --quit-after 60000 --script res://tools/check_windscreen.gd -- --nosave ;;
+		# Both parts check their reel sites. The first part also runs the clock, kit and crown checks.
+		nightkit1) check nightkit1 '^check_night_kit:' --quit-after 60000 --script res://tools/check_night_kit.gd -- --nosave --part=1/2 ;;
+		nightkit2) check nightkit2 '^check_night_kit:' --quit-after 60000 --script res://tools/check_night_kit.gd -- --nosave --part=2/2 ;;
 		# Night system audit PR 1 (docs/architecture/night.md): the night layers' copies of the clock's numbers agree with it, one writer of the globals, exceptions listed (no map; CI too).
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
 		shaderbudget) check shaderbudget '^check_shader_budget:' --script res://tools/check_shader_budget.gd ;;
@@ -2185,6 +2237,7 @@ for s in $want; do
 		edge) check edge '^check_edge:' --script res://tools/check_edge.gd ;;
 		# The edge roadworks (2026-11-02): every road leaving the map closed, traffic stopped there, solid.
 		roadworks) check roadworks '^check_edge_roadworks:' --script res://tools/check_edge_roadworks.gd ;;
+		laneworks) check laneworks '^check_lane_works:' --script res://tools/check_lane_works.gd -- --nosave ;;
 		roadworks-prebuilt) skip_prebuilt roadworks-prebuilt || check roadworks-prebuilt '^check_edge_prebuilt:' --fixed-fps 60 --script res://tools/check_edge_prebuilt.gd ;;
 		# Loop MW-6: the egg cards and their triggers; KASETA's then cards and ghosts.
 		eggs) check eggs '^check_eggs:' --script res://tools/check_eggs.gd ;;
@@ -2227,9 +2280,12 @@ for s in $want; do
 		# Zagłębie Kebabowe (docs/design/zaglebie-kebabowe.md): the five shops, their words, places on the
 		# real lane graph, the pay twists and Szlak Szpili.
 		zaglebie) check zaglebie '^check_zaglebie:' --script res://tools/check_zaglebie.gd ;;
+		workskit) check workskit '^check_works_kit:' --script res://tools/check_works_kit.gd ;;
 		crashes) check crashes '^check_crash_scenes:' --script res://tools/check_crash_scenes.gd ;;
 		# The place scenes: their files, clips, the car through them, when a surprise may come, the pavement they take.
 		placescenes) check placescenes '^check_place_scenes:' --script res://tools/check_place_scenes.gd ;;
+		# Street skits: clip, car and escape footprints, bilingual cues, time windows, reuse and rollback.
+		streetskits) check streetskits '^check_street_skits:' --quit-after 4200 --fixed-fps 60 --script res://tools/check_street_skits.gd -- --nosave ;;
 		roadlife) check roadlife '^check_road_life:' --script res://tools/check_road_life.gd ;;
 		# Sekretny rave: LEKTI's lines, the door's questions, the rigs and the club's room, the spots on the real graph.
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;
@@ -2284,8 +2340,18 @@ for s in $want; do
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
 		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
+		# Fitted cabins at both detail levels: night emission, wide roof, door coverage and steering rim.
+		cabin) check cabin '^check_cabin:' --script res://tools/check_cabin.gd --quit-after 3600 -- --nosave ;;
 		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
 		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
+		riverrace)
+			if python3 -I "$ROOT/tools/river_course.py" --check > "$logs/riverrace-course.log" 2>&1; then
+				check riverrace '^check_river_race:' --script res://tools/check_river_race.gd --quit-after 1200 -- --nosave
+			else
+				row FAIL riverrace 0 "course validation failed ($logs/riverrace-course.log)"
+			fi
+			;;
+
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;
@@ -2373,6 +2439,11 @@ for s in $want; do
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
+		# The packing of the baked city's files, and no vertex data its materials don't read (2026-12-27).
+		citypack) check citypack '^check_city_pack:' --quit-after 600 --script res://tools/check_city_pack.gd -- --nosave ;;
+		# The streamer's kept sector list picks what a full scan picks, on a synthetic drive (ADR-0055's pull request, 2026-12-31).
+		streampick) check streampick '^check_streaming:' --quit-after 1000 --script res://tools/check_streaming.gd -- --nosave --only=oracle ;;
+		citytangents) skip_prebuilt citytangents || check citytangents '^check_streaming:' --script res://tools/check_streaming.gd -- --only=tangents ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
 		# Collision plan PR 2: a collision-enabled junction drive (fixed tape, seed); prints car and body us/tick and the hit-frame p99.
@@ -2390,10 +2461,21 @@ for s in $want; do
 				*) row FAIL "turngaps" $secs "$(tail -1 $logs/turngaps.log | cut -c1-200) ($logs/turngaps.log)" ;;
 			esac ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
+		# Cars that come out of driveways (docs/design/parking-cars.md): every stored place still fits the
+		# map (after a re-bake: `python3 -I tools/parking_moves.py`), then the rules on a test street.
+		parkingmoves)
+			t0=$EPOCHREALTIME
+			if python3 -I $ROOT/tools/parking_moves.py --check > $logs/parkingmoves-map.log 2>&1; then
+				check parkingmoves '^check_parking_moves:' --script res://tools/check_parking_moves.gd
+			else
+				row FAIL parkingmoves $(printf '%.0f' $(( EPOCHREALTIME - t0 ))) "$(tail -1 $logs/parkingmoves-map.log) ($logs/parkingmoves-map.log)"
+			fi ;;
+		# The same paths swept through the prebuilt city's colliders (what the map data doesn't know).
+		parkingclear) skip_prebuilt parkingclear || check parkingclear '^parking_survey:' --script res://tools/parking_survey.gd -- --check ;;
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
 		trafficlevels) [[ -f $GAME/map/index.res ]] || { row FAIL trafficlevels 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check trafficlevels '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
-		# The borrowed first flight (first_flight.gd, F 2026-12-24): every kind of thumb, over the city's own roofs.
+		# The flight home from the Palm (first_flight.gd, F 2026-12-24 and 26): every kind of thumb, over the city's own roofs.
 		firstflight) [[ -f $GAME/map/index.res ]] || { row FAIL firstflight 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check firstflight '^check_first_flight:' --script res://tools/check_first_flight.gd -- --nosave ;;
 		# Sound engine plan step 5: traffic you can hear (traffic_sounds.gd): who is heard, fades, jumps, Doppler, cost.
 		trafficsounds) check trafficsounds '^traffic_sounds:' --script res://tools/check_traffic_sounds.gd ;;
@@ -2429,6 +2511,7 @@ for s in $want; do
 		# edge cases' legs on the prebuilt city; a measurement (WARN lines do not fail it), PASS when it ran.
 		arrowdrive) skip_prebuilt arrowdrive || STEP_LIMIT=$(( STEP_LIMIT > 3600 ? STEP_LIMIT : 3600 )) check arrowdrive '^check_arrow_drive:' --fixed-fps 60 --script res://tools/check_arrow_drive.gd -- --nosave --prebuilt ;;
 		districts) check districts '^check_districts:' --script res://tools/check_districts.gd ;;
+		streetrecords) check streetrecords '^check_street_records:' --quit-after 1800 --fixed-fps 60 --script res://tools/check_street_records.gd -- --nosave ;;
 		syrenki) check syrenki '^syrenki:' --script res://tools/check_syrenki.gd ;;
 		cassettes) check cassettes '^cassettes:' --script res://tools/check_cassettes.gd ;;
 		zebras) check zebras '^check_zebras:' --script res://tools/check_zebras.gd ;;
@@ -2438,7 +2521,7 @@ for s in $want; do
 		racelinks-drive) skip_prebuilt racelinks-drive || check racelinks-drive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --links --prebuilt ;;
 		raceline) check raceline '^race_line:' --script res://tools/check_race_line.gd ;;
 		racebench) check racebench '^check_race_bench:' --quit-after 200000 --script res://tools/check_race_bench.gd -- --nosave ;;
-		realcarbench) check realcarbench '^check_race_bench:' --fixed-fps 60 --quit-after 140000 --script res://tools/check_race_bench.gd -- --nosave --real-car --guard ;;
+		realcarbench) check realcarbench '^check_race_bench:' --fixed-fps 60 --quit-after 140000 --script res://tools/check_race_bench.gd -- --nosave --real-car --guard --collide=mid2 ;;
 		# Kebabulo's race back to Kemal's (F 2026-12-03): a racer's profile, home from either carriageway, no U-turn, no long stand.
 		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
 		wedding) check wedding '^check_wedding:' --script res://tools/check_wedding.gd ;;
@@ -2446,8 +2529,10 @@ for s in $want; do
 		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
 		rally) check rally '^check_rally:' --script res://tools/check_rally.gd ;;
 		boarrush) check boarrush '^check_boar_rush:' --script res://tools/check_boar_rush.gd ;;
+		nighttour) check nighttour '^check_night_tour:' --script res://tools/check_night_tour.gd ;;
 		toiletrun) check toiletrun '^check_toilet_run:' --script res://tools/check_toilet_run.gd ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
+		filmstreet) check filmstreet '^check_film_street:' --script res://tools/check_film_street.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
 		rivals) check rivals '^check_rivals:' --quit-after 200000 --script res://tools/check_rivals.gd -- --nosave ;;
@@ -2499,6 +2584,16 @@ for s in $want; do
 		roofdress) check roofdress '^check_roof_dress:' --script res://tools/check_roof_dress.gd ;;
 		# house types (docs/design/house-types.md): zones, palettes, rules, photo-front scores
 		housetypes) check housetypes '^check_house_types:' --script res://tools/check_house_types.gd ;;
+		# the checked-in house_types.json matches tools/house_zones.py and the wall-role bake
+		housezones)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/house_zones.py --check > $logs/housezones.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "housezones" $secs "house_zones: OK" ;;
+				*) row FAIL "housezones" $secs "$(tail -1 $logs/housezones.log) ($logs/housezones.log)" ;;
+			esac ;;
 		# Dobra and Tamka's tenement trim (scripts/tenement_trim.gd): cornice, string course, shop fronts, on the wall, within budget.
 		tenementtrim) check tenementtrim '^check_tenement_trim:' --script res://tools/check_tenement_trim.gd ;;
 		# RF4 (scripts/osm_roofs.gd): pitched roofs for small OSM-only houses: shapes, cover, what stays flat.
@@ -2513,16 +2608,20 @@ for s in $want; do
 		# behind the letters, the letters inside its face (F, 2026-11-19: "fixed so many times").
 		metropol) check metropol '^check_metropol:' --script res://tools/check_metropol.gd ;;
 		palacelights) check palacelights '^check_palace_lights:' --script res://tools/check_palace_lights.gd ;;
-		# The landmark mesh check (788 sites, 11 min whole, over the 900 s step limit on a loaded runner
-		# 2026-12-18) runs in three parts (every third site each; the one-offs sit in parts 1 and 3). The
-		# whole run: godot --headless --path game --script res://tools/check_mesh_quality.gd
-		meshq1) check meshq1 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=1/3 ;;
-		meshq2) check meshq2 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=2/3 ;;
-		meshq3) check meshq3 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=3/3 ;;
+		# The landmark mesh check runs every sixth site per part, with Jarmark in part 2.
+		# Parts 1 and 6 carry the kit sampler, cabins and extra era sites.
+		meshq1) check meshq1 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=1/6 ;;
+		meshq2) check meshq2 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=2/6 ;;
+		meshq3) check meshq3 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=3/6 ;;
+		meshq4) check meshq4 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=4/6 ;;
+		meshq5) check meshq5 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=5/6 ;;
+		meshq6) check meshq6 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=6/6 ;;
 		# The street-fronts integrity gate (F, 2026-12-05): every house of game/data/street_fronts closed
 		# (no gap at the eaves or in a wall, seen level, from above and from below), its roof shut, nothing
 		# sticking out, no z-fight or floating part, inside its budget; a selftest proves each probe sees.
-		fronts) check fronts '^fronts:' --script res://tools/check_fronts.gd ;;
+		fronts1) check fronts1 '^fronts:' --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave --part=1/3 ;;
+		fronts2) check fronts2 '^fronts:' --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave --part=2/3 ;;
+		fronts3) check fronts3 '^fronts:' --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave --part=3/3 ;;
 		frontbodies) check frontbodies '^check_front_bodies:' --script res://tools/check_front_bodies.gd ;;
 		sfx) check sfx '^sfx:' --script res://tools/check_sfx.gd ;;
 		# TD-5: the sound mixer (sfx.gd DUCKS): ducks stack, fade, end on time; nobody else sets a level.
@@ -2561,6 +2660,7 @@ for s in $want; do
 		trzy-mosty) game trzy-mosty 9000 '^trzy mosty (won|lost):' --trzy-mosty=3 --autopilot ;;
 		# Loop 3h slice 4: the first 10 minutes replayed (the director quits after the garage, ~575 s).
 		first10-run) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) game first10-run 48000 '^first10: OK' --first10 --autopilot ;;
+		opening-play) skip_prebuilt "opening-play" || opening_play ;;
 		opening-drive) skip_prebuilt "run: opening-drive" || STRICT_OUTCOME=1 game opening-drive 15000 '^opening-drive: OK' --prebuilt --opening-drive ;;
 		# Loop 3d-1: 15000 frames: on the demo map order 0 goes 1,023 m by road (Oboźna 1) and is
 		# delivered at 219.8 s of play (9000 frames = 150 s ended it on the way). Content POIs
@@ -2587,9 +2687,9 @@ for s in $want; do
 		tapczan-run) game tapczan 12000 '^tapczan: out: won' --tapczan=pong --tapczan-log ;;
 		# Vipkac's personal shopper in the whole game with the autopilot: the door, Pani Bożena's call, the swap, the Szeraton.
 		vipkac-run) game vipkac 20000 '^vipkac_shop: shop done' --vipkac=shop --vipkac-log --autopilot ;;
-		chairs-run) game chairs 9000 '^chairs: race ' --chairs=gp:bot --chairs-log ;;
-		chairs-night) game chairs-night 12000 '^chairs: after hours: ' --chairs=lobby:bot:night --chairs-log ;;
-		chairs-invite) game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log ;;
+		chairs-run) skip_prebuilt "run: chairs" || game chairs 9000 '^chairs: race ' --chairs=gp:bot --chairs-log --prebuilt ;;
+		chairs-night) skip_prebuilt "run: chairs-night" || game chairs-night 12000 '^chairs: after hours: ' --chairs=lobby:bot:night --chairs-log --prebuilt ;;
+		chairs-invite) skip_prebuilt "run: chairs-invite" || game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log --prebuilt ;;
 		chairs-door) skip_prebuilt "run: chairs-door" || game chairs-door 12000 '^chairs: pay: ' --chairs=door:bot --chairs-log --prebuilt ;;
 		drift-free-run) skip_prebuilt "run: drift-free" || game drift-free 4500 '^drift: run over' --drift=free:bot --prebuilt ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
@@ -2608,8 +2708,8 @@ for s in $want; do
 			--drive-into-water=1015,-85 --kebab=0 ;;
 		# The driving-feel loop: the car rams the back of a traffic car in the real city and must
 		# get past it within 10 s (the hit, the shove and the time are in the line).
-		ram) game ram 1000 '^ram test: past it' --ram-test --no-police ;;
-		teleport) game teleport 3000 '^teleport test: OK' --teleport-test --no-police ;;
+		ram) skip_prebuilt "run: ram" || game ram 1000 '^ram test: past it' --ram-test --no-police --prebuilt ;;
+		teleport) skip_prebuilt "run: teleport" || game teleport 3000 '^teleport test: OK' --teleport-test --no-police --prebuilt ;;
 		# First scene items 6-7: at the start, after 15 s of play: walkers on Marszałkowska's busy
 		# pavements, people at the start's furniture, a tram's bell as it passes, the square's bed.
 		firstlife) GAME_GRACE=60 game firstlife 1200 '^first life: OK' --first-life --at=-961.6,95 --heading=339.8 ;;

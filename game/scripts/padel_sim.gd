@@ -58,8 +58,6 @@ const POINTS_TO_GAME := 4
 ## A rally never runs longer than this (s); a stuck ball goes to the side that hit it last. The
 ## check fails if it ever happens.
 const RALLY_MAX := 40.0
-## The stick, not touched this long (s), hands the human back to the auto-run.
-const STICK_HOLD := 0.7
 ## The stick moves your player past this deflection (`steering`); under it the auto-run runs you.
 const STICK_DEAD := 0.2
 ## The committed swing (docs/design/critique-padel.md 3.1): a tap books the best contact the ball's
@@ -101,8 +99,6 @@ const CALLS := ["0", "15", "30", "40"]
 enum Shot { DRIVE, LOB, SMASH, VOLLEY, SERVE, BANDEJA }
 enum Phase { SERVE, PLAY, POINT, GAME, OVER }
 
-## Shot names [pl, en] for the callouts.
-const SHOT_NAMES := [["DRIVE", "DRIVE"], ["LOB", "LOB"], ["SMECZ!", "SMASH!"], ["WOLEJ", "VOLLEY"], ["SERWIS", "SERVE"], ["BANDEJA", "BANDEJA"]]
 ## How far a poor shot scatters (m at quality 0), per Shot.
 const SCATTER := [2.0, 1.5, 2.3, 1.7, 0.4, 1.2]
 ## How hard each shot is to return at quality 1 (taken off the receiver's chance).

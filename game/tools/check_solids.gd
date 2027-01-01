@@ -2,7 +2,7 @@ extends SceneTree
 ## The city objects plan, step 1 (docs/design/city-objects-plan.md; build plan item 0): every
 ## collider face of the city knows its class (scripts/solidity.gd, data/object_palette.json).
 ##   S1 in each of SECTORS, the faces per class are the same on the runtime path (map_builder.gd
-##      build_sector) and the prebuilt path (map/sectors/s_<i>_<j>.scn), and their total is
+##      build_sector) and the prebuilt path (map/sectors/s_<i>_<j>.scn). The baseline total with fence answers off is
 ##      TOTAL_TYPED in the default look (panels since the walls look's switch-on, 2026-12-05) or
 ##      `--barriers=typed`, TOTAL with `--barriers=classic` (the prebuilt city baked in that look);
 ##   S2 every StaticBody3D in those sectors is a class's body: named Solid_<class> (or, TD-26, the
@@ -17,7 +17,7 @@ extends SceneTree
 ##   S7 the Christmas set (map_builder.gd XMAS_SET) goes whole and comes back whole on both paths: with it
 ##      away its bodies are off and its meshes hidden, nothing solid, drawn, on the roof grid or tappable is left
 ##      where the tree, the light basilisk, the skate hire and the market's tree stand.
-## TOTAL_TYPED and TOTAL move only with the map (a re-bake, a collider added or taken out on purpose):
+## TOTAL_TYPED and TOTAL move only with the baseline map (a re-bake, a collider added or taken out on purpose):
 ## record the new number here with the reason (`--record` prints it, under the look's own name). Since
 ## 2026-12-05 verify runs TOTAL_TYPED (the default look); a change measures it with its own `--record`
 ## run, never from TOTAL's delta, and TOTAL with `--record --barriers=classic` on a classic bake.
@@ -26,6 +26,7 @@ extends SceneTree
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
+const FenceAnswers := preload("res://scripts/fence_answers.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
 const StreetDetails := preload("res://scripts/street_details.gd")
@@ -322,7 +323,53 @@ const TOTAL := 43589
 ## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
 ## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
 ## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
-const TOTAL_TYPED := 42132
+## 2026-12-27 the ground of fifteen places (map batch 3, #2197), per class against main df056e8d: parked 1464 → 8770
+## (+7306, its new parked cars, about eight faces each, most of them round Marszałkowska and the stadium), hedge +20 in
+## (-2, 1), no other class moved: 42132 → 49458 (+7326), `--record --verbose` on both; both paths agree.
+## 2026-12-26 lower Powiśle's houses (street sets powisle_*, #2190), in (0, 0) and (1, -1): they stand on their own clean
+## rings in place of LoD2 walls, and what they draw at bumper height is solid: 42132 → 41582 (-550), `--record`;
+## CI's fresh bake compares the paths (TOTAL not measured again).
+## 2026-12-26 Francuska, Saska Kępa and Rondo Waszyngtona (347 houses in 11 street sets, #2187): the houses stand on their
+## own clean rings in place of the old LoD2 walls, plus the fronts of ground-floor balconies and low awnings
+## (`_collide_proud`): 42132 → 40661 (-1471), `--record`'s count; CI's fresh bake compares the paths.
+## 2026-12-26 Stadion Narodowy's outside, 49 Saska Kępa houses and the hall by the river (#2195), per class against main
+## 346009e5, in (3, -1), (2, -1) and (1, -1): landmark +1214 (own walls, the podium's kerb, mast feet, car park gates) in
+## place of lod2 -1154, building -80, small_building -80, pocket -198 and fence -8 (now soft): 42132 → 41826 (-306),
+## `--record`; CI's fresh bake compares the paths.
+## 2026-12-26 the squares by the Palace and Marszałkowska (#2194), all in (-2, 0): the obelisks, the market and the slabs
+## behind Domy Centrum stand on their own rings in place of the map's boxes and LoD2 walls: lod2 -1209, small_building
+## -134, pocket -104, building -80, landmark +298: 42132 → 40903 (-1229), `--record`; CI's fresh bake compares the paths.
+## 2026-12-27 a landmark's wall goes in 4 m pieces where the ground dips under it (landmarks/common.gd `_collide`): a car
+## drove in below the straight foot. 42132 → 42250 (+118), landmark class only, in (-2, 0), (-2, 1) and (0, 0).
+## 2026-12-27 Nowy Świat, Chmielna, Szpitalna, Krucza, Wspólna and Hoża (eight street sets, 173 houses): they stand on
+## their own clean rings in place of the old LoD2 walls and blocks: 42132 → 39466 (-2666), `--record` on a fresh bake
+## of the branch, the runtime and the baked sectors the same.
+## 39466 → 39502 (+36): Żyletkowiec's row of piers is solid along its six street fronts (2026-12-27).
+## 39502 → 39623 (+121, class pocket only, in three of the six sectors): the houses of every street set hand their outline to
+## _bridge_pockets, so their notches and slits are closed for a sliding car (check_stuck_spots PT-7).
+## 2026-12-27 the houses behind Aleje, Centralna to Marszałkowska (street sets nowogrodzka_zachod and wspolna, landmarks/
+## aleje_*.gd), all in (-2, 1): clean rings in place of LoD2 runs: lod2 -3958, landmarks +1475, pocket -204, small
+## buildings -8: 42132 → 39437 (-2695), `--record` with and without them (TOTAL not measured again).
+## 2026-12-27 the left bank's boulevards (#2222), in (1, -1) and (2, -1): quay walls, rails, seat ends and the moored
+## barges by Kopernik and on Solec stop a car, their mapped wall lines go (city_barriers.gd SITE_WALLS):
+## 42132 → 42262 (+130), this check's own count on the branch; CI's fresh bake compares the paths.
+## 2026-12-27 house batch 1 joined on the squares' ground: the three changes above add up exactly, -1471 -306 -550
+## (#2215, #2212, #2192, #2205 and #2180 move no face in SECTORS): 49458 → 47131, `--record` on a fresh bake.
+## 2026-12-27 house batch 2 joined on batch 1, by sector: (-2, 1) -3935 (Aleje and Nowy Świat's streets), (-2, 0) -2231
+## (the squares by the Palace), (3, -1) +272, (1, -1) +164 (the boulevards), (0, 0) +10, (2, -1) +2. The parts alone add up
+## to -6185; the join is 467 faces more, 272 of them pockets at Saska Kępa: #2217 gives every street set its pocket walls,
+## and batch 1's sets get them only here: 47131 → 41413 (-5718), `--record` on a fresh bake.
+## Map batch 4 (2026-12-27): fewer parked cars behind Aleje: 41413 → 41389 (-24), `--record` on a fresh bake.
+## 2026-12-28 (review fixes, #2254): +16 faces (41389 → 41405), Hotel Warszawa's porch wall cut back to the back of the porch
+## with solid piers and tubs, `--record` on a fresh bake of the branch.
+## 2026-12-31 (Marszałkowska's street fronts, #2292, in the map train #2284): +552 landmark faces, all in (-2, 0)
+## (41405 → 41957): the walls of the shop fronts, the arcade's line, kiosk and columns, and the paths kept open
+## round the banks. `--record` on the join; Tamka (#2284) and Świętokrzyska (#2291) move no face in SECTORS.
+## 2027-01-01 (batch 3, #2331): +1336 (41957 → 43293), by class on the baked sectors: landmarks +750 (raised houses'
+## feet and low walls stop a car, Bar a Buu), tram and bus stops +724 (their road railings are solid and end in
+## lead-ins), buildings +8, the map's own parked cars that stood on a trunk or a lamp the rest (fewer). The kerbside
+## cars of street_cars.json add about 2950 more once bake_street_seats.py writes them again. Fence answers off.
+const TOTAL_TYPED := 43293
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
@@ -364,6 +411,8 @@ func _initialize() -> void:
 		problems.append("S1 no prebuilt city (map/index.res): run tools/setup_map.sh")
 	# S1, S2: the sectors on both paths.
 	var total := 0
+	var baseline_total := 0
+	var compare_off := FenceAnswers.enabled() and not CityBarriers.fence_v2
 	var soft_total := 0
 	var classes_seen := {}
 	for key in SECTORS:
@@ -388,11 +437,24 @@ func _initialize() -> void:
 			problems.append("S1 %s: faces per class differ: runtime %s, prebuilt %s" % [key, a, b])
 		if verbose:
 			print("  %s: %s" % [key, a])
+		if compare_off:
+			# Keep the exact baseline guard while comparing the shipping colliders on both paths.
+			var saved := FenceAnswers._override
+			FenceAnswers.set_override("off")
+			var baseline: Node3D = runtime.build_sector(key)
+			FenceAnswers._override = saved
+			var faces := _faces(baseline, "fence answers off %s" % key)
+			baseline.free()
+			for cls: StringName in faces:
+				if not String(cls).begins_with("soft:"):
+					baseline_total += int(faces[cls])
 	var want := TOTAL_TYPED if Solidity.barrier_look() != &"classic" else TOTAL
-	total -= _kebab_faces()
+	var kebab_faces := _kebab_faces()
+	total -= kebab_faces
+	baseline_total = baseline_total - kebab_faces if compare_off else total
 	var name := "TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL"
-	if not CityBarriers.fence_v2 and total != want:
-		problems.append("S1 the sectors' faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [total, want, name])
+	if not CityBarriers.fence_v2 and baseline_total != want:
+		problems.append("S1 the sectors' baseline faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [baseline_total, want, name])
 	# S6 (PR 1799 audit): the small uses LoD2 covers that map_builder.gd draws from OSM instead
 	# (SMALL_OVER_USES, 8 to 60 m2): in the kiosk's sector each override drops exactly one LoD2 run
 	# (0 leaves the box beside the pavilion, 2 would drop a neighbour), and today there is 1.
@@ -432,7 +494,7 @@ func _initialize() -> void:
 		node.free()
 	dressing += await _runtime_bodies()
 	if record:
-		print("solids: --record: %s := %d" % ["TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL", total])
+		print("solids: --record: %s := %d" % [name, baseline_total])
 	var names := classes_seen.keys()
 	names.sort()
 	var per := PackedStringArray()

@@ -43,11 +43,13 @@ shows south-east, and the model follows the outline.)
   LoD2 ridge 25.5-26 m). The diagonal rear shoulders: 3.4 m skirts.
 - Central risalit: 1.0 m forward, pediment 3.0 m over the cornice.
 - Clock tower: square about 7 x 7 m, from the roof to 34 m (body), balustrade, then cupola and lantern
-  to about 42 m with a 3 m spire. Place it at the front's west end (toward Teatr Wielki), just behind
-  the pavilion.
+  to about 42 m with a 3 m spire. It stands on the street line in the gap between the
+  west pavilion and the office house, its middle at about (-1012, -1146) (top view 2026-12-26; until then it stood
+  11 m too far east, on the pavilion).
 - Courtyard block behind the front (refit 2026-11-29): five storeys of white-grey render (#e2e0d9)
   to 15.0 m, a grey-green sheet roof (#6d7975) sloping 2.4 m in up to 18.0 m on the outer faces,
-  round an open light well whose floor is a low roof at 3.0 m (#4b4f4e) with three plant boxes. The
+  round an open light well whose floor is a low roof at 3.0 m (#4b4f4e) with a narrow
+  glass roof through it, the hall's white gable with a half-round window behind, and plant (3D view, 2026-12-26). The
   front wing's mansard closes the well on the Senatorska side. The 2026-11-28 build had flat 21 m
   grey-beige blocks under a pitched glass atrium: that glass vault belongs to the neighbouring
   office block west of the tower (part at -1041, -1160), not to this palace.
@@ -64,6 +66,13 @@ shows south-east, and the model follows the outline.)
 
 ## Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| East pavilion and concave front | Senatorska, Plac Teatralny | 0 | refs/jablonowskich/street/map_1417836388887445.jpg, refs/jablonowskich/street/map_1348718519419901.jpg | yes | White front bending in to the portico, banded ground floor, tall middle storey with pediments, small top windows, balustrade under a dark mansard; round-headed gable over the portico. |
+| Clock tower | Senatorska, west end | 0 | refs/jablonowskich/street/map_1348718519419901.jpg | yes | Square white shaft on the street line beside the pavilion, arched passage at its foot, a clock on each face near the top, open gallery, slim black onion cupola with lantern and spire. |
+| Garden front | the lawn on Nowy Przejazd | 180 | none (no street-level photo faces it; read from the 3D view, 2026-12-26) | no | Nine bays between plain piers, the two upper storeys as one tall window each. |
+| Side walls of the courtyard block | lanes to the offices and to Senatorska 12 | 270 | none (closed lanes, read from the 3D view, 2026-12-26) | no | Plain rows of five storeys. |
+
 Kit parts only. kit_window_grid on the front (1.4 x 2.6 m windows, white frames, glass #4a5660, bays
 about 3.6 m); first-floor windows with pediments and small balconies (kit_window Win.PEDIMENT /
 kit balcony parts); kit_bands rustication on the ground floor; kit_ledge string courses;
@@ -76,8 +85,8 @@ with sill ledges.
 Tall mansards in dark grey #5f6468: the pavilions to 25.0 m, the middle wings to 25.5 m (LoD2,
 2026-11-29), with dormers; tower cupola dark grey #5f6468 with a white lantern and a dark spire;
 the courtyard block under a grey-green sheet roof #6d7975 from 15 m to 18 m round an open light
-well, whose low roof at 3 m is dark felt #4b4f4e with plant boxes. No glass atrium (that vault is
-the neighbouring block's).
+well, whose low roof at 3 m is dark felt #4b4f4e. A narrow glass roof 6.2 m wide runs through the well up to 13.4 m
+to the hall's gable (19.4 m, half-round window), with plant beside it; the big vault is the neighbouring block's.
 
 ## Colour and material
 
@@ -88,8 +97,20 @@ sign or flag.
 
 ## Ground and night
 
-Collision follows the outline. At night the clock faces glow softly (M_LAMP) and the main door
-warm; the rest stays dark.
+Collision follows the outline.
+
+## Night and hours
+
+Night check: refs/jablonowskich/street/map_1417836388887445.jpg 2024-09-05, taken at dusk: a few warm office windows, no floodlights on the front. No later photo was found, so the clock faces' glow is ours.
+Family: edge and crown
+Profile: public_dark
+
+| Element | Where | Colour | Hours | Kit call |
+| --- | --- | --- | --- | --- |
+| edges | the four clock faces | soft cream | dusk to dawn | `_pj_clock_face` with `M_LAMP` |
+| lobby | the main door and its two lamps | warm | dusk to dawn | `_kbox` with `M_LAMP` |
+
+By day and in rain: the white front stands out against the grey mansards.
 
 ## Detail level and budget
 

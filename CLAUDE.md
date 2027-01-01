@@ -37,10 +37,10 @@ follow the newest model. Never switch the model inside a running thread (it re-r
 a new item gets a new thread. **Effort** is `medium` by default and agent files set their own; use `high`
 for a root cause, map geometry, performance or gameplay design.
 
-**Codex** (F, 2026-12-21): plans, builds and critiques run on Claude (Opus for the hard ones);
-Codex runs the daily batched review and what F asks it for. Astra plans and reviews, never builds,
-and only when the best is needed: a whole-game bug hunt or a cross-system architecture plan. It
-means `gpt-6.3-astra`, never 6.2. Never buy Codex credits.
+**Codex** (F, 2026-12-21 and 26): plans, code and critiques run on Claude (Opus for the hard ones).
+Codex runs the daily batched review, what F asks it for and, until F says otherwise, **builds the 3D
+models**: Sol first, Astra for a shape Sol failed. Otherwise Astra only plans and reviews, when the best is needed: a
+whole-game bug hunt or a cross-system architecture plan. It means `gpt-6.3-astra`, never 6.2. Never buy Codex credits.
 **Fable** only for one final critique of a plan that is more than a day of work or cannot be
 undone. A fix of an hour or less gets no critique pass. Only the main session spawns agents, for
 parallel work, noisy output (file dumps, logs, shot sets) or a fresh review; a few tool calls it does
@@ -92,6 +92,8 @@ itself. Say which model each delegation used.
 - **Code review** (F, 2026-12-11): none per PR, unless F asks. A daily run reviews main's merges in one
   batch, fixes S1 at once and S2 that day, and logs the rest. A store build waits until the accepted
   review covers its sha. Every Codex run goes through skill `codex`, which has the steps.
+- **Crooked check** (F, 2026-12-31): every visible change gets a PASS from agent `crooked-check` on its final pictures (Behind, day
+  and night, not told what changed) before it merges; work repeated across the city starts with a sample. One page: `docs/QUALITY-GATES.md`.
 - **Play it before "done".** A change a player can meet is played in the real game once its checks
   are green (agent `play-tester`, skill `play-test`, `tools/playtest.py`); a new quest, mission,
   activity, call or card also gets the skill's break-it pass for edge cases. If the game doesn't do what
@@ -157,11 +159,12 @@ itself. Say which model each delegation used.
   text, site, docs, polish; full (verify, shots, bench, `--ios`) for gameplay, geometry and
   anything per-frame. Name what only the phone can show.
 
-## Landmark and building models
+## Modelling the city
 
-Every build or refit follows the model-from-photos skill, whose "Gates" section holds F's rules
-(turntable and facade sheets in the PR, shape first from the 3D view, the Night section, a photo
-of every side; `tools/check_spec.py` rules S5 to S7 enforce them).
+Start from `docs/design/street-rounds.md` (F, 2026-12-31): what is seen from behind the car first, the cheapest
+means that reaches most houses, a plan from above, the loop, who may see which pictures. A landmark or
+other single building, new or refit, also follows the model-from-photos skill, whose "Gates" section holds F's rules
+(`tools/check_spec.py` S5 to S7 enforce them).
 
 ## Commands
 

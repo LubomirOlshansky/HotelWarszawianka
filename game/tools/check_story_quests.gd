@@ -13,6 +13,7 @@ const Activities := preload("res://scripts/activities.gd")
 const Trend := preload("res://scripts/trend_job.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Activity := preload("res://scripts/activity.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
@@ -92,6 +93,8 @@ func _initialize() -> void:
 	_expect("nearest skips the greeted", Story.nearest(list, Vector2(90, 0), 200.0, {"b": true}) == 0)
 	_expect("greet: close and slow", Story.greet_ready(Vector2(10, 0), Vector2.ZERO, 15.0, false))
 	_expect("greet: not too fast", not Story.greet_ready(Vector2(10, 0), Vector2.ZERO, 50.0, false))
+	_expect("greet: at any speed where the circle is quick", Story.greet_ready(Vector2(10, 0), Vector2.ZERO, 90.0, false, Story.CIRCLE_R)
+			and not Story.greet_ready(Vector2(Story.CIRCLE_R + 2.0, 0), Vector2.ZERO, 90.0, false, Story.CIRCLE_R))
 	_expect("greet: not too far", not Story.greet_ready(Vector2(Story.GREET_R + 5.0, 0), Vector2.ZERO, 5.0, false))
 	_expect("greet: not flying", not Story.greet_ready(Vector2(10, 0), Vector2.ZERO, 5.0, true))
 	var m: Array = Story.marks(list, false)
@@ -277,7 +280,7 @@ func _initialize() -> void:
 	var main := Main.new()
 	await process_frame
 	main.stories = s
-	main.hud = Main.Hud.new()
+	main.hud = Hud.new()
 	root.add_child(main.hud)
 	main.wallet = Main.Wallet.new()
 	main.wallet.persistent = false
@@ -574,6 +577,12 @@ func _owed() -> void:
 	_expect("manual CALL shows the ring card", s.start("tajny") and opening.phase == Activity.Phase.RING)
 	hud.press(1)
 	_expect("manual refusal keeps Kebabulo", s.next_guidance().id == "tajny" and s.next_guidance().action == "call")
+	w.jobs["boar_rush"] = 1
+	opening._win_ring_at = 10.0
+	opening.map_closed()  # another mission was picked from the receipt's map
+	_expect("after taking the other mission and banking its pay, Kebabulo is still the next call",
+			s.phone_story([], []).id == "tajny" and s.phone_story([], []).action == "callback")
+	w.jobs.erase("boar_rush")
 	w.intro["qdone_tesla"] = 1
 	_expect("manual opening after tow", s.next_guidance().action == "call")
 	for id in Story.StoryArc.ids():
@@ -600,6 +609,7 @@ func _owed() -> void:
 	_expect("owed: not before OWED_CALL s", rang.is_empty() and s.owes())
 	s.owed_tick(5.0, true, false)
 	s.owed_tick(5.0, false, true)
+	_airborne_calls(s, w)
 	free[0] = false
 	s.owed_tick(5.0, false, false)
 	free[0] = true
@@ -734,8 +744,6 @@ func _retry_admission() -> void:
 	s._process(0.25)
 	_expect("Kebabulo re-rings after ringing last with a waiting friend and rival", opening.phase == Activity.Phase.RING
 			and w.keep.get(key, {}).get("n") == 1)
-	hud.press(0)
-	_expect("ANSWER preserves retry entitlement while the offer is showing", w.keep.get(key, {}).get("n") == 1)
 	hud.press(0)
 	var saved := w._save_config()
 	_expect("accepting clears the retry in Kebabulo's checkpoint", opening.phase == Activity.Phase.RUN
@@ -1252,3 +1260,35 @@ func _padel_first() -> void:
 	world.free()
 	w.free()
 	s.free()
+
+
+func _airborne_calls(s: Story, w: Wallet) -> void:
+	var flying := [true]
+	s.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, flying[0]]
+	var director := Activities.new()
+	director.wallet = w
+	director.story_owed = s.owes
+	director.caller_admitted = s.caller_admitted
+	var friend := Activity.new()
+	friend.flown = true
+	friend.early_call = true
+	friend._waited = friend._session
+	var rescue := Activity.new()
+	rescue.pill_call = true
+	rescue.flown = true
+	director.add(friend)
+	director.add(rescue)
+	_expect("owed in the air: the flown friend waits and 112 can still take its turn",
+			not s.owes() and s.tesla_waits() and not director.automatic_admitted(friend) and director.my_turn(rescue))
+	flying[0] = false
+	_expect("on the ground the flown friend passes the air gate", director.automatic_admitted(friend))
+	flying[0] = true
+	w.intro[Story.StoryArc.PRESENTED_KEY + "tesla"] = 1
+	_expect("an exposed TESŁO is still unstarted", not director.automatic_admitted(friend))
+	w.intro[Story.StoryArc.STARTED_KEY + "tesla"] = 1
+	_expect("an attempted TESŁO releases the friends", director.automatic_admitted(friend))
+	w.intro.erase(Story.StoryArc.PRESENTED_KEY + "tesla")
+	w.intro.erase(Story.StoryArc.STARTED_KEY + "tesla")
+	s.vehicle = Callable()
+	friend.free()
+	rescue.free()

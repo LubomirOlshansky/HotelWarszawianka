@@ -33,6 +33,9 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      │                   plays the scene (a courier's stack goes over, boxes: loose_boxes.gd;
      │                   a scooter stop, a wheel clamp, a dog with a bag, a second
      │                   stall, a dig with a digger; props: stage_props.gd)
+     ├─ parking_moves.gd cars that come out of driveways ahead of the player: rolls to the street,
+     │                   waits, goes when it is safe or the player lets it out, joins the traffic
+     │                   (places: data/parking_moves.json; docs/design/parking-cars.md)
      ├─ road_life.gd     the ambulance on a call behind the player (police pool shape 2, racer driver
      │    │              to a hospital) or the fire engine (BUS pool shape 2, to a fire), the honk
      │    │              at a green, the Elka's lines and its stall at a green, the wedding convoy (traffic.gd add_car,
@@ -66,6 +69,9 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 | `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. A club action needs three runners or two cyclists visible together. Dialogue exposure follows the bubble owner’s displayed layout. A0 uses the same registry for the [destination census](../design/place-census.md). See [the street plan](../design/chases-and-living-street.md). |
 | `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records manoeuvre starts, lateral steps, lane commits and horn requests from their owners. |
 | `traffic_manners.gd` | Town driver profiles, headway, obstruction episodes and lateral manoeuvres. Traffic supplies the lane cursor, driving gaps and reservation hooks. Crash scenes publish a directed lane span for early slowing, a safe return and occasional glances. |
+| `lane_move.gd` | What a lane move is doing and why (`Move`, `MoveReason`), named by traffic.gd's Driver and traffic_manners.gd alike, so neither holds the other ([ADR-0054](decisions/0054-no-script-rings.md)). |
+| `racer.gd`, `race_pace.gd` | One car in a race and its pace memory: the records race_session.gd keeps. |
+| `lap_sketch.gd` | The lap drawn on a closed race's offer card (closed_race.gd). |
 
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
 
@@ -87,6 +93,11 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   (`on_player_bump`, `_shove`), then drifts back into its lane.
 - **Kinds**: CAR, TAXI, VAN, BUS, POLICE, NODE (a car drawn by its own node, like a rival). Each
   kind's MultiMesh draws a family of shapes picked in the instance's custom data.
+- **Street views** keep each driver's pool slot for simulation and collision. On Low and
+  Blocks without shadows, `traffic.gd` writes a dense prefix per family through the lens.
+  A driver outside the picture has row −1. Lorries keep their trailer, and the night fan
+  extends the visibility test. Beam copies use the flat rows before brake pitch. Empty
+  families skip the upload. Above returns to stable slots and clears the old packing.
 - **The API other systems use** (never move a Driver's fields by hand): `add_node_driver`,
   `add_ghost`, `remove`, `teleport`, `race_to(d, finish, dist, plan)`, `stop_racing`, `reroute`,
   `turn_next`, `remaining`, `add_police`, `park` / `unpark`, `add_parked_car`, `lane_free`,
@@ -354,6 +365,13 @@ traffic Driver because the campus paths are not in the lane graph.
   owners (`Rules.introduce`) and gives them one quiet test (`_build_crash_scenes`: a race, a chase, the
   first lesson, a story scene). `tools/street_beat.py` prints the rate, the quiet, the repeats and the
   misses from `tools/street_sample.sh` reports.
+- **Cars out of driveways** (`parking_moves.gd`). `crash_scenes.gd` makes it and passes the horn on. It
+  is not a street moment and takes no slot in the beat: it is ordinary traffic. `tools/parking_moves.py`
+  makes the 862 places from the map, `game/tools/parking_survey.gd` sweeps each path through the built
+  city's colliders and writes the refused ones to `tools/parking_blocked.json`. After a re-bake run the
+  first (verify step `parkingmoves` says so); a new model across a drive turns `parkingclear` red: run
+  the survey, then the tool. Traffic owns the car (`add_yard_car`, `steer_parked`, `hold_lane`,
+  `hand_over`); `people_wanted` keeps the people index live while one moves. `ON` is the switch.
 - Traffic owns `walker_index.gd` for the live shortcut check. Pavement walkers, active crowds
   and city-life dog walkers and runners publish their positions on their existing updates.
   Reusable eight-metre buckets and sweep storage hold one second of predicted movement. Owners
@@ -403,7 +421,7 @@ traffic Driver because the campus paths are not in the lane graph.
    `--bench` before and after.
 5. Words: `data/dialogue.json` group and `bubbles.say_*` with the right chatter class.
 6. Add a check in `game/tools/check_*.gd` (the existing ones: `check_police`, `check_crowds`,
-   `check_city_life`, `check_kukuryznik`, `check_buses`, `check_trains`, `check_crash_scenes`, `check_race_bench`,
+   `check_city_life`, `check_kukuryznik`, `check_buses`, `check_trains`, `check_crash_scenes`, `check_parking_moves`, `check_race_bench`,
    `check_race_planner`, `check_race_line`).
 
 ## 8. The town

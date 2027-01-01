@@ -13,6 +13,7 @@ shader_type spatial;
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
 #include "res://shaders/parked.gdshaderinc"
+#include "res://shaders/lens_clear.gdshaderinc"
 
 global uniform float rain;
 uniform float clouds = 0.18;
@@ -65,11 +66,10 @@ uniform float limbs = 1.0;
 
 uniform vec3 car_view = vec3(0.0, 0.0, -100000.0);
 uniform float fade_radius = 6.0;
-// 1 while a lens stands behind the car (eye_view.gd): a tree between it and the car goes whole, crown and
-// trunk, by how near its middle is to the line of sight. A hole of a radius cut every crown beside a
-// street into a ring from down there. `tree_gone` is worked out once for a tree.
+// 1 while a lens stands behind the car (eye_view.gd): the trees in its way shrink into their feet, crown and
+// trunk together (lens_clear.gdshaderinc). A hole of a radius cut every crown beside a street into a ring
+// from down there.
 uniform float lens_fade = 0.0;
-varying flat float tree_gone;
 
 // The broadleaf crown's middle in its model space (map_builder.gd _broadleaf_mesh) and how
 // far the lumps push it out and in (share of the radius).
@@ -159,13 +159,6 @@ vec3 autumn(vec3 c) {
 
 void vertex() {
 	paint = COLOR.rgb * tint;
-	tree_gone = 0.0;
-	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
-		vec3 middle = (VIEW_MATRIX * MODEL_MATRIX * vec4(sway > 0.0 ? CROWN_MIDDLE : vec3(0.0), 1.0)).xyz;
-		float half_wide = sway > 0.0 ? length(MODEL_MATRIX[0].xyz) * CROWN_HALF.x : 0.4;
-		float near = length(middle - car_view * clamp(dot(middle, car_view) / dot(car_view, car_view), 0.0, 1.0));
-		tree_gone = 1.0 - smoothstep(half_wide + 0.2, half_wide + 1.8, near);
-	}
 	if (parked_part(UV.x)) {
 		int preset = int(clamp(round((1.0 - COLOR.a) * 255.0), 0.0, 15.0));
 		parked_shape(VERTEX, NORMAL, preset, CUSTOM0, CUSTOM1, CUSTOM2);
@@ -213,9 +206,14 @@ void vertex() {
 			vec3 side_dir = normalize(side + vec3(1e-5));
 			float world_len = length(mat3(MODEL_MATRIX) * side_dir);
 			VERTEX = c + side_dir * CUSTOM0.w * 1.8 / max(world_len, 1e-3);
-			// Out of sight in a full crown, and on the lowest tier: collapsed to the foot.
-			float shown = bare * limbs;
-			VERTEX = mix(LIMB_FOOT, VERTEX, shown);
+			if (UV.y > 2.5) {
+				// Branches stand for the crown, never beside it: a tree half way keeps its state for the whole
+				// season, and its twigs pierced what was left of the crown.
+				float branches = max(step(leaves, 0.26), step(0.001, tree_season.w));
+				VERTEX = mix(c, VERTEX, branches);
+			} else if (UV.y < 1.5) {
+				VERTEX = mix(LIMB_FOOT, VERTEX, bare * limbs);
+			}
 			paint = BARK;
 		} else if (needle) {
 			VERTEX = conifer_shape(VERTEX, kind);
@@ -232,7 +230,17 @@ void vertex() {
 					+ 0.6 * sin(dot(dir, vec3(1.8, -0.9, 2.6)) * 2.6 + (at.x + at.z) * 0.37);
 			// A bare tree's twig mass sits well inside where the crown was, so the limb tips
 			// stick out past it and the silhouette reads as branches.
-			VERTEX = CROWN_MIDDLE + d * (1.0 + min(LUMPS * S_LUMPY[kind], 0.3) * lump / 2.6) * mix(1.0, 0.92, thin) * mix(1.0, 0.85, bare);
+			vec3 grown = d * (1.0 + min(LUMPS * S_LUMPY[kind], 0.3) * lump / 2.6);
+			if (UV.y < -1.5) {
+				// A thinning crown gets a little smaller and keeps its shape. The last leaves go at once:
+				// half way, a crown is a collar round a bare trunk. Then only branches show.
+				float hanging = 1.0 - smoothstep(0.38, 0.76, leaves);
+				float winter = max(step(leaves, 0.26), step(0.001, tree_season.w));  // in the snow all are bare
+				vec3 fork = vec3(0.0, 2.58, 0.0);
+				VERTEX = fork + (CROWN_MIDDLE + grown - fork) * mix(1.0, 0.80, hanging) * (1.0 - winter);
+			} else {
+				VERTEX = CROWN_MIDDLE + grown * mix(1.0, 0.92, thin) * mix(1.0, 0.85, bare);
+			}
 			vec3 summer = texelFetch(tree_look, ivec2(kind, 0), 0).rgb;
 			vec3 fall_col = texelFetch(tree_look, ivec2(kind, 1), 0).rgb;
 			vec3 leaf = mix(summer, fall_col, clamp(tree_season.x + (seed - 0.5) * 0.3, 0.0, 1.0));
@@ -253,6 +261,9 @@ void vertex() {
 	float w = sway * wash.z * smoothstep(26.0, 6.0, distance(world_pos.xz, wash.xy)) * lift;
 	VERTEX.x += w * 0.45 * sin(TIME * 17.0 + world_pos.x * 1.7);
 	VERTEX.z += w * 0.45 * cos(TIME * 15.0 + world_pos.z * 1.3);
+	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {  // the picture alone: its shadow stays
+		VERTEX *= lens_keep((VIEW_MATRIX * MODEL_MATRIX[3]).xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+	}
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a tree standing over the opened ground goes.
 	VERTEX = tunnel_hide(VERTEX, MODEL_MATRIX[3].xyz);
 }
@@ -267,13 +278,24 @@ void fragment() {
 		vec3 cell = floor(world_pos / 0.45);
 		float pick = hash12(cell.xz + cell.y * vec2(17.3, 31.7));
 		float clump = value_noise(world_pos.xz * 0.9 + world_pos.y * 0.7);
-		col *= (pick * 0.6 + clump * 0.4) < 0.42 ? mix(0.80, 0.90, holes) : 1.0;
-		// Volume without noise: the underside darker, the top lighter.
-		col *= mix(0.88, 1.06, smoothstep(2.0, 6.5, lift_h));
+		float dapple = (pick * 0.6 + clump * 0.4) < 0.42 ? mix(0.80, 0.90, holes) : 1.0;
+		if (UV.y < -1.5) {  // a street mesh: only a lens is given one
+			// A short transition at the lower third keeps the warm underside readable
+			// without adding a texture or noisy small facets close to either lens.
+			float top = smoothstep(3.34, 3.52, lift_h);
+			col *= mix(1.0, dapple, mix(0.38, 1.0, smoothstep(12.0, 42.0, -VERTEX.z)));
+			col *= mix(vec3(0.82, 0.73, 0.63), vec3(1.0 + 0.10 * smoothstep(3.52, 6.9, lift_h)), top);
+		} else {
+			col *= dapple;
+			col *= mix(0.88, 1.06, smoothstep(2.0, 6.5, lift_h));
+		}
 	}
 	// Winter (tree_season.w): white on the upper side of each facet,
-	// limb and conifer tier; a bare crown's twig haze greys towards the snow.
-	if (tree_season.w > 0.001) {
+	// limb and conifer tier; a bare crown's twig haze greys towards the snow. Trees and trunks only
+	// (the same rule as the fairy lights above): a parked car (sway 0, tint 1) keeps its paint. The
+	// 0.35 m snow cells are a few pixels on a 1.4 m roof and reshuffled every frame in the
+	// helicopter view, the parked car's black-and-white flicker (F, 2026-12-20, build 21).
+	if (tree_season.w > 0.001 && (sway > 0.0 || distance(tint, vec3(1.0)) > 0.001)) {
 		// Powiśle snow reel (F 12 Dec): no crown stays summer green under the snow; evergreen
 		// kinds fade to a dull, frosted tone like the rest.
 		float lum = dot(col, vec3(0.3, 0.59, 0.11));
@@ -303,9 +325,10 @@ void fragment() {
 	}
 
 	float d = length(VERTEX.xy - car_view.xy);
-	bool hole = lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
-	if (hole || tree_gone > 0.01) {
-		float fade = max(tree_gone, hole ? smoothstep(fade_radius, fade_radius * 0.5, d) : 0.0);
+	// The view from above only: a lens in the car has no car before it, and the hole dotted the trunks ahead.
+	bool hole = PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
+	if (hole) {
+		float fade = smoothstep(fade_radius, fade_radius * 0.5, d);
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 		float threshold = (BAYER[p.y * 4 + p.x] + 0.5) / 16.0;
 		if (threshold < fade * 0.92) {

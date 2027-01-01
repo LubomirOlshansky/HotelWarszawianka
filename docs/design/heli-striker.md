@@ -9,12 +9,19 @@ is about to start", with a time limit, short words and a clear place in the menu
 1. **Where it lives.** QUESTS, the HELIKOPTER group, first row (quest_book.gd HELI_LINES), once the helicopter is
    open. Halina, LEGUMINA's manager, phones the first time; later it is started from the row.
 2. **The ask**, two lines: the match is about to start and Oskar Spalony (an invented name: "offside") is on a sofa
-   at THE WJU, the club on Spektrum Tower's roof, the game's parody of The View.
+   at THE WJU, the club on Spektrum Tower's roof, the game's parody of The View. Once the player takes the
+   call or accepts from QUESTS, `oskar_intro` shows Halina turning toward the empty station in the warm-up
+   line, then the stadium clock. Oskar raises his watch into view, pats the sofa twice and points down at it.
+   A thought bubble shows the sofa slung under the helicopter. Take-off and the go hint follow the film,
+   even when tapped through. Resuming a cut-short job takes off straight away.
 3. **Pickup.** Hover over the deck. The helicopter already stays 8 m over a roof by itself, inside the rope's
    reach, so nothing but the stick is needed. Up there a party is on: about fifty guests dance before the DJ's
-   booth and talk with drinks round the lounge, under coloured lamps; after dark with coloured light and beams. The sofa hooks on with Oskar on it.
+   booth and talk with drinks round the lounge, under coloured lamps; after dark with coloured light and beams.
+   When the sofa hooks on, `oskar_pickup` shows the helicopter arriving, the latch snapping shut and Oskar
+   jolting mid-sip. The film ends on the roof. The rope lifts the sofa in gameplay while the dancers wave it off.
 4. **The clock** starts at the hook: 2:30 to the kick-off. A straight flight takes about 2:06, so one mistake is
-   allowed. Past zero the match has begun without him and the clock shows its minute.
+   allowed. The clock holds at 2:30 during the pickup film and resumes with the live lift. It counts the
+   whole departure. Past zero the match has begun without him and the clock shows its minute.
 5. **The stadium.** From 900 m the stands of Stadion Leguminy fill (about a thousand fans doing the wave), the two teams
    warm up (or play, if he is late), and near it the camera tilts to 52° so the pitch is not behind the roof.
    At the entrance off Łazienkowska, under the way in from the city, two police vans and a patrol car stand with
@@ -22,10 +29,17 @@ is about to start", with a time limit, short words and a clear place in the menu
 6. **The end.** The rope lets the sofa down in the middle; Oskar gets up (swaying after a wild flight), runs to the
    ball and scores. In the starting eleven 320 zł, off the bench (up to a minute late) 270, in the last minutes
    220; +60 for a smooth flight; 30 respect. Three stars: delivered, by the kick-off, smooth. Nothing fails.
-7. **Two pixel films** (`tools/pixel_scenes/oskar.py`; a tap skips them), drawn point by point in big pixels, not made
-   from the 3D figures as the cow's are (F's choice: the rendered figures and their jokes were cringe): `oskar_pickup`
-   when the sofa hooks on, `oskar_goal` at the set-down. After the goal the pitch starts at the cheering; where no scene
-   plays (the autopilot, a replay) he scores there. The clock stands while they are up.
+7. **The pixel films** (`tools/pixel_scenes/oskar.py`) share one set of shots of the sofa arriving, Oskar's run,
+   his goal and the stand's reaction. The recorded delivery entry selects the reel. A tap skips any film.
+   After the ending reel the pitch starts at the cheering. On a replay, on autopilot or without a screen,
+   Oskar plays the goal on the pitch. Halina wears the same ponytail, sideline jacket and whistle in the
+   warm-up, dugout and endings.
+
+| Entry | Reel | What the film shows |
+| --- | --- | --- |
+| STARTS | `oskar_goal` | 1′ on the board and a nod from Halina |
+| BENCH | `oskar_goal_bench` | 60′, Halina waves Oskar on from the dugout, then lowers her hand in relief after the goal |
+| STOPPAGE | `oskar_goal_stoppage` | 90+3′, Halina throws both hands up and flags go up across the stand |
 
 ## The words
 

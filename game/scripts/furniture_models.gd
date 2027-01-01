@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared street lamp geometry. All factories build a single fixture-shader surface.
 ## City placement and its light records are owned by MapBuilder.
 
+const PlaceModels := preload("res://scripts/models.gd")
 const CATALOGUE := "res://data/street_furniture.json"
 
 const LAMP_HEAD := Color("#d9d4c3")
@@ -215,7 +216,7 @@ static func lantern() -> ArrayMesh:
 	var iron := Color("#283029")
 	_box(lantern, Vector3(0, 0.3, 0), Vector3(0.42, 0.6, 0.42), iron)
 	_box(lantern, Vector3(0, 0.66, 0), Vector3(0.3, 0.12, 0.3), iron)
-	_box(lantern, Vector3(0, 2.3, 0), Vector3(0.13, 3.2, 0.13), iron)
+	_fixture_course(lantern, Vector3.ZERO, 0.70, 3.90, 0.079, 0.055, 6, iron)
 	_box(lantern, Vector3(0, 3.92, 0), Vector3(0.3, 0.1, 0.3), iron)
 	_box(lantern, Vector3(0, 4.0, 0), Vector3(0.24, 0.08, 0.24), iron)
 	_box(lantern, LANTERN_HEAD, Vector3(0.44, 0.6, 0.44), LAMP_HEAD)
@@ -225,6 +226,34 @@ static func lantern() -> ArrayMesh:
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.45, 0), Vector3(0.34, 0.14, 0.34), iron)
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.62, 0), Vector3(0.06, 0.22, 0.06), iron)
 	return _mark_head(lantern.commit())
+
+
+## Keeps the existing mast origin, head height and red and green socket centres.
+## All parts use the same vertex-colour material and occupy one surface.
+static func traffic_signal() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("#26282b")
+	_fixture_course(st, Vector3.ZERO, 0.0, 3.6, 0.06, 0.06, 6, iron, true)
+	_box(st, Vector3(0, 3.35, 0.112), Vector3(0.32, 1.0, 0.12), iron)
+	_box(st, Vector3(0, 3.35, 0.253), Vector3(0.252, 0.92, 0.174), Color("#18191b"))
+	var colours: Array[Color] = [Color("#c8432f"), Color("#d3a438"), Color("#4f9a52")]
+	for i in colours.size():
+		var centre := Vector3(0.0, 3.65 - i * 0.30, 0.35)
+		for j in 6:
+			var a := TAU * j / 6.0
+			var b := TAU * (j + 1) / 6.0
+			var p := Vector3(cos(a), sin(a), 0.0)
+			var q := Vector3(cos(b), sin(b), 0.0)
+			_tri(st, centre + Vector3.BACK * 0.008, centre + p * 0.079 + Vector3.FORWARD * 0.008, centre + q * 0.079 + Vector3.FORWARD * 0.008, Vector3.BACK, colours[i])
+			if j < 3:
+				var inner := (p + q).normalized()
+				var visor := centre + Vector3.FORWARD * 0.012
+				_quad(st, visor + p * 0.098, visor + q * 0.098,
+						visor + q * 0.092 + Vector3.BACK * 0.086, visor + p * 0.092 + Vector3.BACK * 0.086, -inner, iron)
+				_quad(st, visor + p * 0.098, visor + q * 0.098,
+						visor + q * 0.092 + Vector3.BACK * 0.086, visor + p * 0.092 + Vector3.BACK * 0.086, inner, iron)
+	return st.commit()
 
 
 static func single_pendant() -> ArrayMesh:
@@ -328,6 +357,22 @@ static func bent_arm() -> ArrayMesh:
 
 ## Black cast-iron post with one or two pendants on open scroll brackets.
 static func _pendant(paired: bool) -> ArrayMesh:
+	return _mark_head(_pendant_tool(paired).commit())
+
+
+## The same cast iron fixture in a Place batch, with the head marked for Models.material().
+static func add_place_pendant(st: SurfaceTool, xf: Transform3D) -> void:
+	var arrays := _pendant_tool(false).commit_to_arrays()
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in uv.size():
+		var part := PlaceModels.LIT_SIGN if colours[i].is_equal_approx(LAMP_HEAD) else PlaceModels.FIXED
+		uv[i] = Vector2(part, 0.0)
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	PlaceModels.append_arrays(st, arrays, xf)
+
+
+static func _pendant_tool(paired: bool) -> SurfaceTool:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var iron := Color("#242a29")
@@ -350,7 +395,7 @@ static func _pendant(paired: bool) -> ArrayMesh:
 		_fixture_course(st, head, -0.22, -0.16, 0.09, 0.127, 6, iron)
 		_fixture_course(st, head, -0.16, 0.15, 0.127, 0.184, 6, LAMP_HEAD)
 		_fixture_course(st, head, 0.15, 0.26, 0.20, 0.08, 6, iron, true)
-	return _mark_head(st.commit())
+	return st
 
 
 static func kp_lamp() -> ArrayMesh:

@@ -50,6 +50,13 @@ func _run() -> void:
 	root.add_child(hud)
 	var markers: MapMarkers = hud.markers
 	var tr := TargetRoute.new(hud, graph)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	for projection: int in [Camera3D.PROJECTION_ORTHOGONAL, Camera3D.PROJECTION_PERSPECTIVE]:
+		cam.projection = projection
+		_expect(tr._entrance_on_screen(Vector3.BACK * 10.0, cam) == Vector2.INF,
+				"an entrance behind either projection cannot appear over the road")
+	cam.free()
 	# The car and the goal: two lane points of the drivable network about a kilometre apart.
 	var car_hit := graph.snap(Vector2(-300, 0), 200.0, Vector2.ZERO, true)
 	var goal_hit := graph.snap(Vector2(500, 300), 200.0, Vector2.ZERO, true)
@@ -179,6 +186,7 @@ func _run() -> void:
 			"C15: the guide arrow slews after a tow instead of snapping to its new heading")
 	_missed_turn(map)
 	_bridge_goal(data)
+	_boar_start(data, car, hud.heading)
 	_interior_change(graph)
 	tr.free()
 	hud.queue_free()
@@ -334,6 +342,40 @@ func _bridge_goal(data: Dictionary) -> void:
 				"a target under the Warsaw bridge searches to the lower road at %s" % at)
 		tr.free()
 		hud.free()
+	map.free()
+
+
+func _boar_start(data: Dictionary, car: Vector2, heading: Vector2) -> void:
+	var map := MapBuilder.new()
+	map._setup(data, ShaderMaterial.new(), ShaderMaterial.new())
+	var graph := LaneGraph.new(data["graph"], map)
+	var place: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/boar_rush.json"))
+	var at := Vector2(place["start"][0], place["start"][1])
+	var level := map.terrain_height(at.x, at.y)
+	var hud := Fakes.Hud.new()
+	hud.car_at = car
+	hud.heading = heading
+	var tr := TargetRoute.new(hud, graph)
+	hud.markers.set_target(at, Color.ORANGE, "track:1", false, true, level, true)
+	tr.tick(0.05)
+	var route := tr.shown_route()
+	var nearest := INF
+	for q: Vector2 in graph.pts:
+		nearest = minf(nearest, q.distance_to(at))
+	var end := route[-1] if not route.is_empty() else Vector2.INF
+	_expect(route.size() >= 2 and tr.road_m > 0.0 and absf(end.distance_to(at) - nearest) < 8.0 and end.distance_to(at) > TargetRoute.SNAP_M
+			and hud.markers.target() == at, "the boar START route ends on the nearest lane and keeps its pin (%d points, end %s)" % [route.size(), end])
+	if end.is_finite():
+		print("check_target_route: boar START %.0f m by road, nearest lane %.0f m from the pin" % [tr.road_m, end.distance_to(at)])
+	var searches := tr.searches
+	hud.markers.set_target(at, Color.ORANGE, "boar herd", true, true, level, true, false)
+	_frames(tr, 3)
+	_expect(tr.searches == searches and hud.route.is_empty() and tr.guide_point() == Vector3.INF
+			and tr.road_m < 0.0 and hud.markers.target() == at,
+			"the herd keeps its pin but drops the road, turn arrow and road distance")
+
+	tr.free()
+	hud.free()
 	map.free()
 
 

@@ -198,8 +198,9 @@ static func _warm_font(parent: Node, font: Font, sample: String, place := 0) -> 
 
 ## The title font (Pixelify Sans, OFL, game/fonts/title with its licence; Polish and Ukrainian
 ## letters): capital titles and the big speed only (screens v3, 14 Dec), never a price or a sum
-## (its 5 reads as S). Draw it through a Label: an imported font drawn with draw_string before a
-## Label used it shows as solid blocks (check_ui_kit IMMEDIATE_FONT).
+## (Plex reads easier there). Its 5 is redrawn: fonts/title/FONTLOG.txt. Draw it through a
+## Label: an imported font drawn with draw_string before a Label used it shows as solid blocks
+## (check_ui_kit IMMEDIATE_FONT).
 const TITLE_FONT := "res://fonts/title/PixelifySans.ttf"
 
 
@@ -298,6 +299,10 @@ const GAME_RULE_Y := 7.0
 const GAME_HINT_H := 20.0
 const GAME_WIDE := 800.0
 const GAME_SCRIM := Color("#05030d", 0.72)
+## The paper bubble of people in the street (bubbles.gd, Behind and Inside): paper, ink, and the edge of a shout.
+const STREET_PAPER := Color("#fff6dff5")
+const STREET_PAPER_INK := Color("#241f29")
+const STREET_PAPER_EDGE := Color("#c03b29")
 const TITLE_TRACKING := 1.0
 const TAB_TRACKING := 0.9
 const GAME_STEP_LABEL := 18.0
@@ -306,6 +311,7 @@ const GAME_STEP_LABEL := 18.0
 const MARKS := {
 	"pause": '<rect x="5.5" y="4" width="4" height="16" rx="1"/><rect x="14.5" y="4" width="4" height="16" rx="1"/>',
 	"phone": '<rect x="5.5" y="2.5" width="13" height="19" rx="3" fill="none" stroke="white" stroke-width="2"/><rect x="10" y="17" width="4" height="1.8" rx=".9"/>',
+	"call": '<path d="M6.6 6.4c.2 6 5 10.8 11 11" fill="none" stroke="white" stroke-width="3.2"/><rect x="3.6" y="3.4" width="6" height="5" rx="1.6" transform="rotate(-8 6.6 5.9)"/><rect x="15.2" y="14.6" width="5.4" height="6" rx="1.6" transform="rotate(8 17.9 17.6)"/>',
 	"radio": '<path d="M8.5 5.2v9.6a3.3 3.3 0 1 0 2 3V9.1l7.5-1.7v5.4a3.3 3.3 0 1 0 2 3V2.6Z"/>',
 	"skip": '<path d="M4 6v12l7-6v6l7-6-7-6v6zM18.5 6h2v12h-2z"/>',
 	"moon": '<path d="M14 3A9 9 0 1 0 21 15A8 8 0 0 1 14 3Z"/>',
@@ -316,6 +322,10 @@ const MARKS := {
 	"back": '<path d="M15.5 5l-7 7 7 7" stroke-linejoin="round"/>',
 	"close": '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
 	"plus": '<path d="M5 12h14M12 5v14"/>',
+	"camera": '<path fill-rule="evenodd" d="M3 5H7L9 2H15L17 5H21Q23 5 23 7V19Q23 21 21 21H3Q1 21 1 19V7Q1 5 3 5M3 7V19H21V7Z"/><path d="M5 12Q7 6 15 9L17 7V12H12L13.6 10.5Q9 9 5 12M19 14Q17 20 9 17L7 19V14H12L10.4 15.5Q15 17 19 14"/>',
+	"above": '<path fill-rule="evenodd" d="M6 5q0-4 4-4h4q4 0 4 4v14q0 4-4 4h-4q-4 0-4-4zM7 5h10l-1 4H8zm1 10h8l1 4H7z"/>',
+	"behind": '<path fill-rule="evenodd" d="M2 11l3-7h14l3 7v10h-4v-2H6v2H2zM5 10h14l-2-4H7zm0 3v2h4v-2zm10 0v2h4v-2z"/>',
+	"seat": '<circle cx="12" cy="12" r="9" fill="none" stroke="white" stroke-width="3"/><path d="M3 10h18v2l-7 3-1 6h-2l-1-6-7-3z"/>',
 	"minus": '<path d="M5 12h14"/>',
 }
 static var _marks: Dictionary = {}
@@ -341,12 +351,60 @@ static func mark(key: String, diameter: int) -> Texture2D:
 
 ## A zero-padding hit with independent art. A negative expand margin keeps the painted face inset.
 static func face(b: Button, pt: float, fill := NIGHT_CARD, edge := LINE2, radius := TOUCH * 0.5, inset := 0.0) -> void:
+	clicks(b)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		var focus := state == "focus"
 		var rim := GOLD if focus or state in ["pressed", "hover_pressed"] else edge
 		var style := box(Color.TRANSPARENT if focus else fill, rim, pt, radius, 1.0, 0.0)
 		style.set_expand_margin_all(-inset * pt)
 		b.add_theme_stylebox_override(state, style)
+
+
+## What a kit button's press sounds like: sfx.gd puts its `tap` here (`setup_buses`), so the title, which is on
+## screen before the sounds are loaded, doesn't load them for a tick.
+static var press_sound := Callable()
+
+
+## `b` ticks when it is pressed, once however often it is dressed. A button whose press
+## must stay silent (Promo Mode, where the player films) carries the meta "silent".
+static func clicks(b: Button) -> void:
+	if not b.has_meta("clicks"):
+		b.set_meta("clicks", true)
+		b.pressed.connect(func() -> void:
+			if press_sound.is_valid() and not b.has_meta("silent"):
+				press_sound.call())
+
+
+## `l` keeps to one line: a text too long for its width gets smaller, from its own size to `least`, before
+## it ends in "…". The label keeps the height of its full size, so nothing under it moves.
+static func shrinks(l: Label, least: float, pt: float) -> void:
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var fit := func() -> void:
+		var font := l.get_theme_font("font")
+		var full: int = l.get_meta("full_size")
+		var low := mini(px(least, pt), full)
+		var size := full
+		while size > low and l.size.x > 0.0 and \
+				font.get_string_size(l.tr(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x > l.size.x:
+			size -= 1
+		l.set_meta("fitted_size", size)
+		if l.get_theme_font_size("font_size") != size:
+			l.set_meta("fitting", true)
+			l.add_theme_font_size_override("font_size", size)
+			l.remove_meta("fitting")
+	var sizes := func() -> void:  # again when Settings changes the text size
+		if l.has_meta("fitting"):
+			return
+		if l.get_theme_font_size("font_size") != l.get_meta("fitted_size", -1):
+			l.set_meta("full_size", l.get_theme_font_size("font_size"))
+		l.custom_minimum_size.y = ceilf(l.get_theme_font("font").get_height(l.get_meta("full_size")))
+		fit.call()
+	l.set_meta("fit", fit)  # for a caller that needs the size before the next frame
+	sizes.call()
+	l.theme_changed.connect(sizes)
+	l.draw.connect(fit)  # drawn again after a new text or a new width
 
 
 ## All states share one physical diameter and the same centred art rectangle.
@@ -420,6 +478,7 @@ static func pill_button(word: String, pt: float, size_pt: float, spacing: float,
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.set_meta("pill", true)
+	clicks(b)
 	var off := StyleBoxEmpty.new()
 	var on := box(GOLD, Color.TRANSPARENT, pt, TOUCH * 0.5 - INSET, 0.0, 0.0)
 	on.set_expand_margin_all(-INSET * pt)
@@ -645,6 +704,7 @@ static func button_boxes(kind: int, pt: float, radius := R_CARD) -> Dictionary:
 ## writes button words upper case) and its font size `font_pt`. `focus` false keeps the focus ring
 ## off (touch-only buttons).
 static func style_button(b: Button, kind: int, pt: float, font_pt := T_SUB, radius := R_CARD, focus := false) -> void:
+	clicks(b)
 	var boxes := button_boxes(kind, pt, radius)
 	for state in boxes:
 		if state == "focus" and not focus:

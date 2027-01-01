@@ -123,6 +123,10 @@ expect("option check: two --pr", exits(lambda: cr.check_opts({"pr": ["1", "2"]})
 expect("option check: one --pr passes", not exits(lambda: cr.check_opts({"pr": ["1"]})))
 # The Android export plugin is a platform path (it sets Play's Vulkan requirements).
 expect("export plugin is reviewed", cr.areas_of(["game/addons/nw_android_export/plugin.gd"]) == ["platform"])
+expect("runtime add-on is reviewed", cr.areas_of(["game/addons/phantom_camera/scripts/managers/phantom_camera_manager.gd"]) == ["platform"])
+for path in ("AGENTS.md", "game/addons/phantom_camera/LICENSE", "game/addons/debug_draw/README.md",
+             "game/addons/autopilot/fonts/OFL-IBMPlexSans.txt"):
+    expect(f"{path} stays quiet", cr.is_quiet(path) and not cr.areas_of([path]))
 if fails:
     print("check_codex_review: FAIL: " + ", ".join(fails))
     sys.exit(1)

@@ -52,6 +52,8 @@ const CAREFUL := 12.0
 ## rope: enough from the cruise height and over a tenement's roof.
 const WINCH := 12.0
 const WINCH_IN := 24.0
+const PICKUP_REEL := 6.0       ## m/s when a taut pickup leaves extra line
+const PICKUP_PAY_OUT := 2.0    ## leave the ground as the helicopter climbs on a short line
 const WINCH_TOUCH := 2.0
 const GUIDE := 0.6            ## 1/s, how fast the guide line takes the load to the ring's middle
 const GUIDE_SECS := 0.9       ## s from the winch's start until the guide line pulls with all of it
@@ -96,6 +98,7 @@ var resting := false
 var length := ROPE
 var lowering := false
 var _guide := 0.0
+var _winding_pickup := false
 ## The pickup's word on the screen now, and how long it has stood (s).
 var cue := Cue.NONE
 var _cue_t := 0.0
@@ -263,8 +266,24 @@ func hook(at: Vector3, height: float) -> void:
 	resting = true
 	lowering = false
 	_guide = 0.0
+	_winding_pickup = false
 	_paint()
 	visible = true
+
+
+## The rope on its way down to a load that is not on it yet: from the hook at `anchor` to `to`.
+func reach(anchor: Vector3, to: Vector3) -> void:
+	p = to
+	if mesh == null:
+		_paint()
+	visible = true
+	_draw(anchor)
+
+
+## Start a supported pickup's swing at the length already drawn on screen.
+func pull_taut(anchor: Vector3) -> void:
+	length = anchor.distance_to(p)
+	_winding_pickup = true
 
 
 func release() -> void:
@@ -340,6 +359,11 @@ func _count(dt: float, speed: float, excused: bool) -> void:
 	churn += dt if resting and Vector2(v.x, v.z).length() > MOVES else shake(angle, dt)
 
 
+## The swing now is the pilot's own: not the first yank, nor what the helicopter did by itself.
+func counts() -> bool:
+	return attached and _grace <= 0.0 and not lowering and length <= ROPE
+
+
 ## Pays the rope out over the ring, winds it in anywhere else.
 func _winch(dt: float, anchor: Vector3, anchor_v: Vector3, ring: Vector3, ring_r: float) -> void:
 	var speed := Vector2(anchor_v.x, anchor_v.z).length()
@@ -347,7 +371,12 @@ func _winch(dt: float, anchor: Vector3, anchor_v: Vector3, ring: Vector3, ring_r
 	lowering = off <= ring_r * (WINCH_KEEP if lowering else 1.0) and speed <= (WINCH_GONE if lowering else WINCH_SPEED)
 	_guide = clampf(_guide + (dt if lowering else -dt) / GUIDE_SECS, 0.0, 1.0)
 	if not lowering:
-		length = maxf(ROPE, length - WINCH_IN * dt)
+		if _winding_pickup:
+			var rate := PICKUP_REEL if length > ROPE else PICKUP_PAY_OUT
+			length = move_toward(length, ROPE, rate * dt)
+			_winding_pickup = length != ROPE
+		else:
+			length = maxf(ROPE, length - WINCH_IN * dt)
 	elif not resting:
 		# Never more rope than the load pulls: a slack rope would drop it straight down, past the guide line.
 		var foot := p.y - tall - ring.y
@@ -365,6 +394,12 @@ func stands_on(ring: Vector3, ring_r: float) -> bool:
 ## Lowering, but even the whole rope does not reach the ring: the player must come down.
 func too_high(anchor: Vector3, ring: Vector3) -> bool:
 	return lowering and anchor.y - ring.y - tall > ROPE_MOST
+
+
+## The load is planted short of the ring or on a surface above it. The winch can't pull it sideways
+## while it rests. Raise it clear and hover back over the marked set-down.
+func needs_reposition(ring: Vector3, ring_r: float) -> bool:
+	return lowering and resting and not stands_on(ring, ring_r)
 
 
 ## The top of whatever is under the load at `at`.

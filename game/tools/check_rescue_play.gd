@@ -459,7 +459,7 @@ func _map_requests_and_rescue_keys() -> void:
 	full.quest_picked.connect(game._on_quest_picked)
 	# A walk-up greeting belongs to StoryQuests, outside the activity director.
 	m.quiet_start(60.0)
-	var friend := game.stories.find("kino")
+	var friend: int = game.stories.find("kino")
 	var met := [false]
 	game.stories.defs[friend]["meet"] = func() -> bool:
 		met[0] = true
@@ -476,6 +476,16 @@ func _map_requests_and_rescue_keys() -> void:
 		var entries: Array = game._quest_entries().filter(func(e: Dictionary) -> bool: return e["id"] == id)
 		_expect(not entries.is_empty(), "QUESTS lists %s while the full map is open" % id)
 		if not entries.is_empty():
+			if id == "peacock":
+				var mark: Dictionary = m.peacock_map_mark()
+				var roof: Vector3 = m.places.peacock["pos"]
+				_expect(mark.get("at") == Vector2(roof.x, roof.z) and entries[0].at == Vector2.INF,
+						"Pan Paw previews the roof and still starts by request")
+				full.set_book({"entries": entries})
+				full._story_sel = "job_peacock"
+				var row := full._story_row()
+				_expect(row.get("tab") == "jobs" and row.buttons[0].key == "start" and full._story_route(row).is_empty(),
+						"Pan Paw's map mark links to the call-only SIDE JOBS row")
 			full._on_acted("start", entries[0])
 			_expect(not full.is_open() and m.state == Missions.State.OFFER and m.call_needs_heli(),
 					"QUESTS closes the full map and opens the %s offer" % id)
@@ -612,7 +622,7 @@ func _one_at_a_time() -> void:
 	stats.state_path = ""
 	stats.mode = stats.Mode.LOG
 	stats.watch({"activities": d, "wallet": wallet})
-	counter.starts = 0
+	counter.begun = 0
 	counter.ends = 0
 	var flow: Array[String] = []
 	var cooldowns: Array[float] = []
@@ -625,21 +635,21 @@ func _one_at_a_time() -> void:
 			cooldowns.append(a._next_call - a._session))
 	m.offer(m.number + 1)
 	hud.press(0)
-	_expect(counter.starts == 1 and counter.ends == 0, "Q 4 a rescue under way: one start (%d), no end (%d)" % [counter.starts, counter.ends])
+	_expect(counter.begun == 1 and counter.ends == 0, "Q 4 a rescue under way: one start (%d), no end (%d)" % [counter.begun, counter.ends])
 	for i in 6000:
 		if int(m.state) == Missions.State.RESULT:
 			break
 		m.tick(DT, PLAYER, 0.0, false)
 	_expect(int(m.state) == Missions.State.RESULT and hud.button_words.size() == 3, "Q 4 the clock ran out: the failure card: %d" % int(m.state))
 	hud.press(0)
-	_expect(int(m.state) == Missions.State.PICKUP and counter.starts == 2 and counter.ends == 1,
-			"Q 4 TRY AGAIN: the first run ended before the second started: %d starts, %d ends (2, 1)" % [counter.starts, counter.ends])
+	_expect(int(m.state) == Missions.State.PICKUP and counter.begun == 2 and counter.ends == 1,
+			"Q 4 TRY AGAIN: the first run ended before the second started: %d starts, %d ends (2, 1)" % [counter.begun, counter.ends])
 	_expect(flow == ["start", "timeout", "start"], "Q 4 timeout emitted once before retry: %s" % [flow])
 	_expect(m.has_target() and d.current() == m, "Q 4 TRY AGAIN: the same rescue on again, the line the one that is on")
 	hud.abort_pressed.emit()
 	hud.press(1)
-	_expect(int(m.state) == Missions.State.OFFER and counter.starts == 2 and counter.ends == 2,
-			"Q 4 NEXT CALL from the failure card: the run ended: %d starts, %d ends" % [counter.starts, counter.ends])
+	_expect(int(m.state) == Missions.State.OFFER and counter.begun == 2 and counter.ends == 2,
+			"Q 4 NEXT CALL from the failure card: the run ended: %d starts, %d ends" % [counter.begun, counter.ends])
 	_expect(flow == ["start", "timeout", "start", "quit"] and wallet.payments.is_empty(),
 			"Q 4 an abort ends once as quit before the next call, with no pay: %s" % [flow])
 	hud.press(0)
@@ -648,8 +658,8 @@ func _one_at_a_time() -> void:
 	_hold_at(m.target_position())
 	_expect(int(m.state) == Missions.State.RESULT and hud.card == "URATOWANI", "Q 4 a rescue done: %d %s" % [int(m.state), hud.card])
 	hud.press(1)
-	_expect(int(m.state) == Missions.State.CLOSED and counter.starts == 3 and counter.ends == 3,
-			"Q 4 FREE ROAM from the success card: as many ends as starts: %d, %d" % [counter.starts, counter.ends])
+	_expect(int(m.state) == Missions.State.CLOSED and counter.begun == 3 and counter.ends == 3,
+			"Q 4 FREE ROAM from the success card: as many ends as starts: %d, %d" % [counter.begun, counter.ends])
 	_expect(flow == ["start", "timeout", "start", "quit", "start", "done"] and wallet.kinds == ["rescue"]
 			and wallet.money > 0, "Q 4 paid rescue ends once as done: %s, %s" % [flow, wallet.payments])
 	var starts := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_commit")
@@ -682,12 +692,12 @@ func _one_at_a_time() -> void:
 ## Section Q's third activity: counts the director's notices of the rescue line's runs.
 class Counter extends "res://scripts/activity.gd":
 	var line: Node
-	var starts := 0
+	var begun := 0
 	var ends := 0
 
 	func other_started(a: Node) -> void:
 		if a == line:
-			starts += 1
+			begun += 1
 
 	func other_ended(a: Node) -> void:
 		if a == line:
@@ -928,7 +938,8 @@ func _heli_run() -> void:
 	m.tick(DT, at + Vector3(12, 2, 0), 0.0, true)
 	_expect(hud.status == "Leć nad krąg" and hud.hint_en == "Move over the ring", "F low, 12 m off: move over the ring: %s" % hud.status)
 	m.tick(DT, at + Vector3(3, -2, 0), 0.0, true)
-	_expect(hud.status == "" and is_equal_approx(hud.progress, 0.0), "F 2 m under the roof's top, 3 m off: no pickup, no hint: %s" % hud.status)
+	_expect("▲" in hud.status and "▲" in hud.hint_en and is_equal_approx(hud.progress, 0.0),
+			"F 2 m under the roof's top, 3 m off: no pickup, climb shown in both languages: %s" % hud.status)
 	_hold_at(at + Vector3(3, 2, 0), true)
 	_expect(int(m.state) == Missions.State.DROPOFF and dialogue.said[-1] == "rescue_person:peacock" and dialogue.speakers[-1] == "Pan Paw",
 			"F hovering 2 m over them 1.5 s: aboard; Pan Paw's own line: %s %s" % [dialogue.said[-1], dialogue.speakers[-1]])
@@ -1247,9 +1258,9 @@ func _edges() -> void:
 	_edge(DOOR + Vector3(8, 3.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 8 m off, 3.9 m up, holds")
 	_edge(DOOR + Vector3(8.5, 3.9, 0), 0.0, true, "Leć nad krąg", false, "helicopter 8.5 m off: move over the ring")
 	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "▼ Zejdź poniżej 4 m", false, "helicopter 4.0 m up: go down")
-	_edge(DOOR + Vector3(0, -1.0, 0), 0.0, true, "", false, "helicopter 1.0 m below: no hold, no hint")
+	_edge(DOOR + Vector3(0, -1.0, 0), 0.0, true, "Wznieś się ▲", false, "helicopter 1.0 m below: no hold, climb")
 	_edge(DOOR + Vector3(0, -0.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 0.9 m below holds")
-	_edge(DOOR + Vector3(8, -1.0, 0), 0.0, true, "", false, "helicopter 8 m off and 1.0 m below: no hold, no hint")
+	_edge(DOOR + Vector3(8, -1.0, 0), 0.0, true, "Wznieś się ▲", false, "helicopter 8 m off and 1.0 m below: no hold, climb")
 	_edge(DOOR + Vector3(8, 0.0, 0), 0.0, true, HOLD_DROP, true, "helicopter 8 m off at the door's height holds")
 
 	# The hold in quarter seconds (exact in binary): five ticks are not enough, the sixth is, at the person and at the door.

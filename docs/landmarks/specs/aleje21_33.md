@@ -7,7 +7,7 @@ Site key `aleje21_33` in `game/scripts/landmarks/aleje_mid.gd` (`_find_aleje21_3
 1. Seven different fronts in one line: re-clad panels, balcony columns, brown-grey stone at the corner.
 2. No. 27, the one old front: arches over two floors between half columns.
 3. Set-back attic floors with rails under a thin eave.
-4. A shop floor nearly two floors high, four floors over it with a balcony on every second axis, a painted gable at the Rotunda's square.
+4. Tall avenue shops, four floors over them with a balcony on every second axis, and a painted gable at the Rotunda's square. On Krucza, street-level shops have a low mezzanine above.
 
 ## 2. Massing
 
@@ -23,7 +23,7 @@ Site key `aleje21_33` in `game/scripts/landmarks/aleje_mid.gd` (`_find_aleje21_3
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
 | north | Al. Jerozolimskie | 180 | refs/rj_street/S_0618_0391_2026-05-21_72614.jpg, refs/rj_street/S_0641_0400_2026-05-21_17897.jpg, refs/rj_street/S_0685_0415_2026-05-21_75311.jpg | yes | bays, balconies, no. 27's arches, shops, the bare stone corner (its old poster in the 3D view is gone in 2026) |
-| east | Krucza | 90 | refs/rj_street/S_0533_0361_2026-05-21_93744.jpg | yes | nine bays, an iron balcony column, the pharmacy |
+| east | Krucza | 90 | refs/rj_street/S_0533_0361_2026-05-21_93744.jpg | yes | nine bays, an iron balcony column, the pharmacy corner and small shops |
 | west | the Rotunda's square | 270 | none (blind gable, 3D view only) | no | the painted wall |
 | south | the yard | 0 | none (closed yard, 3D view only) | no | plain window columns, a balcony stack here and there |
 
@@ -45,6 +45,18 @@ No new material or draw call.
 
 ## 6. Ground
 
+The two Krucza shop rows reach 4.75 m above the base datum. The stone mezzanine
+above has a row of 1.6 × 1.2 m panes centred at 5.85 m on the upper storey's axes,
+below the existing ledge at 7 m. The shell is open behind the shop fronts, with
+stone returns at the ends. Each threshold follows its own pavement samples.
+
+From the avenue corner, the 31.4 m north face has ZIELARNIA in pharmacy green
+with cream lettering, GUZIK in dark red, KLUCZE in yellow with black lettering,
+a brown glazed house door, then OGÓREK with a 6 m dark green awning. The 21.7 m
+south face has blue KSERO with cream lettering, an unnamed florist under a
+green awning, white PRALNIA with blue lettering, and another glazed house door.
+ZIELARNIA, KLUCZE, KSERO and the florist have recessed trade displays.
+
 The car stops at the outlines; tables, hedges and parked cars are `aleje_mid_life.gd`.
 
 ## 7. Night and hours
@@ -64,6 +76,7 @@ By day and in rain: the row is in its own shade most of the day, so the pale bal
 ## 8. Detail level and budget
 
 L2, triangle budget 13400 (`check_mesh_quality.gd`). An exception to the level's range: one site carries a whole street block of 185 m, merged in the shared material, no draw call of its own.
+The Krucza refit raised the measured count from 12622 to 13381 triangles.
 
 ## 9. Parts table
 
@@ -73,4 +86,6 @@ L2, triangle budget 13400 (`check_mesh_quality.gd`). An exception to the level's
 | balconies | kit_balcony_run | 2.7 x 0.95 m | houses 25, 29, 31 | M_STONE | 1 |
 | palace | columns, arches, cornice | 25 m wide | no. 27 | M_STONE | 2 |
 | attics | set-back prisms, rails | 4.5 m | over the eave | M_STONE | 3 |
-| shops | kit_shop_band, fascias | 7 m | ground floor | M_PANE | 4 |
+| avenue shops | kit_shop_band, fascias | 7 m base | Al. Jerozolimskie | M_PANE | 4 |
+| Krucza shops | kit_ground_row, flat boards | 4.75 m base | east corner and wing | M_STONE, M_PANE | 4 |
+| mezzanine | kit_panes | 1.6 × 1.2 m | above the Krucza shops | M_PANE | 4 |

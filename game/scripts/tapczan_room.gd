@@ -29,6 +29,7 @@ extends Node3D
 ## of view; under 30k triangles (pixel text merged into runs), built once on the first visit. No
 ## lights of its own: the glows are the actor shader's lit parts. The UI is one canvas item.
 
+const Words := preload("res://scripts/tapczan_words.gd")
 const Models := preload("res://scripts/models.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -39,7 +40,6 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const PixelKit := preload("res://scripts/pixel_kit.gd")
 const TapczanUi := preload("res://scripts/tapczan_ui.gd")
 
-const DATA := "res://data/tapczan.json"
 ## Where the room stands: far past the map's edge, away from the club (9000, 9000) and the lounge.
 const PLACE := Vector3(9000.0, 0.0, -9000.0)
 const ROOM := Vector2(16.0, 11.0)
@@ -107,8 +107,6 @@ var bill := 0
 ## [name [pl, en], data key, room-local position]: people to tap ("r:" rivals) and boards ("m:").
 var people: Array = []
 
-static var _data: Dictionary = {}
-
 var _built := false
 var _room: MeshInstance3D
 var _crowd: MultiMeshInstance3D
@@ -123,24 +121,17 @@ var _anim_t := 0.0
 var _sip_gen := 0
 
 
-## The words (data/tapczan.json), read once.
+## The words are tapczan_words.gd's (the door and the tipsy drive read them without this room).
 static func data() -> Dictionary:
-	if _data.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-		_data = d if d is Dictionary else {}
-	return _data
+	return Words.data()
 
 
-## One UI pair [pl, en] by key ("ui" group).
 static func pair(key: String) -> Array:
-	return (data().get("ui", {}) as Dictionary).get(key, [key, key])
+	return Words.pair(key)
 
 
-## One UI line in the player's language, `args` formatted in.
 static func say(key: String, args: Array = []) -> String:
-	var p := pair(key)
-	var s := Lang.pick(str(p[0]), str(p[1]))
-	return s % args if not args.is_empty() else s
+	return Words.say(key, args)
 
 
 static func rival(id: String) -> Dictionary:
@@ -888,7 +879,10 @@ func order(id: String) -> bool:
 	# Short of the price: the visit's first glass is on the house (a new player with 0 zł can drink
 	# once, F 2026-11-25; the phase-2 draft had it, the tap list rewrite lost it), later ones refused.
 	var house := false
-	if wallet != null and not wallet.spend(price):
+	var refusal: String = wallet.commit_shop(price) if wallet != null else ""
+	if refusal == "failed":
+		return false
+	if refusal == "short":
 		if pints > 0:
 			var no: Array = data().get("refusals", [pair("broke")])
 			_say_text(people[0][0], no[_rng.randi() % no.size()], _head(0))
