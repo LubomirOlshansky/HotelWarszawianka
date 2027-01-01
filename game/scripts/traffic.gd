@@ -1594,6 +1594,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		_buf.append(buf)
 		if k == Kind.CAR:
 			await _near_cars.setup(self, mmi, cars_box)
+			_near_cars.bind_parking(get_node_or_null(^"../SoftThings") as NearCars.SoftThings)
 		var slots := PackedInt32Array()
 		var shared: int = POLICE_SCENE_SLOT if k == Kind.POLICE else POOL[k]
 		for i in range(shared - 1, -1, -1):
@@ -4110,6 +4111,7 @@ static func _boxes_overlap(p: Driver, q: Driver, rel: Vector2) -> bool:
 
 
 func _exit_tree() -> void:
+	_near_cars.bind_parking(null)
 	if _hit_probe.is_valid():
 		PhysicsServer3D.free_rid(_hit_probe)
 		_hit_probe = RID()
@@ -8371,7 +8373,9 @@ func _write(dt := 0.0) -> void:
 
 ## The CAR beam pool has already received the real row. Only the far body can be folded now.
 func _send_cars() -> void:
-	_near_cars.upload(int(Tiers.value(Tiers.level, "lens_cars", NearCars.LIMIT)) if street_view and _lens and not Tiers.blocks else 0, _active, cam, _buf[Kind.CAR])
+	var detailed := int(Tiers.value(Tiers.level, "lens_cars", NearCars.LIMIT)) if street_view and _lens and not Tiers.blocks else 0
+	var parked := int(Tiers.value(Tiers.level, "lens_parked_near", NearCars.PARKED_LIMIT)) if detailed > 0 else 0
+	_near_cars.upload(detailed, _active, cam, _buf[Kind.CAR], parked)
 	if _drawn[Kind.CAR] > 0:
 		_send(_mm[Kind.CAR], Kind.CAR)
 

@@ -12,7 +12,7 @@ extends RefCounted
 ##   the same cab turned round, with tail lamps.
 ## - **PAIR** (the old boxy high-floor pair, "akwarium" for its big windows): two coupled single-ended cars of PAIR_CAR
 ##   m (27 m in all), yellow over a red skirt, tall windows with a top light, four folding doors on
-##   the right only, the round red "t" on the sides, a flat face with a three-piece windscreen,
+##   the right only and a flat face with a three-piece windscreen,
 ##   the dark route box with its lit line, round lamps, a yellow box on the roof and a diamond
 ##   pantograph on each car.
 ## - **PAIR_NEW** (the same pair rebuilt): one big framed windscreen with the route number in its
@@ -113,10 +113,10 @@ static func smile_mesh(part: int) -> ArrayMesh:
 			s.side_rect(x, sgn, 0.4, 2.9, dz - 0.66, dz + 0.66, Models.fin(DOOR_FRAME))
 			for half: float in [-1.0, 1.0]:
 				var zc := dz + half * 0.31
-				s.side_rect(x + sgn * 0.006, sgn, 0.55, 2.8, zc - 0.27, zc + 0.27, glass)
+				s.side_rect(x + sgn * 0.014, sgn, 0.55, 2.8, zc - 0.27, zc + 0.27, glass)
 		for jz: float in joints:
 			cuts.append(Vector3(jz - 0.16, jz + 0.16, 1.0))
-			s.side_rect(x + sgn * 0.004, sgn, 0.3, 3.3, jz - 0.13, jz + 0.13, dark)
+			s.side_rect(x, sgn, 0.3, 3.3, jz - 0.13, jz + 0.13, dark)
 		cuts.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
 		var from := z0
 		for c: Vector3 in cuts:
@@ -149,55 +149,49 @@ static func smile_mesh(part: int) -> ArrayMesh:
 	return s.mesh()
 
 
-## The newest tram's face on the front curve of `ol` (n pieces; `top` the curve at the roof, the
-## face leaning back above CHIN): the black glass mask wrapping the nose, the windscreen, the lit
-## destination line, the yellow chin's smile rising to the mask at the corners, and its lamps.
+## A continuous black mask follows the rake. Shared edges keep its corners closed, and
+## the deliberately dark mullions separate the windscreen panes from the destination line.
 static func _smile_face(s: Models.Shape, ol: PackedVector2Array, top: PackedVector2Array, n: int, rear: bool, mask: Array) -> void:
-	var half := n * 0.5
+	var glass := Models.fin(Color("#26323f"), Models.LIT_WINDOW)
+	var dest := Models.fin(DEST, Models.LIT_SIGN)
+	var lamp := Models.fin(Models.TAIL, Models.TAIL_LAMP) if rear else Models.fin(Models.HEADLIGHT, Models.HEAD_LAMP)
+	var edge := OldTram._inset(ol, -0.021)
+	var brow := OldTram._inset(top, -0.021)
 	for k in n:
 		var a := ol[1 + k]
 		var b := ol[2 + k]
-		var ta := top[1 + k]
-		var tb := top[2 + k]
-		var d := (k + 0.5 - half) / half
+		var ra := edge[1 + k]
+		var rb := edge[2 + k]
+		var ta := brow[1 + k]
+		var tb := brow[2 + k]
 		var outer := k == 0 or k == n - 1
+		var nrm := OldTram._normal(a, b)
+		var normal := Vector3(nrm.x, 0.22, nrm.y)
+		var face := [Vector3(ra.x, CHIN, ra.y), Vector3(rb.x, CHIN, rb.y),
+				Vector3(tb.x, 3.0, tb.y), Vector3(ta.x, 3.0, ta.y), normal]
+		s.pane(face, 0.0, 1.0, 0.0, 1.0, mask, 0.0)
 		if outer:
-			_lift_pane(s, a, b, 0.86, CHIN, mask, 0.0, 0.0)
-		_rake_pane(s, a, b, ta, tb, CHIN if outer else 1.08, 3.02, mask, 0.0, 0.0)
-		if not outer:
-			_rake_pane(s, a, b, ta, tb, 1.16, 2.95, Models.fin(Color("#26323f"), Models.LIT_WINDOW), 0.0, 0.03)
+			s.quad(Vector3(ra.x, 0.91, ra.y), Vector3(rb.x, 0.91, rb.y),
+					Vector3(rb.x, CHIN, rb.y), Vector3(ra.x, CHIN, ra.y), mask, normal)
+		else:
+			Models._tram_glass(s, face, Rect2(0.045, 0.08, 0.91, 0.755 if k == 1 or k == n - 2 else 0.72), 0.014, glass)
 			if k >= 2 and k <= n - 3:
-				_rake_pane(s, a, b, ta, tb, 2.72, 2.9, Models.fin(DEST, Models.LIT_SIGN), 0.02, 0.05)
-		# The smile: a black line across the chin, rising to the mask at the corners.
-		var y := 0.6 + 0.3 * d * d
-		_lift_pane(s, a, b, y - 0.04, y + 0.04, mask, 0.0, 0.02)
+				## The display has one shared offset as it follows the nose.
+				var line := Vector3.FORWARD * 0.019
+				s.quad(Models.Shape.face_point(face, Vector2(0.0, 0.848)) + line,
+						Models.Shape.face_point(face, Vector2(1.0, 0.848)) + line,
+						Models.Shape.face_point(face, Vector2(1.0, 0.945)) + line,
+						Models.Shape.face_point(face, Vector2(0.0, 0.945)) + line, dest, normal)
+		## The smile climbs towards the sides. Each end meets the next facet on the same point.
+		var half := n * 0.5
+		var y0 := 0.57 + 0.22 * pow((k - half) / half, 2.0)
+		var y1 := 0.57 + 0.22 * pow((k + 1 - half) / half, 2.0)
+		var left := Vector3(ra.x, y0, ra.y)
+		var right := Vector3(rb.x, y1, rb.y)
+		s.quad(left, right, right + Vector3.UP * 0.066, left + Vector3.UP * 0.066, mask, normal)
 		if k == 1 or k == n - 2:
-			var lamp := Models.fin(Models.TAIL, Models.TAIL_LAMP) if rear else Models.fin(Models.HEADLIGHT, Models.HEAD_LAMP)
-			_lift_pane(s, a, b, 0.76, 0.9, lamp, 0.15, 0.03)
-
-
-## A pane on the leaning face from wall piece a -> b (at CHIN) to ta -> tb (at the roof, 3.0 m),
-## from y0 to y1, `margin` in from each end, `lift` m off the face.
-static func _rake_pane(s: Models.Shape, a: Vector2, b: Vector2, ta: Vector2, tb: Vector2, y0: float, y1: float, f: Array, margin: float, lift: float) -> void:
-	var at := func(p: Vector2, tp: Vector2, y: float) -> Vector3:
-		var q := p.lerp(tp, clampf((y - CHIN) / (3.0 - CHIN), 0.0, 1.0))
-		return Vector3(q.x, y, q.y)
-	var nrm := OldTram._normal(a, b)
-	var o := Vector3(nrm.x, 0.0, nrm.y) * (0.014 + lift)
-	var a0: Vector3 = at.call(a.lerp(b, margin), ta.lerp(tb, margin), y0) + o
-	var b0: Vector3 = at.call(b.lerp(a, margin), tb.lerp(ta, margin), y0) + o
-	var b1: Vector3 = at.call(b.lerp(a, margin), tb.lerp(ta, margin), y1) + o
-	var a1: Vector3 = at.call(a.lerp(b, margin), ta.lerp(tb, margin), y1) + o
-	s.quad(a0, b0, b1, a1, f, Vector3(nrm.x, 0.3, nrm.y))
-
-
-## A pane on the wall piece a -> b like OldTram._seg_pane, `lift` m off the wall (layered panes).
-static func _lift_pane(s: Models.Shape, a: Vector2, b: Vector2, y0: float, y1: float, f: Array, margin: float, lift: float) -> void:
-	var nrm := OldTram._normal(a, b)
-	var o := nrm * (0.014 + lift)
-	var p := a.lerp(b, margin) + o
-	var q := b.lerp(a, margin) + o
-	s.quad(Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1, q.y), Vector3(p.x, y1, p.y), f, Vector3(nrm.x, 0, nrm.y))
+			var chin := _pair_wall(a, b, 0.66, 1.01)
+			Models._tram_recess(s, chin, Rect2(0.04, 0.30, 0.92, 0.64), Vector2(0.13, 0.14), mask, lamp)
 
 
 ## Windows along a side from z a to b (y0..y1), split into panes about `step` m long.
@@ -246,55 +240,55 @@ static func pair_mesh(rebuilt: bool, lead: bool) -> ArrayMesh:
 		var from := z0
 		if sgn > 0.0:
 			for dz: float in doors:
-				_pair_windows(s, x, sgn, from, dz - 0.66, frame, yellow, glass)
+				_pair_windows(s, x, sgn, from, dz - 0.66, frame, glass)
 				from = dz + 0.66
 				s.side_rect(x, sgn, 0.5, 2.72, dz - 0.64, dz + 0.64, frame)
 				for leaf: float in [-0.31, 0.31]:
 					var zc := dz + leaf
-					s.side_rect(x + sgn * 0.006, sgn, 0.54, 2.68, zc - 0.28, zc + 0.28, yellow)
-					s.side_rect(x + sgn * 0.012, sgn, 1.6, 2.58, zc - 0.21, zc + 0.21, glass)
-					s.side_rect(x + sgn * 0.012, sgn, 0.72, 1.32, zc - 0.21, zc + 0.21, glass)
-		_pair_windows(s, x, sgn, from, z1, frame, yellow, glass)
-		_t_logo(s, x + sgn * 0.01, sgn, 0.0 if sgn > 0.0 else -0.4, 1.28, 0.27, red)
-	# The face (front curve) and the back.
+					s.side_rect(x + sgn * 0.014, sgn, 0.54, 2.68, zc - 0.28, zc + 0.28, yellow)
+					s.side_rect(x + sgn * 0.028, sgn, 1.6, 2.58, zc - 0.21, zc + 0.21, glass)
+					s.side_rect(x + sgn * 0.028, sgn, 0.72, 1.32, zc - 0.21, zc + 0.21, glass)
+		_pair_windows(s, x, sgn, from, z1, frame, glass)
+	## The older cars keep the three-part windscreen and the rebuilt cars keep a continuous
+	## dark mask, but both now have framed glass and a lamp cluster over each corner.
 	for k in n:
 		var a := ol[1 + k]
 		var b := ol[2 + k]
 		var ba := ol[n + 2 + k]
 		var bb := ol[(n + 3 + k) % ol.size()]
+		var front := _pair_wall(a, b, 1.35, 2.97)
+		var back := _pair_wall(ba, bb, 1.49, 2.70)
 		var outer := k == 0 or k == n - 1
 		if not outer:
-			OldTram._seg_pane(s, ba, bb, 1.56, 2.62, glass, 0.06)
-			if k == 1 or k == n - 2:
-				var tail := Models.fin(Models.TAIL, Models.TAIL_LAMP) if not lead else Models.fin(Models.TAIL)
-				OldTram._seg_pane(s, ba, bb, 1.08, 1.22, tail, 0.3)
+			var rect := Rect2(0.03, 0.03, 0.94, 0.94)
+			Models._tram_recess(s, back, rect, Vector2(0.075, 0.05), frame, glass, true)
+			var wind := Rect2(0.03, 0.03 if rebuilt else 0.085, 0.94, 0.84 if rebuilt else 0.74)
+			Models._tram_recess(s, front, wind, Vector2(0.06 if rebuilt else 0.09, 0.035),
+					frame, glass, true)
+			if not rebuilt:
+				Models._tram_recess(s, front, Rect2(0.03, 0.846, 0.94, 0.143), Vector2(0.065, 0.021),
+						dark, Models.fin(ROUTE, Models.LIT_SIGN))
+			elif k == 1:
+				s.pane(front, 0.20, 0.80, 0.67, 0.82, Models.fin(Color("#f4f1e6"), Models.LIT_SIGN), 0.032)
+		elif rebuilt:
+			s.pane(front, 0.0, 1.0, 0.09, 0.89, frame, 0.015)
 		if rebuilt:
-			# One big framed windscreen, the route number in its corner, a black nose.
-			OldTram._seg_pane(s, a, b, 1.36 if not outer else 1.5, 2.78, frame, 0.0)
-			if not outer:
-				_lift_pane(s, a, b, 1.42, 2.72, glass, 0.02, 0.02)
-			if k == 1:
-				_lift_pane(s, a, b, 2.42, 2.7, Models.fin(Color("#f4f1e6"), Models.LIT_SIGN), 0.15, 0.04)
-			OldTram._seg_pane(s, a, b, 0.5, 0.96, dark, 0.0)
-		else:
-			# The three-piece windscreen, the dark route box with its lit line over it.
-			OldTram._seg_pane(s, a, b, 1.5, 2.66, frame, 0.0)
-			if not outer:
-				_lift_pane(s, a, b, 1.55, 2.6, glass, 0.08, 0.02)
-				_lift_pane(s, a, b, 2.72, 2.96, dark, 0.0, 0.02)
-				_lift_pane(s, a, b, 2.77, 2.91, Models.fin(ROUTE, Models.LIT_SIGN), 0.05, 0.035)
+			OldTram._seg_pane(s, a, b, 0.5, 0.954, dark, 0.0)
 		if k == 1 or k == n - 2:
-			var head := Models.fin(Models.HEADLIGHT, Models.HEAD_LAMP) if lead else Models.fin(Models.HEADLIGHT)
-			_lift_pane(s, a, b, 1.1 if rebuilt else 1.12, 1.24 if rebuilt else 1.3, head, 0.3, 0.03)
-	# The bumper (and the rebuilt car's sloped black skirt), the coupler at the back.
-	if rebuilt:
-		s.box(Vector3(0.0, 0.46, -hl - 0.06), Vector3(2.3, 0.3, 0.36), dark)
-		s.box(Vector3(0.0, 3.3, -hl + 1.35), Vector3(2.2, 0.3, 2.5), yellow)
-		s.box(Vector3(0.0, 3.3, -hl + 1.35), Vector3(1.6, 0.31, 0.3), dark)
-	else:
-		s.box(Vector3(0.0, 0.62, -hl - 0.08), Vector3(2.1, 0.16, 0.16), dark)
-		s.box(Vector3(0.0, 3.3, -hl + 0.9), Vector3(1.3, 0.26, 1.1), yellow)
-	s.box(Vector3(0.0, 0.62, hl + 0.2), Vector3(0.3, 0.18, 0.42), dark)
+			var head := Models.fin(Models.HEADLIGHT, Models.HEAD_LAMP if lead else Models.FIXED)
+			var tail := Models.fin(Models.TAIL, Models.FIXED if lead else Models.TAIL_LAMP)
+			_pair_lamp(s, a, b, head, dark, rebuilt, false)
+			_pair_lamp(s, ba, bb, tail, dark, rebuilt, true)
+	# A coupler shroud sits behind the rear apron, with the drawhead out in the original gap.
+	var reach := 0.24 if rebuilt else 0.16
+	var nose := PackedVector2Array([Vector2(-hl - reach + 0.06, 0.39), Vector2(-hl - reach + 0.08, 0.58),
+			Vector2(-hl + 0.13, 0.73), Vector2(-hl + 0.13, 0.39)])
+	s.loft(nose, PackedFloat32Array([0.99, 1.10, 1.14, 1.06]), [dark, dark, dark, dark], dark)
+	s.box(Vector3(0, 0.62, hl + 0.09), Vector3(0.63, 0.27, 0.30), dark)
+	s.box(Vector3(0, 0.62, hl + 0.30), Vector3(0.33, 0.17, 0.22), frame, true)
+	s.box(Vector3(0, 0.62, -hl - reach + 0.08), Vector3(0.30, 0.15, 0.16), frame, true)
+	Models._tram_roof_box(s, -hl + (1.35 if rebuilt else 0.9), 3.18,
+			Vector2(2.11, 2.45) if rebuilt else Vector2(1.30, 1.14), yellow, frame)
 	# The diamond pantograph on each car, two roof vents, the bogies.
 	var zp := -hl + 3.6
 	s.box(Vector3(0.0, 3.24, zp), Vector3(1.2, 0.08, 1.1), dark)
@@ -307,15 +301,15 @@ static func pair_mesh(rebuilt: bool, lead: bool) -> ArrayMesh:
 			OldTram._strut(s, pair[0], pair[1], 0.05, dark)
 	s.box(Vector3(0.0, 4.01, zp), Vector3(1.3, 0.05, 0.1), dark)
 	for z: float in [0.6, hl - 1.6]:
-		s.box(Vector3(0.0, 3.24, z), Vector3(0.6, 0.12, 0.7), roof)
+		Models._tram_roof_box(s, z, 3.18, Vector2(0.74, 0.81), roof, frame)
 	for z: float in [-hl + 3.4, hl - 3.4]:
 		s.box(Vector3(0.0, 0.24, z), Vector3(2.0, 0.4, 2.2), dark)
 	return s.mesh()
 
 
-## The old pair's windows along a side from z a to b: a dark frame round each, a yellow bar
-## under its top light.
-static func _pair_windows(s: Models.Shape, x: float, sgn: float, a: float, b: float, frame: Array, yellow: Array, glass: Array) -> void:
+## Give the pair's tall side windows a lower pane and a separate top light, with the
+## original dark transom. A single common sky colour keeps the long side calm.
+static func _pair_windows(s: Models.Shape, x: float, sgn: float, a: float, b: float, frame: Array, glass: Array) -> void:
 	if b - a < 0.5:
 		return
 	var k := maxi(1, roundi((b - a) / 1.25))
@@ -323,26 +317,38 @@ static func _pair_windows(s: Models.Shape, x: float, sgn: float, a: float, b: fl
 	for i in k:
 		var p := a + i * w + 0.07
 		var q := a + (i + 1) * w - 0.07
-		s.side_rect(x, sgn, 1.5, 2.68, p, q, frame)
-		s.side_rect(x + sgn * 0.006, sgn, 1.56, 2.62, p + 0.05, q - 0.05, glass)
-		s.side_rect(x + sgn * 0.012, sgn, 2.28, 2.33, p + 0.05, q - 0.05, frame)
+		var face := [Vector3(x, 1.50, p), Vector3(x, 1.50, q), Vector3(x, 2.68, q),
+				Vector3(x, 2.68, p), Vector3.RIGHT * sgn]
+		s.pane(face, 0.0, 1.0, 0.0, 1.0, frame, 0.0)
+		s.pane(face, 0.06, 0.94, 0.06, 0.65, glass, 0.014)
+		Models._tram_glass(s, face, Rect2(0.06, 0.705, 0.88, 0.24), 0.014, glass)
 
 
-## The round red "t" on a side (x, facing sgn) at (zc, yc), radius r: a ring of twelve pieces,
-## the letter's stem, bar and foot (to the viewer's right: -Z on the right side, +Z on the left).
-static func _t_logo(s: Models.Shape, x: float, sgn: float, zc: float, yc: float, r: float, red: Array) -> void:
-	var m := 12
-	var t := r * 0.2
-	for i in m:
-		var a0 := TAU * i / m
-		var a1 := TAU * (i + 1) / m
-		var o0 := Vector3(x, yc + sin(a0) * r, zc + cos(a0) * r)
-		var o1 := Vector3(x, yc + sin(a1) * r, zc + cos(a1) * r)
-		var i0 := Vector3(x, yc + sin(a0) * (r - t), zc + cos(a0) * (r - t))
-		var i1 := Vector3(x, yc + sin(a1) * (r - t), zc + cos(a1) * (r - t))
-		s.quad(o0, o1, i1, i0, red, Vector3(sgn, 0, 0))
-	s.side_rect(x, sgn, yc - r * 0.62, yc + r * 0.6, zc - r * 0.1, zc + r * 0.1, red)
-	s.side_rect(x, sgn, yc + r * 0.1, yc + r * 0.28, zc - r * 0.42, zc + r * 0.42, red)
-	var f0 := zc - sgn * r * 0.1
-	var f1 := zc - sgn * r * 0.38
-	s.side_rect(x, sgn, yc - r * 0.62, yc - r * 0.44, minf(f0, f1), maxf(f0, f1), red)
+## A wall facet of the rounded end, for mounting its trim without moving the original body.
+static func _pair_wall(a: Vector2, b: Vector2, y0: float, y1: float) -> Array:
+	var n := OldTram._normal(a, b)
+	return [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y),
+			Vector3(a.x, y1, a.y), Vector3(n.x, 0, n.y)]
+
+
+## Round head lamps on the original pair, and square lenses on the rebuilt car and at the back.
+## A dark bezel with a small inward return makes the lens readable next to the skirt.
+static func _pair_lamp(s: Models.Shape, a: Vector2, b: Vector2, f: Array, frame: Array, rebuilt: bool, rear: bool) -> void:
+	var face := _pair_wall(a, b, 1.045, 1.37)
+	if rebuilt or rear:
+		Models._tram_recess(s, face, Rect2(0.09, 0.06, 0.82, 0.77), Vector2(0.12, 0.13), frame, f)
+		return
+	var centre := Vector2(0.50, 0.49)
+	var metric := Vector2(0.131 / a.distance_to(b), 0.131 / 0.325)
+	var n := Models.Shape.face_normal(face)
+	for k in 8:
+		var t0 := TAU * k / 8.0
+		var t1 := TAU * (k + 1) / 8.0
+		var p := Vector2(cos(t0), sin(t0)) * metric
+		var q := Vector2(cos(t1), sin(t1)) * metric
+		var a0 := Models.Shape.face_point(face, centre + p, 0.017)
+		var b0 := Models.Shape.face_point(face, centre + q, 0.017)
+		var a1 := Models.Shape.face_point(face, centre + p * 0.76, 0.036)
+		var b1 := Models.Shape.face_point(face, centre + q * 0.76, 0.036)
+		s.quad(a0, b0, b1, a1, frame, n)
+		s.tri(Models.Shape.face_point(face, centre, 0.036), a1, b1, f, n)

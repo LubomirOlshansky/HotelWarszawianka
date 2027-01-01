@@ -25,6 +25,8 @@ const Manners := preload("res://scripts/traffic_manners.gd")
 const TrafficCensus := preload("res://scripts/traffic_census.gd")
 const Models := preload("res://scripts/models.gd")
 const NearCars := preload("res://scripts/near_cars.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const SoftThings := preload("res://scripts/soft_things.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const IndexPack := preload("res://scripts/index_pack.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -105,6 +107,7 @@ func _run() -> void:
 	if not stand_only and not only_near:
 		_check_road_rules(data, g, map)
 	var cam := Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 90.0
 	root.add_child(cam)
@@ -121,6 +124,8 @@ func _run() -> void:
 			_check_near_meshes()
 		_check_near_rows(traffic, cam)
 		_bench_near(traffic, cam)
+		_check_near_parking(traffic, cam)
+		_bench_near_parking(traffic, cam)
 	if only_near:
 		traffic.free()
 		cam.free()
@@ -433,8 +438,8 @@ func _near_row(near: NearCars, d: Traffic.Driver) -> PackedFloat32Array:
 	if index < 0 or near._draw_at[index] < 0:
 		return PackedFloat32Array()
 	var at := near._draw_at[index]
-	var bank := at / NearCars.LIMIT
-	var row := at % NearCars.LIMIT
+	var bank := at / NearCars.CAPACITY
+	var row := at % NearCars.CAPACITY
 	if row >= near.batches[bank].visible_instance_count:
 		return PackedFloat32Array()
 	var offset := row * near._stride
@@ -573,6 +578,265 @@ func _check_near_brake_bits(t: Traffic, d: Traffic.Driver) -> void:
 	d.brake_lamp = true
 
 
+## Build through the city path to exercise the original row packing even with the dummy renderer.
+func _parking_tiles(spots: Array[Transform3D], terrain: Node3D, parking: SoftThings) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/foliage.gdshader")
+	material.set_shader_parameter("sway", 0.0)
+	var paints: Array[Color] = []
+	for i in spots.size():
+		var paint: Color = FleetLooks.SWATCHES[i % FleetLooks.SWATCHES.size()]
+		paint.a = (255.0 - float(i % 16)) / 255.0
+		paints.append(paint)
+	var builder := MapBuilder.new()
+	builder._tree_multimesh(Models.parked_mesh(), material, spots, paints, [], terrain, MapBuilder.PARKED_TILE)
+	builder.free()
+	parking.add_sector(terrain)
+
+
+func _parked_body(near: NearCars, tile: SoftThings.ParkedTile, slot: int, detailed: bool, step: String) -> void:
+	var src := slot * MapBuilder.PARKED_ROW_SIZE
+	var far := tile.rows if tile.draw.is_empty() else tile.draw
+	var far_on := far.is_empty() or far[src + 5] >= 0.01
+	var count := 0
+	for i in near._parked_size:
+		var p := near._parked[i]
+		if p.tile != tile or p.slot != slot:
+			continue
+		var bank := p.draw_at / NearCars.CAPACITY
+		var at := p.draw_at % NearCars.CAPACITY
+		if p.draw_at < 0 or at >= near.batches[bank].visible_instance_count:
+			continue
+		count += 1
+		var row := near._buffers[bank]
+		var dst := at * near._stride
+		var shape := clampi(roundi((1.0 - tile.base[src + 15]) * 255.0), 0, 15)
+		var paint := FleetLooks.pack(Color(tile.base[src + 12], tile.base[src + 13], tile.base[src + 14],
+				-1.0 - float(shape >> 2)), p.cabin, shape & 3)
+		if not MapBuilder.parked_pose(row, dst).is_equal_approx(MapBuilder.parked_pose(tile.rows, src)) \
+				or not Color(row[dst + near._stride - 4], row[dst + near._stride - 3],
+						row[dst + near._stride - 2], row[dst + near._stride - 1]).is_equal_approx(paint):
+			problems.append("parked row: %s changed the pose, finish or lights-off packing" % step)
+	if count != int(detailed) or far_on == detailed:
+		problems.append("parked row: %s expected near %s, had %d near and far %s" % [step, detailed, count, far_on])
+
+
+func _check_near_parking(t: UploadTraffic, cam: Camera3D) -> void:
+	var parking := SoftThings.new()
+	parking.no_soft = true
+	root.add_child(parking)
+	var terrain := Node3D.new()
+	terrain.visible = false
+	var spots: Array[Transform3D] = []
+	for i in 16:
+		spots.append(Transform3D(Basis(Vector3.FORWARD, 0.02 * i), Vector3(0.5 + i % 4, 0.0, -32.0 - i / 4)))
+	_parking_tiles(spots, terrain, parking)
+	var tile := parking.parked_tiles[0]
+	terrain.remove_child(tile.node)
+	root.add_child(terrain)
+	var near := t._near_cars
+	near.bind_parking(parking)
+	var saved_level := Tiers.level
+	var saved_blocks := Tiers.blocks
+	var saved_overrides := Tiers.overrides.duplicate()
+	Tiers.level = Tiers.HIGH
+	Tiers.blocks = false
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.fov = 50.0
+	cam.position = Vector3(0.0, 0.0, 1.0)
+	t.street_view = true
+	t._update_view()
+	t._write()
+	if near._parked_size != 0 or not tile.rows.is_empty():
+		problems.append("parked row: an unfinished sector lent a parked body")
+	terrain.add_child(tile.node)
+	terrain.visible = true
+	parking.add_sector(terrain)
+	cam.position.z = 8.0
+	t._write()
+	_parked_body(near, tile, 0, false, "before approach")
+	cam.position.z = 1.0
+	t._update_view()
+	t._write()
+	_parked_body(near, tile, 0, true, "approach")
+	var pick := near._parked_camera
+	cam.position.z = 2.0
+	cam.rotation.y = deg_to_rad(8.0)
+	t._write()
+	if near._parked_camera != pick:
+		problems.append("parked row: a small camera move repicked the kerb")
+	cam.rotation.y = deg_to_rad(11.0)
+	t._write()
+	if near._parked_camera == pick:
+		problems.append("parked row: turning past 10 degrees did not pick again")
+	cam.rotation.y = 0.0
+	cam.position.z = 6.0
+	t._write()
+	_parked_body(near, tile, 0, true, "inside the leave band")
+	cam.position.z = 9.0
+	t._write()
+	_parked_body(near, tile, 0, false, "beyond 40 m")
+	cam.position.z = 6.0
+	t._write()
+	_parked_body(near, tile, 0, false, "outside the entry band")
+	cam.position.z = -4.0
+	t._write()
+	if near._parked_size != NearCars.PARKED_LIMIT:
+		problems.append("parked row: could not fill the High quota")
+	_parked_body(near, tile, 4, true, "saloon body")
+	_parked_body(near, tile, 8, true, "estate body")
+	_parked_body(near, tile, 12, true, "SUV body")
+	for i in NearCars.LIMIT:
+		var d := t.add_car(0, 0, t.graph.e_s0[0], i % 4, Color.WHITE)
+		d.pos = Vector3((i % 4 - 1.5) * 2.5, 0.0, -19.0 - i / 4 * 4.0)
+		d.upload_paint = FleetLooks.pack(FleetLooks.SWATCHES[i], 0, 0)
+	for frame in NearCars.PICK_EVERY:
+		t._write()
+	var total := 0
+	for batch in near.batches:
+		total += batch.visible_instance_count
+	if total != NearCars.CAPACITY or near._size != NearCars.LIMIT or near._parked_size != NearCars.PARKED_LIMIT:
+		problems.append("parked row: parked cars took a traffic slot at full quota")
+	while not t._active.is_empty():
+		t._release(t._active.back())
+	var pushed := Transform3D(Basis(Vector3.UP, 0.47), spots[0].origin + Vector3(0.1, 0.0, 0.3))
+	parking._set_parked_slot_transform(tile.mm, 0, pushed)
+	t._write()
+	_parked_body(near, tile, 0, true, "pushed with fixed camera")
+	parking._set_parked_slot_transform(tile.mm, 0, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), pushed.origin))
+	if tile.draw[5] >= 0.01 or tile.masked[0] != 0 or near._parked_size != NearCars.PARKED_LIMIT - 1:
+		problems.append("parked row: a tow kept one of the two bodies alive")
+	parking._set_parked_slot_transform(tile.mm, 0, pushed)
+	t._write()
+	_parked_body(near, tile, 0, true, "returned after tow")
+	var outside := pushed
+	outside.origin.z -= 20.0
+	parking._set_parked_slot_transform(tile.mm, 0, outside)
+	t._write()
+	_parked_body(near, tile, 0, false, "pushed out of range")
+	parking._set_parked_slot_transform(tile.mm, 0, pushed)
+	cam.position.z -= 2.1
+	t._write()
+	_parked_body(near, tile, 0, true, "approach after the push")
+	Tiers.level = Tiers.LOW
+	t._write()
+	if near._parked_size != 8:
+		problems.append("parked row: Low did not reduce the live quota")
+	for key: String in ["lens_parked_near", "lens_cars"]:
+		Tiers.overrides = Tiers.parse_overrides(key + "=0")
+		t._write()
+		_parked_body(near, tile, 0, false, key + "=0")
+		if tile.masked.count(1) != 0 or near._parked_size != 0 or tile.draw != tile.rows:
+			problems.append("parked row: %s=0 did not restore all parked tile rows" % key)
+		Tiers.overrides.clear()
+		t._write()
+	Tiers.blocks = true
+	t._write()
+	_parked_body(near, tile, 0, false, "Blocks")
+	Tiers.blocks = false
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	t._update_view()
+	t._write()
+	_parked_body(near, tile, 0, false, "view from above")
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	t._update_view()
+	t._write()
+	terrain.free()
+	if near._parked_size != 0 or not parking.parked_tiles.is_empty() or tile.masked.count(1) != 0:
+		problems.append("parked row: unloaded tile did not give back its far slots")
+	for batch in near.batches:
+		if batch.visible_instance_count != 0:
+			problems.append("parked row: a body survived its tile")
+	var aborted := Node3D.new()
+	_parking_tiles(spots, aborted, parking)
+	var queued := aborted.get_child(0)
+	aborted.remove_child(queued)
+	root.add_child(aborted)
+	queued.free()
+	aborted.free()
+	if not parking.parked_tiles.is_empty():
+		problems.append("parked row: an aborted sector left its queued tile indexed")
+	near.bind_parking(null)
+	parking.free()
+	t.street_view = false
+	Tiers.level = saved_level
+	Tiers.blocks = saved_blocks
+	Tiers.overrides = saved_overrides
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.position = Vector3.ZERO
+	t._update_view()
+	t._write()
+
+
+## Time the extra work at full quota, with every thirtieth sample crossing a pick
+## threshold. Also stress a cold pick and the full-capacity swap between two sets.
+func _bench_near_parking(t: Traffic, cam: Camera3D) -> void:
+	var near := t._near_cars
+	var parking := SoftThings.new()
+	root.add_child(parking)
+	var terrain := Node3D.new()
+	root.add_child(terrain)
+	var spots: Array[Transform3D] = []
+	for i in 200:
+		spots.append(Transform3D(Basis.IDENTITY, Vector3((i % 10 - 4.5) * 1.45, 0.0, -31.0 + float(i / 10))))
+	_parking_tiles(spots, terrain, parking)
+	near.bind_parking(parking)
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.fov = 50.0
+	cam.position = Vector3(0.0, 6.5, 0.0)
+	cam.rotation.x = deg_to_rad(-17.0)
+	var far := t._buf[Traffic.Kind.CAR]
+	var at := Time.get_ticks_usec()
+	near.upload(NearCars.LIMIT, t._active, cam, far, NearCars.PARKED_LIMIT)
+	var cold := Time.get_ticks_usec() - at
+	if near._parked_size != NearCars.PARKED_LIMIT:
+		problems.append("parked bench: the 200-car fixture did not fill the quota")
+	var nearest_far := INF
+	var furthest_near := 0.0
+	for tile in parking.parked_tiles:
+		for slot in tile.mm.instance_count:
+			var pose := MapBuilder.parked_pose(tile.rows, slot * MapBuilder.PARKED_ROW_SIZE)
+			var dist := cam.position.distance_squared_to(pose.origin)
+			if tile.masked.is_empty() or tile.masked[slot] == 0:
+				nearest_far = minf(nearest_far, dist)
+			else:
+				furthest_near = maxf(furthest_near, dist)
+	if nearest_far + 0.001 < furthest_near:
+		problems.append("parked bench: closer distance %.4f m² was missed for %.4f m²" % [nearest_far, furthest_near])
+	const FRAMES := 6000
+	var off_usec := 0
+	var on_usec := 0
+	var picks := PackedInt32Array()
+	picks.resize(FRAMES / 30)
+	for i in FRAMES:
+		at = Time.get_ticks_usec()
+		near.upload(NearCars.LIMIT, t._active, cam, far, 0)
+		off_usec += Time.get_ticks_usec() - at
+	near.upload(NearCars.LIMIT, t._active, cam, far, NearCars.PARKED_LIMIT)
+	for i in FRAMES:
+		var step := i % 30
+		var side := -4.0 if i % 60 < 30 else 4.0
+		cam.position.x = side + 0.018 * step
+		at = Time.get_ticks_usec()
+		near.upload(NearCars.LIMIT, t._active, cam, far, NearCars.PARKED_LIMIT)
+		var took := Time.get_ticks_usec() - at
+		on_usec += took
+		if step == 0:
+			picks[i / 30] = took
+	picks.sort()
+	print("parked lens (200 cars): %.4f ms off, %.4f ms on, %.3f ms worst pick, %.3f ms pick p95, %.3f ms cold" % [
+			float(off_usec) / FRAMES / 1000.0, float(on_usec) / FRAMES / 1000.0, picks[-1] / 1000.0,
+			picks[picks.size() * 95 / 100] / 1000.0, cold / 1000.0])
+	near.upload(0, t._active, cam, far)
+	near.bind_parking(null)
+	terrain.free()
+	parking.free()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.position = Vector3.ZERO
+	cam.rotation = Vector3.ZERO
+	t._update_view()
+
+
 ## Measure selection, row copies, folding and submissions at a full quota across all three batches.
 func _bench_near(t: Traffic, cam: Camera3D) -> void:
 	var near := t._near_cars
@@ -625,8 +889,8 @@ func _bench_near(t: Traffic, cam: Camera3D) -> void:
 		problems.append("street bench: a level that asks for 4 cars drew %d" % near._size)
 	for i in near._size:
 		var at := near._draw_at[i]
-		var bank := at / NearCars.LIMIT
-		var index := at % NearCars.LIMIT
+		var bank := at / NearCars.CAPACITY
+		var index := at % NearCars.CAPACITY
 		if at >= 0 and index < near.batches[bank].visible_instance_count - 1:
 			near.drop(near._selected[i])
 			for k in 12:
