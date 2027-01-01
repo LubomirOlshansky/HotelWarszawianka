@@ -318,17 +318,22 @@ func _collide_low(ring: PackedVector2Array, h: float) -> void:
 
 
 func _ground_under(poly: PackedVector2Array) -> float:
+	var at := _stood_ground(poly, str(_r2.get("site", "")))
+	if at.y > 0.0:
+		_plinths.append([poly, at.x, at.x + at.y])
+	return at.x + at.y
+
+
+## The lowest ground under `poly` and how far over it the site `key` stands. It builds nothing and takes the site by
+## name: a question asked between sites (landmarks.gd `_eaves_of`) got the last built site's rule, so walls depended
+## on which sector was built before (check_sector_order.gd, 2027-01-01).
+func _stood_ground(poly: PackedVector2Array, key: String) -> Vector2:
 	var g := INF
 	for q in poly:
 		g = minf(g, map.terrain_height(q.x, q.y))
 	if g == INF:
-		return 0.0
-	if stand_sites().has(str(_r2.get("site", ""))):
-		var lift := _stand_lift(poly, Vector2.ZERO, g)
-		if lift > 0.0:
-			_plinths.append([poly, g, g + lift])
-		return g + lift
-	return g
+		return Vector2.ZERO
+	return Vector2(g, _stand_lift(poly, Vector2.ZERO, g) if stand_sites().has(key) else 0.0)
 
 
 ## The hand-built sites that stand on their pavement instead of the lowest corner of their outline ({key: true},

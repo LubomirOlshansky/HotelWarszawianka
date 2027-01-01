@@ -2794,7 +2794,8 @@ func block_eaves_at(p: Vector2) -> Dictionary:
 func _eaves_of(s: Dictionary) -> Dictionary:
 	if not s.has("eaves"):
 		return {}
-	var g := _ground_under(s["raw"])
+	var stood := _stood_ground(s["raw"], str(s["key"]))
+	var g := stood.x + stood.y
 	var tops := PackedFloat32Array()
 	for e in s["eaves"]:
 		tops.append(g + float(e) if e != null else NAN)
