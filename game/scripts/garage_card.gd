@@ -543,7 +543,7 @@ func _under(section: String) -> String:
 		# What respect is for here: the next step of Mirek's discount, or the last one reached (upgrades.gd DISCOUNTS).
 		var next := Upgrades.next_discount(garage.respect_now())
 		if next.is_empty():
-			return _words("respect_off").replace("{off}", str(Upgrades.discount(garage.respect_now())))
+			return _words("respect_top").replace("{off}", str(Upgrades.discount(garage.respect_now())))
 		return _words("respect_next").replace("{need}", str(next[0])).replace("{off}", str(next[1]))
 	if section == "style" and _hosted:
 		return Lang.pick("kebab na dach?", "roof kebab?")
