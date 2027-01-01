@@ -68,11 +68,12 @@ static func make(game: Node) -> Node:
 		return game.car.visible and not game.car.parked and game.hud.street_control() \
 				and (game.first10 == null or not game.first10.guided()) \
 				and String(game.activities.player_world_block.call(null, false)) == "" \
+				and not game.activities.automatic_offers_held() \
 				and not (game.fotka != null and game.fotka.is_open()) and not (game.promo != null and game.promo.holds_car())
 	it.setup(read())
 	for owner: Node in [game.walkers, game.life, game.fans]:
 		if owner != null:
-			owner.person_disturbed.connect(it.drop)
+			owner.person_disturbed.connect(it.crash)
 	if game.soft_things != null:
 		game.soft_things.broke.connect(func(_id: String, _panel: int, _kind: StringName, _at: Vector3, _dir: Vector3, _speed: float) -> void: it.smashed())
 	game._build_ctx().world.add_child(it)
@@ -278,7 +279,7 @@ func crash() -> void:
 	_clear()
 
 
-## Over without pay or a word: a card, a mission, a tow, somebody on foot had to jump.
+## Over without pay or a word: a card, a mission, a tow.
 func drop() -> void:
 	if count > 0:
 		_log("dropped %d%s" % [count, "" if _free else ", not free"])

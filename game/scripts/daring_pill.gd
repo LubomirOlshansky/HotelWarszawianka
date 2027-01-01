@@ -10,7 +10,7 @@ const PAD := 18.0
 const SPACE := 8.0
 ## The end stays this long: a banked one is gone before the "+5 zł" over the car has risen to it (money_pop.gd).
 const LOST_S := 1.7
-const BANKED_S := 1.0
+const BANKED_S := 0.6
 const POP_S := 0.18
 
 var left := 1.0

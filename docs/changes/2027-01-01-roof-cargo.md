@@ -1,7 +1,12 @@
-- When the street goes quiet, something drives by: a pianist playing on a car roof, a sofa with its owner still on it, a giant pigeon and six more. Honk beside one and it answers.
+- When the street goes quiet, something drives by: a pianist playing on a car roof, a sofa with its owner still on it, a giant pigeon and six more. Slow down and they have something to say.
 
 ## Backlog
 - fixed: long empty stretches when just driving around with no mission
+- fixed: drivers in the next lane (the wild taxis too) had no voice behind the car, because a speaker closer than 4 m to the side was refused
+- found: there is no horn button on a phone, so everything that answers a horn answers only a keyboard or a gamepad
+- found: at night the pieces flying off a crash glow pure white
+- found: on Marszałkowska by Hoża a signal pole stands in the bike-share docks, a tree crown swallows the flower stall, and the two street plates cut into each other
+- found: behind the car near traffic shows empty wheel arches
 
 ## Evidence
 The longest stretch without a readable moment, in drives of 300 moving seconds (`tools/street_sample.sh`, prebuilt or

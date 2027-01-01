@@ -54,8 +54,10 @@ const SIREN := 10.0
 const BEHIND := 15.0
 const FAR := 230.0
 ## The driver or the passenger speaks within TALK m; the horn is answered within HORN m.
-const TALK := 34.0
+const TALK := 50.0
 const HORN := 24.0
+## Between two tries of a line that the street's talk had no room for.
+const RETRY := 0.4
 const TALL := 3.4
 const BUBBLE := Color("#ffd23f")
 const MUSIC := 5.0
@@ -208,7 +210,7 @@ func _send(v: Array) -> bool:
 	life.traffic.add_child(node)
 	var towards := Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) < 0.0
 	out = {"d": d, "generation": d.generation, "kind": _next, "n": sent, "node": node, "pace": d.speed_factor, "age": 0.0, "seen": false,
-			"shown": 0.0, "spoke": false, "answered": false, "music": 0.0, "check": CHECK, "from": d.pos.distance_to(me), "flip": towards and _next != &"kayak" and _next != &"tree"}
+			"shown": 0.0, "spoke": false, "answered": false, "try_at": 0.0, "music": 0.0, "check": CHECK, "from": d.pos.distance_to(me), "flip": towards and _next != &"kayak" and _next != &"tree"}
 	_ready = null
 	d.persistent = true
 	d.speed_factor = PACE
@@ -295,9 +297,9 @@ func _follow(dt: float, v: Array) -> void:
 		if float(out["shown"]) > SHOWN:
 			d.speed_factor = LEAVE
 		if visible and away < TALK:
-			if not bool(out["spoke"]):
-				out["spoke"] = true
-				_say("roof_%s" % out["kind"])
+			if not bool(out["spoke"]) and life._clock >= float(out["try_at"]):
+				out["try_at"] = life._clock + RETRY
+				out["spoke"] = _say("roof_%s" % out["kind"])
 			if out["kind"] == &"piano" and life.sfx != null and life._clock >= float(out["music"]):
 				out["music"] = life._clock + MUSIC
 				life.sfx.play_at("roof_piano", d.pos + Vector3.UP * 2.0)
@@ -333,14 +335,16 @@ func bumped(d: Traffic.Driver) -> void:
 		_say("roof_bumped")
 
 
-func _say(tag: String) -> void:
+## Said like a street act's line (chatter.gd LOUD_KEYS): ambient talk is mute for a driver who is moving, and the
+## load is met moving. False while the street's talk has no room for it.
+func _say(tag: String) -> bool:
 	if life.dialogue == null:
-		return
+		return false
 	var d: Traffic.Driver = out["d"]
-	var generation := d.generation
-	var at := d.pos
-	life.dialogue.say_ambient(func() -> Vector3: return d.pos if d.active and d.generation == generation else at, "", life.LINES, tag,
-			3.2, BUBBLE, d.size.y + 2.3, true)
+	var said: bool = not life.dialogue.say_reaction(d.speech_anchor(0.0), "", life.LINES, tag, 3.2, BUBBLE, d.size.y + 2.3, true, "street_skit").is_empty()
+	if said:
+		life._log("roof cargo: says %s" % tag)
+	return said
 
 
 static func _rides(load: Dictionary) -> bool:
