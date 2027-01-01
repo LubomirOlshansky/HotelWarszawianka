@@ -822,7 +822,7 @@ func _check_meshes() -> Array[int]:
 			_expect(entrance.get_surface_count() == 1 and size.z >= 11.0 and size.x >= 4.8 and size.y >= 4.5,
 					"Dworzec Gdański: expected one long, tall wedge")
 		rows.append([entrance, 250 if form == "wedge" else 900, "metro entrance " + form])
-	for form: Array in [["butterfly", 620], ["lift", 190]]:
+	for form: Array in [["butterfly", 620], ["lift", 270]]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		Props.add_metro_entrance(st, Transform3D.IDENTITY, form[0])

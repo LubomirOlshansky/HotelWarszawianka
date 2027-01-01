@@ -894,6 +894,9 @@ static func add_metro_entrance(st: SurfaceTool, xf: Transform3D, form := "canopy
 	if form == "lift":
 		_metro_lift(st, xf, METRO_LIFT if size == Vector3.ZERO else size,
 				METRO_LIFT_GLASS if colour.a == 0.0 else colour)
+		# The disc on the blind back: from there no door says what the glass box is.
+		var deep := METRO_LIFT if size == Vector3.ZERO else size
+		_metro_roundel(st, xf, Vector3(0, deep.z * 0.70, deep.y + 0.08), 0.5, [1.0], 12)
 		return
 	var steel := Color("#5b5f66")
 	var rail := Color("#b9bec4")

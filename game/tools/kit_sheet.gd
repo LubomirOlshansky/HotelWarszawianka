@@ -32,7 +32,7 @@ func _run() -> void:
 	for ref: String in ["1", "6", "3", "2"]:
 		pieces.append(["butterfly " + ref, _metro("butterfly", sw[1][ref], sw[0]), 620, actor])
 	pieces.append_array([
-		["lift", _metro("lift"), 190, actor],
+		["lift", _metro("lift"), 270, actor],
 		["shelter", Furniture.shelter(Builder.SHELTER_POSTER), 560, fixture],
 		["stop rail (one frame)", _rail(), 30, building],
 		["bench", Furniture.street_bench(), 96, fixture],
