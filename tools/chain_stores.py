@@ -367,7 +367,9 @@ def resolve(out_dir):
             rows.append({"id": p["id"], "chain": p["chain"], "state": "skipped", "why": "no_drawn_wall", "x": p["x"], "z": p["z"]})
             continue
         proud = float(w["walk"])
-        if w["kind"] == "arcade" and w["upper"] is not None:
+        if fit.get("unit") and w["upper"] is not None:
+            proud = float(w["upper"])   # the unit's own front stands at the overhang's face, with walls of its own
+        if w["kind"] == "arcade" and w["upper"] is not None and not fit.get("unit"):
             # under an arcade the sign goes on its outer face, over the openings, seen from the street
             proud = float(w["upper"])
             fit.update(dress=True, pavilion=False, top=3.2)

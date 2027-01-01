@@ -93,7 +93,7 @@ const SHISHA_TUBE_B := Color(0.2, 0.9, 0.95)
 ## The food-hype parodies' tubes (gaulle-and-food-hype.md 2): a dark red-brown cup café, a green
 ## café (not the real chain's shade), the crêpe place's warm yellow.
 const KOSZTA_TUBE := Color(0.95, 0.35, 0.3)
-const WACZEK_TUBE := Color(1.0, 0.78, 0.1)
+const WACZEK_TUBE := Zaglebie.WACZEK_TUBE
 const NERWO_TUBE := Color(0.35, 1.0, 0.55)
 const KUKLA_TUBE := Color(1.0, 0.85, 0.35)
 const KROWA_TUBE := Color(0.62, 0.86, 1.0)
@@ -293,7 +293,7 @@ const VENUES := {
 	"zb_zbawienie": [["KAWA", "ZBAWIENIE"], CAFE_TUBE, 2.8],
 	"zb_szarlotka": [["SZARLOTKA", "NA ROGU"], Color(1.0, 0.62, 0.3), 2.8],
 	"zb_po_mszy": [["PO MSZY", "SPRITZ"], Color(1.0, 0.45, 0.75), 2.8],
-	"zag_femina": [["KINO", "FEMINA"], Color(1.0, 0.3, 0.35), 4.6],
+	"zag_femina": [["KINO", "FEMINA"], Zaglebie.FEMINA_TUBE, 3.24],
 	"zag_krol": [["KEBAB KRÓL", "MAZOWSZA"], Color(1.0, 0.72, 0.12), 2.8],
 	"zag_stambul": [["STAMBUŁ 24"], Color(0.1, 0.9, 1.0), 2.8],
 	"zag_pasza": [["DONER", "PASZA"], Color(1.0, 0.1, 0.4), 2.8],
@@ -361,7 +361,7 @@ const HYPE := {
 	"waczek_marszalkowska": [52.2352, 21.0088],
 	"waczek_swietokrzyska": [52.2364, 21.0160],
 	"waczek_plater": [52.2281, 21.0047],
-	"waczek_femina": [52.2424, 20.9980],
+	"waczek_femina": [52.24185, 20.99426],
 	# KROWA 2.0, the milk bar on the Żelazna front of Norblin (the block of "Plater", moved off
 	# "Modsen" with the factory's model, 2026-11-02; the Mac look check parks the door).
 	"krowa_norblin": [52.23246, 20.99205],
@@ -405,10 +405,18 @@ const POWISLE := {
 ## their own sign ray (`road`, `bld`: no address, or Nowolipie 17B behind would take six of them).
 static func venue_place(origin: Array, id: String, ll: Array) -> Dictionary:
 	var place := {"id": id, "at": Notebook.project(origin, float(ll[0]), float(ll[1]))}
+	var sign_at := Zaglebie.facade_sign(origin, id)
+	if not sign_at.is_empty():
+		place["facade_sign"] = sign_at
 	var ray := Zaglebie.sign_ray(origin, id)
 	if not ray.is_empty():
 		place["road"] = ray[0]
 		place["bld"] = ray[1]
+	elif id in [Zaglebie.FEMINA_ID, "waczek_femina"]:
+		var base: Vector2 = sign_at.base
+		var out: Vector2 = sign_at.out
+		place["road"] = base + out * 8.0
+		place["bld"] = base - out * 2.0
 	return place
 
 
@@ -1088,7 +1096,7 @@ static func venue_list(places: Array, addrs: Array[Dictionary], g) -> Array[Dict
 		if road == Vector2.INF:
 			continue
 		out.append({"id": id, "lines": spec[0], "colour": spec[1], "up": spec[2], "road": road, "bld": bld, "key": key_of(road),
-				"state": 0, "xfs": [], "off": -1.0})
+				"state": 0, "xfs": [], "off": -1.0, "facade_sign": p.get("facade_sign", {})})
 	return out
 
 
@@ -1369,6 +1377,21 @@ func _place_shop(i: int, space: PhysicsDirectSpaceState3D) -> void:
 
 func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 	var v := venues[i]
+	# The site mesh carries these names. Keep the venue's wall and id for crowds and markers.
+	var sign_at: Dictionary = v["facade_sign"]
+	if not sign_at.is_empty():
+		var base: Vector2 = sign_at.base
+		var out: Vector2 = sign_at.out
+		var n := Vector3(out.x, 0.0, out.y).normalized()
+		var p := Vector3(base.x, map.terrain_height(base.x, base.y), base.y)
+		v["p"] = p + n * float(sign_at.proud)
+		v["n"] = n
+		v["t"] = Vector3(n.z, 0.0, -n.x)
+		v["up"] = Zaglebie.facade_sign_height(sign_at, map.terrain_height) - p.y
+		v["off"] = sign_at.proud
+		v["wall"] = base
+		v["state"] = 1
+		return
 	var lines: Array = v["lines"]
 	var widest := 0
 	for l: String in lines:
@@ -1537,7 +1560,7 @@ func _venue_neon(key: Vector2i, root: Node3D) -> void:
 	var adds: Array[Array] = []
 	for i: int in _by_key[key]["venues"]:
 		var v := venues[i]
-		if int(v["state"]) != 1 or v["id"] in BUILT_IN_IDS:
+		if int(v["state"]) != 1 or v["xfs"].is_empty() or v["id"] in BUILT_IN_IDS:
 			continue
 		var lines: Array = v["lines"]
 		for k in lines.size():
@@ -1581,9 +1604,15 @@ func _venue_neon(key: Vector2i, root: Node3D) -> void:
 	# (`MultiMesh.buffer`, `get_instance_*`) makes the game wait for every frame in flight, 10 ms and
 	# more on a phone; asked for ahead, they come two or three frames later (as panel_states.gd does).
 	var rid := RenderingServer.multimesh_get_buffer_rd_rid(old.get_rid()) if _rd != null else RID()
-	if not rid.is_valid() or _rd.buffer_get_data_async(rid, func(data: PackedByteArray) -> void:
-			_on_signs_read.call_deferred(data, mmi.get_instance_id(), adds)) != OK:
+	if not rid.is_valid() or _rd.buffer_get_data_async(rid, _signs_reader(mmi, adds)) != OK:
 		_add_signs(mmi, old.buffer, adds)
+
+
+## What takes the read signs of `mmi` and puts `adds` to them. It holds the node's id, not the node:
+## the sector can leave, and its nodes with it, before the answer comes.
+func _signs_reader(mmi: MultiMeshInstance3D, adds: Array[Array]) -> Callable:
+	var id := mmi.get_instance_id()
+	return func(data: PackedByteArray) -> void: _on_signs_read.call_deferred(data, id, adds)
 
 
 func _on_signs_read(data: PackedByteArray, id: int, adds: Array[Array]) -> void:

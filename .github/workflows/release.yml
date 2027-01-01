@@ -131,7 +131,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q zsh
+          sudo apt-get update -q && sudo apt-get install -y -q zsh xvfb mesa-vulkan-drivers  # the last two: tools/bake_shaders.py
           mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
           f="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           curl -sSfL --retry 4 -o "$f" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$f"

@@ -72,6 +72,10 @@ void vertex() {
 		// game's orthographic camera, so it still reads from the helicopter. Every other halo
 		// ignores its instance's scale, as before.
 		float s = 1.0;
+		// From behind the car a far lamp's pole is a thread and its halo hung in the sky as a pale ball over 4 m wide:
+		// it draws in to a small bright point there. The view from above keeps it whole.
+		float far = PROJECTION_MATRIX[3][3] > 0.5 ? 0.0 : smoothstep(15.0, 60.0, -(VIEW_MATRIX * MODEL_MATRIX[3]).z);
+		COLOR.a *= 1.0 + 0.6 * far;
 		float own = length(MODEL_MATRIX[0].xyz);
 		if (small_px > 0.0 && own < 0.99) {
 			s = own;
@@ -81,6 +85,7 @@ void vertex() {
 				s = max(s, small_px / max(quad * px_per_m, 0.001));
 			}
 		}
+		s *= 1.0 - 0.6 * far;
 		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * s, INV_VIEW_MATRIX[1] * s, INV_VIEW_MATRIX[2] * s, MODEL_MATRIX[3]);
 	}
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);

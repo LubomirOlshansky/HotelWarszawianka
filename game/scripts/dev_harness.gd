@@ -804,6 +804,8 @@ func _opening_dismiss_choice() -> void:
 	if screen == null or not screen.is_visible_in_tree() or not m.get_tree().paused:
 		_opening_fail("the full-screen delivery choice did not follow the receipt")
 		return
+	# A player's press counts only after the screen's quiet second (delivery_choice.gd GRACE).
+	await m.get_tree().create_timer(float(screen.GRACE) + 0.5, true).timeout
 	screen.buttons[2].pressed.emit()
 	if m.first10._delivery_pending() or m.get_tree().paused:
 		_opening_fail("dismissal did not save the choice and return control")

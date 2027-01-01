@@ -19,6 +19,9 @@ varying float layer;
 const float LOT_PAINT_BIAS = 0.46;
 // ground.gdshader's: no layer lies higher than this under a street-level lens (m)
 const float LENS_LIFT = 0.14;
+// Road paint and rails on top of that: 8 mm over the asphalt was less than its long pieces sag, and zebras and rails
+// broke up into crumbs from behind the car (2026-12-31).
+const float PAINT_LIFT = 0.04;
 const float DECK_GHOST_OVER = 2.5;
 
 void vertex() {
@@ -31,7 +34,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + min(0.18 * bias, LENS_LIFT * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, (LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 void fragment() {

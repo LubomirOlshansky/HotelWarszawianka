@@ -220,8 +220,9 @@ SITE_AREAS = [
     (-995.8, 570.0, -993.8, 572.0),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
     # Towarowa 25A and 25: nameless outlines (daszynski.gd, 2026-12-26)
     (-2862.0, 340.0, -2852.0, 362.0), (-2846.0, 308.0, -2836.0, 324.0),
-    # Wronia 31 and the white homes behind it: nameless outlines (daszynski.gd, 2026-12-24)
+    # Wronia 31 and the white street fronts by Plac Europejski.
     (-2650.0, 150.0, -2595.0, 225.0), (-2595.0, 105.0, -2495.0, 200.0),
+    (-2634.0, 110.5, -2618.0, 112.0), (-2610.5, 146.0, -2609.0, 147.2),
     (-1728.2, -540.3, -1726.2, -538.3),  # mirow_market (landmarks/mirowska.gd)
     (-1735.0, -567.3, -1733.0, -565.3),  # mirow_market (landmarks/mirowska.gd)
     (-1758.3, -561.4, -1756.3, -559.4),  # mirow_market (landmarks/mirowska.gd)
@@ -833,6 +834,10 @@ SITE_AREAS = [
     (-1725.0, -1290.0, -1620.0, -1125.0),
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
+    (-2043.0, -945.0, -2037.0, -939.0),  # Femina crossing, the north-east house
+    (-2151.0, -882.0, -2145.0, -876.0),  # Femina crossing, the north-west house
+    (-2103.0, -816.0, -2097.0, -810.0),  # Femina crossing, the south-west house
+    (-2024.0, -887.0, -1987.0, -837.0),  # Femina corner, the east wing and cinema
     (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
     (-2174.0, -1405.0, -2169.0, -1401.0),  # SP 210: unnamed covered link beside the named school and gym
     (-450.0, 1580.0, -385.0, 1670.0),       # Kościół Zbawiciela's nave and towers (landmarks.gd ZB_*; MDM's box ends at z 1620)

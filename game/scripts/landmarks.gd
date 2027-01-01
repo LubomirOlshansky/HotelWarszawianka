@@ -201,6 +201,12 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"femina_corner": ["Kino Femina",
+			"Kino od lat zamknięte, za to reklama na ścianie gra dalej.",
+			"The cinema closed years ago. The advert on the wall still plays."],
+	"bar_a_boo": ["Bar a Buu",
+			"Szklana muszla na placu Europejskim. W środku turkus, na zewnątrz stolik.",
+			"A glass shell on Plac Europejski. Turquoise inside, a table outside."],
 	"frascati_3": ["Frascati 3",
 		"Dom Lacherta i Szanajcy z długim balkonem na rogu.",
 		"Lachert and Szanajca’s flats turn the corner with a long balcony."],
@@ -2519,6 +2525,9 @@ var info: Array[Dictionary] = []
 ## another part, landmarks.gd or the game reads in shared.gd (tools/check_architecture.py checks
 ## all three).
 const PARTS: Array[String] = [
+	"bar_a_boo",
+	"europejski_fronts",
+	"ratusz_stops",
 	"bulwar_stone",
 	"bulwar_kopernik",
 	"bulwar_plac",
@@ -2560,6 +2569,8 @@ const PARTS: Array[String] = [
 	"mlotek",
 	"moliera",
 	"muranow",
+	"femina",
+	"femina_crossing",
 	"niecala",
 	"niecala_west",
 	"norblin",
@@ -2783,7 +2794,8 @@ func block_eaves_at(p: Vector2) -> Dictionary:
 func _eaves_of(s: Dictionary) -> Dictionary:
 	if not s.has("eaves"):
 		return {}
-	var g := _ground_under(s["raw"])
+	var stood := _stood_ground(s["raw"], str(s["key"]))
+	var g := stood.x + stood.y
 	var tops := PackedFloat32Array()
 	for e in s["eaves"]:
 		tops.append(g + float(e) if e != null else NAN)
@@ -3629,6 +3641,7 @@ func _find_sites() -> void:
 	_run(&"_find_smolna23", [])
 	_run(&"_find_kp_nowy_swiat_69", [])
 	# Quiet sites from here: the Traugutta office and the University campus's escarpment wall and furniture.
+	_run(&"_find_ratusz_stops", [])
 	_run(&"_find_traugutta_block", [])
 	_run(&"_find_uw_kampus_quiet", [])
 	_run(&"_find_wierzbowa_houses", [])
@@ -3736,6 +3749,7 @@ func _find_sites() -> void:
 	_run(&"_find_powstancow_pavilion", [])
 	_run(&"_find_swietokrzyska14", [])
 	_run(&"_find_klopotowskiego_2", [])
+	_run(&"_find_europejski_fronts", [])
 	_run(&"_find_okrzei_1a", [])
 	_run(&"_find_karowa_corner_pavilions", [])
 	_run(&"_find_kp_obozna", [])
@@ -3743,6 +3757,10 @@ func _find_sites() -> void:
 	_run(&"_find_fuel", [])
 	_run(&"_find_bank_marszalkowska", [])
 	_run(&"_find_urzad_miar", [])
+	_run(&"_find_femina_corner", [])
+	# Append this card after every existing card to preserve their picking IDs.
+	_run(&"_find_bar_a_boo", [])
+	_run(&"_find_femina_crossing", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3810,6 +3828,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		# Marking a whole triangle's bounds there could give the next house's card.
 		_id = 0 if s.has("pick_rings") else int(s.get("pick_id", 0))
 		_r2 = {"site": key}
+		_close_low = closes_low_walls(key)
+		_low_walls.clear()
 		_walls.clear()
 		_caps.clear()
 		_holes = s.get("courts", [] as Array[PackedVector2Array])
@@ -3833,10 +3853,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 		if xmas:
 			_xmas_begin()
 		match key:
+			"bar_a_boo":
+				_run(&"_build_bar_a_boo", [s])
+			"ratusz_stops":
+				_run(&"_build_ratusz_stops", [s])
 			"wessel", "kp_saxe", "kp_heyna_row":
 				_run(&"_build_kp_wessel", [s])
 			_ when s.has("fuel"):
 				_run(&"_build_fuel", [s])  # every petrol station: its layout is its row of fuel_stations.json
+			"femina_corner":
+				_run(&"_build_femina_corner", [s])
+			"femina_crossing":
+				_run(&"_build_femina_crossing", [s])
 			"zaglebie_row":
 				_run(&"_build_zaglebie_row", [s])
 			"nowolipie17b":
@@ -4220,6 +4248,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_towarowa25", [s])
 			"wronia31":
 				_run(&"_build_wronia31", [s])
+			"europejski_fronts":
+				_run(&"_build_europejski_fronts", [s])
 			"kaskada_biuro":
 				_run(&"_build_kaskada", [s])
 			"jp2_13":
@@ -5565,6 +5595,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 						_mark_zone(s)  # no body of its own to tap: the block's outline
 				elif s.has("skin"):
 					_mark_zone(s)
+		_build_plinths()
 		if xmas:
 			_xmas_end((s["box"] as Rect2).grow(SITE_REACH * 2.0))
 		if s.has("pick_rings"):

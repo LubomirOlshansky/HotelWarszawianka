@@ -48,6 +48,9 @@ const SHOP_CAPITALS := {
 	"Z": [[0, 0, 5, 1], [3.77, 1, 5, 1, 1.23, 6, 0, 6], [0, 6, 5, 7]]
 }
 
+## While an open shop's hanging sign is drawn: its painted faces keep their colour at night.
+var _blade_lit := false
+
 static var _shop_glyphs: Dictionary = _read_shop_glyphs()
 static var _shop_words: Dictionary = _read_shop_words()
 
@@ -1171,12 +1174,12 @@ func kit_shop_sign(u0: float, u1: float, y0: float, y1: float, word: String, sty
 		var lettering := _shop_sign_ink(face, draw_ink)
 		if raised:
 			lettering = _shop_wall_ink(behind, ink) if behind.a > 0.0 else ink
-		elif m == M_STONE and open and _shop_luminance(lettering) > 0.25:
-			m = M_LAMP  # a small lamp over a painted board: only pale letters light up
 		elif m == M_LAMP and _shop_luminance(lettering) < 0.10:
 			var enamel := Color("#8d1a30")
 			if _shop_contrast(_shop_luminance(face), _shop_luminance(enamel)) >= 4.5:
 				lettering = enamel
+		if m == M_STONE and open and _shop_luminance(lettering) > 0.25:
+			m = M_LAMP  # a small lamp over the sign: only pale letters light up
 		for i in text_rows.size():
 			_shop_draw_label(text_rows[i], mid, top - i * PixelFont.LINE * cell.y,
 					cell, pitch, lettering, m, raised)
@@ -1191,7 +1194,7 @@ func _shop_blade_shape(u: float, at: Vector2, outline: PackedVector2Array, colou
 	var ring := kit_ccw(outline)
 	var indices := Geometry2D.triangulate_polygon(ring)
 	var keep := _mode
-	_mode = mode
+	_mode = M_LAMP if _blade_lit and mode == M_STONE else mode
 	var along := Vector3(_a.x, 0.0, _a.y)
 	var uv := Vector2(-1.0, -1.0)
 	var front := PackedVector3Array()
@@ -1219,7 +1222,7 @@ func _shop_blade_shape(u: float, at: Vector2, outline: PackedVector2Array, colou
 func _shop_blade_ring(u: float, at: Vector2, outer: PackedVector2Array, inner: PackedVector2Array,
 		colour: Color, rims: Array[int], half := 0.048, mode := M_STONE) -> void:
 	var keep := _mode
-	_mode = mode
+	_mode = M_LAMP if _blade_lit and mode == M_STONE else mode
 	var along := Vector3(_a.x, 0.0, _a.y)
 	for sign_y: float in [-1.0, 1.0]:
 		var face := u + half * sign_y
@@ -1413,6 +1416,7 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 		return
 	var at := Vector2(0.625, y)
 	var bright := M_LAMP if open else M_STONE
+	_blade_lit = open
 	var hook := Vector2(-0.14, 0.29)
 	var curl := false
 	match kind:
@@ -1686,7 +1690,9 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 		_:
 			hook = _shop_new_blade(u, at, kind)
 			if hook == Vector2.INF:
+				_blade_lit = false
 				return
+	_blade_lit = false
 	_shop_blade_arm(u, at.x + hook.x, y + hook.y, curl)
 	_shop_blade_light(u, at.x + hook.x, y + hook.y - 0.057)
 

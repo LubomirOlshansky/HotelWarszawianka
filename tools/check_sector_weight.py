@@ -20,6 +20,13 @@ them with tools/sector_weight.json:
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2027-01-01, batch 3 (PR 2331, a cloud bake of the joined branch): a light sector at the edge, nodes and pieces only.
+s_-3_3 48 nodes and 36 pieces (from 45 and 33): new ground floors in three materials.
+
+2026-12-31, places seen from behind the car (PR 2314, a cloud bake of the whole city): s_-6_0 recorded at 103 nodes and
+86 pieces (from 97 and 78), bytes unchanged. Bar a Buu got a model of its own and Plac Europejski's offices real ground
+floors, a garage ramp and planters, each with its colliders. The other 119 sectors stay inside the record's slack.
+
 2026-12-27, house batch 2 joined on batch 1 (#2194, #2216, #2217, #2219, #2221, #2224, #2222; a cloud bake of the joined
 branch): the sectors it touched are recorded again as they bake together. All 120 sectors go 8580 -> 8578 nodes, 6703 ->
 6703 pieces, 290.3 -> 302.4 MB. The largest rises over batch 1: s_-2_1 4456291 -> 6576805 bytes (Aleje and Nowy Swiat's

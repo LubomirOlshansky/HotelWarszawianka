@@ -42,6 +42,7 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 import bake_street_pois as bsp  # noqa: E402
+import bake_street_seats as seats  # noqa: E402
 
 CLASS = {
     "map edge": "Q1",
@@ -162,6 +163,12 @@ def main(argv):
             rep.add("Q5", x, z, "hedge scooter away from a hedge")
         elif pose == "bench" and props["benches"].near(x, z) is None:
             rep.add("Q5", x, z, "bench scooter away from a bench")
+    # The cars, benches and bollards put on empty pavements (tools/bake_street_seats.py) keep clear too.
+    for what, path in seats.OUT.items():
+        with open(path, encoding="utf-8") as f:
+            for line in seats.faults(data, what, seats.rows_of(json.load(f))):
+                print("  " + line)
+                rep.add("Q3", 0.0, 0.0, line)
     # Q6: the rules.
     cells = {}
     for s in scooters:

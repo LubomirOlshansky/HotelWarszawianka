@@ -26,6 +26,7 @@ const Proxies := preload("res://scripts/sector_proxies.gd")
 const IndexPack := preload("res://scripts/index_pack.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const BarrierRules := preload("res://scripts/barrier_rules.gd")
+const FenceAnswers := preload("res://scripts/fence_answers.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const BlockCity := preload("res://scripts/block_city.gd")
 const CityPack := preload("res://tools/city_pack.gd")
@@ -43,7 +44,8 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		"scripts/map_builder.gd", "scripts/street_trees.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
 		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd", "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
-		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
+		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/house_entrances.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
+		"scripts/fence_answers.gd", "data/fence_answers.json",
 		"data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
 		# 2026-12-01: the scripts the bake reaches that the list missed, and the data files they
 		# read (tools/check_map_data.py --inputs fails when another one is missing).
@@ -57,7 +59,8 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		"scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
 		"data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json",
 		# 2026-12-20 (chain-shops PR 1): the chain stores' fronts, built with the street
-		"scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json", "data/fuel_stations.json"]
+		"scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json", "data/fuel_stations.json", "data/street_benches.json", "data/street_cars.json",
+		"data/shopfronts.json", "data/stand_sites.json", "scripts/ground_kit.gd", "scripts/shop_dress.gd"]
 ## TD-10 (2026-11-15): and every file of landmarks.gd's base chain (`scripts/landmarks/*.gd`, by name).
 const CITY_INPUT_DIRS := ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 
@@ -76,6 +79,9 @@ func _initialize() -> void:
 	# palette's barrier_look; the look baked goes into map/sectors/city.stamp.
 	var args := OS.get_cmdline_user_args()
 	Solidity.barrier_look_from(args)
+	for arg: String in args:
+		if arg.begins_with(FenceAnswers.FLAG):
+			FenceAnswers.set_override(arg.trim_prefix(FenceAnswers.FLAG))
 	CityBarriers.fence_v2 = "--fence-v2" in args
 	print("bake_city: barriers %s" % Solidity.barrier_look())
 	var err := _bake()
@@ -409,6 +415,7 @@ func _write_stamp() -> Error:
 			shaders[path.trim_prefix("res://")] = digest
 	var stamp := {"split": (split as Dictionary).get("digest", "") if split is Dictionary else "", "inputs": inputs,
 			"barrier_look": str(Solidity.barrier_look()), "tangent_shaders": shaders,
+			FenceAnswers.STAMP_KEY: FenceAnswers.enabled(),
 			BarrierRules.STAMP_KEY: BarrierRules.version(CityBarriers.fence_v2)}
 	if CityBarriers.fence_v2:
 		stamp[CityBarriers.HARD_LOOK_STAMP] = CityBarriers.HARD_LOOK_VERSION
@@ -452,7 +459,8 @@ func _same_heights(map: Node3D) -> bool:
 	# and pass): what a 10 m grid can step over (a platform's lift, a joint).
 	for v: StringName in [&"_sunk", &"_sunk_box", &"_deck_cells", &"_deck_any", &"_deck_joints", &"_deck_feet",
 			&"_cut_deck_cells", &"_cut_landings", &"_fine_cells", &"_fine_ready", &"_library_ring", &"_buw_looked",
-			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_ready", &"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state", &"_crown"]:
+			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_profiles", &"_plat_decks", &"_plat_parts", &"_plat_ready",
+			&"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state", &"_crown"]:
 		# JSON text, not var_to_str: a saved typed Array comes back untyped (the same values).
 		if JSON.stringify(map.get(v), "", true, true) != JSON.stringify(pre.get(v), "", true, true):
 			push_error("bake_city: the prebuilt index's %s is not the map's (TD-31: saved with @export_storage, made in _freeze_heights)" % v)

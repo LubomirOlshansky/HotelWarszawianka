@@ -191,7 +191,8 @@ def check_massing(body):
 		txt = line.group(1)
 		if not re.search(r"20\d\d-\d\d-\d\d", txt):
 			errs.append("S5 the 3D check line has no date (YYYY-MM-DD)")
-		if not (re.search(r"_top\.png", txt) or (re.search(r"ortho", txt) and re.search(r"no 3D view", txt, re.I))):
+		if not (re.search(r"_top\.png", txt)
+				or (re.search(r"ortho", txt) and re.search(r"no 3D view", txt, re.I))):
 			errs.append("S5 the 3D check line names no top view (SLUG_top.png, or ortho.jpg with \"no 3D view\" and why)")
 	found = None
 	for rows in tables(body):

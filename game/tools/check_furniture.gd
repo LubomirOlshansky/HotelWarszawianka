@@ -285,8 +285,8 @@ func _check_city_lamps(rows: Dictionary) -> void:
 		var expected_heads: Array[Vector3] = []
 		for node in sector.get_children():
 			var batch := node as MultiMeshInstance3D
-			if batch == null:
-				continue
+			if batch == null or batch.multimesh.mesh == map._shared.get("parked"):
+				continue  # the kerbside cars of street_cars.json are drawn in the same pass
 			var material := batch.material_override as ShaderMaterial
 			if batch.multimesh.instance_count != 1 or not batch.multimesh.use_custom_data \
 					or not batch.is_in_group(Builder.SMALL_CASTERS) or material == null \
