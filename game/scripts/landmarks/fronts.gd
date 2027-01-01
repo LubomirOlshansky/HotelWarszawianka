@@ -351,14 +351,14 @@ func _build_block(site: Dictionary) -> void:
 				n = -n
 			if fit != null and not _fit_tri(fit, q, n):
 				continue
+			if role != "facade" and role != "glass" and plain.is_empty() and _foot_band(q, n, site["raw"]):
+				continue  # before the colliders: a band nobody sees must not stop a car
 			if _block_lift > 0.0 and absf(n.y) < 0.3 and _meets_bumper(q, site["raw"]):
 				stood_out.append_array(q)
 			if fit != null and absf(n.y) < 0.3 and role != "glass":
 				wall_col[col] = float(wall_col.get(col, 0.0)) + (q[1] - q[0]).cross(q[2] - q[0]).length()
 			if wins and absf(n.y) < 0.3:
 				piure_wins.append([q[0], q[1], q[2], n])
-			if role != "facade" and role != "glass" and plain.is_empty() and _foot_band(q, n, site["raw"]):
-				continue
 			if role == "roof":
 				_mode = seed
 				_tri(q[0], q[1], q[2], n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), 0.0)

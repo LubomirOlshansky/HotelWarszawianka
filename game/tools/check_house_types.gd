@@ -851,6 +851,7 @@ func _whole_windows() -> void:
 			var from := fposmod(fit.x, bay)
 			_expect(from > 0.04 and from + length * fit.y < bay * (0.5 - front) and fit.y > 0.0,
 					"a %.1f m return with %.1f m axes stays blank" % [length, bay])
+	_block_corner(mb)
 	mb.free()
 	for row: Array in [[3.0, 0.0], [1.9, -0.35], [-1.9, 0.35], [0.5, NAN]]:
 		var fence := {Vector2i.ZERO: [PackedVector2Array([Vector2(-3, row[0]), Vector2(3, row[0])])]}
@@ -874,6 +875,33 @@ func _whole_windows() -> void:
 	for row: Array in [[0.0, true], [PI / 2.0, false]]:
 		var posts := {Vector2i.ZERO: MapBuilder._bench_points(Vector2(1.5, 0.0), row[0])}
 		_expect(MapBuilder._post_in_car(posts, Vector2.ZERO, 0.0) == bool(row[1]), "a bench 1.5 m from a car's middle, turned %.1f: in the car %s" % row)
+
+
+## A modelled street block's walls counted their windows along the map's grid, so a corner cut through a window and
+## it went on round it (F's picture, 2027-01-01). Each wall starts and ends between two windows.
+func _block_corner(mb: Node3D) -> void:
+	var at := Vector2(-2772.8, 1532.2)  # away from the map's middle, where a grid's phase is anything
+	var corners: Array[Vector2] = [Vector2(0.0, 7.9), Vector2(0.0, 0.0), Vector2(11.3, 0.0)]
+	var bytes := PackedByteArray()
+	var ends: Array[Vector2] = []
+	for w in 2:
+		var a := corners[w]
+		var b := corners[w + 1]
+		for v: Vector3 in [Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3(b.x, 15, b.y), Vector3(b.x, 15, b.y), Vector3(a.x, 15, a.y), Vector3(a.x, 0, a.y)]:
+			for part: float in [v.x, v.y, v.z]:
+				bytes.resize(bytes.size() + 2)
+				bytes.encode_s16(bytes.size() - 2, roundi(part * 100.0))
+		ends.append_array([a + at, b + at])
+	var marks: Object = load("res://scripts/landmarks/fronts.gd").new()
+	marks.map = mb
+	for bay: float in [2.6, 3.0, 3.4]:
+		var axes: Dictionary = marks._block_axes({"ox": at.x, "oz": at.y, "groups": [{"role": "facade", "n": 4}]}, bytes, 0, {}, bay)
+		for t in 4:
+			var axis: Array = axes.get(t, [])
+			_expect(not axis.is_empty(), "a block's facade triangle %d has window axes" % t)
+			for end in 2 if not axis.is_empty() else 0:
+				var u: float = (axis[1] + ends[t / 2 * 2 + end].dot(axis[0]) * axis[2]) / bay
+				_expect(absf(u - roundf(u)) < 0.18, "a block's wall ends in the pier between two windows, not %.2f along one" % fposmod(u, 1.0))
 
 
 ## Exercise the window-carrying faces on both UV directions and the cheap budget on each
