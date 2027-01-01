@@ -44,6 +44,8 @@ const Trailer := preload("res://scripts/boar_trailer.gd")
 const Lift := preload("res://scripts/boar_lift.gd")
 const Heli := preload("res://scripts/heli.gd")
 const DialogueTable := preload("res://scripts/dialogue.gd")
+const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
 
 const Lang := preload("res://scripts/lang.gd")
 
@@ -77,6 +79,11 @@ class Police extends Node:
 
 class Traffic extends Node3D:
 	var police_target := 3
+
+
+class ArrowGame extends Main:
+	func _ready() -> void:
+		pass
 
 
 var bad: Array[String] = []
@@ -300,6 +307,16 @@ func _hunt_arrow() -> void:
 
 ## main.gd puts the lens on only when the director asks for nothing of its own (eye_view.gd `owner`).
 func _street_view() -> void:
+	var game := ArrowGame.new()
+	root.add_child(game)
+	game.car = _car
+	game.activities.list.append(_q)
+	game.hud = Hud.new()
+	game.add_child(game.hud)
+	game.cam = Camera3D.new()
+	game.add_child(game.cam)
+	game.view = SubViewportContainer.new()
+	game.add_child(game.view)
 	var at := Vector3(3, 1, 4)
 	var plain := Vector4(at.x, at.y, at.z, 1.0)
 	for view: int in [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN]:
@@ -308,11 +325,15 @@ func _street_view() -> void:
 		_ok(_q.close_shot(at) == plain and is_equal_approx(_q.turn_view(30.0), 30.0), "R13 view %d is left before the start" % view)
 		_go()
 		_ok(_q.close_shot(at) == plain and is_equal_approx(_q.turn_view(30.0), 30.0), "R13 view %d is left on the way" % view)
-		_car.global_position = _q._target + Vector3(BoarRush.ARROW_M * 0.5, 0, 0)
+		_car.global_position = _q._target + Vector3(10.0, 0, 0)
 		_in_picture = false
 		_ok(_q.target_arrow(), "R13 no arrow to a near group behind the car (view %d)" % view)
+		game._show_target()
+		_ok(game.hud._target_visible, "R13 the driving HUD keeps the off-screen arrow at 10 m (view %d)" % view)
 		_in_picture = true
 		_ok(not _q.target_arrow(), "R13 the arrow lies over a group in the picture (view %d)" % view)
+		game._show_target()
+		_ok(not game.hud._target_visible, "R13 the driving HUD hides the nearby arrow in view %d" % view)
 		_fcam.mode = FollowCamera.VIEW_NORMAL
 		_in_picture = false
 		_ok(is_equal_approx(_q.close_shot(at).w, BoarRush.VIEW_GO) and not _q.target_arrow(), "R13 the view from above changed")
@@ -324,6 +345,7 @@ func _street_view() -> void:
 		_hud.abort_pressed.emit()
 		_back("leaving view %d" % view)
 	_fcam.mode = FollowCamera.VIEW_NORMAL
+	game.free()
 
 
 func _horn() -> void:

@@ -529,7 +529,7 @@ func target_arrow() -> bool:
 			or not _bounds.grow(LOST).has_point(_xz(car.global_position)))  # far off, the arrow is the way back
 
 
-func target_arrow_near() -> int:
+func target_arrow_min_distance() -> int:
 	return 2 if _patch.is_finite() else super()
 
 

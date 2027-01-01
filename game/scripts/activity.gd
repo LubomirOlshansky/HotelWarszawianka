@@ -487,8 +487,8 @@ func target_arrow() -> bool:
 	return true
 
 
-## Metres at which the world arrow gives way to the destination marker.
-func target_arrow_near() -> int:
+## Beyond this distance, the HUD can show the directional arrow for an activity's target.
+func target_arrow_min_distance() -> int:
 	return 12
 
 

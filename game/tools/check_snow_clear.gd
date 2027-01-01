@@ -395,7 +395,7 @@ func _payout() -> void:
 	_expect(surface.patches == [first], "the arrow stays put while that patch has fresh snow")
 	field.patches.erase(first)
 	_q._run_tick(0.3)
-	_expect(surface.patches == field.patches and _q.target_arrow_near() < 12, "the arrow advances once the patch is cut")
+	_expect(surface.patches == field.patches and _q.target_arrow_min_distance() < 12, "the arrow advances once the patch is cut")
 	_hud.context_pressed.emit(_q.tag)
 	_hud.context_pressed.emit(_q.tag)
 	var kept: Dictionary = _wallet.keep[SnowClear.KEEP]

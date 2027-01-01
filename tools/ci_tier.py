@@ -22,7 +22,7 @@ under-checked. Pushes to main always run the full set: that run is the net under
 
     docs       text, the site, the wiki, agent files: the Python checks in the tier job only
     content    game data, dialogue, audio and art that the city build doesn't read, and the helper
-               tools no map step uses: quick, plus opening-drive when game data or dialogue changed
+               tools no map step uses: quick, plus opening-drive for game content and opening-play for dialogue
     code       gameplay scripts, their rules data and check scripts: quick + the prebuilt city
                (smoke, smokelong)
     landmarks  landmark, model, sign and prop code and their data: code + the landmark check
@@ -38,7 +38,9 @@ import fnmatch
 import json
 import os
 import re
+import subprocess
 import sys
+from textwrap import dedent
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -257,7 +259,6 @@ REGISTRY = ("tools/ci_steps.txt", "tools/verify.sh")
 
 
 def _git_show(base: str, rel: str) -> str | None:
-    import subprocess
     r = subprocess.run(["git", "show", "%s:%s" % (base, rel)], cwd=ROOT, capture_output=True, text=True)
     return r.stdout if r.returncode == 0 else None
 
@@ -433,6 +434,16 @@ def city_setup_faults(verify: str, city: str) -> list[str]:
         names = sorted({step.splitlines()[0].strip().removeprefix("- ").removeprefix("name: ")
                         for step in changed})
         faults.append("setup steps differ: " + (", ".join(names) if names else "step order"))
+    for job, setup_steps in (("map-setup", verify_steps), ("bake", city_steps)):
+        fetch = next((step for step in setup_steps if "tools/map_pack.py fetch" in step), "")
+        _, marker, script = fetch.partition("run: |\n")
+        if not marker:
+            faults.append(f"{job}: map pack fetch command is missing")
+            continue
+        check = subprocess.run(["bash", "-e", "-c", "python3() { return 3; }\n" + dedent(script)],
+                               env={**os.environ, "GITHUB_OUTPUT": os.devnull}, capture_output=True, text=True)
+        if check.returncode != 3:
+            faults.append(f"{job}: missing map pack returned {check.returncode}, expected fetch status 3")
     verify_version = re.search(r"^  GODOT_VERSION: (.+)$", verify, re.M)
     city_version = re.search(r"^  GODOT_VERSION: (.+)$", city, re.M)
     if not verify_version or not city_version or verify_version[1] != city_version[1]:
@@ -502,7 +513,7 @@ def drives_opening(paths: list[str]) -> bool:
     return not changed or any(not any(fnmatch.fnmatch(p, g) for g in QUICK_TOOLS) for p in changed)
 
 
-def plan(tier: str, extra: list[str] | None = None, drive: bool = True) -> dict:
+def plan(tier: str, extra: list[str] | None = None, drive: bool = True, opening_play: bool = False) -> dict:
     """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own).
 
     `drive` False leaves the opening-drive shard off a content change that only touches helper tools."""
@@ -510,6 +521,8 @@ def plan(tier: str, extra: list[str] | None = None, drive: bool = True) -> dict:
     shards: list[tuple[str, list[str]]] = []
     if tier == "content" and drive:
         shards = [("opening-drive", ["opening-drive"])]
+        if opening_play:
+            shards.append(("opening-play", ["opening-play"]))
     elif tier == "code":
         shards = expand(SMOKE_SHARDS, groups)
     elif tier == "landmarks":
@@ -708,6 +721,11 @@ def selftest() -> int:
     if content["matrix"]["include"] != [{"part": "opening-drive", "steps": "opening-drive"}]:
         print("ci_tier selftest: FAIL: a content change must get an opening-drive map shard")
         failed += 1
+    dialogue = subprocess.check_output([sys.executable, "-I", str(Path(__file__)), "game/data/dialogue.json"],
+                                       text=True)
+    if not re.search(r"^map \(.+\): .*\bopening-play\b", dialogue, re.M):
+        print("ci_tier selftest: FAIL: a dialogue-only change skips opening-play")
+        failed += 1
     quiet = plan("content", None, drives_opening(["tools/add_sfx.py"]))
     if quiet["matrix"]["include"] != [{"part": "none", "steps": ""}] or quiet["map"] or \
             not drives_opening(["game/data/dialogue.json", "tools/add_sfx.py"]):
@@ -832,13 +850,14 @@ def main() -> int:
     if "--stdin" in args:
         paths += sys.stdin.read().splitlines()
     base = next((a.split("=", 1)[1] for a in args if a.startswith("--base=")), "")
+    opening_play = any(p.strip().removeprefix("./") == "game/data/dialogue.json" for p in paths)
     if "--full" in args:
         result = plan("full")
     elif base:
         tier, extra = registry_plan(paths, base)
-        result = plan(tier, extra, drives_opening(paths))
+        result = plan(tier, extra, drives_opening(paths), opening_play)
     else:
-        result = plan(tier_for(paths), None, drives_opening(paths))
+        result = plan(tier_for(paths), None, drives_opening(paths), opening_play)
     print("tier: %s" % result["tier"])
     print("quick: %s" % ("yes" if result["quick"] else "no"))
     for row in result["quick_matrix"]["include"]:

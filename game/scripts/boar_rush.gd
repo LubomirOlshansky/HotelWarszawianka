@@ -1065,6 +1065,11 @@ func target_arrow() -> bool:
 			or _street_view() and _seen.is_valid() and not bool(_seen.call(_target)))
 
 
+## A group can already be behind the driver when the car is only a few metres away.
+func target_arrow_min_distance() -> int:
+	return 0
+
+
 func target_by_road() -> bool:
 	return stage != Stage.READY and stage != Stage.GO
 

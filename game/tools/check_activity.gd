@@ -793,10 +793,16 @@ func _resume_kinds() -> void:
 	a.set_process(false)
 	a.invites["padel"] = ["Padel", "Padel"]
 	a.invites["kawa"] = ["Kawa", "Kawa"]
+	a.resume_rings["kawa"] = func() -> bool: return false
+	var director := Activities.new()
+	var card_up := [false]
+	director.player_world_block = func(_closing: Activity, air_ok: bool) -> String:
+		return "card" if card_up[0] else ("air" if _fly and not air_ok else "")
+	# The ordinary gate stays closed because the player just dismissed another offer.
+	director.add(a, func() -> bool: return false)
 	a.story_mark = func(id: String, on: bool) -> void: QuestBook.mark_run(intro, id, on)
 	a.story_cut = func(id: String) -> bool: return QuestBook.cut_short(intro, id)
-	a.resume_rings["padel"] = a.ring_padel
-	a.resume_rings["kawa"] = func() -> bool: return false
+	a.resume_rings["padel"] = func() -> bool: return bool(a.free_now.call()) and a.ring_padel()
 	# In the air: an activity that is not flown waits; a flown one (the TESŁO tow) may start from the air.
 	_fly = true
 	var t := 0.0
@@ -805,6 +811,11 @@ func _resume_kinds() -> void:
 		t += STEP
 	_expect(a.idle() and a.begun == 0, "not flown: the resume waits while the player flies (phase %d)" % a.phase)
 	a.flown = true
+	card_up[0] = true
+	for i in ceili(Activity.RESUME_SETTLE / STEP) + 1:
+		a._process(STEP)
+	_expect(a.idle() and a.begun == 0, "the resume waits while the other offer is on screen")
+	card_up[0] = false
 	t = 0.0
 	while a.phase != Activity.Phase.RUN and t < Activity.RESUME_SETTLE + 1.0:
 		a._process(STEP)
