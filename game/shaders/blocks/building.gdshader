@@ -36,7 +36,7 @@ const vec2 THIN_NEAR = vec2(12.0, 18.0);
 const vec2 THIN_FAR = vec2(70.0, 100.0);
 const float THIN_PIXELS = 1.3;
 vec3 thin_wire(vec3 at, vec2 uv, float away, float pixel, float lens, float gone) {
-	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01 * float(uv.y < -8000.0);
+	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01;
 	float wide = clamp((away - THIN_NEAR.x) / (THIN_NEAR.y - THIN_NEAR.x), 0.0, 1.0) * clamp((THIN_FAR.y - away) / (THIN_FAR.y - THIN_FAR.x), 0.0, 1.0);
 	wide *= max(1.0, THIN_PIXELS * pixel / max(length(off), 0.001));
 	at.xz -= off * max((1.0 - wide) * lens, gone);
@@ -45,8 +45,10 @@ vec3 thin_wire(vec3 at, vec2 uv, float away, float pixel, float lens, float gone
 }
 
 void vertex() {
-	float away = distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD);
-	VERTEX = thin_wire(VERTEX, UV, away, 2.0 * away / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1].y)), 1.0 - PROJECTION_MATRIX[3].w, 0.0);
+	if (UV.y < -8000.0) {
+		float away = distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD);
+		VERTEX = thin_wire(VERTEX, UV, away, 2.0 * away / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1].y)), 1.0 - PROJECTION_MATRIX[3].w, 0.0);
+	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	grid_pos = vec3(to_grid(world_pos.xz), world_pos.y).xzy;

@@ -1658,6 +1658,7 @@ func _check_boar_crossing(map: Node3D, digest: PackedStringArray) -> void:
 		arrivals.append(_check_boar_approach(bits, kmh))
 	for kmh: float in [30.0, 50.0, 70.0, 90.0]:
 		_check_boar_bolt(bits, kmh)
+	_check_boar_runoff_stop(bits)
 	_check_boar_horns(bits)
 	_check_boar_wait_limit(bits)
 	# A trunk on the line along the kerb: the run swings round it, on that side only.
@@ -1844,10 +1845,46 @@ func _check_boar_bolt(bits: Array, kmh: float) -> void:
 			moved = moved or absf(escape - crossing._cursor[0]) < absf(escape - old)
 		for p in crossing.positions:
 			safe = safe and (not p.is_finite() or p.distance_to(car.position) > 4.0)
+	for i in 120:
+		if traffic.crossing_lines.is_empty():
+			break
+		crossing.run_off(dt)
 	_want(bolted >= 12.0 - speed * dt and moved and safe and traffic.crossing_lines.is_empty(),
 			"boars: %.0f km/h bolt began %.1f m away, moved toward the nearer side %s, bodies safe %s" % [kmh, bolted, moved, safe])
 	if crossing.active():
 		crossing.end()
+
+
+## A fast approach can end the encounter with the family still drawn between the kerbs.
+func _check_boar_runoff_stop(bits: Array) -> void:
+	var crossing: BoarCrossing = bits[0].crossing
+	var traffic: Traffic = bits[1]
+	if not _send_boars(bits, 0.0):
+		problems.append("boars: no family for the emergency run-off")
+		return
+	const DT := 1.0 / 60.0
+	for i in 210:
+		crossing.frame(DT)
+	var plane: float = crossing.site["mid"].x
+	var from: Vector3 = crossing.site["start"]
+	var across: Vector3 = crossing.site["finish"] - from
+	var lines := traffic.crossing_lines.duplicate()
+	_set_boar_player(bits, plane - 5.0, 25.0)
+	crossing.frame(DT)
+	_want(not crossing.active() and crossing.leaving(), "boars: the danger sweep did not start the emergency run-off")
+	var occupied := false
+	var protected := true
+	for i in 120:
+		for slot in crossing._mm.visible_instance_count:
+			var off := slot * 16
+			var at := Vector3(crossing._buf[off + 3], crossing._buf[off + 7], crossing._buf[off + 11])
+			var along := (at - from).dot(across) / across.length_squared()
+			if along > 0.001 and along < 0.999:
+				occupied = true
+				protected = protected and traffic.crossing_lines == lines
+		crossing.run_off(DT)
+	_want(occupied and protected and traffic.crossing_lines.is_empty(),
+			"boars: both stop planes stay up through the rendered run-off and release at the kerbs")
 
 
 func _check_boar_wait_limit(bits: Array) -> void:
