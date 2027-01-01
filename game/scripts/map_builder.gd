@@ -17971,13 +17971,15 @@ func _build_street_furniture() -> void:
 		var x := float(list[i])
 		var z := float(list[i + 1])
 		var at := Vector2(x, z)
-		var slide := _off_fence(fences, at, float(list[i + 2]))
-		if is_nan(slide) or _post_in_car(posts, at, float(list[i + 2])):
+		var yaw := float(list[i + 2])
+		var slide := _off_fence(fences, at, yaw)
+		if is_nan(slide):
+			continue
+		var stood := at + Vector2(sin(yaw), cos(yaw)) * slide  # every check below is of the place it stands on
+		if _post_in_car(posts, stood, yaw):
 			continue
 		if _parked_blocked(x, z) or (not authored.has(at) and not HouseTypes.keeps_parked(at)):
 			continue  # a landmark's clear spot, or a zone that parks thinner (house types)
-		var yaw := float(list[i + 2])
-		var stood := at + Vector2(sin(yaw), cos(yaw)) * slide
 		if _on_other_car(spots, near_spots, stood, yaw) \
 				or _prop_room.taken(PropRoom.corners(stood, yaw, Vector2(0.8, 2.0))):
 			continue

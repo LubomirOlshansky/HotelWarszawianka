@@ -61,3 +61,4 @@
 - fixed: washing on loggias hung in the air as a row of bright flags; it hangs on a cord now, in washed-out colours, on half as many
 - fixed: 13 of the map's benches stood inside a parked car; a bay with a bench in it stays empty (`_bench_points`, held by `check_house_types.gd`)
 - fixed: neon words of ordinary houses hung across their own shop windows, doors and canopies; they are 0.7 of their size now and hang over them (`_sign_line` in `map_builder.gd`, held by `check_house_types.gd`), the streets' named venues at 3.7 m or higher (`VENUE_CLEAR` in `storefronts.gd`)
+- found: `check_house_types.gd` fails on two offices when `map/lod2.*` is there (`b104`, `b184` in `house_types.json` "modern_offices"): the models `zielna_37b` and `zielna_41_43` stand on them, so the rows are dead. CI prints OK, most likely because it has no `lod2` files and skips that part
