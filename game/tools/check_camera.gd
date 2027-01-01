@@ -356,7 +356,7 @@ func _classic_sight() -> void:
 
 
 ## A street with one house (30 m tall, z -60 to -40) and, with `tree`, a crown.
-class Street extends RefCounted:
+class Street extends Fakes.FlatMap:
 	var tree := Vector2.INF
 
 	func roof_height(x: float, z: float) -> float:
@@ -393,6 +393,7 @@ func _street_sight() -> void:
 	_expect(not fcam.shows(street, above, Vector3(0.0, 0.0, 200.0), Vector3(20.0, 0.0, -62.0), 1.0), "from above a roof still hides the street behind it")
 	lens.queue_free()
 	above.queue_free()
+	street.free()
 
 
 ## The fixed view as main.gd steps it for a plain drive: `kmh` for `secs` from the player's zoom `view`; the

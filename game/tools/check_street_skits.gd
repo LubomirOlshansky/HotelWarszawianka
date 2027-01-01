@@ -35,10 +35,14 @@ var _player := [Vector3(358, 0, 0), 36.0, false]
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_street_skits")
 	_go.call_deferred()
 
 
 func _go() -> void:
+	# The flag's probe takes itself away after two frames; the node counts below must not include it.
+	for i in 4:
+		await process_frame
 	root.size = Vector2i(960, 540)
 	await _fixture()
 	var catalogue: Dictionary = Skits.catalog()["kinds"]
