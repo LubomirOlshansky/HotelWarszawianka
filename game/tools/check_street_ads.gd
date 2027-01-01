@@ -5,6 +5,7 @@ extends SceneTree
 ## a collider for every case. Run: godot --headless --path game --script res://tools/check_street_ads.gd
 
 const StreetAds := preload("res://scripts/street_ads.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const PropRoom := preload("res://scripts/prop_room.gd")
 const CASE_APART := 60.0
 const CASES_MOST := 260
@@ -12,7 +13,7 @@ const SHEET_APART := 40.0
 const TRIANGLES_MOST := 20000
 
 
-class FakeMap extends Node3D:
+class AdsMap extends Fakes.FlatMap:
 	var _in_sector := false
 	var _sector := Vector2i.ZERO
 	var _shared := {"street_ads": StandardMaterial3D.new()}
@@ -21,13 +22,10 @@ class FakeMap extends Node3D:
 	var _ad_cases: Array = []
 	var solids := 0
 
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
-
-	func platform_top(_x: float, _z: float) -> float:
+	func platform_top(_x: float, _z: float, _raised_only := false, _group := -1) -> float:
 		return NAN
 
-	func _solid(_cls: StringName, _faces: Array) -> void:
+	func _solid(_cls: StringName, _faces: PackedVector3Array, _drawn := {}) -> void:
 		solids += 1
 
 
@@ -65,7 +63,7 @@ func _initialize() -> void:
 	_expect((load(StreetAds.ATLAS) as Texture2D).get_width() == int(StreetAds.ATLAS_SIZE),
 			"the atlas is not %d wide" % int(StreetAds.ATLAS_SIZE))
 	_words()
-	var map := FakeMap.new()
+	var map := AdsMap.new()
 	map._prop_room.post(Vector2(cases[0][0], cases[0][1]), 0.2)
 	_expect(StreetAds.settle(map).size() == cases.size() - 1, "a case in a trunk is left out, the others stand")
 	map._prop_room = PropRoom.new()

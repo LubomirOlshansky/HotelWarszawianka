@@ -378,7 +378,9 @@ const TOTAL := 43589
 ## 2027-01-01 (facades, #2297 with #2339): -350 (43293 → 42943), all parked cars ((3, -1) -288, (-2, 1) -62), by class
 ## against main 548f4e24d: a car whose bay has a fence or another car through it is no longer parked there. No house
 ## dress is solid. `--record` on a fresh bake.
-const TOTAL_TYPED := 42961
+## 2027-01-01 (map batch 4, #2341): 42985, `--record` on a fresh bake of the join. The branches' changes above overlap
+## (the same parked cars), and the street ads' cases (#2309) add 8 faces each.
+const TOTAL_TYPED := 42985
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

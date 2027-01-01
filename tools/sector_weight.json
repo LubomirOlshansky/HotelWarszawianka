@@ -122,8 +122,8 @@
 			"bytes": 2784096
 		},
 		"s_-3_-5": {
-			"nodes": 63,
-			"pieces": 48,
+			"nodes": 68,
+			"pieces": 53,
 			"bytes": 1865365
 		},
 		"s_-3_-6": {
@@ -162,8 +162,8 @@
 			"bytes": 4301798
 		},
 		"s_-4_-3": {
-			"nodes": 84,
-			"pieces": 66,
+			"nodes": 94,
+			"pieces": 75,
 			"bytes": 3341351
 		},
 		"s_-4_-4": {
@@ -172,18 +172,18 @@
 			"bytes": 2492411
 		},
 		"s_-4_-5": {
-			"nodes": 82,
-			"pieces": 65,
+			"nodes": 91,
+			"pieces": 74,
 			"bytes": 2197348
 		},
 		"s_-4_-6": {
-			"nodes": 68,
-			"pieces": 48,
+			"nodes": 73,
+			"pieces": 53,
 			"bytes": 1350599
 		},
 		"s_-4_0": {
-			"nodes": 105,
-			"pieces": 83,
+			"nodes": 116,
+			"pieces": 93,
 			"bytes": 4675717
 		},
 		"s_-4_1": {
@@ -207,9 +207,9 @@
 			"bytes": 2749584
 		},
 		"s_-5_-2": {
-			"nodes": 80,
-			"pieces": 63,
-			"bytes": 2333901
+			"nodes": 88,
+			"pieces": 71,
+			"bytes": 2596682
 		},
 		"s_-5_-3": {
 			"nodes": 79,
@@ -372,8 +372,8 @@
 			"bytes": 2756290
 		},
 		"s_0_-5": {
-			"nodes": 70,
-			"pieces": 56,
+			"nodes": 77,
+			"pieces": 62,
 			"bytes": 1885597
 		},
 		"s_0_-6": {
@@ -397,8 +397,8 @@
 			"bytes": 2599506
 		},
 		"s_0_3": {
-			"nodes": 55,
-			"pieces": 39,
+			"nodes": 61,
+			"pieces": 44,
 			"bytes": 1816204
 		},
 		"s_1_-1": {
@@ -417,13 +417,13 @@
 			"bytes": 1090977
 		},
 		"s_1_-4": {
-			"nodes": 93,
-			"pieces": 73,
+			"nodes": 105,
+			"pieces": 85,
 			"bytes": 3885321
 		},
 		"s_1_-5": {
-			"nodes": 90,
-			"pieces": 73,
+			"nodes": 98,
+			"pieces": 81,
 			"bytes": 3319898
 		},
 		"s_1_-6": {
@@ -487,13 +487,13 @@
 			"bytes": 1317505
 		},
 		"s_2_1": {
-			"nodes": 78,
-			"pieces": 59,
+			"nodes": 84,
+			"pieces": 65,
 			"bytes": 3264993
 		},
 		"s_2_2": {
-			"nodes": 83,
-			"pieces": 65,
+			"nodes": 94,
+			"pieces": 74,
 			"bytes": 2299955
 		},
 		"s_2_3": {
@@ -522,13 +522,13 @@
 			"bytes": 2667529
 		},
 		"s_3_-5": {
-			"nodes": 67,
-			"pieces": 51,
+			"nodes": 73,
+			"pieces": 58,
 			"bytes": 2044157
 		},
 		"s_3_-6": {
-			"nodes": 47,
-			"pieces": 38,
+			"nodes": 52,
+			"pieces": 39,
 			"bytes": 945948
 		},
 		"s_3_0": {
@@ -537,8 +537,8 @@
 			"bytes": 3140472
 		},
 		"s_3_1": {
-			"nodes": 65,
-			"pieces": 49,
+			"nodes": 70,
+			"pieces": 54,
 			"bytes": 1477294
 		},
 		"s_3_2": {

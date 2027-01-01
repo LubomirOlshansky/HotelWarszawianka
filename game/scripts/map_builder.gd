@@ -213,8 +213,10 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 ## The chain stores' fronts' material (chain_front.gdshader): main.gd _update_ghost gives it the
 ## occlusion ghost's values with the building's (kept in the prebuilt index like fade_materials).
 @export_storage var chain_front_material: ShaderMaterial
-## The parody ads' one material (street_ads.gd).
-@export_storage var street_ads_material: ShaderMaterial
+## The parody ads' one material (street_ads.gd). Not stored in index.res, like `broadleaf_mesh`: as a
+## dependency there it left three more load tokens at exit (TD-22); the prebuilt city loads it by path.
+var street_ads_material: ShaderMaterial
+const STREET_ADS_RES := "res://map/shared/street_ads.res"
 ## W9 of the walls look: the walls' slogans and banners (wall_mark.gdshader, `_build_marks`; null under
 ## classic). main.gd gives it the building material's see-through hole and ghost, so a word goes with
 ## the wall it is painted on.
@@ -21703,6 +21705,8 @@ func ghost_extras() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	if chain_front_material != null:
 		out.append(chain_front_material)
+	if street_ads_material == null and ResourceLoader.exists(STREET_ADS_RES):
+		street_ads_material = load(STREET_ADS_RES) as ShaderMaterial  # the prebuilt city's (the sectors share this one)
 	if street_ads_material != null:
 		out.append(street_ads_material)
 	return out
