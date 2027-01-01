@@ -42,6 +42,10 @@ KIND_HEIGHTS = {
     "houseboat": 3.5, "boat": 2.5, "boathouse": 4.5, "bunker": 3.0, "summer_house": 3.5,
     "container": 2.6, "pavilion": 4.5, "outbuilding": 4.5, "storage_tank": 6.0,
 }
+# `building=` kinds that say what the thing is: {kind: (use, largest footprint in m2)}; used where
+# game/data/small_buildings.json has no row (a row always wins).
+KIND_USES = {"kiosk": ("kiosk", 71.0), "kiosk;yes": ("kiosk", 71.0), "toilets": ("toilet", 40.0),
+             "ticket_booth": ("ticket_booth", 20.0), "booth": ("guard_booth", 20.0), "guardhouse": ("guard_booth", 20.0)}
 KIND_AREA = 150.0   # a kind guess only under this footprint (a big "service" hall is no booth)
 ONE_STOREY = 40.0   # m² under which an untagged building of any other kind is one storey
 TWO_STOREYS = 100.0  # ... and two
@@ -101,14 +105,21 @@ USES_FILE = os.path.join(ROOT, "game", "data", "small_buildings.json")
 USES = {"lift", "metro_vent", "metro_vent_tower", "metro_entrance_roof", "kiosk", "kiosk_ruch", "pavilion",
         "bin_shelter", "substation", "toilet", "guard_booth", "ticket_booth", "garage", "shed",
         "canopy", "bus_tram_shelter", "houseboat", "boathouse", "chapel_shrine",
-        "monument_structure", "staircase_or_lift_head", "historic", "annex", "unknown", "part", "none"}
+        "monument_structure", "staircase_or_lift_head", "historic", "annex", "unknown", "part", "none",
+        "kiosk_dark", "kiosk_wood", "pavilion_dark", "metro_head", "vent_box", "pier"}
 # Heights (m) for a researched use when no height was seen (small_buildings.gd LOOK keeps the same).
 USE_HEIGHTS = {"lift": 3.6, "metro_vent": 4.0, "metro_vent_tower": 5.5, "metro_entrance_roof": 3.2,
                "kiosk": 2.8, "kiosk_ruch": 2.9, "pavilion": 3.6, "bin_shelter": 2.0, "substation": 2.7, "toilet": 2.8,
                "guard_booth": 2.6, "ticket_booth": 2.6, "garage": 2.5, "shed": 2.6, "canopy": 3.0,
                "bus_tram_shelter": 2.6, "houseboat": 3.2, "boathouse": 4.2, "chapel_shrine": 3.5,
                "monument_structure": 3.0, "staircase_or_lift_head": 3.2, "historic": 4.0, "annex": 4.0,
-               "unknown": 3.0}
+               "unknown": 3.0, "kiosk_dark": 2.9, "kiosk_wood": 2.8, "pavilion_dark": 3.6, "metro_head": 3.6,
+               "vent_box": 2.4, "pier": 5.0}
+# What else a researched row may carry into the map: the wall's and the sign's colour (#rrggbb) and
+# the word on the sign (pixel_font.gd's letters; a trade, never a real firm's name).
+LOOKS = {"c": "uc", "t": "ut", "s": "us"}
+FRONT_REACH = 60.0  # m: how far the street a small building turns to may be
+FRONT_MIN = 1.3     # m: a wall shorter than this is no front
 MATCH = 1.0  # m: a researched row names the building whose outline's centre is this close
 
 
@@ -146,6 +157,73 @@ def researched(out, path=USES_FILE):
     return found, missing
 
 
+def street_pieces(out):
+    """{60 m cell: [(ax, az, bx, bz, is a service road)]} of the roads, cut into short pieces."""
+    grid = {}
+    for r in out.get("roads", []):
+        flat = r["p"]
+        for i in range(0, len(flat) - 3, 2):
+            ax, az, bx, bz = flat[i:i + 4]
+            n = max(1, int(math.hypot(bx - ax, bz - az) // 20))
+            for k in range(n):
+                piece = (ax + (bx - ax) * k / n, az + (bz - az) * k / n,
+                         ax + (bx - ax) * (k + 1) / n, az + (bz - az) * (k + 1) / n, r.get("k") == "service")
+                grid.setdefault((int(piece[0] // 60), int(piece[1] // 60)), []).append(piece)
+    return grid
+
+
+def longest_edge(flat):
+    """The index of the outline's longest wall."""
+    n = len(flat) // 2
+    return max(range(n), key=lambda i: math.hypot(flat[(2 * i + 2) % (2 * n)] - flat[2 * i], flat[(2 * i + 3) % (2 * n)] - flat[2 * i + 1]))
+
+
+def front_edge(flat, grid, yard):
+    """The index of the outline's wall that faces the nearest street, or its longest wall when no
+    street is near (a door has to be somewhere). `yard`: a service road counts as one too (a
+    garage opens to its lane, not to the avenue behind it)."""
+    x, z = centre(flat)
+    best = None
+    for i in range(int(x // 60) - 1, int(x // 60) + 2):
+        for j in range(int(z // 60) - 1, int(z // 60) + 2):
+            for ax, az, bx, bz, service in grid.get((i, j), []):
+                if service and not yard:
+                    continue
+                dx, dz = bx - ax, bz - az
+                size = dx * dx + dz * dz
+                t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / size)) if size else 0.0
+                px, pz = ax + t * dx - x, az + t * dz - z
+                d = math.hypot(px, pz)
+                if 0.01 < d < FRONT_REACH and (best is None or d < best[0]):
+                    best = (d, px / d, pz / d)
+    if best is None:
+        return longest_edge(flat)
+    pts = [(flat[i], flat[i + 1]) for i in range(0, len(flat) - 1, 2)]
+    turn = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
+    side = 1.0 if turn > 0 else -1.0
+    found = (-1, -9.0)
+    for i, a in enumerate(pts):
+        b = pts[(i + 1) % len(pts)]
+        ex, ez = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(ex, ez)
+        if length < FRONT_MIN:
+            continue
+        facing = side * (ez * best[1] - ex * best[2]) / length
+        score = facing + 0.06 * min(length, 6.0)
+        if facing > 0.3 and score > found[1]:
+            found = (i, score)
+    return found[0] if found[0] >= 0 else longest_edge(flat)
+
+
+def told_use(b):
+    """The use a small building's own `building=` kind already tells, or "": a kiosk nobody
+    researched is still a kiosk, never a plain block (F, 2026-12-31)."""
+    use, most = KIND_USES.get((b.get("kind") or "").lower(), ("", 0.0))
+    if not use or b.get("mh", 0.0) >= 0.5 or b.get("br") or b.get("cutd") or area_of(b["p"]) > most:
+        return ""
+    return use
+
+
 def apply(out):
     """Re-guess the stale buildings of a baked map in place and write each researched one's use
     (`u`) and seen height; returns a one-line summary."""
@@ -155,6 +233,7 @@ def apply(out):
             b["h"] = default_height(b.get("kind", ""), area_of(b["p"]))
             changed += 1
     found, missing = researched(out)
+    grid = street_pieces(out) if found else {}
     for i, r in found.items():
         b = out["buildings"][i]
         b["u"] = r["u"]
@@ -162,8 +241,23 @@ def apply(out):
             b["h"] = float(r["h"])
         elif r["u"] in USE_HEIGHTS:
             b["h"] = USE_HEIGHTS[r["u"]]
+        for key, name in LOOKS.items():
+            b.pop(name, None)
+            if key in r:
+                b[name] = r[key]
+        b.pop("uf", None)
+        edge = r["f"] if "f" in r else front_edge(b["p"], grid, r["u"] in ("garage", "substation", "shed", "bin_shelter"))
+        if edge >= 0 and r["u"] not in ("part", "none"):
+            b["uf"] = edge
+    told = 0
+    for i, b in enumerate(out.get("buildings", [])):
+        if i not in found and told_use(b):
+            b["u"] = told_use(b)
+            b["h"] = USE_HEIGHTS.get(b["u"], b["h"])
+            b["uf"] = front_edge(b["p"], grid, False)
+            told += 1
     return (f"{changed} small buildings lowered from the old {OLD_GUESS:.0f} m guess, "
-            f"{len(found)} researched uses written ({len(missing)} rows not found)")
+            f"{len(found)} researched uses written ({len(missing)} rows not found), {told} told by their kind")
 
 
 def category(b, area, width):
@@ -213,6 +307,7 @@ def main(argv):
         found, missing = researched(out)
         bad = [r for r in found.values() if r["u"] not in USES]
         unwritten = [i for i, r in found.items() if out["buildings"][i].get("u") != r["u"]]
+        unwritten += [i for i, b in enumerate(out["buildings"]) if i not in found and told_use(b) and b.get("u") != told_use(b)]
         if missing or bad or unwritten:
             print(f"building_heights: FAIL · {len(missing)} researched rows match no building, "
                   f"{len(bad)} unknown uses, {len(unwritten)} uses not written (run the tool)")

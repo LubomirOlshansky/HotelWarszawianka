@@ -39,8 +39,9 @@ const HURRY_TIP := 1.2
 ## The passenger gives up after this many ETAs.
 const CANCEL_AFTER := 3.0
 ## Pay, in złoty.
-const BASE := 15.0
-const PER_KM := 9.0
+## 2027-01-01: was 15 + 9 a km. City rides are 0.6 to 1.5 km, so one paid about 18 zł a minute of driving, a kebab run 55.
+const BASE := 25.0
+const PER_KM := 20.0
 const NIGHT := 1.5
 const RAIN := 1.2
 const STREAK_STEP := 10

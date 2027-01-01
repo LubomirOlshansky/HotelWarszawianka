@@ -895,7 +895,7 @@ func _rating_after(history: Array) -> float:
 ## The pay by the rules as the brief states them.
 func _pay(road: float, final: float, night: bool, rain: bool, hurry_kind: bool, streak: int, story := 0) -> Dictionary:
 	var mult := (1.5 if night else 1.0) * (1.2 if rain else 1.0)
-	var fare := roundi((15.0 + 9.0 * road / 1000.0) * mult)
+	var fare := roundi((25.0 + 20.0 * road / 1000.0) * mult)
 	var share := 0.40 if final >= 5.0 else (0.25 if final >= 4.5 else (0.10 if final >= 4.0 else 0.0))
 	var tip := roundi(fare * share * (1.2 if hurry_kind else 1.0))
 	var seria := mini(10 * streak, 50) if final >= 5.0 else 0

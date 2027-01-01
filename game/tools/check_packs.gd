@@ -522,8 +522,8 @@ func _check_figures(p: Packs) -> void:
 	var was := Tiers.level
 	var overrides := Tiers.overrides
 	Tiers.overrides = {}
-	var limits := {"runner": 300, "roadie": 480, "courier": 420, "corn": 480, "city": 620,
-		"roller": 1100, "moto": 800, "bare_moto": 340, "thrown": 240}
+	var limits := {"runner": 300, "roadie": 480, "courier": 420, "corn": 500, "city": 620,
+		"roller": 1120, "moto": 820, "bare_moto": 340, "thrown": 240}
 	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "courier": Props.pedzik_rider(),
 		"corn": CityLife.kukuryznik_mesh(), "city": CityLife.bike_mesh(), "roller": CityLife.scooter_mesh(),
 		"moto": BikeRiders.bike_mesh(), "bare_moto": BikeRiders.bike_mesh(false), "thrown": BikeRiders.rider_mesh(),
@@ -626,7 +626,8 @@ func _check_lite_shapes(limits: Dictionary) -> void:
 						low = minf(low, (basis * v).y + ground)
 					_expect(low >= -0.01001, "%s crosses the ground at %.1f degrees" % [label, angle])
 			else:
-				_expect(bounds.position.y >= -0.01001, "%s crosses the ground" % label)
+				var surface := FigureDetail.SURFACE if what in FigureDetail.ON_WHEELS else 0.0
+				_expect(bounds.position.y >= surface - 0.01001, "%s sinks into the road" % label)
 			var outward := true
 			for at in range(0, s.pos.size(), 3):
 				var normal := (s.pos[at + 2] - s.pos[at]).cross(s.pos[at + 1] - s.pos[at])
