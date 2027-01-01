@@ -13,20 +13,24 @@ const BB_LIT_GLASS := M_PAVILION + 0.75
 const BB_DOOR_RECESS := 0.60
 const BB_WARM := Color("#ffe0a6")
 const BB_TURQUOISE := Color("#388b85")
-## Depth, half-width, ridge height, spring height. The shell narrows and twists at
-## the back, and the low side facets meet the dark plinth.
+## Half the glazed arch's width.
+const BB_HALF := 5.2
+## Depth, half-width, ridge height, spring height. The white shell swells behind the arch and comes down
+## low at the service end (3D view, 2027-01-01).
 const BB_SECTIONS := [
-	Vector4(0.0, 7.0, 8.5, 3.0),
-	Vector4(-3.5, 7.45, 7.80, 2.55),
-	Vector4(-7.8, 7.65, 6.93, 1.95),
-	Vector4(-12.0, 7.40, 6.02, 1.54),
-	Vector4(-16.2, 6.80, 5.10, 1.22),
-	Vector4(-20.4, 5.30, 4.34, 0.83),
-	Vector4(-22.6, 3.20, 4.00, 0.60),
+	Vector4(0.0, 5.2, 7.0, 3.0),
+	Vector4(-3.0, 6.3, 8.3, 3.2),
+	Vector4(-6.4, 6.9, 9.0, 3.2),
+	Vector4(-10.6, 7.0, 8.8, 2.9),
+	Vector4(-14.6, 6.5, 8.0, 2.4),
+	Vector4(-18.0, 5.2, 6.6, 1.7),
+	Vector4(-20.6, 3.2, 5.0, 1.0),
 ]
 ## Front mullions also set out the shell grid. The central three bays stop at the
 ## doors and the middle entrance opens towards the counter.
-const BB_BAYS := [-7.0, -6.10, -4.40, -2.70, -0.90, 0.90, 2.70, 4.65, 6.20, 7.0]
+const BB_BAYS := [-5.2, -4.7, -3.7, -2.70, -0.90, 0.90, 2.70, 3.7, 4.7, 5.2]
+## The two light funnels over the rear half: place (u, v), rim radius, rim height, its drop to the back.
+const BB_FUNNELS := [[Vector2(2.4, -13.2), 2.6, 14.8, 1.3], [Vector2(-3.2, -13.4), 2.2, 13.0, 0.6]]
 
 
 func _find_bar_a_boo() -> void:
@@ -41,7 +45,7 @@ func _build_bar_a_boo(site: Dictionary) -> void:
 	var out := (BB_PLAZA - centre).normalized()
 	var along := Vector2(out.y, -out.x)
 	var front := centre + out * 10.35
-	kit_front_out(front - along * 7.0, front + along * 7.0, out)
+	kit_front_out(front - along * BB_HALF, front + along * BB_HALF, out)
 	_o = front
 	_g = map.terrain_height(front.x, front.y)
 	_mode = M_STONE
@@ -62,6 +66,8 @@ func _build_bar_a_boo(site: Dictionary) -> void:
 		previous = section
 		last = arch
 	_bb_back(last)
+	for funnel: Array in BB_FUNNELS:
+		_bb_funnel(funnel[0], funnel[1], funnel[2], funnel[3])
 	_bb_interior()
 	_bb_terrace()
 
@@ -79,7 +85,7 @@ func _bb_ground(u: float, v: float) -> float:
 func _bb_section(section: Vector4) -> PackedVector3Array:
 	var arc := PackedVector3Array()
 	for bay: float in BB_BAYS:
-		var x := bay / 7.0
+		var x := bay / BB_HALF
 		var curve := sqrt(maxf(0.0, 1.0 - x * x))
 		var u := x * section.y + 0.045 * section.x
 		arc.append(_bb_point(u, section.x, _g + lerpf(section.w, section.z, curve)))
@@ -88,12 +94,12 @@ func _bb_section(section: Vector4) -> PackedVector3Array:
 
 func _bb_front(arch: PackedVector3Array) -> void:
 	var out := Vector3(_b.x, 0.0, _b.y)
-	var rim := PackedVector3Array([_bb_point(-7.0, 0.0, _bb_ground(-7.0, 0.0))])
+	var rim := PackedVector3Array([_bb_point(-BB_HALF, 0.0, _bb_ground(-BB_HALF, 0.0))])
 	rim.append_array(arch)
-	rim.append(_bb_point(7.0, 0.0, _bb_ground(7.0, 0.0)))
+	rim.append(_bb_point(BB_HALF, 0.0, _bb_ground(BB_HALF, 0.0)))
 	kit_profile_tube(rim, out, 0.50, BB_SHELL)
 	var rail := _g + 3.0
-	_kbox(-7.0, 7.0, -0.07, 0.10, rail - 0.052, rail + 0.052, BB_FRAME)
+	_kbox(-BB_HALF, BB_HALF, -0.07, 0.10, rail - 0.052, rail + 0.052, BB_FRAME)
 
 	_bb_entrances(rail)
 
@@ -196,19 +202,17 @@ func _bb_front_glass(a: Vector3, b: Vector3, c: Vector3, mode: float) -> void:
 
 func _bb_shell_bay(a: PackedVector3Array, b: PackedVector3Array, bay: int) -> void:
 	for j in a.size():
-		_beam(a[j], b[j], 0.10, PAL_ALUMINIUM, false)
+		_beam(a[j], b[j], 0.06, PAL_ALUMINIUM, false)
 		if j == a.size() - 1:
 			break
-		_beam(b[j], b[j + 1], 0.10, PAL_ALUMINIUM, false)
-		var solid_edge := j == 0 or j == a.size() - 2
+		_beam(b[j], b[j + 1], 0.06, PAL_ALUMINIUM, false)
+		var solid_edge := not (bay == 3 and j >= 3 and j <= 5)  # the skylight on the crown
 		if (bay + j) % 2 == 0:
 			_bb_facet(a[j], a[j + 1], b[j], solid_edge, (bay + j) % 3)
 			_bb_facet(a[j + 1], b[j + 1], b[j], solid_edge, (bay + j + 1) % 3)
-			_beam(a[j + 1], b[j], 0.085, PAL_ALUMINIUM, false)
 		else:
 			_bb_facet(a[j], a[j + 1], b[j + 1], solid_edge, (bay + j) % 3)
 			_bb_facet(a[j], b[j + 1], b[j], solid_edge, (bay + j + 1) % 3)
-			_beam(a[j], b[j + 1], 0.085, PAL_ALUMINIUM, false)
 
 
 func _bb_facet(a: Vector3, b: Vector3, c: Vector3, solid: bool, shade: int) -> void:
@@ -229,10 +233,56 @@ func _bb_side(a: Vector3, b: Vector3, side: float, bay: int) -> void:
 	_bb_facet(foot_a, mid, a, true, bay % 3)
 	_bb_facet(a, mid, b, true, (bay + 1) % 3)
 	_bb_facet(mid, foot_b, b, true, (bay + 2) % 3)
+	if bay == 2 or bay == 3:  # the oval side windows
+		var eye := (foot_a + foot_b) * 0.5 + normal * 0.2
+		eye.y += 1.45
+		_disc(eye, normal, 1.15, 12, BB_SHELL.darkened(0.15))
+		_mode = BB_LIT_GLASS
+		_disc(eye + normal * 0.03, normal, 0.98, 12, BB_DARK_GLASS)
+		_mode = M_STONE
 	_bb_plinth(foot_a, mid, normal)
 	_bb_plinth(mid, foot_b, normal)
 	_collide_span(PackedVector2Array([pa, Vector2(mid.x, mid.z), pb]),
 			minf(foot_a.y, foot_b.y) - 0.35, maxf(maxf(foot_a.y, foot_b.y), minf(a.y, b.y)), false)
+
+
+## A white funnel growing out of the shell, with a dark glass lid sunk in its thick rim.
+func _bb_funnel(at: Vector2, radius: float, height: float, drop: float) -> void:
+	const SIDES := 12
+	var rings: Array[PackedVector3Array] = []
+	for level: Vector2 in [Vector2(5.6, 1.5), Vector2(8.6, 1.16), Vector2(11.0, 1.0), Vector2(height, 1.04)]:
+		var ring := PackedVector3Array()
+		for k in SIDES + 1:
+			var dir := Vector2.from_angle(TAU * k / SIDES)
+			var y := level.x + (dir.y * drop * 0.5 if level.x == height else 0.0)
+			ring.append(_bb_point(at.x + dir.x * radius * level.y, at.y + dir.y * radius * level.y, _g + y))
+		rings.append(ring)
+	for i in rings.size() - 1:
+		for k in SIDES:
+			var a := rings[i][k]
+			var b := rings[i][k + 1]
+			var c := rings[i + 1][k + 1]
+			var d := rings[i + 1][k]
+			if (i + k) % 2 == 0:
+				_bb_facet(b, a, d, true, (i + k) % 3)
+				_bb_facet(b, d, c, true, (i + k + 1) % 3)
+			else:
+				_bb_facet(b, a, c, true, (i + k) % 3)
+				_bb_facet(a, d, c, true, (i + k + 1) % 3)
+	var rim := rings[-1]
+	var middle := Vector3.ZERO
+	for k in SIDES:
+		middle += rim[k] / SIDES
+	var lid := PackedVector3Array()
+	for p in rim:
+		lid.append(p.lerp(middle, 0.16) - Vector3.UP * 0.25)
+	var uv := Vector2(-1.0, -1.0)
+	for k in SIDES:
+		_beam(rim[k], rim[k + 1], 0.34, BB_SHELL, false)
+		_quad(rim[k + 1], rim[k], lid[k], lid[k + 1], (rim[k] - rim[k + 1]).cross(lid[k] - rim[k + 1]).normalized(), BB_SHELL.darkened(0.12))
+		_mode = BB_LIT_GLASS
+		_tri(lid[k + 1], lid[k], middle - Vector3.UP * 0.25, Vector3.UP, BB_DARK_GLASS, uv, uv, uv, -1.0)
+		_mode = M_STONE
 
 
 func _bb_plinth(a: Vector3, b: Vector3, normal: Vector3) -> void:
@@ -246,9 +296,9 @@ func _bb_back(arch: PackedVector3Array) -> void:
 		var b := arch[i + 1]
 		var p := Vector3(a.x, map.terrain_height(a.x, a.z) + 0.3, a.z)
 		var q := Vector3(b.x, map.terrain_height(b.x, b.z) + 0.3, b.z)
-		_bb_facet(p, q, b, i < 2 or i > 6, i % 3)
-		_bb_facet(p, b, a, i < 2 or i > 6, (i + 1) % 3)
-		_beam(p, a, 0.085, PAL_ALUMINIUM, false)
+		_bb_facet(p, q, b, true, i % 3)
+		_bb_facet(p, b, a, true, (i + 1) % 3)
+		_beam(p, a, 0.05, PAL_ALUMINIUM, false)
 		_bb_plinth(p, q, out)
 		_collide_span(PackedVector2Array([Vector2(p.x, p.z), Vector2(q.x, q.z)]),
 				minf(p.y, q.y) - 0.35, maxf(maxf(p.y, q.y), minf(a.y, b.y)), false)
@@ -336,7 +386,7 @@ func _bb_terrace() -> void:
 		var u := side * 6.4
 		var y := _bb_ground(u, 7.5)
 		_lbox(u, 7.5, 0.075, 0.075, y, y + 3.50, BB_FRAME)
-		var start := _bb_point(side * 5.8, 0.10, _g + 4.77)
+		var start := _bb_point(side * 4.5, 0.10, _g + 4.9)
 		var end := _bb_point(u, 7.5, y + 3.46)
 		var prev := start
 		for i in range(1, 10):

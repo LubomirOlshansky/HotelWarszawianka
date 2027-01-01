@@ -6,7 +6,7 @@ The house at al. Solidarności 117 (−2013, −865) faces west-northwest to al.
 
 ## 2. Massing
 
-3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights
+3D check: refs/femina_crossing/3dtiles/femina_crossing_top.png 2027-01-01; the corner slab with the two-sided advertisement, the lower pink cinema house and the roof equipment agree.
 
 | Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |

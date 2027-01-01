@@ -13564,12 +13564,13 @@ func _rail_beside_lanes(run: PackedVector2Array) -> Array[PackedVector2Array]:
 	for i in run.size() - 1:
 		var steps := maxi(1, ceili(run[i].distance_to(run[i + 1]) / STOP_RAIL_STEP))
 		var ends := PackedVector2Array([run[i]])
-		if not stop_rail_clear(run[i], run[i + 1], terrain_height(run[i].x, run[i].y)):
+		var clear := stop_rail_clear(run[i], run[i + 1], terrain_height(run[i].x, run[i].y))
+		if not clear:
 			for s in range(1, steps):
 				ends.append(run[i].lerp(run[i + 1], float(s) / steps))
 		ends.append(run[i + 1])
 		for k in ends.size() - 1:
-			if ends.size() == 2 or stop_rail_clear(ends[k], ends[k + 1], terrain_height(ends[k].x, ends[k].y)):
+			if clear or stop_rail_clear(ends[k], ends[k + 1], terrain_height(ends[k].x, ends[k].y)):
 				if part.is_empty():
 					part.append(ends[k])
 				part.append(ends[k + 1])
@@ -13711,13 +13712,15 @@ const PLATFORM_BRINK_REACH := 8.0
 ## The ground a platform's slab stands on: the lowest under its outline, leaving out the corners that
 ## fall into a hole beside it. Ratusz Arsenał's islands touch the metro's stairwell (4.3 m deeper), and
 ## the plain minimum put both whole islands, with their canopies, under the street.
-func _platform_ground(poly: PackedVector2Array) -> float:
+func _platform_ground(poly: PackedVector2Array, low: bool) -> float:
 	var hs := PackedFloat32Array()
 	for q in poly:
 		hs.append(terrain_height(q.x, q.y))
 	var sorted := hs.duplicate()
 	sorted.sort()
 	var usual := sorted[sorted.size() / 2]
+	if not low:
+		return sorted[0]  # a railway platform reaches down to its tracks
 	var ground := usual
 	for h in hs:
 		if h > usual - PLATFORM_HOLE:
@@ -13880,11 +13883,11 @@ func _index_platforms() -> void:
 		var poly := _pts(a["p"])
 		if poly.size() < 3:
 			continue
-		var ground := _platform_ground(poly)
+		var low := float(a["h"]) < SOLID_PLATFORM
+		var ground := _platform_ground(poly, low)
 		var box := _poly_box(poly)
 		var k := _plat_polys.size()
 		var deck := _platform_deck(poly, a.has("tram"), ground_trams)
-		var low := float(a["h"]) < SOLID_PLATFORM
 		var profile := _platform_profile(poly, ground) if deck.x < 0 and low else PackedFloat32Array()
 		var top := float(a["h"]) + ((STOP_SLAB if deck.x < 0 else 0.0) if low else 0.1) + (ground if deck.x < 0 else 0.0)
 		if deck.x < 0:
