@@ -728,7 +728,7 @@ func _schedule(v: Array, moving: bool) -> void:
 	if kind.is_empty():
 		return
 	var speed := float(v[1]) / 3.6
-	var snapshot := guide.route_snapshot() if guide != null else {}
+	var snapshot := _way()
 	if van_due and (snapshot.is_empty() or speed <= Rules.PACING_SPEED):
 		_van_wait = RouteAhead.RETRY_SECONDS
 		return
@@ -747,7 +747,7 @@ func _schedule(v: Array, moving: bool) -> void:
 		_road_request.end_room = Pavement.END_ROOM
 		_road_request.min_lanes = 1
 		_road_request.classes = 0b1111
-	_road_request.reach = maxf(LENS_REACH, traffic.lens_birth() + 50.0) if traffic.through_lens() else 0.0
+	_see_up_the_road(_road_request, float(v[1]) / 3.6)
 	# The place too: not where one of this size was just seen.
 	_road_request.suitable = func(at: Vector3) -> bool:
 		return _off_entrances(at) and Rules.site_free(Vector2(at.x, at.z), _is_major(kind), _recency, others)
@@ -782,6 +782,28 @@ func _schedule(v: Array, moving: bool) -> void:
 	Exposure.report(&"crash_scenes", _exposure_family(kind), _exposure_id, Exposure.Stage.PREPARED)
 
 
+## How far up the road a place is looked for (m): through a lens past the clear stretch, which is longer
+## than the usual search on High and up.
+func _search_length() -> float:
+	return maxf(RouteAhead.MAX_DISTANCE, traffic.lens_birth() + 50.0) if traffic.through_lens() else RouteAhead.MAX_DISTANCE
+
+
+## Sets how far and how coarsely the road ahead is read. The samples are spread wider on a longer search, so
+## it offers no more places than before and costs no more.
+func _see_up_the_road(request: RouteAhead.Request, speed: float) -> void:
+	request.reach = maxf(LENS_REACH, traffic.lens_birth() + 50.0) if traffic.through_lens() else 0.0
+	request.limit = _search_length()
+	request.sample = RouteAhead.SAMPLE_DISTANCE
+	if traffic.through_lens():
+		var end := minf(request.limit, maxf(request.arrival.y * speed, request.reach))
+		request.sample = maxf(RouteAhead.SAMPLE_DISTANCE,
+				(end - request.arrival.x * speed) / (RouteAhead.MAX_CANDIDATES - 1))
+
+
+func _way() -> Dictionary:
+	return guide.route_snapshot(_search_length()) if guide != null else {}
+
+
 func _stale_route(spot: Dictionary) -> bool:
 	return int(spot.get("route_revision", 0)) != 0 and (guide == null \
 			or not guide.route_snapshot_valid(spot["route_generation"], spot["route_revision"]))
@@ -794,7 +816,7 @@ func _stale_route(spot: Dictionary) -> bool:
 func _off_route(placed_scene: Dictionary) -> bool:
 	if not _stale_route(placed_scene):
 		return false
-	var snapshot := guide.route_snapshot() if guide != null else {}
+	var snapshot := _way()
 	if snapshot.is_empty():
 		return false
 	var mid: Vector2 = placed_scene["mid"]

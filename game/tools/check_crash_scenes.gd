@@ -957,6 +957,21 @@ func _check_street_view_depth(map: Node3D) -> void:
 		var skit_hidden := cs._hidden(skit)
 		if plain_hidden != hidden or skit_hidden != hidden:
 			problems.append("High street view: at %.0f m (reach %.0f), crash hidden %s, skit hidden %s" % [dist, traffic.lens_birth(), plain_hidden, skit_hidden])
+	# A straight open street offers a place past the clear stretch, guided or not, at any speed.
+	var g: LaneGraph = made[0]
+	var way := {"points": PackedVector2Array([Vector2.ZERO, Vector2(1200.0, 0.0)]), "edges": PackedInt32Array([0, 0]),
+			"distances": PackedFloat32Array([0.0, 1200.0]), "along": 10.0, "off_route": 0.0}
+	for speed: float in [3.0, 8.0, 14.0, 25.0]:
+		for snapshot: Dictionary in [{}, way]:
+			var request := RouteAhead.Request.new()
+			request.arrival = CrashScenes.Rules.LOOKAHEAD
+			cs._see_up_the_road(request, speed)
+			var farthest := 0.0
+			for c: Dictionary in RouteAhead.candidates(g, snapshot, Vector3(10.0, 0.0, 0.0), Vector2.RIGHT, speed, request):
+				farthest = maxf(farthest, (c["point"] as Vector2).x - 10.0)
+			if farthest <= traffic.lens_birth():
+				problems.append("High street view: at %.0f m/s %s the search ends at %.0f m, inside the clear %.0f m" % [
+						speed, "unguided" if snapshot.is_empty() else "guided", farthest, traffic.lens_birth()])
 	Tiers.level = level
 	cs.free()
 	traffic.queue_free()

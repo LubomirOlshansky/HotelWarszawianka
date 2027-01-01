@@ -21,6 +21,10 @@ class Request:
 	var arrival := Vector2(6.0, 12.0)
 	## Look at least this far ahead however slow the car (m): a street-level view sees a straight street's first 120 m.
 	var reach := 0.0
+	## No farther than this (m); only what may stand far up the street asks for more.
+	var limit := MAX_DISTANCE
+	## How far apart the samples are (m).
+	var sample := SAMPLE_DISTANCE
 	var span := 0.0
 	var before := 0.0
 	var end_room := 0.0
@@ -53,7 +57,7 @@ static func candidates(graph: LaneGraph, route_snapshot: Dictionary, player_at: 
 	if not is_finite(speed) or speed <= 0.0 or not player_at.is_finite():
 		return result
 	var first := maxf(0.0, request.arrival.x * speed)
-	var end := minf(MAX_DISTANCE, maxf(request.arrival.y * speed, request.reach))
+	var end := minf(request.limit, maxf(request.arrival.y * speed, request.reach))
 	if first > end:
 		return result
 	var road := current_road(graph, player_at, heading)
@@ -84,7 +88,7 @@ static func _unguided(g: LaneGraph, road: Array, speed: float, req: Request,
 			_add(g, edge, lane, at, sample / speed, travel, req, {}, result)
 			if result.size() >= MAX_CANDIDATES:
 				return
-			sample += SAMPLE_DISTANCE
+			sample += req.sample
 		walked += room
 		if walked >= window.y:
 			return
@@ -147,7 +151,7 @@ static func _guided(g: LaneGraph, snapshot: Dictionary, road: Array, player: Vec
 							return
 						# The displayed connector has no lane span of its own.
 						while sample < next_d:
-							sample += SAMPLE_DISTANCE
+							sample += req.sample
 						d = next_d
 						continue
 			if edge < 0 or not _drivable(g, edge):
@@ -174,7 +178,7 @@ static func _guided(g: LaneGraph, snapshot: Dictionary, road: Array, player: Vec
 				_add(g, edge, lane, s, (sample - start) / speed, p, req, snapshot, result)
 				if result.size() == MAX_CANDIDATES:
 					return
-				sample += SAMPLE_DISTANCE
+				sample += req.sample
 			d = next_d
 
 
