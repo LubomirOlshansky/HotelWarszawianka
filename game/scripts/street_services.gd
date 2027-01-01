@@ -268,7 +268,7 @@ static func base(s: Models.Shape, w: float, z0: float, z1: float, sill: float, b
 				s.quad(a, a + inset, b + inset, b, WELL, inside)
 			s.side_rect(side * w + inset.x, side, sill, belt, arc[0].z, arc[-1].z, WELL)
 			s.wheel(Vector3(side * (w - 0.021 - tyre_width * 0.5), yc, z), radius, tyre_width,
-					8, side, TYRE, HUB, 0, false, 0.61, LIFT)
+					8, side, TYRE, HUB, 0, false, 0.54, LIFT)
 			if axle == 0 and doors != Vector2.ZERO:
 				_skin(s, opening, doors.x, side * w, sill, belt, finish)
 				opening = PackedVector2Array([Vector2(doors.y, sill)])

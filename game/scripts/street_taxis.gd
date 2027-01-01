@@ -318,7 +318,7 @@ static func _flank(s: Models.Shape, p: Dictionary, profile: PackedVector2Array, 
 		_sill(s, skin, inner, sill, arc[-1].x, z1)
 		var width := (0.30 if i == 0 else 0.34) if wedge else (0.245 if van else 0.235)
 		var tyre_edge := w + (0.024 if wedge else 0.018)
-		_wheel(s, side, tyre_edge, width, axle, r, hub, 0.71 if van else 0.73)
+		_wheel(s, side, tyre_edge, width, axle, r, hub, 0.56 if van else 0.66)
 	var door_top := minf(_height(profile, mid.x), _height(profile, mid.y)) - 0.035
 	var upper := _upper_edge(profile, mid.x, mid.y)
 	upper.reverse()
