@@ -1834,7 +1834,7 @@ func _check_view_hint(hud: Hud) -> void:
 				problems.append("view hint %s: clipped or obstructed %s" % [context, plate])
 			_gap(hud._view_label, hud._view_close, hud.pt)
 			_round_hit(hud._view_close, hud.pt)
-	hud._end_view_hint()
+	hud.end_view_hint()
 	Lang.set_code(old_lang)
 	Access.text_scale = old_scale
 	hud.apply_text_scale()
@@ -1915,7 +1915,7 @@ func _check_quiet_hud(hud: Hud) -> void:
 		var plate := hud._view_plate.get_global_rect()
 		if not hud._wallet.visible or not hud._koguty.visible or not hud._view_plate.visible or plate.intersects(hud._koguty.get_global_rect()) or plate.intersects(hud._wallet.get_global_rect()):
 			problems.append("the view highlight must clear money and police with and without zoom")
-	hud._end_view_hint()
+	hud.end_view_hint()
 	hud.set_koguty(0, 0)
 	hud._quiet_tick(Hud.PAID_TIME + Hud.WALLET_SHOW + 0.1)
 	hud.set_zoom_known(true)

@@ -456,10 +456,10 @@ func _endings() -> void:
 
 func _back(how: String) -> void:
 	_car.throttle = 0.0
-	var at := Vector2(_q._place["start"][0], _q._place["start"][1])
+	var at := Vector2(_q._place["exit"][0], _q._place["exit"][1])
 	_ok(_q.phase == Activity.Phase.IDLE and _q.stage == BoarRush.Stage.NONE, "R5 %s: it goes on" % how)
 	_ok(_car.model == OWN and _car.tow_top == 0.0 and not _q._trailer.visible, "R5 %s: the trailer stays on the car" % how)
-	_ok(Vector2(_car.global_position.x, _car.global_position.z).distance_to(at) < 1.0, "R5 %s: the player's car is not at the start" % how)
+	_ok(Vector2(_car.global_position.x, _car.global_position.z).distance_to(at) < 1.0, "R5 %s: the player's car is not in the street" % how)
 	_ok(not _hud.horn[0] and not _hud.capture_nitro_taps, "R5 %s: the horn stays" % how)
 	_ok(not _q.has_target() and not _q.herd.visible, "R5 %s: the arrow or the herd stays" % how)
 	_ok(not _police.gentle and not _police.off_duty and _traffic.police_target == 3, "R5 %s: the police are not as before" % how)

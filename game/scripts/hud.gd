@@ -1108,7 +1108,7 @@ func _ready() -> void:
 	_view_plate.add_child(_view_close)
 	_view_close.pressed.connect(func() -> void:
 		if showing_view_hint():
-			_end_view_hint()
+			end_view_hint()
 			view_dismissed.emit())
 	_zoom_out_button = UiKit.icon_button("minus", pt)
 	add_child(_zoom_out_button)
@@ -1126,7 +1126,7 @@ func _ready() -> void:
 	_next_plate = Panel.new()
 	_next_plate.name = "NextLine"
 	_next_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_next_plate.add_theme_stylebox_override("panel", UiKit.box(UiKit.NIGHT_CARD, UiKit.LINE, pt, UiKit.R_PILL, 1.0, 0.0))
+	_next_plate.add_theme_stylebox_override("panel", UiKit.box(UiKit.NIGHT_CARD, Color.TRANSPARENT, pt, UiKit.R_SMALL, 0.0, 0.0))  # a caption, no button
 	add_child(_next_plate)
 	_next_line = _label(UiKit.T_LABEL, UiKit.SECONDARY_INK)
 	_next_line.clip_text = true
@@ -1273,7 +1273,7 @@ func allow_view(on: bool) -> void:
 		_view_allowed = on
 		_view_touch = -1
 		if not on:
-			_end_view_hint()
+			end_view_hint()
 			_view_button.hide()
 		_mark()
 
@@ -1342,7 +1342,7 @@ func _draw_view_hint() -> void:
 			_view_plate.draw_texture(icon, p, UiKit.GOLD if i == _view_choice else UiKit.INK)
 
 
-func _end_view_hint() -> void:
+func end_view_hint() -> void:
 	_view_time = 0.0
 	_view_plate.hide()
 	(_view_button.get_child(0) as TextureRect).modulate = UiKit.INK
@@ -4532,7 +4532,7 @@ func _frame(dt: float) -> void:
 	if _view_time > 0.0:
 		_view_time -= reading_dt
 		if _view_time <= 0.0 or not view_available() or (_view_choice < 0 and not view_hint_ready()):
-			_end_view_hint()
+			end_view_hint()
 		elif _view_choice >= 0 and not Access.calm:
 			_view_plate.modulate.a = minf(1.0, _view_time * 5.0)
 	_messages_tick(reading_dt, covered)

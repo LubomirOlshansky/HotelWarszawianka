@@ -250,6 +250,8 @@ const ARGUMENT_STEP := 0.8
 const ARGUMENT_END := 3.0
 ## The radio's line once per scene when placed (if a station plays).
 const RADIO_GROUP := "radio_host"
+## A mission asks for a sure scene by this group: `call_group(SCENES_GROUP, "promise", kinds)`.
+const SCENES_GROUP := "street_scenes"
 const RADIO_TAG := "crash"
 const LINES := "crash_scene"
 ## The people: [tag in `crash_scene`, shirt, trousers 0..1]. 0-1 the drivers, 2 the officer,
@@ -294,6 +296,9 @@ var _recency := Rules.Recency.new()
 var _pending := {}
 ## By size (big: true): the kind that waits for a spot, and when it may be tried again.
 var _next_kind := {true: "", false: ""}
+## Asked for by a mission (`promise`): the next small scene is one of these, whatever its clock says.
+var _promised: Array = []
+var _promise_seen := Callable()
 var _retry_at := {true: 0.0, false: 0.0}
 var _prepared_near := {}
 var _road_request := RouteAhead.Request.new()
@@ -432,6 +437,7 @@ func install(ctx) -> void:
 ## Start after Main has supplied the guide, pooled walkers and activity callbacks.
 func start(parent: Node, car: Node3D, flag: String) -> void:
 	name = "CrashScenes"
+	add_to_group(SCENES_GROUP)
 	parent.add_child(self)
 	setup()
 	# Cars out of driveways: not a moment of the beat, but quiet at the same times and on the same route.
@@ -552,6 +558,18 @@ func _tick_van(dt: float) -> void:
 		_van_stage = VanStage.ELIGIBLE
 
 
+## One of these small kinds, in a drawn order, comes at the next place on the way with room for it, and is asked for again until the
+## player has seen one. The beat and the quiet times still hold. `on_seen` is called then, once. An empty list takes the request back.
+func promise(kinds: Array, on_seen := Callable()) -> void:
+	_promise_seen = on_seen
+	_promised = kinds.filter(func(kind: String) -> bool: return not _is_major(kind))
+	for i in range(_promised.size() - 1, 0, -1):  # another one each game
+		var j := _rng.randi() % (i + 1)
+		var kind: String = _promised[i]
+		_promised[i] = _promised[j]
+		_promised[j] = kind
+
+
 ## One tick, `dt` seconds after the last.
 func step(dt: float) -> void:
 	_clock += dt
@@ -628,6 +646,10 @@ func _observe(visible: bool, dt: float, promised := false) -> void:
 	_recency.observe(visible, dt, _exposure_family(kind), scene["mid"], major)
 	if _recency.needs_observation():
 		return
+	if kind in _promised:
+		_promised = []
+		if _promise_seen.is_valid():
+			_promise_seen.call()
 	if skits.cast != null:
 		skits.witnessed(kind, scene["skit_ending"])
 	if promised and _van_stage == VanStage.PLACED:
@@ -657,9 +679,9 @@ func _off_entrances(at: Vector3) -> bool:
 
 
 func _schedule(v: Array, moving: bool) -> void:
-	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0
+	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0 and _promised.is_empty()
 	var big_due: bool = moving and wait <= 0.0 and _clock >= _retry_at[true]
-	var small_due: bool = moving and small_wait <= 0.0 and _clock >= _retry_at[false]
+	var small_due: bool = moving and (small_wait <= 0.0 or not _promised.is_empty()) and _clock >= _retry_at[false]
 	if not van_due and not big_due and not small_due and _pending.is_empty():
 		return
 	if bool(v[2]) or _quiet():
@@ -1304,6 +1326,12 @@ func caught_paint(paint: Color) -> void:
 ## The kind of this size that waits for a spot: drawn by the shares among the kinds the player has not
 ## just seen, kept until one is seen. "" while they all rest.
 func _due_kind(major: bool) -> String:
+	if not major and not _promised.is_empty():
+		var open := _small_shares()
+		for kind: String in _promised:
+			if float(open.get(kind, 0.0)) > 0.0 and _recency.rested(_exposure_family(kind)):
+				return kind
+		_promised = []  # seen a moment ago, or not at this hour
 	if major and _clock < _caught_until and _recency.rested(_exposure_family(CAUGHT)):
 		return CAUGHT
 	var queued: String = _next_kind[major]
