@@ -16,13 +16,13 @@ local reference locations for the linked galleries.
 
 ## 2. Massing
 
-3D check: refs/ratusz_solidarnosci/3dtiles/ratusz_solidarnosci_top.png 2027-01-01; both glass vaults agree in place, length and bend, and ratusz_andersa_top.png shows the flat shelters on both Andersa islands.
+3D check: refs/ratusz_solidarnosci/3dtiles/ratusz_solidarnosci_top.png 2027-01-01; true-scale frames refs/m_rat_top, m_rat_n, m_rat_s, m_and_top and m_and_e; the slabs, the curved glass section and the taper agree, the start and length of the roofs do not (an earlier version of this line said they did, from looking only). Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
 
 | Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |
-| North vault | Tram island with stair 3 at the west end | Street-photo brief and mapped plan | fixed: 60 m long, 3.6 m high, fitted across the taper |
-| South vault | Tram island with stair 2 at the west end | Street-photo brief and mapped plan | fixed: 56 m long, same section and rib pitch |
-| Andersa roofs | Two long, narrow islands | Street-photo brief and mapped plan | fixed: two 14 × 2.6 m roofs, rising 0.17 m towards the tracks |
+| South vault, by the office block | Starts at (-1498.6, -1166.8) | About 43.5 m long, from (-1513.5, -1155.4) to (-1473.7, -1173.2): it begins at the west end of the slab, over the stair landing. 4.6 m wide there, 2.9 m in the middle, to a point; crest 4 to 4.5 m over the street | differs: ours is 60 m long and 3.6 m over the slab, begins about 18 m too far east (to keep the stairwell clear) and runs about 34 m past the real east end |
+| North vault, by the car lanes | Starts at (-1498.3, -1177.5) | About 44 m long, from (-1521.4, -1169.2) to (-1484.3, -1192.6), again from the west end of the slab; 4.4 m wide, crest 4 to 4.5 m over the street | differs: ours is 56 m long, begins about 23 m too far east and runs about 36 m past the real east end |
+| Andersa roofs | Two long, narrow islands | Small flat shelters about 8 × 2 m: two on the south island, around (-1586.5, -1203.5) and (-1579.7, -1189.5), one on the north island around (-1611.5, -1256) | differs: ours are two 14 × 2.6 m roofs, one on each island, at the right spots but about 6 m too long, and the second southern shelter is missing |
 
 ## 3. Facade
 

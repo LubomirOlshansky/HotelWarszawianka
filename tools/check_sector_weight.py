@@ -20,11 +20,10 @@ them with tools/sector_weight.json:
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
-2027-01-01, batch 3 (PR 2331, a cloud bake of the joined branch): two light sectors at the edge, nodes and pieces only.
-s_-3_3 pieces 37 (from 33): new ground floors in three materials and the kerbside cars. s_-7_3 nodes 23 (from 19) and
-pieces 16 (from 13): its first parked cars (two kinds and their collider). The city as a whole stays inside the slack.
+2027-01-01, batch 3 (PR 2331, a cloud bake of the joined branch): a light sector at the edge, nodes and pieces only.
+s_-3_3 48 nodes and 36 pieces (from 45 and 33): new ground floors in three materials.
 
-2026-12-31, places seen from behind the car (PR 2314, a cloud bake of the whole city): s_-6_0 recorded at 104 nodes and
+2026-12-31, places seen from behind the car (PR 2314, a cloud bake of the whole city): s_-6_0 recorded at 103 nodes and
 86 pieces (from 97 and 78), bytes unchanged. Bar a Buu got a model of its own and Plac Europejski's offices real ground
 floors, a garage ramp and planters, each with its colliders. The other 119 sectors stay inside the record's slack.
 

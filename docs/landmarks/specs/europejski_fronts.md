@@ -10,13 +10,14 @@ Wronia 31 at (-2627, 193), north of Łucka in the game map, and the white Wronia
 
 ## 2. Massing
 
-3D check: refs/europejski/3dtiles/europejski_top.png 2027-01-01; the office block with the blade, and the lower white houses north of it, agree.
+3D check: refs/europejski/3dtiles/europejski_top.png 2027-01-01; true-scale frames refs/m_eur_top, m_eur_n, m_eur_s and m_eur_w; the plans agree, two of the heights do not (rows marked "differs"). Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
 
 | Volume | Map | 3D view / street survey | Verdict |
 | --- | --- | --- | --- |
-| Wronia 31 | 50.5 m at (-2627, 193) | Graphite grid and 4.5 m glass base | fixed: street-level cladding over the existing landmark |
-| White flats | 17.5 m at (-2610, 147) | White front with shops and balconies | fixed: street front with two lower balcony levels |
-| White shops and flats | 7.6 and 14 m at (-2619, 111) and (-2633, 111) | Continuous white frontage with individual awnings | match: existing footprints and upper walls |
+| Wronia 31 | 50.5 m at (-2627, 193) | Blade to 50.5 m over a 25 m block, graphite grid and 4.5 m glass base | match: volumes as measured in wronia31.md; this spec adds only street-level cladding |
+| White flats | 17.5 m at (-2610, 147) | Plan within 0.5 m. Eaves about 15 m, a low pitched roof with dormers to about 18 m | differs: ours is a flat-topped 17.5 m wall, about 2.5 m high at the eaves and without the pitch; street front with two lower balcony levels fixed |
+| White shops | 7.6 m at (-2619, 111) | Plan within 0.5 m. Roof edge 7.3 to 8.3 m, air-conditioning plant to about 12 m | match: footprint and wall; the roof plant is left out |
+| Hall behind the shops | 14 m at (-2633, 111) | Plan within 0.5 m. A flat roof at about 5 m, and along the square a glazed lean-to falling from 4.4 to 3.7 m | differs: the map height is about 9 m too much, so ours stands over the shops where the real one is hidden behind them |
 
 ## 3. Facade
 
