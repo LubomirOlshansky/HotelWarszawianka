@@ -151,6 +151,10 @@ const WINTER_FALL := 0.0
 ## tree_season in winter: autumn colour, all fallen, no blossom, snow caught on the twigs (w).
 const WINTER_TREES := Vector4(1.0, 1.0, 0.0, 0.6)
 var season := SEASON_SUMMER
+## A snow job can borrow Zima without changing the player's setting or running down their shower clock.
+var _season_lent := false
+var _season_wet := 0.0
+var _season_snow := 0.0
 ## The city's Christmas (the trees, the rink and the stalls, the light figures, the garlands on
 ## Krakowskie): the only place that says when it stands. Always in Zima; in Lato only on the days the
 ## real city keeps it, so a player on the default season has it at Christmas, and never in a run with
@@ -254,6 +258,7 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 func set_mode(m: int) -> void:
 	if _wet_held:
 		return
+	give_back_season()
 	_set_mode(clampi(m, 0, 2), false)
 	if _settings != null:
 		_settings.set("weather", mode)
@@ -261,6 +266,7 @@ func set_mode(m: int) -> void:
 
 ## The settings row (main.gd `_on_setting`): 0 Lato, 1 Zima; kept in the settings.
 func set_season(v: int) -> void:
+	give_back_season()
 	_ice_due = clampi(v, 0, 1) == SEASON_WINTER and season != SEASON_WINTER
 	_set_season(clampi(v, 0, 1))
 	if _settings != null:
@@ -278,21 +284,42 @@ func ice_note(hud: Object, flying: bool) -> void:
 	_ice_due = false
 
 
-func _set_season(v: int) -> void:
+## Lend winter over the current sky. The summer shower, puddles and any driving override resume as they were.
+func borrow_winter() -> bool:
+	if season == SEASON_WINTER or _lent:
+		return false
+	_season_lent = true
+	_season_wet = wet
+	_season_snow = snow
+	_set_season(SEASON_WINTER, -1.0, false)
+	return true
+
+
+## A weather or season choice made during the loan takes over immediately.
+func give_back_season() -> void:
+	if not _season_lent:
+		return
+	_season_lent = false
+	wet = _season_wet
+	_set_season(SEASON_SUMMER, _season_snow, false)
+
+
+func _set_season(v: int, road_snow := -1.0, refresh_xmas := true) -> void:
 	season = v
 	var winter := season == SEASON_WINTER
 	if _lent:
 		wet = _lent_wet
 	snow_cover = (WINTER_COVER if cover_override < 0.0 else cover_override) if winter else 0.0
-	snow = 1.0 if winter else 0.0
+	snow = road_snow if road_snow >= 0.0 else (1.0 if winter else 0.0)
 	trees_now = WINTER_TREES if winter else _trees
 	RenderingServer.global_shader_parameter_set(&"tree_season", trees_now)
 	if winter:
 		wet = 0.0  # a summer shower's puddles are gone the moment it is winter
 	_apply(true)
 	season_changed.emit(season)
-	xmas = xmas_on(season, _summer_only, _date if _date > 0 else _today())
-	xmas_changed.emit(xmas)
+	if refresh_xmas:
+		xmas = xmas_on(season, _summer_only, _date if _date > 0 else _today())
+		xmas_changed.emit(xmas)
 
 
 ## Whether the city's Christmas stands in `s` on the day `ymd` (yyyymmdd). Static and pure.
@@ -333,6 +360,7 @@ func _set_mode(m: int, instant: bool) -> void:
 func set_state(s: int, instant := false) -> void:
 	if _wet_held:
 		return
+	give_back_season()
 	_lent = false
 	state = s % NAMES.size()
 	if instant:
@@ -355,7 +383,7 @@ func toggle() -> void:
 ## A mission's weather (mood.gd): this much rain on streets this wet, at once. The player's mode, the shower clock and the
 ## settings stay as they are; in Zima the rain falls as snow and nothing gets wet. A weather the player picks meanwhile wins.
 func borrow(rain: float, wetness: float) -> void:
-	if _wet_held or _lent:
+	if _wet_held or _lent or _season_lent:
 		return
 	_lent = true
 	_lent_wet = wetness
@@ -389,7 +417,7 @@ func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_frame(minf(dt, 0.25))
 	var rain := _applied.x
-	if rain > 0.0:
+	if rain > 0.0 and not _season_lent:
 		_streak_phase += 0.3 * rain * dt
 		RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
 	spent_usec += Time.get_ticks_usec() - t0
@@ -401,7 +429,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED and _away_at >= 0:
 		var away := (Time.get_ticks_msec() - _away_at) / 1000.0
 		_away_at = -1
-		if showers and not _lent and away > AWAY and (phase != IDLE or wet > 0.0):
+		if showers and not _lent and not _season_lent and away > AWAY and (phase != IDLE or wet > 0.0):
 			phase = IDLE
 			amount = 0.0
 			wet = 0.0
@@ -412,7 +440,7 @@ func _notification(what: int) -> void:
 
 
 func _frame(dt: float) -> void:
-	if _wet_held or _lent:
+	if _wet_held or _lent or _season_lent:
 		return
 	if showers:
 		_shower(dt * speed)

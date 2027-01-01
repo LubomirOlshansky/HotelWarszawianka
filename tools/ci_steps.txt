@@ -338,6 +338,7 @@ siteground           smoke
 sites                quick
 sling                quick
 smooth               quick
+snowclear quick
 snowfield            quick
 softthings           smoke
 solids               smoke
