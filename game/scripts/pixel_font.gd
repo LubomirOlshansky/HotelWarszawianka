@@ -209,13 +209,15 @@ static func add_quads(st: SurfaceTool, text: String, origin: Vector3, right: Vec
 
 ## `add_quads` with neighbouring lit pixels joined into rectangles, for lettering many copies of
 ## which stand in the streets (the name plates): about a third of the triangles for the same
-## picture. `right` may be shorter than a unit (condensed letters).
+## picture. `right` may be shorter than a unit (condensed letters). `bold` is how much of a pixel every
+## stroke grows on each side: on a coarse picture a thinner stroke falls between two image pixels.
 static func add_merged_quads(st: SurfaceTool, text: String, origin: Vector3, right: Vector3, down: Vector3,
-		px: float, colour: Color, part: float) -> void:
+		px: float, colour: Color, part: float, bold := 0.0) -> void:
 	var n := down.cross(right).normalized()
 	if px < FineParts.THIN and FineParts.splits(st):
 		st = FineParts.cell(origin)
-	for r in rects(text):
+	for whole in rects(text):
+		var r := Rect2(whole).grow(bold)
 		var a := origin + right * (r.position.x * px) + down * (r.position.y * px)
 		var w := right * (r.size.x * px)
 		var h := down * (r.size.y * px)
