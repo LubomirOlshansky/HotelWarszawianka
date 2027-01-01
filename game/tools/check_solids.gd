@@ -365,10 +365,11 @@ const TOTAL := 43589
 ## 2026-12-31 (Marszałkowska's street fronts, #2292, in the map train #2284): +552 landmark faces, all in (-2, 0)
 ## (41405 → 41957): the walls of the shop fronts, the arcade's line, kiosk and columns, and the paths kept open
 ## round the banks. `--record` on the join; Tamka (#2284) and Świętokrzyska (#2291) move no face in SECTORS.
-## 2027-01-01 (batch 3, #2331): +4282 (41957 → 46239), by class on the baked sectors: parked cars +2810 (the kerbside cars of
-## street_cars.json, 8 faces each), landmarks +750 (raised houses' feet and low walls stop a car, Bar a Buu), tram and
-## bus stops +724 (their road railings are solid and end in lead-ins), buildings +8. Both paths agree, fence answers off.
-const TOTAL_TYPED := 46239
+## 2027-01-01 (batch 3, #2331): +1336 (41957 → 43293), by class on the baked sectors: landmarks +750 (raised houses'
+## feet and low walls stop a car, Bar a Buu), tram and bus stops +724 (their road railings are solid and end in
+## lead-ins), buildings +8, the map's own parked cars that stood on a trunk or a lamp the rest (fewer). The kerbside
+## cars of street_cars.json add about 2950 more once bake_street_seats.py writes them again. Fence answers off.
+const TOTAL_TYPED := 43293
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
