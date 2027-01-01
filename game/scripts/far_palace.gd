@@ -34,6 +34,25 @@ const ASIDE := 0.2
 const STONE := Color("#a98f63")
 const STONE_DARK := Color("#7d6a50")
 
+## Stone by day. At night (`lights_on`) floodlights fade up each step of the tower and some of its windows are lit.
+## UV: metres over the step's foot, and which strip of windows (0 none).
+const LIT := """shader_type spatial;
+global uniform float lights_on;
+varying vec3 stone;
+void vertex() {
+	stone = COLOR.rgb;
+}
+void fragment() {
+	ALBEDO = stone;
+	ROUGHNESS = 1.0;
+	float flood = mix(1.0, 0.22, smoothstep(0.0, 46.0, UV.x));
+	float floor_no = floor(UV.x / 5.0);
+	float lit = step(0.5, UV.y) * step(0.58, fract(sin(floor_no * 12.99 + floor(UV.y + 0.5) * 78.23) * 437.58));
+	vec3 night = mix(vec3(0.62, 0.30, 0.09) * flood, vec3(1.0, 0.74, 0.36), lit);
+	EMISSION = mix(vec3(0.199, 0.086, 0.02), night, lights_on);
+}
+"""
+
 ## --far-palace=0 (a test run): the same road without it, for its cost.
 static var on := true
 
@@ -46,12 +65,9 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mesh = _make_mesh()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 1.0
-	m.emission_enabled = true  # its floodlights: at night the sun leaves it dark
-	m.emission = Color("#c98a45")
-	m.emission_energy_multiplier = 0.34
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = LIT
 	material_override = m
 
 
@@ -104,12 +120,14 @@ static func _make_mesh() -> ArrayMesh:
 	_block(st, 0.0, 0.0, 66.0, 50.0, 0.0, 28.0, STONE)
 	for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		_block(st, s.x * 30.0, s.y * 26.0, 12.0, 12.0, 28.0, 62.0, STONE)
-		_block(st, s.x * 20.0, s.y * 20.0, 5.0, 5.0, 124.0, 138.0, STONE_DARK)
+		_block(st, s.x * 16.5, s.y * 16.5, 5.0, 5.0, 124.0, 138.0, STONE_DARK)
 	_block(st, 0.0, 0.0, 22.0, 22.0, 28.0, 124.0, STONE)
+	var strip := 0.0
 	for i in 4:  # the dark strips of windows that draw it tall
 		for x: float in [-15.0, -9.0, -3.0, 3.0, 9.0, 15.0]:
+			strip += 1.0
 			_block(st, x if i < 2 else (22.1 if i == 2 else -22.1), (22.1 if i == 0 else -22.1) if i < 2 else x,
-					1.4 if i < 2 else 0.2, 0.2 if i < 2 else 1.4, 34.0, 118.0, STONE_DARK)
+					1.4 if i < 2 else 0.2, 0.2 if i < 2 else 1.4, 34.0, 118.0, STONE_DARK, 1.0, strip)
 	_block(st, 0.0, 0.0, 15.0, 15.0, 124.0, 150.0, STONE)
 	_block(st, 0.0, 0.0, 11.0, 11.0, 150.0, 168.0, STONE)
 	_block(st, 0.0, 0.0, 7.0, 7.0, 168.0, 180.0, STONE_DARK)
@@ -118,8 +136,8 @@ static func _make_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-## A block with half sides `hx`, `hz` from `y0` to `y1`, its top `top` of its foot.
-static func _block(st: SurfaceTool, x: float, z: float, hx: float, hz: float, y0: float, y1: float, col: Color, top := 1.0) -> void:
+## A block with half sides `hx`, `hz` from `y0` to `y1`, its top `top` of its foot; `strip` numbers a strip of windows.
+static func _block(st: SurfaceTool, x: float, z: float, hx: float, hz: float, y0: float, y1: float, col: Color, top := 1.0, strip := 0.0) -> void:
 	var c: Array[Vector2] = [Vector2(-hx, -hz), Vector2(hx, -hz), Vector2(hx, hz), Vector2(-hx, hz)]
 	st.set_color(col)
 	for i in 4:
@@ -130,7 +148,9 @@ static func _block(st: SurfaceTool, x: float, z: float, hx: float, hz: float, y0
 				Vector3(x + b.x * top, y1, z + b.y * top), Vector3(x + a.x * top, y1, z + a.y * top)]
 		for k: int in [0, 1, 2, 0, 2, 3]:
 			st.set_normal(n)
+			st.set_uv(Vector2(0.0 if k < 2 else y1 - y0, strip))
 			st.add_vertex(q[k])
 	for k: int in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(y1 - y0, strip))
 		st.add_vertex(Vector3(x + c[k].x * top, y1, z + c[k].y * top))
