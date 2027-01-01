@@ -15587,30 +15587,56 @@ func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: Pa
 
 ## Whole windows on every wall (2026-12-31): the window axes ran on from wherever the bake's UV.x stood, so walls
 ## began and ended with a sliver of a window at the corner. Each flat stretch of a building's wall gets a whole number of
-## axes, set in its middle (`_bay_fit`).
+## axes, set in its middle (`_bay_fit`). Two triangles that meet along a slanted edge are one wall even where the model
+## bends it a little: with axes of their own, that edge cut windows and doors into wedges (Filtrowa, 2027-01-01).
 func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
 		dropped: PackedByteArray, run: Vector2i, dress: Dictionary) -> PackedVector2Array:
 	var planes: Array = []  # [normal, a point on it, UV2.x, triangles, their spans along it]
+	var slants := {}  # the middle of a slanted edge -> the triangles that meet there
+	var mids := {}    # triangle -> the middles of its slanted edges; the triangles still to place
 	for t in range(run.x, run.y, 3):
 		if dropped[t / 3] or uv[t].x < 0.0 and uv[t].y < -0.5 or absf(nrm[t].y) > 0.2:
 			continue
-		var n := Vector2(nrm[t].x, nrm[t].z).normalized()
-		var at := Vector2(pos[t].x, pos[t].z)
-		var plane: Array = []
-		for q: Array in planes:
-			if n.dot(q[0]) > 0.9995 and absf((at - (q[1] as Vector2)).dot(q[0])) < 0.12 and is_equal_approx(uv2[t].x, q[2]):
-				plane = q
-				break
-		if plane.is_empty():
-			plane = [n, at, uv2[t].x, [], []]
-			planes.append(plane)
-		var tangent := Vector2(-(plane[0] as Vector2).y, (plane[0] as Vector2).x)
-		var span := Vector2(INF, -INF)
-		for k in range(t, t + 3):
-			var s := (Vector2(pos[k].x, pos[k].z) - (plane[1] as Vector2)).dot(tangent)
-			span = Vector2(minf(span.x, s), maxf(span.y, s))
-		(plane[3] as Array).append(t)
-		(plane[4] as Array).append(span)
+		mids[t] = []
+		for k in 3:
+			var a := pos[t + k]
+			var b := pos[t + (k + 1) % 3]
+			if absf(a.y - b.y) > 0.5 and Vector2(a.x - b.x, a.z - b.z).length() > 0.5:
+				var mid := (a + b).snappedf(0.02)
+				(mids[t] as Array).append(mid)
+				if not slants.has(mid):
+					slants[mid] = []
+				(slants[mid] as Array).append(t)
+	for first: int in mids.keys():
+		var waiting: Array = [[first, []]]  # [triangle, the plane of the one it meets]
+		while not waiting.is_empty():
+			var next: Array = waiting.pop_back()
+			var t: int = next[0]
+			if not mids.has(t):
+				continue
+			var n := Vector2(nrm[t].x, nrm[t].z).normalized()
+			var at := Vector2(pos[t].x, pos[t].z)
+			var plane: Array = next[1]
+			if not plane.is_empty() and (n.dot(plane[0]) < 0.98 or not is_equal_approx(uv2[t].x, plane[2])):
+				continue
+			for q: Array in (planes if plane.is_empty() else []):
+				if n.dot(q[0]) > 0.9995 and absf((at - (q[1] as Vector2)).dot(q[0])) < 0.12 and is_equal_approx(uv2[t].x, q[2]):
+					plane = q
+					break
+			if plane.is_empty():
+				plane = [n, at, uv2[t].x, [], []]
+				planes.append(plane)
+			var tangent := Vector2(-(plane[0] as Vector2).y, (plane[0] as Vector2).x)
+			var span := Vector2(INF, -INF)
+			for k in range(t, t + 3):
+				var s := (Vector2(pos[k].x, pos[k].z) - (plane[1] as Vector2)).dot(tangent)
+				span = Vector2(minf(span.x, s), maxf(span.y, s))
+			(plane[3] as Array).append(t)
+			(plane[4] as Array).append(span)
+			for mid: Vector3 in mids[t]:
+				for mate: int in slants[mid]:
+					waiting.append([mate, plane])
+			mids.erase(t)
 	for plane: Array in planes:
 		var bay := HouseTypes.bay_width(plane[2])
 		if bay <= 0.0:

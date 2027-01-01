@@ -149,6 +149,7 @@ func _initialize() -> void:
 		_wall_roles(map)
 		_pilot_facades(map)
 	_overlap_examples()
+	_whole_windows()
 	_district_examples()
 	if failed == 0:
 		print("check_house_types: OK")
@@ -792,6 +793,27 @@ func _boundary_run() -> void:
 	for style: Vector2 in styles:
 		_expect(style.x == FacadeKit.M_COURT_GRID, "an exposed annex rear wall keeps the lit window grid")
 	HouseTypes._districts = districts
+	mb.free()
+
+
+## A house wall that bends a little between its two triangles keeps one row of windows (with two, the slanted edge cut
+## them into wedges).
+func _whole_windows() -> void:
+	var mb: Node3D = MapBuilder.new()
+	mb.data = {}
+	var q: Array[Vector3] = [Vector3(0, 0, 0), Vector3(10.7, 0, 0.2), Vector3(10.7, 18, 0.6), Vector3(0, 18, -0.5)]
+	var pos := PackedVector3Array([q[0], q[1], q[2], q[2], q[3], q[0]])
+	var nrm := PackedVector3Array()
+	for t in [0, 3]:
+		var n := (pos[t + 1] - pos[t]).cross(pos[t + 2] - pos[t]).normalized()
+		nrm.append_array([n, n, n])
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	for p in pos:
+		uv.append(Vector2(p.x, p.y))
+		uv2.append(Vector2(1.2026, 18.0))
+	uv = mb._fit_lod2_bays(null, pos, nrm, uv, uv2, PackedByteArray([0, 0]), Vector2i(0, 6), {})
+	_expect(is_equal_approx(uv[0].x, uv[5].x) and is_equal_approx(uv[2].x, uv[3].x), "a bent wall keeps one row of windows across its slanted edge")
 	mb.free()
 
 
