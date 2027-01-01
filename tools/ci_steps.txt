@@ -368,6 +368,7 @@ streetmesh           roads
 streetpass           quick
 streetrecords        quick
 streets              roads
+streetskits          quick
 strikerlift          quick
 stuckoffer           quick
 stuckspots           roads

@@ -1206,6 +1206,8 @@ func _delivery_choice() -> void:
 				"the screen has one action per path and the hunt's own pay")
 		if screen == null:
 			continue
+		_choice_fits(screen)
+		_choice_waits(guide, screen, i)
 		screen.buttons[i].pressed.emit()
 		screen.buttons[i].pressed.emit()
 		_expect(not held[0] and not hud.alone_now() and guide._delivery_screen == null and beats.size() == 2,
@@ -1250,6 +1252,37 @@ func _delivery_choice() -> void:
 		_heli_done(t)
 	hud.free()
 	dlg.free()
+
+
+## Every line of the two cards has room in both languages (the boars' Polish one lost its end on a small iPhone).
+func _choice_fits(screen: First10.DeliveryChoice) -> void:
+	for id: String in ["story_title", "story_line", "boars_title", "boars_line"]:
+		var words := First10.DeliveryChoice.words(id)
+		for l: Label in screen.find_children("*", "Label", true, false):
+			if l.text != words[0] and l.text != words[1]:
+				continue
+			for text: String in [words[0], words[1]]:
+				var w := l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+				_expect(w <= l.size.x * 0.97, "the choice's %s fits its card: %.0f of %.0f (%s)" % [id, w, l.size.x, text])
+
+
+## The choice opens over the driving with a button where GAS was: a thumb that goes on tapping the pedal, or lets go of
+## it late, picks nothing; a press after a moment's rest does.
+func _choice_waits(guide: First10, screen: First10.DeliveryChoice, i: int) -> void:
+	var down := InputEventScreenTouch.new()
+	down.pressed = true
+	for n in 8:  # the pedal tapped every 0.6 s
+		screen._input(down)
+		screen.buttons[i].pressed.emit()
+		for f in 6:
+			screen._process(0.1)
+	_expect(guide._delivery_screen == screen and guide._delivery_pick() == First10.DeliveryPick.PENDING,
+			"tapping the pedal on as the choice opens picks nothing (button %d)" % i)
+	for f in 12:
+		screen._process(0.1)
+	screen.buttons[i].pressed.emit()
+	_expect(guide._delivery_screen == screen, "the last of those presses, let go late, picks nothing (button %d)" % i)
+	screen._input(down)
 
 
 ## Closing the app on the restored offer keeps it pending until there is an answer or a timeout.

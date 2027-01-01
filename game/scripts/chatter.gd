@@ -59,7 +59,8 @@ const NEAR_MISS_GAP := 60.0
 ## "bump lines never show"; build 20 plan v3: the budget muted them when fast, in races and for
 ## REACTION_WINDOW after any reaction). Not while the car struggles, and one per LOUD_GAP s.
 ## "roof": the load on the player's roof (roof_tricks.gd), whose tree speaks while the car reverses, soon over STREET_KMH.
-const LOUD_KEYS := ["bump", "crazy", "bike", "roof"]
+## A street skit's acted line can be heard on the approach, with the same reaction budget.
+const LOUD_KEYS := ["bump", "crazy", "bike", "roof", "street_skit"]
 const LOUD_GAP := 10.0
 
 ## Reading time (F 2026-11-05: "messages disappear too fast, I don't have time to read"): how long

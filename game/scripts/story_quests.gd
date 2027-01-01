@@ -1294,6 +1294,7 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		action = "callback"
 	return {"id": id, "n": StoryArc.number(id), "of": total, "title": chapter.title, "friend": chapter.friend,
 			"text": text, "reason": blocked, "reason_key": reason_key, "action": action,
+			"resumes": act != null and act.resume_due,
 			"skip_attempt": skip_attempt(id),
 			"missed": missed.any(func(e: Dictionary) -> bool: return e.get("story", "") == id)}
 

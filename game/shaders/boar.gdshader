@@ -13,6 +13,8 @@ shader_type spatial;
 
 global uniform float rain;
 uniform float clouds = 0.18;
+// The crossing uses the same mesh with a head turn, a seated pose and a light edge on the coat.
+uniform bool street_family = false;
 
 // Copies of boar_models.gd's HIP (grown, piglet) and REACH (check_dziki.gd holds them equal). Two numbers, not a
 // const table: old Adreno drivers draw nothing with a table indexed in a shader.
@@ -25,6 +27,7 @@ const vec2 RUMP = vec2(0.72, 0.43);
 
 varying vec3 world_pos;
 varying vec3 tint;
+varying float back_light;
 
 // Turns (y, z) about x: what hangs straight down swings back by `a`.
 vec2 swing(vec2 yz, float a) {
@@ -41,7 +44,7 @@ void vertex() {
 	int bone = int(UV.y + 0.5);
 	vec3 c = COLOR.rgb;
 	if (piglet && extra && part == 4) {
-		c = vec3(0.886, 0.765, 0.58);
+		c = street_family ? vec3(0.96, 0.85, 0.66) : vec3(0.886, 0.765, 0.58);
 	} else if (piglet && (part == 1 || part == 4)) {
 		// The same shades in the young one's ginger.
 		c = min(c * vec3(1.42, 1.38, 1.22), vec3(1.0));
@@ -55,7 +58,8 @@ void vertex() {
 	float going = clamp(gait * 3.0, 0.0, 1.0);
 	float trot = clamp(gait - 1.0, 0.0, 1.0);
 	float run = clamp(gait - 2.0, 0.0, 1.0);
-	float graze = INSTANCE_CUSTOM.b;
+	float graze = street_family ? 0.0 : INSTANCE_CUSTOM.b;
+	float head_turn = street_family ? INSTANCE_CUSTOM.b : 0.0;
 	vec3 v = VERTEX;
 	vec3 n = NORMAL;
 
@@ -77,6 +81,9 @@ void vertex() {
 			v.yz = NECK + swing(v.yz - NECK, a);
 			n.yz = swing(n.yz, a);
 			v.x += (NECK.y - v.z) * (0.08 * going * sin(beat + 0.5) + 0.25 * graze * sin(beat));
+			float neck_z = v.z - NECK.y;
+			v.xz = swing(vec2(v.x, neck_z), head_turn * smoothstep(0.0, 0.23, abs(neck_z))) + vec2(0.0, NECK.y);
+			n.xz = swing(n.xz, head_turn);
 		} else if (bone == 3) {
 			float a = 0.25 + 0.7 * trot;
 			float low = RUMP.x - v.y;
@@ -111,6 +118,12 @@ void vertex() {
 		n = normalize(vec3(n.x, n.y + n.z * reach / hip * step(0.11, v.y), n.z));
 		v.y += lift * going * mix(0.09, 0.15, trot) * low + bob * (1.0 - low);
 	}
+	if (street_family && (look & 4) != 0) {
+		// Lower the haunches into a sit, keeping hooves at ground level.
+		float hind = smoothstep(-0.22, 0.56, v.z);
+		v.y -= (0.065 + 0.32 * hind) * smoothstep(0.08, hip, v.y);
+	}
+	back_light = street_family ? smoothstep(0.25, 0.9, n.y) * smoothstep(0.3, 0.82, v.y) : 0.0;
 	VERTEX = v * ((piglet ? HIP_PIGLET : HIP_GROWN) / hip);
 	NORMAL = n;
 	// What this one doesn't have folds away.
@@ -121,8 +134,8 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = tint * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
+	ALBEDO = mix(tint, vec3(0.54, 0.33, 0.19), back_light * 0.32) * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
-	EMISSION = tint * lamp_light(world_pos.xz) * 1.4 * lights_on;
+	EMISSION = (tint * lamp_light(world_pos.xz) * (street_family ? 0.9 : 1.4) + back_light * vec3(0.105, 0.067, 0.037)) * lights_on;
 }
