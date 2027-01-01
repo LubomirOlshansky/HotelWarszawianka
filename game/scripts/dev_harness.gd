@@ -992,6 +992,13 @@ func _live_switch() -> void:
 		_live_owner = m._camera_source
 
 
+## Whether this frame shows the player's camera being measured: the one set at the start, not today's
+## setting, so T and back again does not count as the same drive.
+func _view_owned() -> bool:
+	var expected: int = m.settings.camera_view if _view_start.is_empty() else int(_view_start.mode)
+	return m._camera_source == "player" and m._camera_name == Main.PlayStats.camera_name(expected)
+
+
 func _view_frame(dt: float) -> void:
 	var live := m.flags.view_bench == "live"
 	if not _street_started:
@@ -1053,7 +1060,7 @@ func _view_frame(dt: float) -> void:
 		_watch_switch()
 		m._set_view(mode, false, true, "bench")
 		return
-	var owned := m._camera_source == "player" and m._camera_name == Main.PlayStats.camera_name(m.settings.camera_view)
+	var owned := _view_owned()
 	if _view_start.is_empty():
 		if not owned:
 			return

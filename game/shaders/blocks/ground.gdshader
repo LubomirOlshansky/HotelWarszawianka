@@ -18,10 +18,13 @@ varying vec3 world_n;
 varying float layer;
 const float LOT_PAINT_BIAS = 0.46;
 // ground.gdshader's: no layer lies higher than this under a street-level lens (m)
-const float LENS_LIFT = 0.14;
+const float LENS_LIFT = 0.09;
 // Road paint and rails on top of that: 8 mm over the asphalt was less than its long pieces sag, and zebras and rails
 // broke up into crumbs from behind the car (2026-12-31).
-const float PAINT_LIFT = 0.04;
+const float PAINT_LIFT = 0.09;
+// The bare ground under all that is drawn as if it lay this much lower (metres, depth alone): a street's asphalt spans up to
+// 10 m in one piece, and where the ground bulges under it pale patches of pavement stood in the road (2026-12-31).
+const float GROUND_SINK = 0.15;
 const float DECK_GHOST_OVER = 2.5;
 
 void vertex() {
@@ -34,7 +37,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + min(0.18 * bias, (LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, (LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias) - GROUND_SINK * float(UV.y < -0.5)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 void fragment() {

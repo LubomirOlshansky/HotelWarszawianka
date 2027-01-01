@@ -401,6 +401,8 @@ func setup(world: Node3D) -> void:
 			hud.set_vehicle_shown(false)
 	if car != null and car.has_signal("impact"):
 		car.impact.connect(_on_impact)
+	if car != null and car.has_signal("bump_pressure"):
+		car.bump_pressure.connect(_on_bump_pressure)
 	_porsza = Node3D.new()
 	_porsza.name = "KebabuloPorsza"
 	var mi := MeshInstance3D.new()
@@ -429,7 +431,9 @@ func _load_run() -> void:
 	won = int(wallet.intro.get(WON_KEY, 0)) == 1
 
 
-func joined(_ctx: GameCtx) -> void:
+func joined(ctx: GameCtx) -> void:
+	if ctx.soft_things != null:
+		ctx.soft_things.connect(&"player_smash", _on_soft_smash)
 	if not active:
 		return
 	if test_jump == "palm" or test_jump == "race":
@@ -1341,7 +1345,7 @@ func _drive_lines(lines: Array, said: int, from: float, left: float) -> int:
 ## His dare on the way to Kemal's, the longest quiet drive of the opening: DARE_GOAL m without a hit. He says it once
 ## the player has driven DARE_AFTER m, only while the way left has room for it (DARE_ROOM, straight line), and his
 ## saying it starts the count. A knock of BUMP_SPEED
-## of the player's own (`_on_impact`) starts the metres again. For fun only: no money, no save, no part in the
+## of the player's own starts the metres again. For fun only: no money, no save, no part in the
 ## grade, and nothing waits for it.
 const DARE_GOAL := 300.0
 const DARE_AFTER := 80.0
@@ -1363,6 +1367,7 @@ var _dare_due := false
 var _dare := false
 var _dare_m := 0.0
 var _dare_knocks := 0
+var _dare_last_knock := -INF
 var _dare_say := ""
 var _dare_say_t := 0.0
 var _dare_shown := 0.0
@@ -1373,6 +1378,7 @@ func _dare_reset() -> void:
 	_dare = false
 	_dare_m = 0.0
 	_dare_knocks = 0
+	_dare_last_knock = -INF
 	_dare_say = ""
 	_dare_shown = 0.0
 	_treat_due = true
@@ -1411,11 +1417,14 @@ func _treat_seen() -> void:
 		_dare_say_t = DARE_SHOWN
 
 
-## A knock: the metres start again at once. He remarks on the first one only.
+## A knock restarts the metres immediately, with the cues spaced during sustained contact. He remarks on the first one only.
 func _dare_knock() -> void:
 	if not _dare:
 		return
 	_dare_m = 0.0
+	if _session - _dare_last_knock < 0.35:
+		return
+	_dare_last_knock = _session
 	_dare_knocks += 1
 	hud.cue("fail")
 	if _dare_knocks == 1:
@@ -1800,12 +1809,22 @@ func _park_porsza(k: Dictionary) -> void:
 func _on_impact(_collider: Object, speed: float) -> void:
 	if stage == Stage.TO_PALM and speed >= BUMP_SPEED:
 		bumps += 1
-	elif stage == Stage.TO_SHOP and car.last_hit_own >= BUMP_SPEED:
-		_dare_knock()  # his own share: a car that runs into him doesn't cost him the metres
 	elif stage == Stage.RACE and _count <= 0.0 and _porsza != null and car != null \
 			and car.last_hit_own > CollideRules.IMPACT_SPEED \
 			and _porsza.global_position.distance_to(car.global_position) < BUMP_NEAR:
 		_race_say("race_bump")
+
+
+## Closing speed can include the other driver's motion. The dare counts the player's own share.
+func _on_bump_pressure(_collider: Object, _speed: float) -> void:
+	if stage == Stage.TO_SHOP and car.last_hit_own >= BUMP_SPEED:
+		_dare_knock()
+
+
+## A breakable barrier has no solid collision to report through the car.
+func _on_soft_smash(speed: float) -> void:
+	if stage == Stage.TO_SHOP and speed >= BUMP_SPEED:
+		_dare_knock()
 
 
 func _bribe_available() -> bool:

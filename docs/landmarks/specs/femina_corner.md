@@ -6,11 +6,11 @@ The house at al. Solidarności 117 (−2013, −865) faces west-northwest to al.
 
 ## 2. Massing
 
-3D check: refs/femina_crossing/3dtiles/femina_crossing_top.png 2027-01-01; true-scale frames refs/m_fem_top, m_fem_n, m_fem_s and m_fem_w; plans and the cinema house agree, the corner slab is taller than ours. Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
+3D check: refs/femina_crossing/3dtiles/femina_crossing_top.png 2027-01-01; true-scale frames refs/m_fem_top, m_fem_n, m_fem_s and m_fem_w; plans and the cinema house agree, the corner slab was 7 m low before 2027-01-01 and is rebuilt to the measured heights. Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
 
 | Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |
-| Corner house | Parts 12286–12294 around (−2013, −865), heights to 30.7 m | Plan within 0.5 m. Advertisement sheets on two faces from about 7 to 28 m, a recessed top storey above them, roof edge at about 32 m, equipment to about 37 m | Differs: ours has a 25 m deck, the west sheet from 7.35 to 24.44 m and equipment to 30.7 m, so the slab is about 7 m low and the recessed storey is missing |
+| Corner house | Parts 12286–12294 around (−2013, −865), heights to 30.7 m | Plan within 0.5 m. Advertisement sheets on two faces from about 7 to 28 m, a recessed top storey above them, roof edge at about 32 m, equipment to about 37 m | Fixed: walls and sheets to the 28 m deck, the glazed storey set back 1.3 m, the roof plate at 31 to 32 m and the mast to 37.7 m |
 | East wing | Parts 12278 and 12279 around (−2006, −878), top 24.1 m | Flat roof level with the cinema house, six residential rows over a dark retail strip | Match the flat-roofed wing and street balconies |
 | Cinema house | Parts 12276 and 12277 around (−1989, −883), top 24.1 m | Plan within 0.5 m, roof edge about 24.5 m, pink render meeting the balcony wing | Match the map silhouette and add the cinema entrance at street level |
 
@@ -24,7 +24,7 @@ The house at al. Solidarności 117 (−2013, −865) faces west-northwest to al.
 | South | Service court | 135 | none (the supplied street passes face the public fronts) | no | Small service pieces sit against the corner block |
 | East | Party walls and court | 135 | none (the supplied passes do not enter the courts) | no | Flat sides and small rear setbacks |
 
-The avenue tenancies run from WACZEK through PIEROGI, KEBAB, FROGS and KURCZAK. The existing FROGS tenant keeps its own frontage. The other shops have distinct awnings and hanging signs. Above the recessed Solidarności shopfront is a 12 × 2.2 m ribbon of small dark panes. The coral sheet starts 9.5 m above the frontage pavement and stops 3.5 m below the roof. It stands 0.35 m forward of the 16.69 m mapped wall. Five 1.9 m bands suggest the windows through the mesh. Each band starts 10% across the sheet and runs for 60% of its width. Two fine vertical seams mark the joins. Cream capitals read “WIĘCEJ SOSU.”, “MNIEJ”, “STRESU.”, with “KEBABULO I SPÓŁKA” below. A second dark ribbon sits above the sheet. The avenue sheet reads “ZARAZ WRACAM” beneath a skewer and a yellow sun. The grey-green wing uses solid balcony slabs and dark rails. White bands pick out the cinema house's windows.
+The avenue tenancies run from WACZEK through PIEROGI, KEBAB, FROGS and KURCZAK. The existing FROGS tenant keeps its own frontage. The other shops have distinct awnings and hanging signs. Above the recessed Solidarności shopfront is a 12 × 2.2 m ribbon of small dark panes. The coral sheet starts 7.9 m above the frontage pavement and stops just under the 28 m deck. It stands 0.35 m forward of the 16.69 m mapped wall. Seven 1.9 m bands suggest the windows through the mesh. Each band starts 10% across the sheet and runs for 60% of its width. Two fine vertical seams mark the joins. Cream capitals read “WIĘCEJ SOSU.”, “MNIEJ”, “STRESU.”, with a kebab on its skewer and “KEBABULO I SPÓŁKA” below. A dark glazed storey stands back above the sheet, under the roof plate. The avenue sheet covers the whole face from 7.3 m to the deck and reads “ZARAZ WRACAM” beneath a skewer and a yellow sun. The grey-green wing uses solid balcony slabs and dark rails. White bands pick out the cinema house's windows.
 
 ## 4. Roof
 
@@ -66,7 +66,7 @@ L2, triangle budget 7600. Exception across the three connected houses and their 
 | --- | --- | --- | --- | --- | --- |
 | corner | Beveled stone block | 25 m deck | Junction | M_STONE | Parapet, rail, lattice mast and louvred plant |
 | ribbon | Continuous glazing with slim bars | 12 × 2.2 m below the north sheet | First and top floors | kit_ribbon | Small dark-framed panes |
-| advertisements | Two sheets with thin edges | 23.5 m and 16.2 m across | Avenue and Solidarności faces | M_STONE and M_LAMP | Skewer and sun on cream, sauce slogan over five coral window bands |
+| advertisements | Two sheets with thin edges | The full avenue face and 16.2 m across | Avenue and Solidarności faces | M_STONE and M_LAMP | Skewer and sun on cream, sauce slogan over five coral window bands |
 | retail | Recessed units and projecting signs | One measured run per street face | Pavement | Ground kit | Wraparound WACZEK trim and four neighbouring shop fronts |
 | wing | Grey-green flats and balconies | 24.1 m | East of corner | kit_panes and kit_balcony_run | Dark rails above street shops |
 | cinema | Orange-red house with white bands | 24.1 m | East of wing | M_STONE | Four doors and poster cases beneath a lit marquee |
