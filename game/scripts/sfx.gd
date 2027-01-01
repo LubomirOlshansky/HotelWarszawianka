@@ -26,7 +26,7 @@ const QuietQuit := preload("res://scripts/quiet_quit.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
-enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED }
+enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED, BOAR_CROSSING }
 const HORN_GAP := 2.5
 const NPC_HORN_RANGE := 38.0
 const NPC_HORN_GAP := 4.0
@@ -1257,8 +1257,8 @@ func try_traffic_horn(at: Vector3, two_tone: bool, gain_db: float, reason: int) 
 
 
 func _admit_traffic_horn(at: Vector3, reason: int) -> bool:
-	# The wedding cadence and scripted crazy-driver cues belong to their callers.
-	if reason == HornReason.WEDDING or reason == HornReason.CRAZY:
+	# These short scenes own the cadence of their horns.
+	if reason in [HornReason.WEDDING, HornReason.CRAZY, HornReason.BOAR_CROSSING]:
 		return true
 	if _t < _horn_ready_at:
 		return false
