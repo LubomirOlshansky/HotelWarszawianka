@@ -29,8 +29,9 @@ Cloud, release engine, four cores: without a renderer "city built" 13.2 and 15.9
 with software drawing, first start, 105 s before, 80 s after. The wait for the sectors, software drawing, a frame of
 about 130 ms: over 10 s before (it ran into its limit), 3.4 s after, one start each.
 
-Nothing Phone, 31 Dec, icon to TAP TO DRIVE, one first start each: main 82 s, this without the prepared shaders 75 s,
-with them 49 s; the start after that 36 s (40 to 44 s before). Longest still picture 4.1 s and 1.9 s.
+Phones, 31 Dec and 1 Jan, icon to TAP TO DRIVE, main against this (f0f89a2e3): Nothing Phone first start 82 to 54.5 s,
+later starts 40 to 44 down to 37.8 to 39.1 s; A56 first start 62.5 to 41.6 s, second 34.9 to 32.0 s. No errors; 25 MB more
+memory in play on the A56.
 
 The first phone build drew no ground and no houses (18 link errors): exported on a Mac, whose editor draws with Metal,
 the baker wrote SPIR-V 1.6 instead of 1.4 under the names the phone looks for. `bake_shaders.py` now asks for Vulkan
