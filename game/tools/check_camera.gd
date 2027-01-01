@@ -10,6 +10,7 @@ extends SceneTree
 ##   Add --steady-only for the street-view regressions, or --mount-only for the live physics mount.
 
 const Fakes := preload("res://tools/fakes.gd")
+const ViewGraphics := preload("res://scripts/view_graphics.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Main := preload("res://scripts/main.gd")
@@ -1025,10 +1026,17 @@ func _rain_motion() -> void:
 func _camera_handoffs() -> void:
 	var game := LookGame.new()
 	game.process_mode = Node.PROCESS_MODE_DISABLED
+	var window_size := root.size
+	root.size = Vector2i(2400, 1080)
 	root.add_child(game)
+	game.view = SubViewportContainer.new()
+	game.view.stretch = true
+	game.view.size = Vector2(root.size)
+	game.add_child(game.view)
 	game.sv = SubViewport.new()
-	game.sv.size = Vector2i(1266, 585)
-	game.add_child(game.sv)
+	game.view.add_child(game.sv)
+	game.quality = Main.Tiers.LOW
+	game.quality_choice = Main.Tiers.LOW
 	var world := Node3D.new()
 	game.sv.add_child(world)
 	game.cam = Camera3D.new()
@@ -1049,6 +1057,7 @@ func _camera_handoffs() -> void:
 	game.settings.camera_view = FollowCamera.VIEW_CABIN
 	game.fcam.set_mode(game.settings.camera_view)
 	game._started = true
+	game._apply_style()
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["cabin", "player", false], "the saved Inside choice drives the live camera")
 	game._camera_effects(game.car.global_position, 0.016)
@@ -1113,6 +1122,8 @@ func _camera_handoffs() -> void:
 	game.eyes.reset_tunnel()
 	game._update_camera(0.016)
 	_expect(not game.eyes.on and game._camera_for_stats() == ["classic", "vehicle", false], "Inside gives a covered tunnel the overhead cutaway camera")
+	_expect(game.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and game.view.material == null,
+			"the tunnel cut returns the overhead filter in the same camera update")
 	town.tunnel_z = -INF
 	game._update_camera(EyeView.TUNNEL_EXIT_S)
 	_expect(game.eyes.on and game.car._body_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
@@ -1128,14 +1139,44 @@ func _camera_handoffs() -> void:
 			"opening Fotka restores the exterior before it takes the picture")
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["photo", "venue", false] and not game.eyes.on, "Fotka keeps ownership while open")
+	_expect(game.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and game.view.material == null,
+			"the photo camera keeps the overhead filter")
 	game.fotka.close()
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
 			"the saved Inside choice returns after Fotka")
 	_flights(game, town)
+	_upscale_vhs(game)
 	_landing(game, world)
 	_bus_stop_yaw(game, town)
 	game.free()
+	root.size = window_size
+
+
+## VHS borrows the container material without losing the sharpened street
+## filter, and all three settings are restored after it releases the view.
+func _upscale_vhs(game: LookGame) -> void:
+	var kept := Main.Tiers.overrides
+	Main.Tiers.overrides = Main.Tiers.parse_overrides("lens_upscale=2")
+	game._set_view(FollowCamera.VIEW_HIGH, false)
+	game._update_camera(0.016)
+	game._apply_style()
+	var sharp := game.view.material as ShaderMaterial
+	_expect(sharp != null and sharp.shader.resource_path.ends_with("upscale.gdshader") and game.view.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
+			"sharp-bilinear uses the container's linear sampler and upscale material")
+	game._set_vhs(true)
+	_expect(game.view.material != sharp and game.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
+			"VHS keeps its own material and nearest samples")
+	game._set_view(FollowCamera.VIEW_CABIN, false)
+	game._update_camera(0.016)
+	game._set_vhs(false)
+	_expect(game.view.material == sharp and game.view.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
+			"ending VHS reuses the prepared upscale material on the current lens")
+	game._set_view(FollowCamera.VIEW_NORMAL, false)
+	game._update_camera(0.016)
+	_expect(game.view.material == null and game.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
+			"Classic restores its nearest draw despite the lens override")
+	Main.Tiers.overrides = kept
 
 
 ## A cinematic flight ends in the view from above. A street-level driver swings down from there on
@@ -1187,9 +1228,12 @@ func _flights(game: LookGame, town: Decks) -> void:
 		var dt := 1.0 / fps
 		game._set_view(f.VIEW_RISING, false)
 		game._update_camera(dt)
+		var classic_scale := game.view.stretch_shrink
+		var classic_outline: float = game.post_mat.get_shader_parameter("outline_strength")
 		for dest: int in [f.VIEW_HIGH, f.VIEW_CABIN, f.VIEW_RISING]:
 			var next := f.cycle(game.settings.camera_view, game.settings.camera_above)
 			_expect(dest == next, "cycle returns to Rising")
+			var original_scale := game.view.stretch_shrink
 			game._set_view(next, false, true, "hud")
 			var frames := 0
 			var last_yaw := game._view_yaw
@@ -1203,6 +1247,19 @@ func _flights(game: LookGame, town: Decks) -> void:
 				_expect(cam.global_position.is_finite() and cam.far > cam.near and cam.near > 0.0,
 						"finite clipping planes during travel")
 				_expect(game.eyes.on == (cam.projection == Camera3D.PROJECTION_PERSPECTIVE), "one lens owner")
+				if f.switching:
+					_expect(game.view.stretch_shrink == original_scale, "the image size holds until travel finishes")
+				_expect(game.view.texture_filter == (CanvasItem.TEXTURE_FILTER_LINEAR if game.eyes.on else CanvasItem.TEXTURE_FILTER_NEAREST)
+						and bool(game.post_mat.get_shader_parameter("lens_weather")) == game.eyes.on,
+						"the filter and weather follow the projection, including during travel")
+			if dest == f.VIEW_RISING:
+				_expect(game.view.stretch_shrink == classic_scale and game.view.material == null
+						and game.post_mat.get_shader_parameter("outline_strength") == classic_outline,
+						"Classic restores its exact scale, material and outline after travel")
+			else:
+				_expect(game._view_graphics._profile.view == (ViewGraphics.View.INSIDE if dest == f.VIEW_CABIN else ViewGraphics.View.BEHIND)
+						and game.view.stretch_shrink > classic_scale,
+						"each settled Low lens has its own key and commits the smaller image")
 			_expect(frames >= fps * 0.3 and not f.switching and game.eyes.inside() == (dest == f.VIEW_CABIN),
 					"flight to %d at %d FPS took %d frames" % [dest, fps, frames])
 		_expect(game.cam_yaw_target == 45.0 and game.settings.pitch == 40.0, "Fixed and custom pitch survive the cycle")
@@ -1849,6 +1906,7 @@ func _clear_row() -> void:
 		_expect(code.count("lens_keep(") == 1 and code.contains("lens_clear.gdshaderinc"), "%s clears the lens's trees by the shared rule" % file)
 		var drawn := code.substr(code.find("void fragment()"))
 		_expect(drawn.count("lens_fade") == 1 and drawn.contains("lens_fade < 0.5 &&"), "%s draws no dots behind the car" % file)
+		_expect(drawn.contains("PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 &&"), "%s draws no dots from inside the car" % file)
 		_expect(code.count("PROJECTION_MATRIX[3][3] < 0.5") == 1, "%s keeps the shadow of a tree that is cleared" % file)
 
 

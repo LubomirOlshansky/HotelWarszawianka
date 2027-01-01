@@ -27,6 +27,8 @@ extends SceneTree
 const Governor := preload("res://scripts/governor.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Tiers := preload("res://scripts/tiers.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
+const ViewGraphics := preload("res://scripts/view_graphics.gd")
 const CALM := 16.67
 const MISS := 33.33
 
@@ -74,6 +76,8 @@ func _wet_governor() -> Governor:
 
 
 func _initialize() -> void:
+	await process_frame
+	_check_projection_zoom()
 	var calm := func(_t: float, _i: int) -> Array: return [CALM, 4.0]
 	var jitter := func(_t: float, i: int) -> Array: return [20.0 if i % 2 == 0 else 13.33, 4.0]
 	var gpu_over := func(_t: float, i: int) -> Array: return [MISS if i % 2 == 0 else CALM, 4.0]
@@ -342,6 +346,36 @@ func _check_scene(calm: Callable, over: Callable) -> void:
 			"inherited cuts recover in reverse order")
 	_check_inheritance(calm, over)
 	_check_flight(calm, over)
+
+
+## The hidden return pose can be wider than every ground-view threshold.
+## It still becomes the controlling zoom again when Classic is restored.
+func _check_projection_zoom() -> void:
+	var camera := Camera3D.new()
+	var walkers := Pedestrians.new()
+	walkers.cam = camera
+	walkers.limit = 24
+	var map := MapBuilder.new()
+	root.add_child(map)
+	camera.size = 200.0
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var zoom := ViewGraphics.overhead_size(camera)
+	map.update_fine(zoom)
+	_expect(ViewGraphics.wide_view(zoom, false, false, 150.0) and not map._fine_shown and walkers._target(false) == 12,
+			"Classic's wide zoom trims fine detail and walkers")
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	zoom = ViewGraphics.overhead_size(camera)
+	map.update_fine(zoom)
+	_expect(not ViewGraphics.wide_view(zoom, false, true, 150.0) and map._fine_shown and walkers._target(false) == 24,
+			"the lens shows fine detail and keeps walkers regardless of the hidden zoom")
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	zoom = ViewGraphics.overhead_size(camera)
+	map.update_fine(zoom)
+	_expect(camera.size == 200.0 and ViewGraphics.wide_view(zoom, false, false, 150.0)
+			and not map._fine_shown and walkers._target(false) == 12, "Classic restores the exact overhead zoom rules")
+	map.free()
+	walkers.free()
+	camera.free()
 
 
 func _check_reflective_views(over: Callable) -> void:

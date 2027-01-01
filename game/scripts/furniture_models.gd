@@ -216,7 +216,7 @@ static func lantern() -> ArrayMesh:
 	var iron := Color("#283029")
 	_box(lantern, Vector3(0, 0.3, 0), Vector3(0.42, 0.6, 0.42), iron)
 	_box(lantern, Vector3(0, 0.66, 0), Vector3(0.3, 0.12, 0.3), iron)
-	_box(lantern, Vector3(0, 2.3, 0), Vector3(0.13, 3.2, 0.13), iron)
+	_fixture_course(lantern, Vector3.ZERO, 0.70, 3.90, 0.079, 0.055, 6, iron)
 	_box(lantern, Vector3(0, 3.92, 0), Vector3(0.3, 0.1, 0.3), iron)
 	_box(lantern, Vector3(0, 4.0, 0), Vector3(0.24, 0.08, 0.24), iron)
 	_box(lantern, LANTERN_HEAD, Vector3(0.44, 0.6, 0.44), LAMP_HEAD)
@@ -226,6 +226,34 @@ static func lantern() -> ArrayMesh:
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.45, 0), Vector3(0.34, 0.14, 0.34), iron)
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.62, 0), Vector3(0.06, 0.22, 0.06), iron)
 	return _mark_head(lantern.commit())
+
+
+## Keeps the existing mast origin, head height and red and green socket centres.
+## All parts use the same vertex-colour material and occupy one surface.
+static func traffic_signal() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("#26282b")
+	_fixture_course(st, Vector3.ZERO, 0.0, 3.6, 0.06, 0.06, 6, iron, true)
+	_box(st, Vector3(0, 3.35, 0.112), Vector3(0.32, 1.0, 0.12), iron)
+	_box(st, Vector3(0, 3.35, 0.253), Vector3(0.252, 0.92, 0.174), Color("#18191b"))
+	var colours: Array[Color] = [Color("#c8432f"), Color("#d3a438"), Color("#4f9a52")]
+	for i in colours.size():
+		var centre := Vector3(0.0, 3.65 - i * 0.30, 0.35)
+		for j in 6:
+			var a := TAU * j / 6.0
+			var b := TAU * (j + 1) / 6.0
+			var p := Vector3(cos(a), sin(a), 0.0)
+			var q := Vector3(cos(b), sin(b), 0.0)
+			_tri(st, centre + Vector3.BACK * 0.008, centre + p * 0.079 + Vector3.FORWARD * 0.008, centre + q * 0.079 + Vector3.FORWARD * 0.008, Vector3.BACK, colours[i])
+			if j < 3:
+				var inner := (p + q).normalized()
+				var visor := centre + Vector3.FORWARD * 0.012
+				_quad(st, visor + p * 0.098, visor + q * 0.098,
+						visor + q * 0.092 + Vector3.BACK * 0.086, visor + p * 0.092 + Vector3.BACK * 0.086, -inner, iron)
+				_quad(st, visor + p * 0.098, visor + q * 0.098,
+						visor + q * 0.092 + Vector3.BACK * 0.086, visor + p * 0.092 + Vector3.BACK * 0.086, inner, iron)
+	return st.commit()
 
 
 static func single_pendant() -> ArrayMesh:

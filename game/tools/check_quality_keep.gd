@@ -78,6 +78,35 @@ class FakeMain:
 		applied += 1
 
 
+## Drive the real street trial with a scripted wall clock, cap and thermometer.
+class StreetDrive:
+	extends RefCounted
+	var _keep := QualityKeep.new()
+	var quality := Tiers.LOW
+	var quality_choice := Tiers.LOW
+	var settings := Settings.new()
+	var flags := {"bench": false, "probe": false, "view_bench": ""}
+	var _phone_bench := false
+	var _cap := 60
+	var title: Object
+	var _opening_on := false
+	var car := {"vel": Vector3.FORWARD * 5.0}
+	var cap_updates := 0
+	var style_updates := 0
+
+	func _apply_fps(_keep_window: bool) -> void:
+		cap_updates += 1
+		_cap = Tiers.frame_cap(quality, settings.fps, _keep.enhanced_street(quality_choice, quality), -1, false)
+
+	func _apply_style() -> void:
+		style_updates += 1
+
+	func drive(fps: int, seconds: int, own_street := true) -> void:
+		_keep.heat = Thermal.status()
+		for i in fps * seconds:
+			_keep.street_frame(self, 1.0 / fps, own_street)
+
+
 ## What block_swap.gd reads and calls of main.gd, with the real wallet, settings and QualityKeep on scratch files.
 class SwapMain:
 	extends Node
@@ -690,6 +719,7 @@ func _initialize() -> void:
 
 	await _experimental_guard()
 	_wall_windows()
+	_street_trial()
 	_live_boundaries()
 	_live_steps()
 	_race_view()
@@ -711,6 +741,70 @@ func _initialize() -> void:
 		for line in problems:
 			print("check_quality_keep: FAIL %s" % line)
 		quit(1)
+
+
+## The fallback changes only the rendering trial, once per launch. Seven slow
+## seconds in a complete window are fine. The eighth must come from moving play.
+func _street_trial() -> void:
+	QualityKeep._session_street_fallback = ""
+	var drive := StreetDrive.new()
+	var keep := drive._keep
+	keep.strong = true
+	Thermal.forced = Thermal.NONE
+	drive.settings.fps = 60
+	drive.settings.quality = Tiers.LOW
+	drive.drive(40, 5)
+	_expect(keep._street_slow.is_empty(), "the first five seconds are settle and never counted")
+	drive.drive(40, 7)
+	drive.drive(50, 3)
+	_expect(keep.street_fallback.is_empty() and keep._street_slow.count(true) == 7,
+			"only rates strictly below 50 count, and seven slow moving seconds are allowed")
+	drive.drive(40, 10, false)
+	keep.borrowed = true
+	drive.drive(40, 10)
+	keep.borrowed = false
+	drive.car.vel = Vector3.ZERO
+	drive.drive(40, 10)
+	_expect(keep.street_fallback.is_empty() and keep._street_slow.count(true) == 7,
+			"flight, borrowed and stopped seconds do not enter the moving window")
+	drive.car.vel = Vector3.FORWARD * 5.0
+	drive.drive(60, 7)
+	drive.drive(45, 7)
+	_expect(keep.street_fallback.is_empty(), "seven slow seconds among the latest ten still qualify")
+	drive.drive(45, 1)
+	_expect(not keep.enhanced_street(Tiers.LOW, Tiers.LOW) and not keep.enhanced_street(Tiers.MEDIUM, Tiers.MEDIUM)
+			and drive._cap == 30 and drive.cap_updates == 1 and drive.style_updates == 1
+			and drive.settings.quality == Tiers.LOW and drive.quality == Tiers.LOW,
+			"eight of ten restores the ordinary cap and image together, leaving the tier saved")
+	drive.drive(60, 20)
+	_expect(drive.cap_updates == 1 and drive.style_updates == 1 and not keep.street_fallback.is_empty(),
+			"a cool fast stretch cannot restart the trial in the same session")
+
+	var hot := StreetDrive.new()
+	hot._keep.strong = true
+	_expect(not hot._keep.enhanced_street(Tiers.LOW, Tiers.LOW), "the fallback survives a city scene reload")
+	QualityKeep._session_street_fallback = ""
+	hot.quality = Tiers.MEDIUM
+	hot.quality_choice = Tiers.MEDIUM
+	hot.settings.fps = 30
+	hot._cap = 30
+	Thermal.forced = Thermal.MODERATE
+	hot.drive(30, 20)
+	_expect(hot._keep.enhanced_street(Tiers.MEDIUM, Tiers.MEDIUM) and hot.style_updates == 0,
+			"the player's 30 fps choice keeps the enhanced image even in heat")
+	hot.settings.fps = 60
+	hot._cap = 60
+	hot.drive(60, 1)
+	_expect(hot._keep.street_fallback.begins_with("heat") and hot.style_updates == 1 and hot._cap == 60,
+			"moderate heat falls back immediately on Medium without lowering its cap")
+	QualityKeep._session_street_fallback = ""
+	hot.quality = Tiers.LOW
+	hot.quality_choice = Tiers.LOW
+	hot._cap = 60
+	hot.drive(60, 1, false)
+	_expect(hot._keep.street_fallback.begins_with("heat") and hot._cap == 30, "heat in Classic brings hand-picked Low's own cap back")
+	QualityKeep._session_street_fallback = ""
+	Thermal.forced = Thermal.NONE
 
 
 ## `seconds` of frames at `fps` (each frame dt = 1/fps), `late` of the refreshes missed.
