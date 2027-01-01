@@ -109,7 +109,7 @@ func _build() -> void:
 	_summary_col.add_child(_car_name)
 	_bars = StatBars.new()
 	_bars.pt = pt
-	_bars.names = [garage.line("bar_top"), garage.line("bar_pull"), garage.line("bar_grip"), garage.line("bar_nitro")]
+	_bars.names = [garage.line("bar_top"), garage.line("bar_pull"), garage.line("bar_turn"), garage.line("bar_nitro")]
 	_bars.custom_minimum_size.y = 2.0 * StatBars.ROW * pt
 	_summary_col.add_child(_bars)
 	_bars.build()
@@ -540,7 +540,11 @@ func _dress_sign(id: String) -> void:
 
 func _under(section: String) -> String:
 	if section == "tune":
-		return Lang.pick("silnik, opony, nitro", "engine, tyres, nitro")
+		# What respect is for here: the next step of Mirek's discount, or the last one reached (upgrades.gd DISCOUNTS).
+		var next := Upgrades.next_discount(garage.respect_now())
+		if next.is_empty():
+			return _words("respect_off").replace("{off}", str(Upgrades.discount(garage.respect_now())))
+		return _words("respect_next").replace("{need}", str(next[0])).replace("{off}", str(next[1]))
 	if section == "style" and _hosted:
 		return Lang.pick("kebab na dach?", "roof kebab?")
 	var entries := _entries(section)
@@ -679,8 +683,7 @@ func _tile_state(id: String, rule: String) -> String:
 
 
 func _price(id: String) -> String:
-	var amount := int(garage.find(id)["price"]) if tab == "paint" else Upgrades.price(id, garage.wallet.tune)
-	return garage.wallet.money(amount)
+	return garage.wallet.money(garage.price_now(id))
 
 
 func _unlock(id: String, long_form: bool) -> String:
@@ -692,7 +695,7 @@ func _unlock(id: String, long_form: bool) -> String:
 	var need := int(Upgrades.car(id).get("respect", 0))
 	if need > 0:
 		return (Lang.pick("%d SZACUNKU", "%d RESPECT") if long_form else Lang.pick("%d SZAC.", "%d RESP.")) % need
-	return Lang.pick("WYGRAJ DRAG", "WIN THE DRAG")
+	return Lang.pick("PRZEJEDŹ DRAG", "RUN THE DRAG")
 
 
 func _refresh_action() -> void:
@@ -701,12 +704,14 @@ func _refresh_action() -> void:
 	var text := _tile_state(id, rule)
 	var sub := ""
 	var live := rule in ["buy", "short", "gift", "switch", "worn"]
+	var off := Upgrades.discount(garage.respect_now())
 	match rule:
 		"buy":
 			text = "%s %s" % [_words("buy_for"), _price(id)]
+			sub = _words("respect_off").replace("{off}", str(off)) if tab != "cars" and off > 0 else ""
 		"short":
 			text = _words("save_off" if garage.goal() == id else "save_on")
-			var amount := int(garage.find(id)["price"]) if tab == "paint" else Upgrades.price(id, garage.wallet.tune)
+			var amount: int = garage.price_now(id)
 			sub = _words("save_short").replace("{zl}", garage.wallet.money(amount - int(garage.wallet.zl)))
 		"gift":
 			text = _words("take_free")
@@ -943,10 +948,10 @@ class StatBars extends Control:
 	const ROW := 28.0
 	const BAR_H := 7.0
 	const CHANGE_MIN := 4.0
-	## The bars' names [pl, en] (dialogue.json "garage": bar_top, bar_pull, bar_grip, bar_nitro).
+	## The bars' names [pl, en] (dialogue.json "garage": bar_top, bar_pull, bar_turn, bar_nitro).
 	var names: Array = [["", ""], ["", ""], ["", ""], ["", ""]]
-	## What fills a bar: 160 km/h, pull ×2, grip ×1.5, the nitro kit.
-	const FULL := [160.0, 2.0, 1.5, 1.0]
+	## What fills a bar: 175 km/h, pull ×2, the turning ×1.5 (grip alone hardly moves the circle), the nitro kit.
+	const FULL := [175.0, 2.0, 1.5, 1.0]
 	var pt := 1.0
 	var _now: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var _after: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -976,7 +981,7 @@ class StatBars extends Control:
 		queue_redraw()
 
 	func show_stats(now: Dictionary, after: Dictionary) -> void:
-		var keys := ["top_kmh", "pull", "grip", "nitro"]
+		var keys := ["top_kmh", "pull", "turns", "nitro"]
 		for i in 4:
 			_now[i] = clampf(float(now[keys[i]]) / float(FULL[i]), 0.0, 1.0)
 			_after[i] = clampf(float(after[keys[i]]) / float(FULL[i]), 0.0, 1.0)
