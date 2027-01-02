@@ -4131,6 +4131,9 @@ func _t_stranded() -> void:
 	_rig()
 	_at(HOME)
 	var at: Vector2 = _graph.node_pos[_node(3, 3)] + Vector2(60.0, 9.0)
+	hud.context_is = Rides.Messages.CHASE
+	_ok(not q.offer_stranded(at) and not q.offer_now() and not _on_offer(), "a ride's card comes up in a chase")
+	hud.context_is = Rides.Messages.FREE
 	_ok(q.offer_stranded(at), "a stranded passenger's request came up")
 	_ok(_on_offer() and not q.stranded_on(), "the stranded request is on offer, not taken")
 	var r: Dictionary = q._ride.duplicate(true)

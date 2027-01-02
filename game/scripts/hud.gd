@@ -9732,6 +9732,11 @@ func call_ok() -> bool:
 	return messages.call_ok()
 
 
+## A friend's call can't ring for a while yet, after a no (messages.gd `call_far`).
+func call_far() -> bool:
+	return messages.call_far()
+
+
 ## Callers with their own timing use the current driving context for ring admission.
 func ring_ok(over_order := false) -> bool:
 	messages.tick(0.0, context_now(), _kmh)

@@ -825,6 +825,12 @@ func offer_kind() -> OfferSlot.Kind:
 	return OfferSlot.kind_of(self)
 
 
+## This one's waiting call is held by the long gap after a no, so an offer from the road may come before it (the director's
+## `outranked`). Not a cut mission's call back, which the player is owed.
+func gap_holds() -> bool:
+	return not resume_due and hud != null and hud.has_method("call_far") and bool(hud.call_far())
+
+
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
 ## WAIT_FRESH s (the director asks: whoever rang last lets it go first).
 func call_waits() -> bool:

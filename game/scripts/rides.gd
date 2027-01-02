@@ -627,6 +627,12 @@ func _free(directory := false) -> bool:
 	return rivals == null or not (rivals.busy() or rivals.calling())
 
 
+## A chase is on. Its start took every offer down; the ones that don't ask `_hushed` came up again under it (the taxi
+## check's passenger, 2 January 2027: the card stood ten seconds beside GET AWAY).
+func _chased() -> bool:
+	return hud != null and hud.has_method("context_now") and int(hud.context_now()) == Messages.CHASE
+
+
 func _idle_tick(dt: float) -> void:
 	var free := _free() and _played >= FIRST_OFFER
 	if not free:
@@ -796,7 +802,7 @@ func _take_ride(r: Dictionary, source: String) -> bool:
 ## ride's turn in the First steps): one comes now, before FIRST_OFFER s of driving if need be, as
 ## long as nothing else is on (`_free`). False when none could be made.
 func offer_now() -> bool:
-	if not idle() or not _free():
+	if not idle() or not _free() or _chased():
 		return false
 	_offer_here()
 	return not idle()
@@ -807,7 +813,7 @@ func offer_now() -> bool:
 ## there, its card titled PAN WOLNY?! (no story: they say where they were going). False when the
 ## player is busy or no ride fits.
 func offer_stranded(at: Vector2) -> bool:
-	if not idle() or not _free():
+	if not idle() or not _free() or _chased():
 		return false
 	_offers += 1
 	var r := _make_ride(_base + _offers, -1, 0.0, at, 0.0, 0.0, at)
