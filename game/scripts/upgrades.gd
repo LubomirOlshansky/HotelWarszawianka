@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Models := preload("res://scripts/models.gd")
 ## G13 (F, 2026-11-01: "add some mechanic where with money you can buy upgrades, like a new
 ## fastest car, one should be like an Audi TT, or an improvement to the current car, nitro or
 ## what"): the rules and the numbers of the garage's second tab, "Części i auta" (Warsztat u Mirka,
@@ -23,6 +25,8 @@ extends RefCounted
 ## 2026-11-17: "a lot less, it's a beta"): the first part (100 zł) is two runs away, the nitro
 ## (350) about ten minutes of jobs, the coupe (1,500) the long-term goal.
 
+const PullCurve := preload("res://scripts/pull_curve.gd")
+
 ## id, kind, name [pl, en], the card tile's short name ("short", when the name is long), what it is
 ## [pl, en], price (zł), and the model's multipliers (cars).
 const CARS: Array[Dictionary] = [
@@ -38,13 +42,14 @@ const CARS: Array[Dictionary] = [
 	# A: nothing in the shop is S, so the Trzy mosty final stays the hardest race). `feel` is car.gd `feel` (turn, steer lag, tail slide on the sporty
 	# end, the gas's bite, the pull's fade, the engine's note, `high` the pull over the knee: car.gd
 	# KNEE_SHARE; the hatch's 0.75 is car.gd FEEL_PLAIN). Car balance (PR 4, F 2026-12-05): the cars
-	# differ most from 60 to 110 km/h: Bawarka the drag car and the Mjata pull hardest up top for their
-	# class, the Paszat's top "is a rumour" (0.6, with its diesel fade), the Kadilak builds slowly, the Mruczelago and the
-	# Porsza earn their high tops on long straights.
+	# differ most from 60 to 110 km/h. Each car on sale is the best at one thing (2027-01-01,
+	# docs/plans/2027-01-01-money-respect-cars.md; check_car_balance.gd `_worth`): the Bolonez beats the free
+	# hatch on a straight and loses in a bend, the Paszat launches (its top "is a rumour", 0.6), the Mjata
+	# corners, the Kadilak is the C car for straights, the Bawarka launches hardest of all, the Mruczelago is the quickest over 1 km.
 	{"id": "bolonez", "name": ["FSŁ Bolonez Karo", "FSW Bolonez Karo"], "short": ["Bolonez", "Bolonez"],
-			"blurb": ["Ciężki jak PRL, skręca po namyśle. Tył ma swoje zdanie.", "Heavy as the old regime, turns after a think. The rear has opinions."],
-			"price": 300, "top": 1.0, "pull": 0.88, "grip": 1.0,
-			"feel": {"turn": 0.84, "steer": 1.5, "slide": 1.35, "onset": 0.85, "note": 0.8, "high": 0.7}},
+			"blurb": ["Ciężki jak PRL: na prostej nie do zatrzymania, skręca po namyśle.", "Heavy as the old regime: unstoppable on a straight, turns after a think."],
+			"price": 300, "top": 1.01, "pull": 0.92, "grip": 1.0,
+			"feel": {"turn": 0.84, "steer": 1.5, "slide": 1.35, "onset": 0.85, "note": 0.8, "high": 1.2}},
 	{"id": "paszat", "name": ["Paszat B5 TDI", "Pashat B5 TDI"], "short": ["Paszat", "Pashat"],
 			"blurb": ["Diesel, kombi, 600 tys. km. Ciągnie z dołu, góra to plotka.", "Diesel estate, 600k km. Pulls from the bottom; the top is a rumour."],
 			"price": 600, "top": 1.03, "pull": 1.35, "grip": 1.0,
@@ -60,8 +65,8 @@ const CARS: Array[Dictionary] = [
 	# (`respect`: wallet.respect at least this; ladder.gd's rungs: Seba 340, Mike 640).
 	{"id": "kadilak", "name": ["Kadilak Bruhem", "Cadillack Bruhgham"], "short": ["Kadilak", "Cadilla"],
 			"blurb": ["Sofa z silnikiem V8. Hamuj wczoraj.", "A sofa with a V8. Brake yesterday."],
-			"price": 900, "top": 1.06, "pull": 1.15, "grip": 0.92,
-			"feel": {"turn": 0.8, "steer": 1.6, "slide": 1.3, "onset": 0.7, "fade": 0.9, "note": 0.6, "high": 0.65}},
+			"price": 900, "top": 1.08, "pull": 1.15, "grip": 0.92,
+			"feel": {"turn": 0.8, "steer": 1.6, "slide": 1.3, "onset": 0.7, "fade": 0.9, "note": 0.6, "high": 0.95}},
 	{"id": "gr86", "name": ["Tojota GieR 86", "Toyoda GeeR 86"], "short": ["GieR 86", "GeeR 86"],
 			"blurb": ["Lekki, tylny napęd, zero wymówek. Bokiem do celu.", "Light, rear-drive, no excuses. Sideways to the goal."],
 			"price": 1200, "top": 1.15, "pull": 1.08, "grip": 1.08, "retired": true,
@@ -78,8 +83,8 @@ const CARS: Array[Dictionary] = [
 			"feel": {"turn": 1.08, "steer": 0.85, "slide": 1.2, "onset": 1.2, "note": 0.94, "high": 0.7}},
 	{"id": "mruczelago", "name": ["Lambordżini Mruczelago", "Lamborjeenee Purrcielago"], "short": ["Mruczek", "Purrcy"],
 			"blurb": ["Różowy, płaski, głośny. Drzwi do góry, rachunki też.", "Pink, flat, loud. Doors go up, so do the bills."],
-			"price": 4000, "top": 1.31, "pull": 1.15, "grip": 1.2, "respect": 640,
-			"feel": {"turn": 1.0, "steer": 0.9, "slide": 1.1, "onset": 1.3, "note": 1.3, "high": 0.6}},
+			"price": 4000, "top": 1.31, "pull": 1.19, "grip": 1.2, "respect": 640,
+			"feel": {"turn": 1.0, "steer": 0.9, "slide": 1.1, "onset": 1.3, "note": 1.3, "high": 0.8}},
 ]
 ## The keep flag that opens a car with `open` for sale (wallet.gd `keep`): OPEN_KEY + id.
 const OPEN_KEY := "car_open_"
@@ -104,6 +109,8 @@ const PARTS: Array[Dictionary] = [
 			"blurb": ["Prędkość +4 %, start +8 %, ciąg w górze +10 % za poziom.", "Top speed +4 %, launch +8 %, top-end pull +10 % a level."],
 			"prices": [120, 220, 320], "top": 0.04, "pull": 0.08, "high": 0.1},
 ]
+## These cars keep their factory wing when the player owns the GT wing.
+const OWN_WING := Models.OWN_WING
 ## The looks: id, name, price (Mirek's words on them are dialogue.json "garage" tags `wing`, `neon`
 ## and `wing_buy`, `neon_buy`).
 const LOOKS: Array[Dictionary] = [
@@ -233,8 +240,41 @@ static func level(tune: Dictionary, id: String) -> int:
 	return clampi(int(tune.get(id, 0)), 0, MAX_LEVEL)
 
 
-## What the shop asks for `id` now: a car's or nitro's price, a part's next level (0 when maxed).
-static func price(id: String, tune: Dictionary) -> int:
+## What respect is for at Mirek's (F 2027-01-01, "think through money, prices and respect"): from this much
+## respect his own work (parts, nitro, looks, job gear, roof loads, paint) costs this many per cent less. Cars keep their
+## price. The steps are ladder.gd's thresholds, so a loss never takes an earned one away (road_rules.gd `respect_floor`).
+const DISCOUNTS := [[100, 10], [340, 15], [640, 20]]
+
+
+## The per cent off at `respect`.
+static func discount(respect: int) -> int:
+	var off := 0
+	for d: Array in DISCOUNTS:
+		if respect >= int(d[0]):
+			off = int(d[1])
+	return off
+
+
+## The respect still missing to the next step and its per cent: [missing, per cent], [] at the top.
+static func next_discount(respect: int) -> Array:
+	for d: Array in DISCOUNTS:
+		if respect < int(d[0]):
+			return [int(d[0]) - respect, int(d[1])]
+	return []
+
+
+## A list price `zl` with the discount at `respect`, in whole złoty.
+static func with_respect(zl: int, respect: int) -> int:
+	return roundi(zl * (100 - discount(respect)) / 100.0)
+
+
+## What the shop asks for `id` now: a car's or nitro's price, a part's next level (0 when maxed), less the
+## discount at `respect` (none for a car). The one price the tiles, the rule, the goal and the purchase share.
+static func price(id: String, tune: Dictionary, respect := 0) -> int:
+	return list_price(id, tune) if kind(id) == "car" else with_respect(list_price(id, tune), respect)
+
+
+static func list_price(id: String, tune: Dictionary) -> int:
 	var p := part(id)
 	if not p.is_empty():
 		var lv := level(tune, id)
@@ -304,11 +344,11 @@ static func rule(id: String, zl: int, st: Dictionary) -> String:
 				return "max"
 		_:
 			return ""
-	return "buy" if zl >= price(id, st.get("tune", {})) else "short"
+	return "buy" if zl >= price(id, st.get("tune", {}), int(st.get("respect", 0))) else "short"
 
 
-## The numbers the car drives with: {top (m/s, from the model's 30 m/s base), top_kmh, pull
-## (multiplier), grip and turn (multipliers), nitro (bool)}. `car_id` and `tune` as in `rule`'s state.
+## The numbers the car drives with: {top_mult, top_kmh (what the speedometer reaches, pull_curve.gd TOP), pull
+## (multiplier), grip and turn (multipliers), turns (the car's own turning × the tyres', the card's bar), nitro (bool)}. `car_id` and `tune` as in `rule`'s state.
 static func stats(car_id: String, tune: Dictionary, nitro := false) -> Dictionary:
 	var c := car(car_id)
 	if c.is_empty():
@@ -320,7 +360,7 @@ static func stats(car_id: String, tune: Dictionary, nitro := false) -> Dictionar
 	var grip_m: float = float(c["grip"]) * (1.0 + float(part("tyres")["grip"]) * tyr)
 	var high_m: float = 1.0 + float(part("engine").get("high", 0.0)) * eng
 	var turn_m: float = 1.0 if tyr < 1.0 else 1.0 + float((part("tyres")["turn"] as Array)[int(tyr) - 1])
-	return {"top_mult": top_m, "top_kmh": roundi(30.0 * top_m * 3.6), "pull": pull_m, "grip": grip_m, "turn": turn_m, "nitro": nitro, "high": high_m}
+	return {"top_mult": top_m, "top_kmh": roundi(30.0 * PullCurve.TOP * top_m * 3.6), "pull": pull_m, "grip": grip_m, "turn": turn_m, "turns": turn_m * float((c.get("feel", {}) as Dictionary).get("turn", 1.0)), "nitro": nitro, "high": high_m}
 
 
 ## The stats the car would have after buying `id` (for the card's before / after), as `stats`.

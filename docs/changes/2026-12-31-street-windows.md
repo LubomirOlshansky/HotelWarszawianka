@@ -11,6 +11,14 @@
 - Ordinary houses have a step and a canopy at the stairwell door, and awnings over some of their shops.
 - Dark balconies have railings you can see through instead of closed black boxes.
 - Bus stop platforms no longer lie over the road, and no pale cracks run across the asphalt at bends.
+- On hilly streets the road is one dark surface again: no pale patches in the asphalt, and red cycle lanes run whole.
+- Houses have a heavy stone ground floor, real depth in their windows and walls that have seen some weather.
+- Shop windows show frames, goods and the sky by day and the inside of the shop at night, where they were flat blue and white cards.
+- Small shops have painted boards with a trade you can read: SKLEP, LODY, PIZZA, BUTY.
+- Awnings hang above a walker's head.
+- No more pale patches and wedges of pavement in the asphalt.
+- Upstairs there are curtains and blinds, and lit rooms are brighter under their ceilings.
+- Shop windows and doors of many street blocks are no longer hidden behind a stone band a metre and a half high.
 
 ## Backlog
 - fixed: walls with no house type (parts of houses, yard houses) drew flat dark rectangles for windows; they take a house type's drawing now. Their share of lit rooms at night is the house type's own; before, any untyped wall over 35 m was lit like an office
@@ -41,3 +49,16 @@
 - fixed: a tram stop slab moved off the road could stand up to 0.8 m over falling ground; it now stays where it was when the ground drops more than 0.15 m (`PLATFORM_BANK` in `city_barriers.gd`)
 - fixed: a raised house's stone foot could be driven through where it stands over 0.35 m out of the ground (`_build_plinths`)
 - found: `gfk_polonia` and `central_point` stay on their old level: raised, parts of them stood without a collider
+- fixed: road asphalt spans up to 10 m in one flat piece, so where the ground bulges the bare pavement under it stood up to 0.2 m higher and showed as pale patches from behind the car, and asphalt covered cycle lanes the same way. Through the street lens the bare ground's depth lies 0.15 m lower and paint gets 9 cm over the asphalt (`GROUND_SINK`, `PAINT_LIFT`); from above nothing changes
+- fixed: raising houses to their pavement brought yards, terraces and porches up to a bumper's height without a collider; the foot stands under the houses alone and stops a car, and low walls are solid as drawn (`_close_low_walls` in `landmarks/common.gd`). `senatorska_srebrny`, `plaza_przystan` and `tarasy` went back to their old level
+- fixed: awnings on low ground floors hung 1.2 to 1.6 m over the pavement (`AWNING_CLEAR` in `house_entrances.gd`, held by `check_house_types`)
+- found: `bar_a_boo`, `brzozowa_ogrody` and `kredytowa_3a` have 3 to 14 m2 of drawn ground or shell without a collider, 30 to 211 m from a street
+- fixed: asphalt followed the ground at its corners only and sank up to 0.6 m into it over a crest (`_edge_sag` in `map_builder.gd`); between a kerb and the road's ribbon bare pavement showed (`_build_road_gaps`)
+- fixed: about 2 % of the measured house walls bend a little, and their two halves each got window axes of their own, so a slanted edge cut windows and doors into wedges; halves that share such an edge are one wall now (`_fit_lod2_bays`; `check_house_types.gd` holds it)
+- fixed: 170 of the map's parked cars stood through a fence, wall or hedge; they move up to 0.8 m along themselves, or the bay stays empty (`_off_fence`)
+- fixed: 125 of 434 modelled street blocks carry a stone band along the foot of their walls, up to 2.2 m high, and it covered the doors and shop windows their walls draw (`_foot_band` in `landmarks/fronts.gd`)
+- fixed: 61 pairs of the map's parked cars stood inside each other, others on a bike rack; the second one of a pair and those bays stay empty (`_on_other_car`, `_posts_by_cell`)
+- fixed: washing on loggias hung in the air as a row of bright flags; it hangs on a cord now, in washed-out colours, on half as many
+- fixed: 13 of the map's benches stood inside a parked car; a bay with a bench in it stays empty (`_bench_points`, held by `check_house_types.gd`)
+- fixed: neon words of ordinary houses hung across their own shop windows, doors and canopies; they are 0.7 of their size now and hang over them (`_sign_line` in `map_builder.gd`, held by `check_house_types.gd`), the streets' named venues at 3.7 m or higher (`VENUE_CLEAR` in `storefronts.gd`)
+- found: `check_house_types.gd` fails on two offices when `map/lod2.*` is there (`b104`, `b184` in `house_types.json` "modern_offices"): the models `zielna_37b` and `zielna_41_43` stand on them, so the rows are dead. CI prints OK, most likely because it has no `lod2` files and skips that part

@@ -24,7 +24,9 @@ extends SceneTree
 ## Prints `check_drift_event: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_drift_event.gd
 
+const Wallet := preload("res://scripts/wallet.gd")
 const DriftStars := preload("res://scripts/drift_stars.gd")
+const Models := preload("res://scripts/models.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const DriftLine := preload("res://scripts/drift_line.gd")
 const Body := preload("res://scripts/drift_body.gd")
@@ -102,6 +104,9 @@ func _go() -> void:
 	_e2_drive()
 	_e3_qualifying()
 	_e4_final()
+	_check_draw_pair()
+	_check_final_write()
+	_check_track_write()
 	_e5_quit()
 	_e6_holds()
 	_e8_tracks()
@@ -501,6 +506,89 @@ func _e3_qualifying() -> void:
 	_free(ev)
 
 
+## The extra pair starts from zero, and a small win in that pair settles the final.
+func _check_draw_pair() -> void:
+	var ev := _inside()
+	ev._open_final()
+	ev.you_runs.assign([10000, 10000])
+	ev.him_runs.assign([10000, 10000])
+	ev.final_result(DriftEvent._sum(ev.you_runs), DriftEvent._sum(ev.him_runs))
+	ev._card_button("again")
+	ev._bar_frame()
+	_expect(ev.you_runs.is_empty() and ev.him_runs.is_empty() and ev._ui.bar_you == 0 and ev._ui.bar_him == 0,
+			"E4: the drawn pair leaked into the next pair")
+	ev.drive.duel.his = 10000
+	ev.run_over(10000, true)
+	ev._card_button("start")
+	ev.drive.duel.his = 10190
+	ev.run_over(10500, true)
+	_expect("take" in ev._ui.card_ids(), "E4: a 20500–20190 extra pair by itself should win the final")
+	_free(ev)
+
+
+## Use the real Wallet on a file that belongs only to this check.
+func _settlement_wallet(ev: DriftEvent, name: String) -> Wallet:
+	var old: EventWallet = ev.wallet
+	var w := Wallet.new()
+	w.path = "user://check_drift_%s_%d.cfg" % [name, OS.get_process_id()]
+	w.intro = old.intro.duplicate(true)
+	ev.wallet = w
+	old.queue_free()
+	return w
+
+
+func _reload_wallet(w: Wallet) -> Wallet:
+	var saved := Wallet.new()
+	saved.path = w.path
+	saved.load_save()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(w.path))
+	return saved
+
+
+## A completed final reloads with its prize, paint and completion together.
+func _check_final_write() -> void:
+	var ev := _inside()
+	var w := _settlement_wallet(ev, "final")
+	var story := StoryQuests.new()
+	story.wallet = w
+	ev.story_closed = func(id: String) -> bool: return QuestBook.is_done(w.intro, id)
+	ev.story_finished = story.mark_result.bind(false)
+	ev.run_story = DriftEvent.ID
+	ev._open_final()
+	w.keep[DriftEvent.FINAL_LOST_KEY] = 2
+	var before := w.write_count()
+	ev.final_result(30000, 20000)
+	_expect(w.write_count() == before + 1, "SV01: the final prize took %d writes" % (w.write_count() - before))
+	var saved := _reload_wallet(w)
+	_expect(saved.zl == DriftEvent.PRIZE_ZL and saved.respect == DriftEvent.PRIZE_RESPECT
+			and saved.paints.has(DriftEvent.PAINT_ID) and QuestBook.is_done(saved.intro, DriftEvent.ID)
+			and not saved.keep.has(DriftEvent.FINAL_LOST_KEY), "SV01: the reloaded final prize, paint or completion is missing")
+	saved.free()
+	story.free()
+	_free(ev)
+
+
+## A record with a single new star keeps the score, the star and its pay in one write.
+func _check_track_write() -> void:
+	var ev := _inside()
+	var w := _settlement_wallet(ev, "track")
+	ev._warm_over()
+	ev._card_button("tracks")
+	ev._ui.sheet.choose("wisla")
+	ev._ui.press_card("start")
+	var total := 1600
+	ev.drive.points.finished = true
+	ev.drive.points.total = total
+	var before := w.write_count()
+	ev.run_over(total, true)
+	_expect(w.write_count() == before + 1, "SV06: the star and record took %d writes" % (w.write_count() - before))
+	var saved := _reload_wallet(w)
+	_expect(DriftStars.kept(saved.keep, "wisla") == 1 and saved.zl == DriftStars.STAR_ZL
+			and int(saved.keep.get(DriftStars.run_key("wisla"), 0)) == total, "SV06: the reloaded record, star or reward is missing")
+	saved.free()
+	_free(ev)
+
+
 func _e4_final() -> void:
 	# A win.
 	var ev := _inside()
@@ -510,9 +598,11 @@ func _e4_final() -> void:
 	var looks: Array = []
 	for c: Node3D in [ev.drive.car, ev.drive.rival]:
 		looks.append((((c.get("_body_mesh") as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray))
+	# Painted metal only: both cars carry the same blue stripe on their plates.
+	var metal: PackedVector2Array = ((ev.drive.rival.get("_body_mesh") as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
 	var same := 0
 	for i in (looks[0] as PackedColorArray).size():
-		same += int(looks[0][i] == looks[1][i] and looks[0][i].v > 0.4 and looks[0][i].v < 0.9 and looks[0][i].s > 0.5 and looks[0][i].h > 0.5 and looks[0][i].h < 0.7)
+		same += int(metal[i].x == Models.HERO and looks[0][i] == looks[1][i] and looks[0][i].v > 0.4 and looks[0][i].v < 0.9 and looks[0][i].s > 0.5 and looks[0][i].h > 0.5 and looks[0][i].h < 0.7)
 	_expect(looks[0] != looks[1] and same == 0, "E4: Hrabia's car wears the player's blue (%d points)" % same)
 	ev._bar_frame()
 	_expect(ev._ui.bar_on and not ev._ui.retry_on, "PT-105: the final shows the battle's totals, and no PONÓW")

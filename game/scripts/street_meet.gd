@@ -1916,7 +1916,9 @@ func _run_tick(_dt: float) -> void:
 				_approach_talk()
 			if _crowd_due > 0 and meet_i == 1 and not _airborne and _gap_distance(_at) <= MEET_APPROACH_R:
 				_crowd_react()
-			_status("%s · SPOT" % String(m["name"][0]).to_upper(), "Stań w luce między autami", "Park in the gap between the cars",
+			var name_words: Array = m["name"]
+			var name_title := Lang.pick(str(name_words[0]), str(name_words[1])).to_upper()
+			_status("%s · SPOT" % name_title, "Stań w luce między autami", "Park in the gap between the cars",
 					_at, m["gap"], COLOUR)
 			if _arrived(_due, _at, _kmh, m["gap"], MEET_R):
 				if meet_i == 0 and _night_t <= _punctual:
@@ -3939,13 +3941,12 @@ func _drag_end(won: bool, how: String, close := false) -> void:
 		if prize != "":
 			var said := _w("bawarka_" + prize)
 			hud.toast(str(said[0]), str(said[1]))
-	elif wallet != null and (_pot_halved or not wallet.meet_rematch().is_empty()):
-		# A void rematch ends the attempt and returns any earned stake to the payout card.
+	elif wallet != null and _pot_halved:
+		# A void rematch returns an earned stake to the payout card.
 		wallet.settle(func() -> void:
 			wallet.clear_meet_rematch()
 			wallet.clear_meet_night()
-			if _pot_halved:
-				wallet.set_pending_meet_pot(pot)
+			wallet.set_pending_meet_pot(pot)
 			# Clear the run mark through the kit without issuing a receipt for a void drag.
 			pay_and_bank(0, 0, "", false)
 			wallet.save()
@@ -4122,6 +4123,7 @@ func drop(by_player: bool) -> void:
 ## Closing a void result also retires the night's checkpoint with its run mark.
 func finish(how := "done") -> void:
 	if wallet != null and run_story == "meet":
+		wallet.clear_meet_rematch()
 		wallet.clear_meet_night()
 	super.finish(how)
 

@@ -3761,6 +3761,13 @@
       }
     ],
     [
+      "Ten wóz ma swój spojler. GT założysz na inne auta.",
+      "This car keeps its wing. The GT fits your other cars.",
+      {
+        "only": "wing_own"
+      }
+    ],
+    [
       "Świeci! Teraz każdy parking to pokaz. Sąsiedzi zachwyceni.",
       "It glows! Every car park is a show now. The neighbours love it.",
       {
@@ -3782,10 +3789,31 @@
       }
     ],
     [
-      "PRZYCZ.",
-      "GRIP",
+      "SKRĘT",
+      "TURNING",
       {
-        "only": "bar_grip"
+        "only": "bar_turn"
+      }
+    ],
+    [
+      "zniżka {off} %",
+      "{off}% off",
+      {
+        "only": "respect_off"
+      }
+    ],
+    [
+      "zniżka {off} % za szacunek",
+      "{off}% off for respect",
+      {
+        "only": "respect_top"
+      }
+    ],
+    [
+      "jeszcze {need} szacunku: zniżka {off} %",
+      "{need} more respect: {off}% off",
+      {
+        "only": "respect_next"
       }
     ],
     [
@@ -4784,6 +4812,9 @@
     ["Dokładnie to, co chciałem, i parzy w palce. Dziesięć. Pierwszy raz.", "Exactly what I wanted, and it burns my fingers. Ten. A first.", {"only": "perfect"}],
     ["Kemal kroi cieniutko, sos w punkt. Mlask, mlask i jeszcze raz mlask.", "Kemal carves it thin, the sauce spot on. Smack, smack and smack again.", {"only": "kebab_good"}],
     ["To jest kebab, na który czekałem od rana. Nie mów nikomu, że płakałem.", "That's the kebab I've waited for since morning. Don't tell anyone I cried.", {"only": "kebab_good"}]
+  ],
+  "coffee_run": [
+    ["Rajd przerwany. Za kawę wraca %d zł.", "Coffee Run cut short. %d zł back for your coffees.", {"only": "refund"}]
   ],
   "padel_door": [
     ["Kort poczeka. Wpadnij, kiedy chcesz.", "The court will wait. Come by any time.", {"only": "back"}],
@@ -8577,6 +8608,7 @@
     ["Ten kurs już odpadł. Sprawdź telefon.", "That trip’s gone. Check your phone.", {"only": "stale"}],
     ["DALEJ · %s", "NEXT · %s", {"only": "next_line"}],
     ["Zadzwoń: %s", "Call %s", {"only": "next_call"}],
+    ["Telefon: %s", "Phone: call %s", {"only": "next_phone"}],
     ["%s: %s", "%s: %s", {"only": "next_blocked"}],
     ["%s · %d m", "%s · %d m", {"only": "next_far"}],
     ["Twoja trasa", "Your route", {"only": "next_pin_now"}],
@@ -8596,6 +8628,7 @@
     ["NIEPRZECZYTANE", "UNREAD MESSAGES", {"only": "messages_missed"}],
     ["Ekipa w komplecie", "The whole crew", {"only": "story_complete"}],
     ["Wyląduj, żeby zadzwonić.", "Land to call.", {"only": "story_land"}],
+    ["Wyląduj, żeby wznowić zadanie.", "Land to resume.", {"only": "story_land_resume"}],
     ["ZADZWOŃ", "CALL", {"only": "story_call"}],
     ["ODDZWOŃ", "CALL BACK", {"only": "story_callback"}],
     ["POKAŻ TRASĘ", "SHOW ROUTE", {"only": "story_route"}],
@@ -9383,8 +9416,8 @@
     ["Na Marszałkowskiej i błękitne stoją.", "On Marszałkowska even blue lights wait."],
     ["Kiedyś też tak wiozłem słoiki od mamy.", "I once escorted Mum's jars home like that."],
     ["Jeszcze Syrenka im pomacha.", "Even the Warsaw Mermaid will wave them past."],
-    ["Ostry. Tylko cebuli nie dawaj.", "Hot sauce. Hold the onion.", {"only": "kebab"}],
-    ["Trzy mieszane. Do ostatniego auta.", "Three mixed. For the last car.", {"only": "kebab"}]
+    ["Ostry. Tylko cebuli nie dawaj.", "Hot sauce. Hold the onion.", {"only": "kebab", "short": ["Ostry, bez cebuli.", "Hot sauce, no onion."]}],
+    ["Trzy mieszane. Do ostatniego auta.", "Three mixed. For the last car.", {"only": "kebab", "short": ["Trzy mieszane na wynos.", "Three mixed to go."]}]
   ],
   "road_life": [
     ["KARETKA Z TYŁU · ZJEDŹ NA BOK", "AMBULANCE BEHIND · PULL ASIDE", {"only": "amb_behind"}],
@@ -9467,6 +9500,7 @@
     ["„Ostatni raz dzwonię. Potem idę sam. Z wąsem.”", "\"Last call. Then I'll go myself. With a moustache.\"", {"only": "ring_last"}],
     ["HISTORIA {chapter}/{total} · TAJNY KLIENT", "Story {chapter}/{total} · Secret customer", {"only": "offer_title"}],
     ["„Zdzich mówi, że osiem lat jadłeś w biurze. Idealnie. Mnie poznają i dorzucą mięsa. Kup kebsa u Kemala w Alejach i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"Zdzich says you've had lunch at your desk for eight years. Perfect. They know me and pile on the meat. Get a kebab at Kemal's on Aleje and bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
+    ["„Zaliczki drugi raz nie ma, ale głód ten sam. Kup kebsa u Kemala w Alejach i dawaj pod Palmę.”", "\"No second advance, but I'm just as hungry. Get a kebab at Kemal's on Aleje and bring it to the Palm.\"", {"only": "offer_body_replay"}],
     ["„Zdzich mówi, że osiem lat jadłeś w biurze. Idealnie. Mnie poznają i dorzucą mięsa. Kup kebsa u Kemala w Alejach i dawaj pod Palmę. 50 zł leci BLIP-em. Po robocie śmigłowiec jest twój.”", "\"Zdzich says you've had lunch at your desk for eight years. Perfect. They know me and pile on the meat. Get a kebab at Kemal's on Aleje and bring it to the Palm. 50 zł is coming by BLIP. Finish the job and the helicopter's yours.\"", {"only": "offer_body_heli"}],
     ["Tu Zdzich z budki. Mam cię jako „Dowozi”.", "Zdzich from the stand. Saved you as “Delivers”.", {"only": "receipt_saved"}],
     ["Kebabulo pyta o numer. Ma dla ciebie robotę.", "Kebabulo wants your number. He has a job for you.", {"only": "receipt_map"}],
@@ -9507,6 +9541,7 @@
     ["Słyszałem aż tutaj. Liczymy od zera.", "I heard that from here. Back to zero.", {"only": "dare_knock"}],
     ["Trzysta! W Warszawie to już papiery na instruktora.", "300! In Warsaw that makes you a driving instructor.", {"only": "dare_won"}],
     ["czysto {m} m", "clean {m} m", {"only": "dare_count"}],
+    ["Widziałeś? Obiad na dachu. Tego nie oceniam.", "See that? Dinner on a roof. I don’t review those.", {"only": "way_roof"}],
     ["Trzymaj torbę prosto. Sos nie ma pasów.", "Keep the bag upright. The sauce has no seat belt.", {"only": "palm_bag"}],
     ["Pod Palmą zawsze biorę stolik na zewnątrz.", "At the Palm I always ask for a table outside.", {"only": "palm_guest"}],
     ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "menu_title"}],
@@ -9514,6 +9549,7 @@
     ["WEJDŹ", "GO IN", {"only": "btn_enter"}],
     ["Dawaj pod Palmę na de Gaulle'a, póki ciepły!", "Get to the Palm at Rondo de Gaulle'a while it's warm!", {"only": "to_palm"}],
     ["Pod Palmę, póki ciepły. Nie trzęś torbą.", "To the Palm while it's warm. Don't shake the bag.", {"only": "st_palm"}],
+    ["ciepły {n}%", "warm {n}%", {"only": "bag_heat"}],
     ["Wróć pod Palmę na start wyścigu.", "Return to the Palm for the race start.", {"only": "return_palm"}],
     ["COTAM · DŻEMINI KEBAB (agent AI)", "COTAM · DŻEMINI KEBAB (AI agent)", {"only": "bribe_title"}],
     ["„Dzień dobry. Mój kolega siedzi przy pana biurku. Powie pan, że u Kemala słabo? 100 zł. Wiersz gratis.”", "\"Good afternoon. A colleague of mine has your desk. Would you say Kemal's was bad? 100 zł. Free poem included.\"", {"only": "bribe_body"}],

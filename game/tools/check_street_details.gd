@@ -20,6 +20,33 @@ func _expect(ok: bool, what: String) -> void:
 		print("  WRONG: %s" % what)
 
 
+## How many sides of a drawn piece meet the ground inside its own outline instead of on it.
+func _torn_sides(draw: Callable) -> int:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	draw.call(st)
+	var v: PackedVector3Array = st.commit().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var feet := PackedVector2Array()
+	var edges: Array[Vector2] = []
+	for i in range(0, v.size(), 3):
+		for k in 3:
+			var a := v[i + k]
+			var b := v[i + (k + 1) % 3]
+			if a.y < 0.01:
+				feet.append(Vector2(a.x, a.z))
+				if b.y < 0.01 and v[i + (k + 2) % 3].y > 0.01:
+					edges.append(Vector2(a.x + b.x, a.z + b.z) * 0.5)
+	var outline := Geometry2D.convex_hull(feet)
+	var torn := 0
+	for mid in edges:
+		var off := INF
+		for k in outline.size() - 1:
+			off = minf(off, mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, outline[k], outline[k + 1])))
+		if off > 0.01:
+			torn += 1
+	return torn if not edges.is_empty() else -1
+
+
 func _init() -> void:
 	var items := StreetDetails.load_items()
 	_expect(items.size() > 0, "street_details.json has no items")
@@ -28,7 +55,9 @@ func _init() -> void:
 		var details := StreetDetails.new()
 		details.map = city
 		details.build()
-		_expect(details.count == items.size(), "street details build every item on the shared map without a roof grid")
+		# A bollard that falls is drawn in its sector instead (road_posts.gd).
+		var here := items.filter(func(item: Array) -> bool: return not StreetDetails.RoadPosts.falls_apart(item[0], str(item[4])))
+		_expect(details.count == here.size(), "street details build every item on the shared map without a roof grid")
 		details.free()
 		city.free()
 	var seen := {}
@@ -52,6 +81,11 @@ func _init() -> void:
 		_expect(mesh != null and mesh.get_surface_count() == 1, "%s is not one surface" % kind)
 		if mesh != null and mesh.get_surface_count() > 0:
 			per_kind[kind] = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() / 3
+	_expect(_torn_sides(func(st: SurfaceTool) -> void: StreetDetails.add_item(st, "planter", Transform3D.IDENTITY, "#e63946")) == 0,
+			"the round planter's sides run inside its own outline: boxes pushed through each other look torn from behind the car")
+	_expect(_torn_sides(func(st: SurfaceTool) -> void:
+		for size: Vector3 in [Vector3(1.2, 0.6, 0.62), Vector3(0.62, 0.6, 1.2)]:
+			StreetDetails.Props.obox(st, Vector3(0, 0.3, 0), Basis.IDENTITY, size, Color.GRAY)) > 0, "two crossed boxes pass as one shell")
 	var worst := {}
 	for item: Array in items:
 		var key := Vector2i(int(floorf(float(item[1]) / StreetDetails.CELL)), int(floorf(float(item[2]) / StreetDetails.CELL)))

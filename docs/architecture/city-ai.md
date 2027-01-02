@@ -367,9 +367,9 @@ traffic Driver because the campus paths are not in the lane graph.
   first lesson, a story scene). `tools/street_beat.py` prints the rate, the quiet, the repeats and the
   misses from `tools/street_sample.sh` reports.
 - **Passing roadworks** (`lane_works.gd`). The major beat gives them a 45% share before recency.
-  Behind the car they are sought 190 to 330 m up the road (`WORKS_UNSEEN`, `WORKS_REACH`): nearer, an open
-  street already shows the place. After six searches without room any big kind gives the beat to another;
-  works keep looking every other search until a block is long enough.
+  Behind the car they are sought 190 to 330 m up the road (`WORKS_UNSEEN`, `WORKS_SEARCH`; farther at the two best graphics levels): nearer, an open
+  street already shows the place. After six searches without room any big kind gives the beat to another (works
+  after two), and none start while a promised scene is still to come. Works keep looking every other search until a block is long enough.
   The stage checks mapped tram alignments, stop approaches and bays, junctions and crossings,
   mission entrances, and the live strip. It waits for buses already on that edge. The lane and
   the kit appear and clear together. The scheduler uses the whole site's view when it stages

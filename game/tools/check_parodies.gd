@@ -82,6 +82,8 @@ func _initialize() -> void:
 	_run()
 
 
+## Venues whose wall the game's rays don't find: no name hangs there.
+const NO_WALL := ["koszta_marszalkowska"]
 ## OP21-F2: how far a venue's wall ray must stay from a chain store's front (m): a venue sign is ~3 m wide.
 const VENUE_CLEAR := 1.5
 
@@ -143,6 +145,7 @@ func _run() -> void:
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
 	await _check_sector_steps(sf)
+	_check_sector_budget(sf)
 	await _check_signs_reader(sf)
 	if problems.is_empty():
 		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d, wedge %d triangles)" % [
@@ -287,6 +290,24 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				ok = true
 				break
 		_expect(ok, "venue %s: no building's wall within reach of %.0f, %.0f" % [v["id"], road.x, road.y])
+	# The tired tube hashes its seed: interpolated, it differs in the last bits and the word breaks up into dots.
+	_expect(FileAccess.get_file_as_string("res://shaders/neon.gdshader").contains("varying flat vec4 info"), "neon.gdshader: the sign's seed isn't flat")
+	# The builder keeps bays and belts clear of these names by data/venue_signs.json: a name that is new, moved or longer
+	# than its row would hang behind a bay (CYGARNIA on Wilcza, 2027-01-01). Run tools/survey_venue_signs.gd again.
+	var surveyed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
+	_expect(surveyed is Dictionary, "data/venue_signs.json can't be read")
+	for v in sf.venues:
+		if not surveyed is Dictionary or not (v["facade_sign"] as Dictionary).is_empty() or v["id"] in NO_WALL:
+			continue
+		var row: Array = (surveyed as Dictionary).get(v["id"], [])
+		_expect(row.size() == 6, "venue %s: no row in data/venue_signs.json" % v["id"])
+		if row.size() != 6:
+			continue
+		var widest := 0
+		for l: String in v["lines"]:
+			widest = maxi(widest, Storefronts.line_px(l))
+		_expect(float(row[4]) >= widest * Storefronts.VENUE_PX_MIN - 0.01, "venue %s: its name is wider than its row in data/venue_signs.json" % v["id"])
+		_expect(Vector2(row[0], row[1]).distance_to(v["road"]) <= Storefronts.CORNER_FAR + 5.0, "venue %s: its row in data/venue_signs.json is for another place" % v["id"])
 	# OP21-F2: no chain store's front stands on a venue's wall stretch (the FROGS built over U WUJKA
 	# ERDALA's neon and door): a venue's wall ray within a sign's reach of a placed table front.
 	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(Storefronts.CHAIN_STORES_PATH))
@@ -653,17 +674,51 @@ func _check_sector_steps(sf: Storefronts) -> void:
 		if made.size() == 2:
 			sector.free()
 		var frames := 0
-		while not sf._steps.is_empty() and frames < 1000:
+		while (not sf._steps.is_empty() or not sf._urgent_steps.is_empty()) and frames < 1000:
 			sf._physics_process(1.0 / 60.0)
 			frames += 1
-		_expect(sf._steps.is_empty(), "sector steps: %d left after 1,000 frames" % sf._steps.size())
+		_expect(sf._steps.is_empty() and sf._urgent_steps.is_empty(), "sector steps: work remains after 1,000 frames")
 		_expect(not now or frames == 1, "sector steps: %d frames for a sector the game waits for" % frames)
 		if made.size() == 2:
-			return
+			break
 		var props := sector.get_node_or_null("StreetProps") as MeshInstance3D
 		made.append(props.mesh.get_aabb() if props != null else AABB())
 		sector.free()
 	_expect(most > 0 and made[0] == made[1] and (made[0] as AABB).size.length() > 1.0, "sector steps: other props in steps %s than at once %s" % made)
+
+
+## Force a second sector while ordinary work already exceeds a physics frame's budget.
+func _check_sector_budget(sf: Storefronts) -> void:
+	var keys: Array = sf._by_key.keys()
+	var ordinary := Node3D.new()
+	var forced := Node3D.new()
+	for sector: Node3D in [ordinary, forced]:
+		var key: Vector2i = keys.pop_back()
+		sector.name = "s_%d_%d" % [key.x, key.y]
+		root.add_child(sector)
+	sf.on_sector_ready(ordinary)
+	var regular: Callable = sf._steps[0][2]
+	sf._steps[0][2] = func() -> void:
+		var until := Time.get_ticks_usec() + Storefronts.STEPS_USEC
+		regular.call()
+		while Time.get_ticks_usec() < until:
+			pass
+	var deferred := [false]
+	sf._steps.append([Storefronts._root_key(ordinary), ordinary.get_instance_id(),
+			func() -> void: deferred[0] = true])
+	sf.on_sector_ready(forced, true)
+	sf._physics_process(1.0 / 60.0)
+	_expect(not deferred[0], "a forced sector leaves ordinary work over budget for the next physics frame")
+	_expect(sf._urgent_steps.is_empty() and sf._steps.all(func(step: Array) -> bool: return step[1] == ordinary.get_instance_id()),
+			"the forced sector finishes in the first physics frame")
+	for i in 1000:
+		if sf._steps.is_empty():
+			break
+		sf._physics_process(1.0 / 60.0)
+	_expect(deferred[0], "ordinary work resumes after the forced sector")
+	ordinary.free()
+	forced.free()
+	sf._physics_process(1.0 / 60.0)
 
 
 ## The answer with a sector's baked signs: it adds the new ones, and it may come after the sector has

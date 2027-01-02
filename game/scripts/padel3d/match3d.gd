@@ -1042,6 +1042,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and sim != null and stage == &"play" and not auto_play and not info.get("stay_on", false):
 		toggle_pause()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and sim != null and visible and not is_queued_for_deletion():
+		var door := get_parent()
+		if door != null and "pick" in door and is_instance_valid(door.get("pick")):
+			return
+		if stage == &"play":
+			toggle_pause()
+		else:
+			_menus.back()
 
 
 func _snapshot() -> void:

@@ -153,6 +153,7 @@ class PlayCar extends Fakes.Car:
 	var parked := false
 	var max_speed := 30.0
 	var top_mult := 1.0
+	var accel_mult := 1.0
 	var target_dir := Vector3.ZERO
 	var steer := 0.0
 	var nitro_on := false
@@ -1287,7 +1288,55 @@ func _start_xz() -> Vector2:
 	return Vector2(_rv.final_route.start_pos.x, _rv.final_route.start_pos.z)
 
 
+## A police chase suppresses the final's marker and its drive-in start.
+func _check_final_chase() -> void:
+	_new_world(false, WIN_PACE, true)
+	_rv.preset_ladder(6)
+	var gate := _rv.start_blocker
+	var before := _car.global_position
+	_rv.start_blocker = func() -> String: return "chase"
+	_run_frames(60)
+	_eq(_rv.start_marker(), Vector2.INF, "CROSS-03: a chase hides the final's marker")
+	_car.global_position = _rv.final_route.start_pos
+	_run_frames(30)
+	_ok(not _rv.racing(), "CROSS-03: driving into the ring during a chase starts no race")
+	_rv.start_blocker = gate
+	_car.global_position = before
+	_run_frames(30)
+	_eq(_rv.start_marker(), _start_xz(), "CROSS-03: the final's marker returns after the chase")
+
+
+## Seba stays at his call-out even after the final opens for the night.
+func _check_seba_call_out_at_nightfall() -> void:
+	_new_world(false)
+	_rv.preset_ladder(6)
+	_ok(_rv.call_out(SEBA).is_finite(), "CROSS-05: Seba can be called out by day")
+	var spot := _rv.call_out_position()
+	_car.global_position = spot + Vector3(0.0, 0.0, 2000.0)
+	_tod.mode = NIGHT
+	_run_frames(60)
+	var driver: Traffic.Driver = _rv._drivers[SEBA]
+	_ok(not _rv._seba_waiting and driver.pos.distance_to(spot) < 5.0,
+			"CROSS-05: nightfall leaves Seba waiting at the call-out ring")
+	_rv.end_call_out()
+	_run_frames(60)
+	_ok(_rv._seba_waiting and _rv.start_marker() == _start_xz(), "CROSS-05: the final takes over once the call-out ends")
+
+
 func _h_final() -> void:
+	_check_final_chase()
+	_check_seba_call_out_at_nightfall()
+	_new_world(false)
+	_rv.preset_ladder(6)
+	_car.global_position = _rv.final_route.start_pos + Vector3(30.0, 0.0, 0.0)
+	_run_frames(30)
+	_tod.mode = NIGHT
+	_run_frames(30)
+	_ok(not _rv._seba_waiting and _rv.start_marker() == _start_xz(),
+			"LS03 nightfall opens the nearby final while Seba stays out of sight")
+	_car.global_position = _rv.final_route.start_pos
+	_run_frames(30)
+	_ok(_rv.racing() and _rv.final_on, "LS03 entering the marked ring calls Seba to his lane and starts the final")
 	_new_world(false, WIN_PACE, true)
 	_rv.preset_ladder(6)
 	_ok(_rv.final_route != null, "the map has a route for Trzy mosty")
@@ -1794,11 +1843,14 @@ func _k_prompt() -> void:
 	_auto = true
 	_ok(_reach(1, 600), "a second prompt behind the same rival")
 	_eq(_bub.said.count(HALINA_APPROACH), 1, "the approach line is not said again 15 s later")
-	# In the air the prompt goes.
+	# Takeoff blocks a flash before the next update and clears the prompt on that update.
 	_flying = true
-	_run_frames(100)
-	_eq(int(_rv.state), 0, "a player who takes off loses the prompt")
-	_eq(_hud.challenge, "", "and the HUD's challenge")
+	_rv.flying = true
+	_rv.flash()
+	_ok(not _rv.racing(), "CROSS-06: a flash in the takeoff frame cannot start a race")
+	_run_frames(1)
+	_eq(int(_rv.state), 0, "CROSS-06: a player who takes off loses the prompt on the next frame")
+	_eq(_hud.challenge, "", "CROSS-06: takeoff clears the HUD's challenge on the next frame")
 	# Standing still behind the rival is no challenge.
 	_new_world(true, WIN_PACE)
 	_old_ladder()
@@ -2178,6 +2230,7 @@ func _o_six() -> void:
 
 ## The same destination from two starting nodes keeps two records and preserves older saves.
 func _route_records() -> void:
+	_check_race_class_pay()
 	_new_world(false)
 	_rv.preset_ladder(6)
 	_rv.put_ahead(JANUSZ, 28.0)
@@ -2204,3 +2257,20 @@ func _route_records() -> void:
 	_ok(recorded.size() == 3 and recorded.has(40.0) and recorded.has(80.0) and _wallet.best[legacy] == 5.0
 			and first_card.contains("old record (start unknown)") and _hud.body_en.contains("old record (start unknown)"),
 			"B-24 two start nodes share a destination record (%s)" % _wallet.best)
+
+
+## Pay and the result caption use the class the car raced in at the start.
+func _check_race_class_pay() -> void:
+	_new_world(false)
+	_rv.preset_ladder(6)
+	_rv.put_ahead(JANUSZ, 28.0)
+	_car.top_mult = 1.08
+	_eq(_rv.player_class(), 1, "MONEY-01: the car starts in class C")
+	_rv.start_race(JANUSZ)
+	_car.top_mult = 1.0
+	_eq(_rv.player_class(), 0, "MONEY-01: the live class drops to D before the finish")
+	var before: int = _wallet.zl
+	_rv._race_time = 40.0
+	_rv._finish_race(true, "")
+	_eq(int(_wallet.zl) - before, 40, "MONEY-01: the 60 zł stake stays adjusted for class C")
+	_ok(_hud.body_en.contains("YOUR CLASS C"), "MONEY-01: the receipt still names class C")

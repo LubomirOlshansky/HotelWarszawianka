@@ -672,6 +672,9 @@ func _payout_rows(body: Array, extra_record := true) -> void:
 		var words: Array = Sim.ui(str(row[0]))
 		var name := Lang.pick(str(words[0]), str(words[1])) if words.size() >= 2 else str(row[0])
 		body.append([[name, "%+d %s" % [int(row[row.size() - 1]), Words.w("pln")]]])
+	if bool(view.slip.get("spent", false)):
+		var spent: Array = Sim.ui("slip_spent")
+		body.append([[Lang.pick(str(spent[0]), str(spent[1])), ""]])
 	var record := str(view.slip.get("record", ""))
 	if extra_record and not record.is_empty():
 		body.append([[record, ""]])

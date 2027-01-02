@@ -15,6 +15,7 @@ extends MultiMeshInstance3D
 
 ## Floats per lamp record: head x, y, z, the ground's height under it, colour r, g, b.
 const STRIDE := 7
+const RoadPosts := preload("res://scripts/road_posts.gd")
 ## Rebuild when the focus moves this far (m), the view turns this much (the forward's dot) or the
 ## zoom changes this share.
 const MOVE := 12.0
@@ -30,7 +31,7 @@ var shown := 0
 ## because a headless run's MultiMesh stores nothing (check_wet_streaks reads these).
 var feet := PackedVector4Array()
 var _buf := PackedFloat32Array()  # the MultiMesh buffer: 12 transform + 4 custom floats a card
-var _roots := {}  # instance id -> [root, PackedFloat32Array]
+var _roots := {}  # instance id -> [root, PackedFloat32Array, bounds, hidden head offsets]
 var _dirty := true
 var _focus := Vector3(INF, 0.0, INF)
 var _fwd := Vector3.ZERO
@@ -56,6 +57,7 @@ func _init() -> void:
 	mat.render_priority = 1  # after the post-process quad, as the car beams
 	material_override = mat
 	visible = false
+	add_to_group(RoadPosts.DARK_GROUP)
 
 
 ## Register the lamp heads once and refresh their selection once the streamer shows the root.
@@ -71,9 +73,22 @@ func add_sector(root: Node3D) -> void:
 	if rec.size() / STRIDE > 0xFFFF or _roots.size() >= 0xFF:
 		push_warning("wet_streaks: %s has too many lamps or sectors for the packed keys" % root.name)
 		return
-	_roots[id] = [root, rec, _bounds(rec)]
+	_roots[id] = [root, rec, _bounds(rec), {}]
 	if not root.tree_exiting.is_connected(_on_root_gone):
 		root.tree_exiting.connect(_on_root_gone.bind(id), CONNECT_ONE_SHOT)
+	_dirty = true
+
+
+## A falling lamp's head should disappear from the reflection selection immediately.
+func set_post_head_hidden(root: Node3D, offset: int, hidden: bool) -> void:
+	var entry: Array = _roots.get(root.get_instance_id(), [])
+	if entry.is_empty():
+		return
+	var heads: Dictionary = entry[3]
+	if hidden:
+		heads[offset] = true
+	else:
+		heads.erase(offset)
 	_dirty = true
 
 
@@ -97,7 +112,10 @@ func lamp_over(middle: Vector2, dir: Vector2, half: Vector2) -> bool:
 		if not Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(reach).has_point(middle):
 			continue
 		var rec: PackedFloat32Array = entry[1]
+		var hidden: Dictionary = entry[3]
 		for i in range(0, rec.size() - STRIDE + 1, STRIDE):
+			if hidden.has(i):
+				continue
 			var x := rec[i] - middle.x
 			if absf(x) < reach:
 				var d := Vector2(x, rec[i + 2] - middle.y)
@@ -193,7 +211,10 @@ func _rebuild(cam: Camera3D, focus: Vector3, fwd: Vector3, size: float, margin: 
 		var rec: PackedFloat32Array = entry[1]
 		recs.append(rec)
 		var across_limit := half_ground.x + 0.55 + 0.06 * height
+		var hidden: Dictionary = entry[3]
 		for i in range(0, rec.size() - STRIDE + 1, STRIDE):
+			if hidden.has(i):
+				continue
 			var delta := Vector2(rec[i], rec[i + 2]) - centre
 			var across := delta.dot(side)
 			if absf(across) > across_limit:

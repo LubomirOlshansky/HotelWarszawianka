@@ -615,7 +615,7 @@ func _show(at: Vector3) -> void:
 			pts.append(_ribbon.way[i])
 		pts.append(Vector2(_target.x, _target.z))
 		publish_route(pts, colour, tag, PackedInt32Array(), target_position())
-	var left := maxf(stop_m - _m, 0.0) if not _off else Vector2(at.x - _target.x, at.z - _target.z).length()
+	var left := Vector2(at.x - _target.x, at.z - _target.z).length() if _off or _m > stop_m else stop_m - _m
 	status(_pick(_stops()[_stop]["name"] if not _off else _w("way_back")), star_text(stars), "%d m" % roundi(left), hint, clampf(_m / float(_tour["m"]), 0.0, 1.0),
 			Color(0, 0, 0, 0), "%d/%d" % [_stop + 1, _stops().size()])
 

@@ -162,7 +162,7 @@ func build() -> void:
 			"plates":
 				var names: PackedStringArray = String(item[3]).split("|")
 				Props.add_street_plates(st, xf, names[0], names[1] if names.size() > 1 else "",
-						not bool(ctx.get("low", false)))
+						bool(ctx.get("low", false)))
 			"shelter":
 				Props.add_tram_shelter(st, xf)
 			"stop":

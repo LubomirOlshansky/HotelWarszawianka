@@ -444,27 +444,34 @@ func record(id: String, date := 0) -> bool:
 		return false
 	var place := places[by_id[id]]
 	var ci := int(place["chapter_i"])
-	wallet.notes[id] = date if date > 0 else today()
-	wallet.pay(0, CARD_RESPECT)
-	var k := found_in(ci)
 	var chapter: Dictionary = chapters[ci] if ci < chapters.size() else {"id": "", "name_pl": "", "name_en": ""}
+	var cid := str(chapter["id"])
+	var total := chapter_places(ci).size()
+	var result: Array = wallet.settle(func() -> Array:
+		wallet.notes[id] = date if date > 0 else today()
+		wallet.pay(0, CARD_RESPECT)
+		var found := found_in(ci)
+		var complete: bool = found >= total and not wallet.chapters_done.has(cid)
+		if complete:
+			wallet.chapters_done[cid] = wallet.notes[id]
+			wallet.pay(CHAPTER_ZL, CHAPTER_RESPECT)
+			chapter_done.emit(cid)
+		return [found, complete]
+	)
+	var k: int = result[0]
 	if log_on:
-		print("notes: found %s (chapter %d, %d/%d)" % [id, ci + 1, k, chapter_places(ci).size()])
+		print("notes: found %s (chapter %d, %d/%d)" % [id, ci + 1, k, total])
 	if hud != null:
-		hud.find_toast("NOWY WPIS · %s" % place["name_pl"], "NEW ENTRY · %s · %d/%d" % [place["name_en"], k, chapter_places(ci).size()])
+		hud.find_toast("NOWY WPIS · %s" % place["name_pl"], "NEW ENTRY · %s · %d/%d" % [place["name_en"], k, total])
 	if blip.is_valid():
 		blip.call()
 	Access.buzz(25, 0.3)
-	var cid := str(chapter["id"])
-	if k >= chapter_places(ci).size() and not wallet.chapters_done.has(cid):
-		wallet.chapters_done[cid] = wallet.notes[id]
-		wallet.pay(CHAPTER_ZL, CHAPTER_RESPECT)
+	if result[1]:
 		if log_on:
 			print("notes: chapter %d (%s) complete: +%d zł, +%d respect" % [ci + 1, cid, CHAPTER_ZL, CHAPTER_RESPECT])
 		if hud != null:
 			hud.show_note(Lang.pick("ROZDZIAŁ GOTOWY", "CHAPTER DONE"), "%s: +%d zł, +%d ★" % [Lang.pick(chapter["name_pl"], chapter["name_en"]),
 					CHAPTER_ZL, CHAPTER_RESPECT], Color("#f0b429"))
-		chapter_done.emit(cid)
 	if hud != null:
 		hud.notebook_changed()
 	return true
