@@ -45,6 +45,12 @@ func _initialize() -> void:
 				var n := g.nearest_node(Vector2(float(p.split(",")[0]), float(p.split(",")[1])))
 				pts.append([g.node_pos[n].x, g.node_pos[n].y])
 			rows.append({"id": part[0], "version": 1, "name": [part[0], part[0]], "laps": 1, "line": pts[0], "gates": pts.slice(1), "open": a.begins_with("--sprint=")})
+	var result := _survey(rows, g, city, plot)
+	bench.close()
+	quit(result)
+
+
+static func _survey(rows: Array, g: ClosedCourse.LaneGraph, city: Dictionary, plot: String) -> int:
 	var out := {}
 	for row: Dictionary in rows:
 		var c: ClosedCourse = ClosedCourse.new()
@@ -55,17 +61,23 @@ func _initialize() -> void:
 			c._lay(g, row)
 		if c.error != "":
 			print("%s: %s" % [row["id"], c.error])
-			continue
-		out[c.id] = _measure(c, g, city, open)
+			return 1
+		if c.edges.is_empty():
+			print("%s: no streets in course" % row["id"])
+			return 1
+		out[c.id] = _measure(c, g, city)
 	if plot != "":
-		FileAccess.open(plot, FileAccess.WRITE).store_string(JSON.stringify(out))
-	bench.close()
-	quit()
+		var file := FileAccess.open(plot, FileAccess.WRITE)
+		if file == null or not file.store_string(JSON.stringify(out)):
+			print("course_scout: could not write plot %s" % plot)
+			return 1
+	return 0
 
 
 ## ClosedCourse._lay without the way back to the line.
-func _lay_open(c: ClosedCourse, g: ClosedCourse.LaneGraph, row: Dictionary) -> void:
+static func _lay_open(c: ClosedCourse, g: ClosedCourse.LaneGraph, row: Dictionary) -> void:
 	c.graph = g
+	c.open_way = true
 	c.id = str(row["id"])
 	c.line_node = c._anchor(row["line"])
 	var from := c.line_node
@@ -93,43 +105,31 @@ func _find(g: ClosedCourse.LaneGraph, street: String) -> void:
 		print("  %.1f,%.1f  %s" % [g.node_pos[n].x, g.node_pos[n].y, ", ".join((seen[n] as Dictionary).keys())])
 
 
-func _measure(c: ClosedCourse, g: ClosedCourse.LaneGraph, city: Dictionary, open: bool) -> Dictionary:
+## Printable consecutive streets and their lengths.
+static func _street_names(c: ClosedCourse, g: ClosedCourse.LaneGraph) -> PackedStringArray:
 	var names := PackedStringArray()
-	var shared := 0
+	var street := ""
+	var length := 0.0
 	for e in c.edges:
-		if names.is_empty() or names[-1].get_slice(" ", 0) != g.e_name[e]:
-			names.append(g.e_name[e] + " ")
-		names[-1] = "%s %.0f" % [g.e_name[e], float(names[-1].get_slice(" ", names[-1].get_slice_count(" ") - 1)) + g.e_len[e]]
+		if g.e_name[e] != street and length > 0.0:
+			names.append("%s %.0f" % [street, length])
+			length = 0.0
+		street = g.e_name[e]
+		length += g.e_len[e]
+	if length > 0.0:
+		names.append("%s %.0f" % [street, length])
+	return names
+
+
+static func _measure(c: ClosedCourse, g: ClosedCourse.LaneGraph, city: Dictionary) -> Dictionary:
+	var names := _street_names(c, g)
 	var way := c.driven(STEP)
-	if open:  # `driven` bends the last street back to the first: cut that off
-		var e := c.edges[-1]
-		var span := c.road_span(e)
-		var end := g.point_at(e, g.e_s1[e], (span.x + span.y) * 0.5)
-		while way.size() > 2 and (way[-1][0] as Vector2).distance_to(end) > 0.05:
-			way.pop_back()
+	var open := c.open_way
 	var n := way.size()
-	var wide := PackedFloat32Array()
-	for w: Array in way:
-		wide.append(float(w[1]) * 2.0)
-	wide.sort()
-	var bends := PackedStringArray()
-	var i := SPAN if open else 0
-	while i < (n - SPAN if open else n):
-		var a: Vector2 = way[i][0] - way[posmod(i - SPAN, n)][0]
-		var b: Vector2 = way[(i + SPAN) % n][0] - way[i][0]
-		var turn := rad_to_deg(a.angle_to(b))
-		if absf(turn) >= BEND:
-			var most := turn
-			var at := i
-			while i < n and i < at + 12:
-				i += 1
-				a = way[i % n][0] - way[posmod(i - SPAN, n)][0]
-				b = way[(i + SPAN) % n][0] - way[i % n][0]
-				var t := rad_to_deg(a.angle_to(b))
-				if absf(t) > absf(most):
-					most = t
-			bends.append("%d%s@%d" % [absf(most), "R" if most > 0.0 else "L", at * STEP])
-		i += 1
+	var widths := _widths(way, open)
+	var wide: Vector3 = widths["wide"]
+	var tight: PackedStringArray = widths["tight"]
+	var bends := _bends(way, open)
 	# The bench's map is flat: the climb comes from the 10 m terrain grid (the ground, not a bridge's deck).
 	var land: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/terrain.json"))
 	var y := PackedFloat32Array()
@@ -173,23 +173,79 @@ func _measure(c: ClosedCourse, g: ClosedCourse.LaneGraph, city: Dictionary, open
 					housed += 1
 					break
 	print("%s: %.0f m | %s" % [c.id, c.length, " > ".join(names)])
-	print("   wide %.1f / %.1f / %.1f m (narrow, middle, wide), %d bends: %s" % [wide[n / 20], wide[n / 2], wide[n * 19 / 20], bends.size(), " ".join(bends)])
+	print("   wide %.1f / %.1f / %.1f m (narrow, middle, wide), %d bends: %s" % [wide.x, wide.y, wide.z, bends.size(), " ".join(bends)])
 	print("   height %.1f m, steepest %.0f %%, %d barrier lines, %d tram crossings, houses on %d %% of its sides" % [hi - lo, steep * 100.0, c.barriers.size(), trams, housed * 50 / n])
-	# Where it is narrow: metres from the line, how long, how wide at the least.
-	var tight := PackedStringArray()
-	var j0t := -1
-	for j in n + 1:
-		var narrow: bool = j < n and float(way[j][1]) * 2.0 < NARROW
-		if narrow and j0t < 0:
-			j0t = j
-		elif not narrow and j0t >= 0:
-			var least := INF
-			for m in range(j0t, j):
-				least = minf(least, float(way[m][1]) * 2.0)
-			tight.append("%.1f m for %d m @%d" % [least, (j - j0t) * STEP, j0t * STEP])
-			j0t = -1
 	print("   under %.0f m: %s" % [NARROW, "nowhere" if tight.is_empty() else ", ".join(tight)])
 	var flat: Array = []
 	for w: Array in way:
 		flat.append_array([snappedf(w[0].x, 0.1), snappedf(w[0].y, 0.1)])
 	return {"length": c.length, "way": flat}
+
+
+## Bend readings use a look-behind and look-ahead on the measured way.
+static func _bends(way: Array, open: bool) -> PackedStringArray:
+	var n := way.size()
+	var bends := PackedStringArray()
+	var i := SPAN if open else 0
+	var stop := n - SPAN if open else n
+	var peak_stop := stop if open else n + 1
+	while i < stop:
+		var a: Vector2 = way[i][0] - way[posmod(i - SPAN, n)][0]
+		var b: Vector2 = way[(i + SPAN) % n][0] - way[i][0]
+		var turn := rad_to_deg(a.angle_to(b))
+		if absf(turn) >= BEND:
+			var most := turn
+			var at := i
+			while i + 1 < peak_stop and i < at + 12:
+				i += 1
+				a = way[i % n][0] - way[posmod(i - SPAN, n)][0]
+				b = way[(i + SPAN) % n][0] - way[i % n][0]
+				var t := rad_to_deg(a.angle_to(b))
+				if absf(t) > absf(most):
+					most = t
+			bends.append("%d%s@%d" % [absf(most), "R" if most > 0.0 else "L", at * STEP])
+		i += 1
+	return bends
+
+
+## Weight each span by its length. Coincident edge endpoints change width without adding distance.
+static func _widths(way: Array, open: bool) -> Dictionary:
+	var widths: Array[Vector2] = []
+	var tight := PackedStringArray()
+	var at := 0.0
+	var narrow_from := -1.0
+	var narrow_to := -1.0
+	var least := INF
+	for j in way.size() - (1 if open else 0):
+		var a: Array = way[j]
+		var b: Array = way[(j + 1) % way.size()]
+		var length := (a[0] as Vector2).distance_to(b[0])
+		if length == 0.0:
+			continue
+		var start_width := float(a[1]) * 2.0
+		var end_width := float(b[1]) * 2.0
+		widths.append(Vector2((start_width + end_width) * 0.5, length))
+		if minf(start_width, end_width) < NARROW:
+			var start := at if start_width < NARROW else at + length * inverse_lerp(start_width, end_width, NARROW)
+			var end := at + length if end_width < NARROW else at + length * inverse_lerp(start_width, end_width, NARROW)
+			if start > narrow_to:
+				if narrow_to > narrow_from:
+					tight.append("%.1f m for %.0f m @%.0f" % [least, narrow_to - narrow_from, narrow_from])
+				narrow_from = start
+				least = INF
+			narrow_to = end
+			least = minf(least, minf(start_width, end_width))
+		at += length
+	widths.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var wide := Vector3(_width_at(widths, at * 0.05), _width_at(widths, at * 0.5), _width_at(widths, at * 0.95))
+	if narrow_to > narrow_from:
+		tight.append("%.1f m for %.0f m @%.0f" % [least, narrow_to - narrow_from, narrow_from])
+	return {"wide": wide, "tight": tight}
+
+
+static func _width_at(widths: Array[Vector2], metres: float) -> float:
+	for span in widths:
+		metres -= span.y
+		if metres <= 0.0:
+			return span.x
+	return 0.0 if widths.is_empty() else widths[-1].x

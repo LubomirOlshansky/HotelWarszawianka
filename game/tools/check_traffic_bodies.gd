@@ -620,8 +620,14 @@ func _bench_near(t: Traffic, cam: Camera3D) -> void:
 			problems.append("street bench: selected a car outside the nearest twelve")
 			break
 	# A level's smaller share (tiers.gd `lens_cars`) still takes the nearest cars.
-	near.upload(0, t._active, cam, source)
+	if near._tick == 0:
+		near.upload(NearCars.LIMIT, t._active, cam, source.duplicate())
 	near.upload(4, t._active, cam, source.duplicate())
+	var drawn := 0
+	for mm in near.batches:
+		drawn += mm.visible_instance_count
+	if drawn > 4:
+		problems.append("street bench: first upload after dropping the cap to 4 drew %d cars" % drawn)
 	if near._size != 4:
 		problems.append("street bench: a level that asks for 4 cars drew %d" % near._size)
 	for i in near._size:

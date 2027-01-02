@@ -78,6 +78,8 @@ var ground_mat: Material
 var vehicle: Callable
 ## place_car(at, yaw): the player's car stands there at once, the camera cut with it (a grid, a reset).
 var place_car: Callable
+## free_car_spot(at, yaw): a clear spot near the desired pose, or INF when none is available.
+var free_car_spot: Callable
 ## follow_camera.gd, and lend_view(mode): the camera view VIEW_* for as long as an activity needs its own
 ## (closed_race.gd's race from behind the car), nothing saved; -1 gives the player's own back.
 var fcam: RefCounted

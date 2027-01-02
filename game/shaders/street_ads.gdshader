@@ -27,8 +27,11 @@ void fragment() {
 	SPECULAR = 0.2;
 	ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 	float threshold = (BAYER[p.y * 4 + p.x] + 0.5) / 16.0;
-	float d = length(VERTEX.xy - car_view.xy);
-	float hole = smoothstep(fade_radius, fade_radius * 0.5 - 0.001, d) * step(d, fade_radius) * step(car_view.z + 1.0, VERTEX.z) * step(-50000.0, car_view.z);  // unfed: whole
+	float hole = 0.0;
+	if (fade_radius > 0.0) {
+		float d = length(VERTEX.xy - car_view.xy);
+		hole = (1.0 - smoothstep(fade_radius * 0.5, fade_radius, d)) * step(car_view.z + 1.0, VERTEX.z) * step(-50000.0, car_view.z);  // unfed: whole
+	}
 	float ghost = ghost_fade(VERTEX.xy, world_pos.xz) * (1.0 - ghost_keep);
 	if (threshold < max(hole * 0.92, ghost)) {
 		discard;

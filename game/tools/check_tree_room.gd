@@ -4,6 +4,7 @@ extends SceneTree
 ## drawn (tree_room.gd narrows and moves it by the houses' outlines); rays against the sectors'
 ## own colliders say what is there, landmark models included.
 ##   godot --headless --path game --script res://tools/check_tree_room.gd -- --nosave [--write] [--sector=0_-1,1_0]
+## `--rules-only` runs the fit checks without packed city scenes.
 ## `--write` puts the trees that only the built city shows (a model wider than its outline) into
 ## data/tree_room.json with the reach they have room for, 0 for none; then bake the sectors again.
 
@@ -35,6 +36,9 @@ func _initialize() -> void:
 func _run() -> void:
 	var problems := _rule()
 	var args := OS.get_cmdline_user_args()
+	if "--rules-only" in args:
+		_finish(problems)
+		return
 	var only := ""
 	for a in args:
 		if a.begins_with("--sector="):
@@ -123,6 +127,10 @@ func _run() -> void:
 		_write(rows)
 		problems = _rule()
 	map.free()
+	_finish(problems)
+
+
+func _finish(problems: PackedStringArray) -> void:
 	for p in problems.slice(0, 40):
 		print("check_tree_room: PROBLEM " + p)
 	if problems.is_empty():
@@ -190,6 +198,14 @@ func _rule() -> PackedStringArray:
 			bad.append("the tree at x %.1f by a lamp or a taller tree is wrong" % row[0])
 	if room.twin(18) or not room.twin(24):
 		bad.append("a tree listed twice doesn't grow once")
+	for heights: Array in [[23.6, 23.8], [23.8, 23.6]]:
+		var scans := TreeRoom.new()
+		var at := Vector2(-986.9, -617.5)
+		scans.use([], [], [], PackedFloat32Array(), [at.x, at.y, heights[0], 3.0, 8.0, 0,
+				at.x, at.y, heights[1], 3.0, 8.0, 0])
+		var winner := heights.find(23.8) * 6
+		if scans.twin(winner) or not scans.twin(6 - winner) or scans.fit(at, 8, 23.8, 3, Vector2.ZERO).is_empty():
+			bad.append("duplicate scans %s must keep the taller tree at their shared foot" % [heights])
 	bad.append_array(_beside())
 	# Three trunks in a chain, each within reach of the next: the same one stays whatever the rows' order.
 	for chain: Array in [[0.0, 12.0, 1.4, 10.0, 2.8, 8.0], [2.8, 8.0, 1.4, 10.0, 0.0, 12.0]]:
