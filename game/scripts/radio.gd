@@ -127,12 +127,15 @@ var _pos: Array[int] = []
 ## back starts it at once) and the tuned station's next one. Before (housekeeping, 2026-11-19)
 ## every song a drive had played stayed here, up to the whole 16 MB of Ogg.
 var _streams := {}
-## The next track's file, read on a loader thread while the current one plays (a 2-3 MB file
-## read on the main thread at a track change was a hitch); "" when none is asked.
+## One reader for the current or next track. Joining our own loader avoids the engine's
+## threaded request token race (TD-22), and keeps Ogg reads off the frame.
 var _ahead := ""
-## Earlier look-ahead requests not taken (a skip or a tune past them): collected once finished,
-## so the loader lets them go.
-var _stale: Array[String] = []
+var _reader: Thread
+var _discard_read := false
+## A cold tune or quick skip starts when its stream arrives. Keep the chosen start mode
+## because a tune clears from_top as soon as it has made that choice.
+var _starting := false
+var _join_middle := false
 ## Headless runs (tests) have no audio device: the dummy driver never mixes, so a
 ## playing stream would never be released. The radio keeps its state but stays silent.
 var _silent := DisplayServer.get_name() == "headless"
@@ -165,14 +168,13 @@ func _exit_tree() -> void:
 	_jingle.stop()
 	_jingle.stream = null
 	_static.stop()
-	# And a look-ahead still on the loader thread would outlive the tree: take it.
-	var left: Array[String] = _stale.duplicate()
-	if _ahead != "":
-		left.append(_ahead)
-	for f in left:
-		ResourceLoader.load_threaded_get(f)
-	_stale.clear()
+	# The reader must finish before the radio and its resources can go away.
+	if _reader != null:
+		_reader.wait_to_finish()
+		_reader = null
 	_ahead = ""
+	_discard_read = false
+	_starting = false
 	_streams.clear()
 
 
@@ -283,6 +285,7 @@ func current_track() -> Dictionary:
 ## Tunes to a station (-1 = off). `quiet` skips the static and the ticker.
 func tune(index: int, quiet := false) -> void:
 	retuning.emit()
+	_discard_read = _reader != null
 	station = index if index >= 0 and index < stations.size() else -1
 	_stop_jingle()
 	_settle()
@@ -307,42 +310,37 @@ func tune(index: int, quiet := false) -> void:
 ## track is a loop and joins in the middle, like switching a real radio on; a playlist
 ## track starts at its beginning and plays to its end.
 func _play_current(join_middle: bool) -> void:
-	var track := current_track()
-	if station < 0 or track.is_empty():
+	_starting = not current_track().is_empty()
+	_join_middle = join_middle and not from_top
+	if _starting:
+		_track_t = 0.0
+		_apply_level()
+	else:
 		_player.stop()
 		_player.stream = null
-		return
-	var stream := _stream_of(track)
+	_prune_streams()
+	_poll_tracks()
+	if _starting:
+		_player.stop()
+		_player.stream = null
+
+
+## Apply the same loop and start offset whether the stream was cached or just arrived.
+func _start_stream(stream: AudioStream) -> void:
 	var single: bool = unlocked_count(station) == 1
 	if stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = single
 	_player.stream = stream
-	_track_t = 0.0
-	_apply_level()
-	_look_ahead()
 	if _silent or stream == null:
 		return
 	var from := 0.0
-	if single and join_middle and not from_top:
+	if single and _join_middle:
 		from = fmod(Time.get_ticks_msec() * 0.001 * 7.3, maxf(stream.get_length() - 1.0, 1.0))
 	_player.play(from)
 
 
-func _stream_of(track: Dictionary) -> AudioStream:
-	var file: String = track["file"]
-	if not _streams.has(file):
-		var got: AudioStream = null
-		if file == _ahead:
-			# Read ahead: done by now in all but a quick skip (then this waits for the rest).
-			got = ResourceLoader.load_threaded_get(file) as AudioStream
-			_ahead = ""
-		_streams[file] = got if got != null else load(file)
-	return _streams[file]
-
-
-## After a track starts: lets go of the streams no station is on, and asks the loader thread
-## for the tuned station's next track.
-func _look_ahead() -> void:
+## Keep only the streams a station can tune back to and the tuned station's next one.
+func _prune_streams() -> void:
 	var keep := {}
 	for si in stations.size():
 		var order: Array = _orders[si]
@@ -354,17 +352,34 @@ func _look_ahead() -> void:
 	for f: String in _streams.keys():
 		if not keep.has(f):
 			_streams.erase(f)
-	for i in range(_stale.size() - 1, -1, -1):
-		if ResourceLoader.load_threaded_get_status(_stale[i]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			ResourceLoader.load_threaded_get(_stale[i])
-			_stale.remove_at(i)
-	if next == _ahead or _streams.has(next):
-		return
-	if _ahead != "":
-		_stale.append(_ahead)
-	_ahead = next
-	if next != "" and ResourceLoader.load_threaded_request(next) != OK:
+
+
+## Take a finished read without waiting on I/O. If it is still busy, try again next frame.
+## The current track has first claim on the reader. A retune discards the previous read.
+func _poll_tracks() -> void:
+	var file: String = current_track().get("file", "")
+	var next := "" if jingle_playing else next_file()
+	if _reader != null and not _reader.is_alive():
+		var stream := _reader.wait_to_finish() as AudioStream
+		if not _discard_read and (_ahead == file or _ahead == next):
+			_streams[_ahead] = stream
+		_reader = null
 		_ahead = ""
+		_discard_read = false
+	if _starting and _streams.has(file):
+		_starting = false
+		_start_stream(_streams[file])
+	var want := file if _starting else next
+	if _reader == null and want != "" and not _streams.has(want):
+		var reader := Thread.new()
+		if reader.start(_read_track.bind(want)) == OK:
+			_reader = reader
+			_ahead = want
+
+
+## Only the path crosses to the reader. A missing track still completes with a silent stream.
+static func _read_track(file: String) -> AudioStream:
+	return ResourceLoader.load(file) as AudioStream if ResourceLoader.exists(file) else null
 
 
 ## The file of the tuned station's next unlocked track after the current one ("" when Off or
@@ -562,6 +577,8 @@ func announce(text: String, subtitle := "", priority := Messages.RADIO, on_shown
 func _process(dt: float) -> void:
 	_play_s += dt
 	_air_t += dt
+	if _reader != null or _starting:
+		_poll_tracks()
 	if _silent and station >= 0 and unlocked_count(station) > 1:
 		_track_t += dt
 		var t := current_track()
