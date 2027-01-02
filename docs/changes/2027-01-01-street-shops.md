@@ -7,6 +7,8 @@
 - fixed: shops on measured photo fronts (Wilcza 23 and 25) had no boards
 - fixed: generic neon could repeat a painted word, cross a venue's name or hang in front of a recessed wall
 - fixed: the old Adreno shader painted shop trim on home windows
+- fixed: the new signs and shop rooms took every house off the Nothing Phone 1 (Adreno 642L), first as a failed link, then with a clean log; old Adrenos keep plain panes and blank boards
+- found: old Adrenos need the shop words another way (a small texture is the next thing to try); only a picture from the phone proves it, the log doesn't
 - found: some shops and doors open onto grass where the pavement is missing
 - found: at night a few shop panes are one flat amber panel
 - found: stepped house fronts and more varied shop rows scored worse in a blind test (7.2 to 5.4 of 12), because the new rows lose shops; not in this change

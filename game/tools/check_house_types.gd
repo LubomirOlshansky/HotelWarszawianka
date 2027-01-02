@@ -1122,12 +1122,16 @@ func _shop_word_visibility(kit: GDScript) -> void:
 			var schedule := roundi((1.0 - alpha) * 128.0) - 1
 			_expect((schedule >= 14) == (night == kit.CLOSED) and (schedule < 7) == (night == kit.LIT),
 					"each pane of the former shutter look uses the shop's timetable even after colour quantisation")
-	for shader in ["res://shaders/building.gdshader", "res://shaders/old_adreno/building.gdshader"]:
-		var source := FileAccess.get_file_as_string(shader)
-		_expect(source.contains("float closed = step(14.0, shop_kind);") and source.contains("float shutter = closed;"),
-				"the same packed closed state draws shutters in the two shaders at any hour")
-		_expect(source.contains("float lit = 1.0 - step(7.0, shop_kind);"), "the closed state also switches off the pane's light")
-	print("ordinary shop sight check: chase pipe and clear upper wall, one timetable in both shaders")
+	var source := FileAccess.get_file_as_string("res://shaders/building.gdshader")
+	_expect(source.contains("float closed = step(14.0, shop_kind);") and source.contains("float shutter = closed;"),
+			"the packed closed state draws shutters at any hour")
+	_expect(source.contains("float lit = 1.0 - step(7.0, shop_kind);"), "the closed state also switches off the pane's light")
+	# The old Adreno copy draws plain panes and no timetable (its walls vanished on the phone with them,
+	# 2027-01-02), but it must still unpack the wall's height, or a shop's house loses its storeys.
+	var old := FileAccess.get_file_as_string("res://shaders/old_adreno/building.gdshader")
+	_expect(old.contains("mix(style.y, -style.y - 512.0 * step(style.y, -512.0), step(style.y, -5.0))"),
+			"the old Adreno copy reads a shop wall's height out of its timetable")
+	print("ordinary shop sight check: chase pipe and clear upper wall, one timetable")
 
 
 func _photo_shop_boards(mb: MapBuilder, kit: GDScript) -> void:
