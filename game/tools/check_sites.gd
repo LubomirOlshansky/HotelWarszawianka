@@ -3409,7 +3409,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: %d triangles without a landmark material code" % [key, plain])
 	if walls < 4:
 		problems.append("%s: no car walls" % key)
-	if key in ["desa_unicum", "scena_relax"] and s.has("quiet"):
+	if key in ["desa_unicum", "scena_relax", "poznanska_office"] and s.has("quiet"):
 		if wrong_id:
 			problems.append("%s: quiet site adds a landmark card" % key)
 		return

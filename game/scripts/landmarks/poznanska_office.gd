@@ -37,7 +37,7 @@ const POZ_GROUND: Array[Vector2] = [
 ]
 ## The south end, over the way into the yard, and the low wall beside it.
 const POZ_BRIDGE: Array[Vector2] = [
-	Vector2(-746.1, 1203.9), Vector2(-744.9, 1203.9), Vector2(-743.8, 1205.2), Vector2(-736.2, 1204.9),
+	Vector2(-746.1, 1203.96), Vector2(-744.9, 1203.9), Vector2(-743.8, 1205.2), Vector2(-736.2, 1204.9),
 	Vector2(-735.1, 1201.9), Vector2(-734.0, 1201.9), Vector2(-734.8, 1213.5), Vector2(-747.2, 1212.5),
 ]
 const POZ_SOUTH: Array[Vector2] = [
