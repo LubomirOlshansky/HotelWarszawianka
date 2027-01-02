@@ -238,6 +238,7 @@ var _t := 0.0
 var _wipe := 0.0
 var _leaving := false
 var _skip_held := false
+var _back_skip_until := -INF
 var _key_skip := false
 var _pad_skip := false
 var _last_phase := -1
@@ -324,6 +325,7 @@ func open(spec: Dictionary) -> void:
 	_skip_held = false
 	_key_skip = false
 	_pad_skip = false
+	_back_skip_until = -INF
 	_last_phase = -1
 	_last_said = ""
 	_shake = 0.0
@@ -609,6 +611,23 @@ func dry_frame() -> int:
 
 
 # --- touch --------------------------------------------------------------------------------------
+
+func _notification(what: int) -> void:
+	if not inside:
+		return
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_skip_held = false
+		_key_skip = false
+		_pad_skip = false
+		tasting.skip_t = 0.0
+		_back_skip_until = -INF
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and not _leaving and tasting.phase < Tasting.Phase.CARD:
+		if _t < _back_skip_until:
+			_back_skip_until = -INF
+			tasting.skip()
+		else:
+			_back_skip_until = _t + 2.0
+
 
 func _input(event: InputEvent) -> void:
 	if not inside or _leaving:
@@ -3016,7 +3035,8 @@ func _top_chips(p: Kit, left: float, right: float) -> void:
 		var label := _w("skip")
 		var sw := Kit.text_w(label) + 10.0
 		var sx := right - sw - 2
-		p.chip(sx, 6, label, Kit.LINE, "", sw)
+		var flashing := _t < _back_skip_until and sin(_t * 20.0) >= 0.0
+		p.chip(sx, 6, label, Kit.GOLD if flashing else Kit.LINE, "", sw)
 		if tasting.skip_t > 0.0:
 			p.rect(sx, 18, sw * clampf(tasting.skip_t / Tasting.SKIP_S, 0.0, 1.0), 2, Kit.GOLD)
 		_skip_rect = _grow(Rect2(sx, 6, sw, 13))

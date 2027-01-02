@@ -223,7 +223,7 @@ func restore_napkin(hud: CanvasLayer) -> void:
 	if _napkin_checked or wallet == null or current() != null or not hud.visible or hud.cards_up():
 		return
 	_napkin_checked = true
-	var id := str(wallet.intro.get(StoryArc.NAPKIN_DUE, ""))
+	var id := StoryArc.napkin_due(wallet.intro)
 	if id != "":
 		_show_napkin(id, hud)
 
@@ -421,6 +421,7 @@ func better_first(a: Activity) -> bool:
 ## Another activity's call of a kind before `a`'s (offer_slot.gd's order) is due and waits: a roadside
 ## offer of `a` (a rival's challenge, a trend fare) gives way to it (Codex review 2026-12-10: those
 ## offers came by their own moment, outside the slot's order).
+## A call that the gap after a no holds for minutes (`gap_holds`) keeps nobody waiting.
 ## `kind` (an OfferSlot.Kind; -1: `a`'s own) names the offer asked about when one activity makes offers
 ## of two kinds (the trend job: Kuba's chapter call and the roadside fares).
 func outranked(a: Activity, kind := -1) -> bool:
@@ -431,7 +432,7 @@ func outranked(a: Activity, kind := -1) -> bool:
 		if o == a or not automatic_admitted(o):
 			continue
 		if (_retry_id(o) != "" and OfferSlot.before(OfferSlot.Kind.STORY, mine)) \
-				or (o.call_waits() and OfferSlot.before(o.offer_kind(), mine)):
+				or (o.call_waits() and not o.gap_holds() and OfferSlot.before(o.offer_kind(), mine)):
 			return true
 	return false
 

@@ -22,6 +22,7 @@ extends RefCounted
 ## - gold: `qgold_<id>` (written by the chapter's result, phase 3).
 ## - seen: `qseen_<id>`, so a chapter found done on an old save is counted once, quietly.
 
+const LinesFile := preload("res://scripts/lines_file.gd")
 const MISSED_KEY := "story_miss"
 const RERING_KEY := "qrering_"
 const PRESENTED_KEY := "qinvite_"
@@ -90,6 +91,12 @@ static func number(id: String) -> int:
 	return ids().find(id) + 1
 
 
+## The chapter whose note is still owed ("" when none).
+static func napkin_due(intro: Dictionary) -> String:
+	var n := int(intro.get(NAPKIN_DUE, 0))
+	return str(ids()[n - 1]) if n >= 1 and n <= ids().size() else ""
+
+
 ## The chapter's story hour (the hour DALEJ jumps to; -1 for an id that is not a chapter).
 static func hour(id: String) -> float:
 	var c := chapter(id)
@@ -128,10 +135,8 @@ static func words(tag: String) -> Array:
 	if tag == "":
 		return []
 	if _hooks.is_empty():
-		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
-		if data is Dictionary:
-			for line: Array in data.get("story_hooks", []):
-				_hooks[str(line[2]["only"])] = [line[0], line[1]]
+		for line: Array in LinesFile.lines("story_hooks"):
+			_hooks[str(line[2]["only"])] = [line[0], line[1]]
 	return _hooks.get(tag, [])
 
 
@@ -254,7 +259,7 @@ static func napkin(id: String) -> Array:
 ## Save the next note with the result so closing on its card cannot lose it.
 static func defer_napkin(intro: Dictionary, id: String) -> void:
 	if number(id) >= 2 and not intro.has(NAPKIN_KEY + id):
-		intro[NAPKIN_DUE] = id
+		intro[NAPKIN_DUE] = number(id)  # the wallet keeps whole numbers in [intro]
 
 
 ## The chapter's friend writes their line now: true the first time (the save gains `qnap_<id>`, so a

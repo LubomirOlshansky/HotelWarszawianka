@@ -224,8 +224,11 @@ func _check_radio(problems: Array[String]) -> void:
 		if cap != expect:
 			problems.append("%s: caption '%s' (expected '%s')" % [label, cap, expect])
 		# Looping: one track loops, a playlist does not.
-		var stream: Variant = radio._stream_of(first)
-		if stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop != (n == 1):
+		await _wait_for_streams(radio)
+		var stream := radio._player.stream as AudioStreamOggVorbis
+		if stream == null or stream.resource_path != first["file"]:
+			problems.append("%s: the tuned track never reached the player" % label)
+		elif stream.loop != (n == 1):
 			problems.append("%s: loop is %s with %d track(s)" % [label, (stream as AudioStreamOggVorbis).loop, n])
 		# A skip walks the playlist in its order, and wraps after n.
 		changed.clear()
@@ -241,6 +244,7 @@ func _check_radio(problems: Array[String]) -> void:
 			problems.append("%s: skipping gave %s, the playlist says %s" % [label, seen, titles])
 		if changed.size() != n + 1:
 			problems.append("%s: %d skips made %d track_changed signals" % [label, n + 1, changed.size()])
+		await _wait_for_streams(radio)
 		# Housekeeping (2026-11-19): after n + 1 skips the radio holds one stream per station and
 		# the next one, never every song played; the next is asked of the loader thread ahead.
 		var held := radio.held_streams()
@@ -253,12 +257,32 @@ func _check_radio(problems: Array[String]) -> void:
 			problems.append("%s: no next file with %d tracks" % [label, n])
 		if n > 1 and ahead != "" and radio._ahead != ahead and not held.has(ahead):
 			problems.append("%s: the next track %s is not read ahead" % [label, ahead])
+		if info["id"] == Radio.DAY_DEFAULT and n > 1:
+			radio.tune(-1, true)
+			for frame in 120:
+				if radio._ahead == "":
+					break
+				await process_frame
+			if radio._ahead != "":
+				problems.append("%s: read-ahead remained after tuning Off" % label)
+			radio.tune(i, true)
 		if n == 1:
 			_check_seam(radio.current_track(), label, problems)
 	radio.next()
 	if radio.station != -1 or radio.label() != "OFF" or radio.caption() != "":
 		problems.append("after the last station next() did not turn the radio off")
 	radio.queue_free()
+
+
+## Keep skips back to back, then give the reader frames to catch up before checking its cache.
+func _wait_for_streams(radio: Node) -> void:
+	var file: String = radio.current_track()["file"]
+	var next: String = radio.next_file()
+	for frame in 120:
+		var held: Array = radio.held_streams()
+		if held.has(file) and (next == "" or held.has(next) or radio._ahead == next):
+			return
+		await process_frame
 
 
 ## Decodes a second either side of a single track's loop point: no step bigger than the

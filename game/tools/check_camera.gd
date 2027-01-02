@@ -1822,6 +1822,32 @@ func _street_views() -> void:
 	Tiers.level = saved_level
 	_expect(eyes._cabin.visible and world.get_camera_3d() == cam, "a stale garage draw cannot hide Inside")
 	eyes.release(cam, sun)
+	# A car whose interior is still being read, then one that is ready, then Drive Off: the late one must not take the camera.
+	var first: String = car.model
+	var late := "mruczelago" if first != "mruczelago" else "tt"
+	EyeView.Cabin._read.erase(late)  # an earlier test may have read it
+	EyeView.Cabin._reading[late] = true  # its read goes on until after Drive Off
+	garage._open = true
+	car.set_model(late)
+	garage.painted.emit("late")
+	_expect(garage.cabin_pending, "the garage waits for the late car")
+	car.set_model(first)
+	car.set_paint(Color.YELLOW, Color.WHITE)
+	garage.painted.emit("ready")
+	garage.close_card()
+	for i in 60:
+		await process_frame
+		if not garage.is_open():
+			break
+	_expect(not garage.is_open() and not garage.cabin_pending, "Drive Off waits only for the car that is chosen")
+	EyeView.Cabin._reading.erase(late)
+	for i in 600:
+		await process_frame
+		if EyeView.Cabin.ready(late):
+			break
+	_expect(EyeView.Cabin.ready(late), "the late read ended")
+	_expect(world.get_camera_3d() == cam and eyes._preview == null and not eyes._cabin.visible,
+			"a read that ends after Drive Off leaves the driving camera alone")
 	garage.free()
 
 	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 1.0)
@@ -2069,8 +2095,8 @@ func _sightlines(c: EyeView.Cabin, id: String) -> void:
 		_expect(_blocked(c._shell, eye, eye + Vector3.UP) == (id != "mjata"), id + ": roof over the seat")
 		for point: Vector3 in [Vector3(0, 3, -12), Vector3(1.4, 0, -9), Vector3(eye.x, 0, -15)]:
 			for part: MeshInstance3D in c.get_children():
-				if part is EyeView.Windscreen:
-					continue  # clear glass: check_windscreen.gd holds its place
+				if part is EyeView.Windscreen or not part.visible:
+					continue  # clear glass, or check_windscreen.gd holds its place; or a charm this car lacks
 				_expect(not _blocked(part, eye, point), "%s: cabin blocks road, kerb or signal %s" % [id, point])
 		# The projected mascot can be inside the screen yet behind a
 		# binnacle. Test its eyes and snout through the full wheel sweep.

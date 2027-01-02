@@ -26,7 +26,9 @@ const SEAT := """	float tall = length(MODEL_MATRIX[1].xyz);
 	}
 """
 
-enum Pose { STAND, WALK, LEAP, CATCH, CHAIR }
+enum Pose { STAND, WALK, LEAP, CATCH, CHAIR, FIST }
+## A fist shaken over the head, as models.gd person_shape reads a pose.
+const FIST := {"upper_r": Vector3(0, 0, 162), "fore_r": Vector3(-20, 0, 12)}
 ## The walk at 0, 1/4, 1/2, 3/4 of a cycle: thigh forward, knee bent, foot pitched down (degrees).
 const STEP := [[19.0, 4.0, -12.0], [-1.0, 7.0, 0.0], [-19.0, 20.0, 24.0], [14.0, 52.0, 6.0]]
 
@@ -52,6 +54,11 @@ static func walker_shapes() -> Array:
 ## `person_material()` knows.
 static func person_mesh() -> ArrayMesh:
 	return RiderModels.mesh("person", person_shapes, 0)
+
+
+## bench_folk.gd's four shapes: on foot, a fist in the air, seated, in mid-leap.
+static func bench_shapes() -> Array:
+	return [_shape(Pose.STAND), _shape(Pose.FIST), _shape(Pose.CHAIR), _shape(Pose.LEAP)]
 
 
 static func person_shapes() -> Array:
@@ -113,6 +120,8 @@ static func _person(b: Body, pose: int, k: int, extras := true) -> void:
 			hands = [Vector3(0.42, 0.72, -0.3), Vector3(-0.38, 0.08, 0.3)]
 			pitch = [-0.5, -0.5]
 			knees = Vector3(0, 1, -0.3)
+		Pose.FIST:
+			hands[0] = Vector3(0.36, 1.92, -0.12)
 		Pose.CHAIR:
 			hips.y = 0.56
 			hips.z = 0.12
@@ -159,7 +168,7 @@ static func _person(b: Body, pose: int, k: int, extras := true) -> void:
 		_extras(b, chest, top)
 	# A coat's skirt to the knees; over the lap it is only a hem.
 	var coat := Models.fin(Color.WHITE, Models.PAINT, Models.LOOK + Models.LOOK_COAT)
-	var low := pose == Pose.STAND or pose == Pose.WALK
+	var low := pose == Pose.STAND or pose == Pose.WALK or pose == Pose.FIST
 	var drop := 0.4 if low else 0.1
 	var swing: float = [0.1, 0.03, 0.1, 0.03][k] if pose == Pose.WALK else 0.0
 	b.prism(Transform3D(Basis.IDENTITY, hips), [[-drop, 0.0, 0.0], [-drop, 0.24, 0.18 + swing], [0.06, 0.216, 0.17]], coat, 0.3)

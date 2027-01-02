@@ -1342,7 +1342,7 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		pane = mix(pane, mix(vec3(0.42, 0.38, 0.31), vec3(0.24, 0.26, 0.27), step(0.5, fract(tell * 23.0))) * daylight, blind);
 		glow *= mix(1.0, mix(0.5, 1.1, clamp(1.0 - (top - uv.y) / 1.8, 0.0, 1.0)) * (1.0 - 0.45 * blind), step(4.2, top));
 		pane *= lintel_shade(top, uv.y);
-		shop_glass(pane, glow, uv, hash12(vec2(floor(param * 4096.0), 5.3)), fwidth(uv.y), top);
+		shop_glass(pane, glow, uv + vec2(0.0, 9.0 * step(top, -99.0)), hash12(vec2(floor(param * 4096.0), 5.3)), fwidth(uv.y), top);
 		return pane;
 	} else if (mode == M_ICE) {
 		// A rink's ice (boar reel, F 12 Dec "the ice must shine where people skate"): the sky
@@ -1659,7 +1659,7 @@ void fragment() {
 		if (t == T_OLDTOWN) {
 			col = old_town_facade(col, UV.x, UV.y, sd, style.y, glow);
 		} else {
-			col = house_facade(t, col, UV.x, UV.y, sd, style.y, px, sf, slant, glow);
+			col = house_facade(t, col, UV.x, UV.y, sd, mix(style.y, -style.y - 512.0 * step(style.y, -512.0), step(style.y, -5.0)), px, sf, slant, glow);
 		}
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, glow);

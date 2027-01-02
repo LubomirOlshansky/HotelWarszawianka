@@ -178,7 +178,7 @@ func fit(cabin: Cabin, id: String) -> void:
 	var crossing: Variant = plane.intersects_segment(cabin.glass_shelf[0], cabin.glass_shelf[1])
 	if crossing is Vector3:
 		floor = maxf(floor, (crossing - foot).dot(up) + SHELF_CLEARANCE)
-	var trim := float(Cabin.PROFILES[id][Cabin.PILLAR]) * 0.5 + LIP
+	var trim := float(cabin.look.pillar) * 0.5 + LIP
 	var lo := lerpf(low.x, high.x, floor / height) - trim
 	var hi := lerpf(high.x, low.x, LIP / height) - trim
 	var opening := PackedVector2Array([Vector2(-lo, floor), Vector2(lo, floor),

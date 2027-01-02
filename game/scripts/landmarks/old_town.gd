@@ -4086,7 +4086,17 @@ func _build_teatr_polski(_site: Dictionary) -> void:
 			var out := (_b + _a * side * 0.55).normalized()
 			_arch_panel(c + out * (TP_DRUM_R + 0.02), Vector2(-out.y, out.x), out, 0.55, g + 5.8, g + 9.2, TP_DARK, 0.04, M_GLASS)
 	# the green kiosk on the walk
-	_lbox(m + 3.0, 4.0, 1.0, 0.75, g, g + 2.5, TP_KIOSK, M_STONE, TP_KIOSK.darkened(0.15))
+	_lbox(m + 3.0, 4.0, 1.0, 0.75, g, g + 2.35, TP_KIOSK, M_STONE, TP_KIOSK.darkened(0.15))
+	_lbox(m + 3.0, 4.0, 1.03, 0.78, g, g + 0.2, TP_IRON)
+	_lbox(m + 3.0, 4.1, 1.2, 1.05, g + 2.35, g + 2.55, TP_KIOSK.darkened(0.35))
+	# its window to the street with the papers under it, the counter, and a window at each end
+	_lbox(m + 3.0, 4.76, 0.86, 0.03, g + 1.0, g + 2.1, TP_TRIM)
+	_lbox(m + 3.0, 4.78, 0.78, 0.03, g + 1.08, g + 2.02, TP_DARK, M_GLASS)
+	_lbox(m + 3.0, 4.9, 0.9, 0.16, g + 0.93, g + 1.0, TP_TRIM)
+	for k in 5:
+		_lbox(m + 2.36 + k * 0.32, 4.78, 0.12, 0.02, g + 0.4, g + 0.8, [Color("#c8402f"), Color("#e9e4d6"), Color("#2f6fa5"), Color("#e2b53c"), Color("#d97a2b")][k])
+	for end: float in [-1.0, 1.0]:
+		_lbox(m + 3.0 + end * 1.01, 4.0, 0.02, 0.45, g + 1.08, g + 2.02, TP_DARK, M_GLASS)
 	_collide(_rect(m + 3.0, 4.0, 1.0, 0.75))
 
 

@@ -2289,18 +2289,20 @@ func _pull_over(tag: String, u) -> void:
 	_start_talk(tag)
 
 
-## Loop 3g-2 (police.md 4, 8.3): the kebab's heat stands still while the card is open.
+## The delivery and the Palm leg both hold their kebab heat while the card is open.
 func _freeze_heat(on: bool) -> void:
 	if jobs == null or not "heat_frozen" in jobs:
 		return
-	if on and jobs.busy() and jobs.job == 1:
+	if on:
 		jobs.heat_frozen = true
 		_froze_heat = true
-		_log("kebab heat frozen at %d %%" % roundi(jobs.heat() * 100.0))
-	elif not on and _froze_heat:
+		if jobs.busy() and jobs.job == 1:
+			_log("kebab heat frozen at %d %%" % roundi(jobs.heat() * 100.0))
+	elif _froze_heat:
 		jobs.heat_frozen = false
 		_froze_heat = false
-		_log("kebab heat runs again from %d %%" % roundi(jobs.heat() * 100.0))
+		if jobs.busy() and jobs.job == 1:
+			_log("kebab heat runs again from %d %%" % roundi(jobs.heat() * 100.0))
 
 
 func _ensure_dm() -> bool:

@@ -2547,6 +2547,17 @@ func _part_two() -> void:
 			"the card open: frozen %s; after it: frozen %s" % [heat["frozen"], jobs.heat_frozen])
 	var src := FileAccess.get_file_as_string("res://scripts/jobs.gd")
 	_case("kebab heat in jobs.gd", src.contains("job == Job.KEBAB and not heat_frozen"), "the heat's decay skips while frozen")
+	_fresh(true)
+	jobs = FakeJobs.new()
+	_world.add_child(jobs)
+	p.jobs = jobs
+	jobs.job = 0  # Tajny's Palm leg runs outside the delivery job.
+	p._pull_over("", null)
+	_case("heat frozen without a delivery", p.phase == Police.Phase.PULLOVER and jobs.heat_frozen,
+			"a pull-over freezes heat even when the delivery job is idle")
+	await _steps(12.0)
+	_case("heat released without a delivery", p.phase != Police.Phase.PULLOVER and not jobs.heat_frozen,
+			"releasing the car also releases the heat hold")
 	# F's asks (2026-10-30): the zones' cap is off by default: no pill, no whistle, the guard
 	# stays at the post; main.gd caps the car only with the switch on.
 	_fresh()
