@@ -2359,17 +2359,21 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 		var kind: StringName = roof.out["kind"]
 		var node: Node3D = roof.out["node"]
 		_want(roof.out["d"] == d, "roof: not on the town's own car")
+		## A hard brake tilts the body whatever the road does.
+		d.brake_pitch = 0.06
+		traffic._brake_visuals.append(d)
 		traffic._write()
+		d.brake_pitch = 0.0
 		var body := traffic._buf[Traffic.Kind.CAR]
 		var row := d.row * 16
 		var up := Vector3(body[row + 1], body[row + 5], body[row + 9])
 		var origin := Vector3(body[row + 3], body[row + 7], body[row + 11])
-		_want(d.lie.length() > 0.04 and not up.is_equal_approx(Vector3.UP), "roof slope: fixture car is level")
+		_want(not up.is_equal_approx(Vector3.UP), "roof slope: fixture car is level")
 		for flip: bool in [false, true]:
 			roof.out["flip"] = flip
 			roof.frame()
 			_want(node.global_basis.y.is_equal_approx(up), "roof slope: up %s differs from body %s (flip %s)" % [node.global_basis.y, up, flip])
-			_want(node.global_position.is_equal_approx(origin + up * (d.size.y - 0.04)), "roof slope: roof offset ignores the drawn pose (flip %s)" % flip)
+			_want(node.global_position.is_equal_approx(origin + up * (traffic.roof_height(d) - 0.01)), "roof slope: roof offset ignores the drawn pose (flip %s)" % flip)
 		_want(d.persistent and d.pace().is_equal_approx(Vector2.ONE * RoofCargo.PACE), "roof: its car isn't held and slow")
 		_want(bool(life.moment_status()["small_waiting"]), "roof: the beat not told")
 		look.call(d.pos.x)

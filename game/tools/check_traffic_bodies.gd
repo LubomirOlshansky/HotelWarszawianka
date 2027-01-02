@@ -17,13 +17,14 @@ extends SceneTree
 ## CH-07: a racer at the map edge waits for a safe landing and keeps its race.
 ## S5m: lane-graph road rules, topology and sector parity, setup size and query cost.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
-##   godot --headless --path game --quit-after 200000 --script res://tools/check_traffic_bodies.gd -- --nosave [--verbose|--stand-only]
+##   godot --headless --path game --quit-after 200000 --script res://tools/check_traffic_bodies.gd -- --nosave [--verbose|--stand-only|--only-near]
 
 const Traffic := preload("res://scripts/traffic.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 const TrafficCensus := preload("res://scripts/traffic_census.gd")
 const Models := preload("res://scripts/models.gd")
+const NearCars := preload("res://scripts/near_cars.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const IndexPack := preload("res://scripts/index_pack.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -97,10 +98,11 @@ func _run() -> void:
 	await process_frame
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var stand_only := "--stand-only" in OS.get_cmdline_user_args()
+	var only_near := "--only-near" in OS.get_cmdline_user_args()
 	var map := Fakes.FlatMap.new()
 	root.add_child(map)
 	var g := LaneGraph.new(data["graph"], map, data)
-	if not stand_only:
+	if not stand_only and not only_near:
 		_check_road_rules(data, g, map)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -111,7 +113,23 @@ func _run() -> void:
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	Models.rich_road = false
+	if only_near:
+		_check_near_meshes()
 	await _check_startup(traffic, g, map, cam)
+	if not stand_only:
+		if not only_near:
+			_check_near_meshes()
+		_check_near_rows(traffic, cam)
+		_bench_near(traffic, cam)
+	if only_near:
+		traffic.free()
+		cam.free()
+		map.free()
+		for p in problems:
+			print("  PROBLEM " + p)
+		print("check_traffic_bodies: OK (near cars)" if problems.is_empty() else "check_traffic_bodies: %d problems" % problems.size())
+		quit(int(not problems.is_empty()))
+		return
 	if not Models._car_bodies.has(false) or not Models._police_bodies.has(false) \
 			or Models._car_bodies.has(true) or Models._police_bodies.has(true):
 		problems.append("cold lean setup did not build just the two lean body meshes")
@@ -259,6 +277,373 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_traffic_bodies: %d problems" % problems.size())
 		quit(1)
+
+
+## Every body and its final morph stream share one set of finishes and the correct outward faces.
+func _check_near_meshes() -> void:
+	var cold := NearCars._meshes.is_empty()
+	for cabin in NearCars.CABINS:
+		var bodies: Array[Models.Shape] = []
+		var start := Time.get_ticks_usec()
+		var mesh := NearCars.family_mesh(cabin)
+		var triangles := mesh.surface_get_array_index_len(0) / 3
+		if cold:
+			print("street cabin %d mesh: %d triangles, %.2f ms cold" % [
+					cabin, triangles, (Time.get_ticks_usec() - start) / 1000.0])
+		else:
+			print("street cabin %d mesh: %d triangles (cached)" % [cabin, triangles])
+		if mesh.get_surface_count() != 1 or triangles > 1250:
+			problems.append("street cabin %d exceeds the family cap" % cabin)
+		for chassis in NearCars.BODIES.size():
+			var s := NearCars.body(chassis, cabin)
+			bodies.append(s)
+			_check_near_shape(NearCars.BODIES[chassis][cabin], s, Models.TRAFFIC[0][chassis]["size"])
+		var shapes := NearCars.align(bodies)
+		var first := shapes[0]
+		for i in shapes.size():
+			var s := shapes[i]
+			if s.col != first.col or s.uv != first.uv or s.pos.size() != first.pos.size():
+				problems.append("street cabin %d shape %d has a different morph finish stream" % [cabin, i])
+			var real := 0
+			for triangle in s.solid.size():
+				var v := triangle * 3
+				if s.solid[triangle]:
+					real += 1
+				elif s.pos[v] != s.pos[v + 1] or s.pos[v] != s.pos[v + 2]:
+					problems.append("street padding triangle has area")
+					break
+			if real != bodies[i].solid.count(1):
+				problems.append("street cabin %d shape %d lost triangles during alignment" % [cabin, i])
+
+
+func _check_near_shape(id: String, s: Models.Shape, size: Vector3) -> void:
+	var bounds := AABB(s.pos[0], Vector3.ZERO)
+	var tyre_y := PackedFloat32Array([INF, INF, INF, INF])
+	var seen := {}
+	var winding := 0
+	var triangles := 0
+	var reflectors := 0
+	var head_low := PackedFloat32Array([INF, INF])
+	var head_high := PackedFloat32Array([-INF, -INF])
+	var front_tail := false
+	for t in s.solid.size():
+		if s.solid[t] == 0:
+			continue
+		triangles += 1
+		var i := t * 3
+		var normal := s.nrm[i]
+		var cross := (s.pos[i + 2] - s.pos[i]).cross(s.pos[i + 1] - s.pos[i])
+		if not normal.is_finite() or cross.dot(normal) <= 0.0:
+			winding += 1
+		var part := s.uv[i]
+		var centre := (s.pos[i] + s.pos[i + 1] + s.pos[i + 2]) / 3.0
+		var right := centre.x > 0.0
+		for v in range(i, i + 3):
+			var p := s.pos[v]
+			if part.x not in [Models.DRESS_L, Models.DRESS_WEDDING]:
+				bounds = bounds.expand(p)
+			if s.col[v] == Models.TYRE:
+				var wheel := (2 if p.z > 0.0 else 0) + int(p.x > 0.0)
+				tyre_y[wheel] = minf(tyre_y[wheel], p.y)
+			if s.col[v] == Color("#536579"):
+				seen["sky"] = true
+		if part.x == Models.HEAD_LAMP and part.y == Models.ROAD_LAMP_FACE and centre.z < 0.0 and normal.z < -0.35:
+			seen["head" + str(right)] = true
+			if normal.z < -0.98:
+				for v in range(i, i + 3):
+					head_low[int(right)] = minf(head_low[int(right)], s.pos[v].y)
+					head_high[int(right)] = maxf(head_high[int(right)], s.pos[v].y)
+		elif part.x == Models.TAIL_LAMP and part.y == Models.ROAD_LAMP_FACE and centre.z > 0.0 and normal.z > 0.35:
+			seen["tail" + str(right)] = true
+		elif part.x == Models.TRAFFIC_SIGNAL:
+			var signal_id := 1 + int(right) + (2 if centre.z > 0.0 else 0)
+			if part.y == signal_id and absf(normal.z) > 0.35:
+				seen[signal_id] = true
+		elif part.x in [Models.DRESS_L, Models.DRESS_WEDDING]:
+			seen[part.x] = true
+		if s.col[i] == Color("#781c24") and normal.z > 0.35:
+			reflectors |= 1 << int(right)
+		if part.x == Models.TAIL_LAMP and not front_tail:
+			front_tail = _tail_seen_from_front(s, centre, normal)
+	print("%s: %d triangles, %.3f × %.3f m" % [id, triangles, bounds.size.x, bounds.size.z])
+	if triangles > 950 or absf(bounds.size.x - size.x) > 0.12 or absf(bounds.size.z - size.z) > 0.12:
+		problems.append("%s: body cap or footprint exceeded" % id)
+	if winding or absf(bounds.position.y) > 0.002:
+		problems.append("%s: %d inward faces, lowest point %.4f m" % [id, winding, bounds.position.y])
+	for y in tyre_y:
+		if absf(y) > 0.002:
+			problems.append("%s: at least one tyre misses the ground" % id)
+			break
+	for finish: Variant in ["headfalse", "headtrue", "tailfalse", "tailtrue", 1, 2, 3, 4, Models.DRESS_L, Models.DRESS_WEDDING, "sky"]:
+		if not seen.has(finish):
+			problems.append("%s: missing visible finish %s" % [id, finish])
+	if reflectors != 3:
+		problems.append("%s: needs both rear reflectors" % id)
+	if front_tail:
+		problems.append("%s: a tail lamp shows from the front three-quarter view" % id)
+	var big_nose := id in ["small_crossover", "compact_suv", "coupe_crossover", "mpv", "pickup"]
+	for side in 2:
+		if head_high[side] - head_low[side] < (0.16 if big_nose else 0.12):
+			problems.append("%s: headlamp on side %d has too little upright lens" % [id, side])
+	for angle in [17.0, 25.0]:
+		var rear := Vector3.BACK.rotated(Vector3.LEFT, deg_to_rad(angle))
+		if not _rear_tyre_exposed(s, rear, -1.0) or not _rear_tyre_exposed(s, rear, 1.0):
+			problems.append("%s: a rear tyre is hidden at %.0f degrees" % [id, angle])
+
+
+func _tail_seen_from_front(s: Models.Shape, at: Vector3, normal: Vector3) -> bool:
+	for yaw in [-25.0, 0.0, 25.0]:
+		var front := Vector3.FORWARD.rotated(Vector3.RIGHT, deg_to_rad(24.0)).rotated(Vector3.UP, deg_to_rad(yaw))
+		if normal.dot(front) > 0.001 and not _body_blocks_ray(s, at + front * 0.001, front):
+			return true
+	return false
+
+
+func _body_blocks_ray(s: Models.Shape, at: Vector3, direction: Vector3) -> bool:
+	for j in range(0, s.pos.size(), 3):
+		if s.uv[j].x < Models.DRESS_L or s.uv[j].x > Models.DRESS_WEDDING:
+			if Geometry3D.ray_intersects_triangle(at, direction, s.pos[j], s.pos[j + 1], s.pos[j + 2]) != null:
+				return true
+	return false
+
+
+func _rear_tyre_exposed(s: Models.Shape, rear: Vector3, side: float) -> bool:
+	for i in range(0, s.pos.size(), 3):
+		if s.solid[i / 3] == 0 or s.col[i] != Models.TYRE or s.nrm[i].dot(rear) < 0.25:
+			continue
+		var a := s.pos[i]
+		var b := s.pos[i + 1]
+		var c := s.pos[i + 2]
+		var centre := (a + b + c) / 3.0
+		if centre.x * side <= 0.0 or centre.z <= 0.0:
+			continue
+		var edge := a
+		if b.x * side > edge.x * side:
+			edge = b
+		if c.x * side > edge.x * side:
+			edge = c
+		var start := centre.lerp(edge, 0.8) + rear * 0.001
+		if not _body_blocks_ray(s, start, rear):
+			return true
+	return false
+
+
+## The dummy renderer has no buffer readback. Read the exact row handed to its near submission.
+func _near_row(near: NearCars, d: Traffic.Driver) -> PackedFloat32Array:
+	var index := near._selected.find(d)
+	if index < 0 or near._draw_at[index] < 0:
+		return PackedFloat32Array()
+	var at := near._draw_at[index]
+	var bank := at / NearCars.LIMIT
+	var row := at % NearCars.LIMIT
+	if row >= near.batches[bank].visible_instance_count:
+		return PackedFloat32Array()
+	var offset := row * near._stride
+	var buf := near._buffers[bank]
+	var result := buf.slice(offset, offset + 12)
+	result.append_array(buf.slice(offset + near._stride - 4, offset + near._stride))
+	return result
+
+
+func _near_once(t: Traffic, d: Traffic.Driver, expected: PackedFloat32Array, near: bool, step: String) -> void:
+	var body := _near_row(t._near_cars, d)
+	var far := t._buf[Traffic.Kind.CAR].slice(d.row * 16, (d.row + 1) * 16)
+	var folded := far.slice(0, 12) == InstanceBuffers.HOLE.slice(0, 12)
+	if (near and (body != expected or not folded)) or (not near and (not body.is_empty() or far != expected)):
+		problems.append("street row: %s did not submit the complete row to exactly one body" % step)
+
+
+func _check_near_rows(t: UploadTraffic, cam: Camera3D) -> void:
+	var kind := Traffic.Kind.CAR
+	var saved_level := Tiers.level
+	var saved_blocks := Tiers.blocks
+	Tiers.level = Tiers.LOW
+	Tiers.blocks = false
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.position = Vector3.ZERO
+	cam.far = 140.0
+	var hidden := t.add_car(0, 0, t.graph.e_s0[0], 3, Color.WHITE)
+	var d := t.add_car(0, 0, t.graph.e_s0[0], 2, Color.WHITE, Traffic.DRESS_WEDDING)
+	hidden.pos = Vector3(120, 0, -20)
+	d.pos = Vector3(0, 0, -35)
+	d.upload_paint = FleetLooks.pack(FleetLooks.SWATCHES[12], 2, 3)
+	d.yaw = 0.3
+	d.hit_yaw = -0.2
+	d.hit_shift = Vector3(0.6, 0.2, -0.4)
+	d.clip = 0.82
+	d.brake_lamp = true
+	d.indicator = Traffic.Indicator.RIGHT
+	t._update_view()
+	t._write()
+	var expected := t._buf[kind].slice(d.row * 16, (d.row + 1) * 16)
+	t.street_view = true
+	t._update_view()
+	t._write()
+	_near_once(t, d, expected, true, "hit pose and clipped, compact row")
+	if d.row != 0 or hidden.row != -1 or t._near_cars.batches[2].visible_instance_count != 1:
+		problems.append("street row: wrong compact row or cabin")
+	if t._near_cars.batches[2].custom_aabb != t.cars_box:
+		problems.append("street row: near batches lost traffic's bounds")
+	_check_near_brake_bits(t, d)
+	d.brake_pitch = 0.11
+	t._brake_visuals.append(d)
+	# Compare with the stable layout. The same car has a different render row there.
+	t.street_view = false
+	t._update_view()
+	t._write()
+	expected = t._buf[kind].slice(d.row * 16, (d.row + 1) * 16)
+	t.street_view = true
+	t._update_view()
+	t._write()
+	_near_once(t, d, expected, true, "pitched hit pose and clipped, compact row")
+	# Start inside 55 m, retain throughout the hysteresis band, release beyond it and stay far on return.
+	for step: Array in [[58.0, true], [63.0, false], [58.0, false], [54.0, true]]:
+		d.pos.z = -step[0]
+		for f in NearCars.PICK_EVERY:
+			t._write()
+		var has_near := not _near_row(t._near_cars, d).is_empty()
+		var has_far := t._buf[kind][d.row * 16 + 5] != 0.0
+		if has_near != step[1] or has_far == has_near:
+			problems.append("street row: wrong handoff at %.0f m (near expected: %s)" % step)
+	while t._near_cars._tick != 0:
+		t._write()
+	var slot := d.slot
+	var generation := d.generation
+	t._release(d)
+	if not _near_row(t._near_cars, d).is_empty() or t._near_cars.batches[2].visible_instance_count != 0 or t._near_cars._nodes[2].visible:
+		problems.append("street row: a removed driver kept a near body")
+	d = t.add_car(0, 0, t.graph.e_s0[0], 0, Color.WHITE)
+	d.pos = Vector3(0, 0, -23)
+	t._near_cars._tick = 1
+	t._write()
+	if d.slot != slot or d.generation == generation or not _near_row(t._near_cars, d).is_empty() or t._buf[kind][d.row * 16 + 5] != 1.0:
+		problems.append("street row: a reused slot inherited its previous owner's near body")
+	for f in NearCars.PICK_EVERY:
+		t._write()
+	if _near_row(t._near_cars, d).is_empty():
+		problems.append("street row: reused car was still far after selection")
+	Tiers.blocks = true
+	t._update_view()
+	t._write()
+	if not _near_row(t._near_cars, d).is_empty() or t._buf[kind][d.row * 16 + 5] != 1.0:
+		problems.append("street row: Blocks drew a near body")
+	Tiers.blocks = saved_blocks
+	for f in NearCars.PICK_EVERY:
+		t._update_view()
+		t._write()
+	Tiers.overrides["lens_cars"] = 0
+	t._write()
+	if not _near_row(t._near_cars, d).is_empty():
+		problems.append("street row: lens_cars=0 did not turn the near bodies off")
+	Tiers.overrides.erase("lens_cars")
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	t._update_view()
+	t._write()
+	if not _near_row(t._near_cars, d).is_empty() or t._buf[kind][d.row * 16 + 5] != 1.0:
+		problems.append("street row: view from above failed to restore the far body")
+	for mm in t._near_cars.batches:
+		if mm.visible_instance_count != 0:
+			problems.append("street row: an inactive near batch still draws")
+	for node in t._near_cars._nodes:
+		if node.visible:
+			problems.append("street row: an empty near batch still costs a draw")
+	t._release(d)
+	t._release(hidden)
+	t.street_view = false
+	Tiers.level = saved_level
+	t._update_view()
+	t._write()
+
+
+## Day and night use the same packed bit. Exercise the ordinary driver's live lamp update and upload.
+func _check_near_brake_bits(t: Traffic, d: Traffic.Driver) -> void:
+	var clock := t.graph.clock
+	d.visible = true
+	d.brake_lamp = false
+	for state: Array in [[10.0, 0.0, false, false], [5.0, -4.0, false, true],
+			[0.0, 0.0, true, true], [8.0, 0.0, false, false]]:
+		d.v = state[0]
+		d.accel_now = state[1]
+		t.graph.clock += Manners.BRAKE_HOLD + 0.1
+		t._road_brake_visuals(d, false, d.v, state[2], 1.0 / 60.0)
+		t._write()
+		var row := _near_row(t._near_cars, d)
+		if row.size() != 16 or bool(int(row[15]) & Traffic.BRAKE_BIT) != state[3]:
+			problems.append("street row: wrong brake bit at %.1f m/s (waiting %s)" % [state[0], state[2]])
+	t.graph.clock = clock
+	d.brake_lamp = true
+
+
+## Measure selection, row copies, folding and submissions at a full quota across all three batches.
+func _bench_near(t: Traffic, cam: Camera3D) -> void:
+	var near := t._near_cars
+	var kind := Traffic.Kind.CAR
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.far = 140.0
+	for i in 60:
+		var d := t.add_car(0, 0, t.graph.e_s0[0], i % 4, Color.WHITE)
+		d.pos = Vector3((i % 6 - 3) * 2.6, 0, -18.0 - ((i * 7) % 60) * 0.55)
+		d.upload_paint = FleetLooks.pack(FleetLooks.SWATCHES[i % 28], i % 3, i % 4)
+	t._update_view()
+	t._write()
+	var source := t._buf[kind]
+	var samples := PackedInt32Array()
+	const FRAMES := 6000
+	samples.resize(FRAMES)
+	var inactive_start := Time.get_ticks_usec()
+	for i in FRAMES:
+		near.upload(0, t._active, cam, source)
+	var inactive_ms := float(Time.get_ticks_usec() - inactive_start) / FRAMES / 1000.0
+	var sum := 0
+	for i in FRAMES:
+		var buffer := source.duplicate()
+		var start := Time.get_ticks_usec()
+		near.upload(NearCars.LIMIT, t._active, cam, buffer)
+		var usec := Time.get_ticks_usec() - start
+		samples[i] = usec
+		sum += usec
+	samples.sort()
+	print("street selection + copy + send (60 cars): %.4f ms inactive, %.3f ms mean, %.3f ms p95" % [
+			inactive_ms, float(sum) / FRAMES / 1000.0, samples[FRAMES * 95 / 100] / 1000.0])
+	var selected := 0
+	for mm in near.batches:
+		selected += mm.visible_instance_count
+	if selected != NearCars.LIMIT:
+		problems.append("street bench: did not fill the 12 slots")
+	var distances: Array[float] = []
+	for d in t._active:
+		distances.append(d.pos.distance_squared_to(cam.position))
+	distances.sort()
+	for i in near._size:
+		var d := near._selected[i]
+		if d.pos.distance_squared_to(cam.position) > distances[NearCars.LIMIT - 1]:
+			problems.append("street bench: selected a car outside the nearest twelve")
+			break
+	# A level's smaller share (tiers.gd `lens_cars`) still takes the nearest cars.
+	near.upload(0, t._active, cam, source)
+	near.upload(4, t._active, cam, source.duplicate())
+	if near._size != 4:
+		problems.append("street bench: a level that asks for 4 cars drew %d" % near._size)
+	for i in near._size:
+		var at := near._draw_at[i]
+		var bank := at / NearCars.LIMIT
+		var index := at % NearCars.LIMIT
+		if at >= 0 and index < near.batches[bank].visible_instance_count - 1:
+			near.drop(near._selected[i])
+			for k in 12:
+				if near._buffers[bank][index * near._stride + k] != 0.0:
+					problems.append("street bench: a car freed in the middle of a batch still has its row")
+					break
+			break
+	for i in near._size:
+		if near._selected[i].pos.distance_squared_to(cam.position) > distances[3]:
+			problems.append("street bench: a level's 4 cars are not the nearest")
+			break
+	while not t._active.is_empty():
+		t._release(t._active.back())
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	t._update_view()
+	t._write()
 
 
 func _check_road_meshes() -> void:
@@ -1457,7 +1842,7 @@ func _check_lamp_contract(traffic: Traffic) -> void:
 	InstanceBuffers.widen = widen
 	for child in traffic.find_children("*", "MultiMeshInstance3D", true, false):
 		var batch := child as MultiMeshInstance3D
-		if batch.multimesh in traffic._mm:
+		if batch.multimesh in traffic._mm or batch.multimesh in traffic._near_cars.batches:
 			if batch.material_override != Models.material():
 				problems.append("traffic family lost its shared actor material")
 		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in traffic._lamps and batch.multimesh not in traffic._halos \
@@ -1502,16 +1887,17 @@ func _check_lens_rows(t: UploadTraffic, cam: Camera3D) -> void:
 	t._write(0.1)
 	t.capture = false
 	var fan: PackedFloat32Array = t.sent.get(t._beam_mm[kind], PackedFloat32Array())
-	var body: PackedFloat32Array = t.sent.get(t._mm[kind], PackedFloat32Array())
-	if fan.size() != 12 or body.size() != 12 or fan[5] != 1.0 or fan[6] != 0.0 or fan[7] != b.pos.y \
+	var body := _near_row(t._near_cars, b)
+	var folded: PackedFloat32Array = t.sent.get(t._mm[kind], PackedFloat32Array())
+	if fan.size() != 12 or body.size() != 16 or fan[5] != 1.0 or fan[6] != 0.0 or fan[7] != b.pos.y \
 			or not Vector3(fan[3], fan[7], fan[11]).is_equal_approx(b.pos) \
 			or not is_equal_approx(body[5], cos(b.brake_pitch)) or body[6] <= 0.0 or body[7] <= fan[7] \
-			or body != t._buf[kind].slice(0, 12):
+			or folded != InstanceBuffers.HOLE.slice(0, 12):
 		problems.append("lens rows: only the submitted body should pitch on the packed fan row")
 	t.sent.clear()
 	if a.row != -1 or b.row != 0 or b.slot == 0 or t._drawn[kind] != 1 or a._indicator_age <= 0.0:
 		problems.append("lens rows: the hidden slot took a row or stopped blinking")
-	if t._beam_mm[kind].visible_instance_count != 1 or t._buf[kind][7] <= 0.0 \
+	if t._beam_mm[kind].visible_instance_count != 1 or body.is_empty() \
 			or int(t._buf[kind][15]) & Traffic.INDICATOR_MASK != Traffic.INDICATOR_MASK:
 		problems.append("lens rows: hazard, brake pitch or night beam missed the packed car")
 	if t.costs.bytes != 2 * Traffic.POOL[kind] * (80 if InstanceBuffers.widen else 64):

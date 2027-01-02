@@ -115,9 +115,8 @@ func _place(load: Dictionary) -> void:
 	## A newly sent or culled car has no submitted row. Its load should wait with it.
 	node.visible = _rides(load) and d.row >= 0
 	if node.visible:
-		var body: Transform3D = life.traffic.drawn_transform(d)
-		var roof := Transform3D(Basis(Vector3.UP, PI) if load["flip"] else Basis.IDENTITY, Vector3.UP * (d.size.y - 0.04))
-		node.global_transform = body * roof
+		var roof := Transform3D(Basis(Vector3.UP, PI) if load["flip"] else Basis.IDENTITY, Vector3.UP * (float(load["top"]) - 0.01))
+		node.global_transform = d.drawn * roof
 
 
 func step(dt: float, v: Array) -> void:
@@ -219,8 +218,10 @@ func _send(v: Array) -> bool:
 	life.traffic.add_child(node)
 	var towards := Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) < 0.0
 	out = {"d": d, "generation": d.generation, "kind": _next, "n": sent, "node": node, "pace": d.pace(), "age": 0.0, "seen": false,
-			"shown": 0.0, "spoke": false, "answered": false, "try_at": 0.0, "music": 0.0, "check": CHECK, "from": d.pos.distance_to(me), "flip": towards and _next != &"kayak" and _next != &"tree"}
+			"shown": 0.0, "spoke": false, "answered": false, "try_at": 0.0, "music": 0.0, "check": CHECK, "from": d.pos.distance_to(me), "top": life.traffic.roof_height(d), "flip": towards and _next != &"kayak" and _next != &"tree"}
 	_ready = null
+	d.drawn = Transform3D(Basis(Vector3.UP, d.yaw), d.pos)
+	life.traffic.carriers.append(d)
 	d.persistent = true
 	d.set_pace(Vector2.ONE * PACE)
 	_watch.reset_action()
@@ -249,7 +250,7 @@ func _town_car(me: Vector3, way: Vector2) -> Traffic.Driver:
 	var coming := maxf(COMING, reach)
 	for d: Traffic.Driver in traffic.drivers():
 		if d.kind != Traffic.Kind.CAR or d.persistent or d.parked or d.ghost or d.crazy != 0 or d.node != null or d.dress != Traffic.DRESS_NONE \
-				or d.race_accel > 0.0 or d.tag != "" or d.edge < 0 or absf(d.pos.y - me.y) > Traffic.BODY_LEVEL_GAP or life.graph.e_tn[d.edge] >= 0:
+				or d.race_accel > 0.0 or d.tag != "" or d.edge < 0 or traffic.short_roof(d) or absf(d.pos.y - me.y) > Traffic.BODY_LEVEL_GAP or life.graph.e_tn[d.edge] >= 0:
 			continue
 		var rel := Vector2(d.pos.x - me.x, d.pos.z - me.z)
 		var along := rel.dot(way)
@@ -385,6 +386,7 @@ func _drop(load: Dictionary, why: String) -> void:
 		var d: Traffic.Driver = load["d"]
 		d.set_pace(load["pace"])
 		d.persistent = false
+	life.traffic.carriers.erase(load["d"])
 	(load["node"] as Node).queue_free()
 	Exposure.report(&"road_life", _family(load["kind"]), load["n"], Exposure.Stage.CLEARED)
 	if not bool(load["seen"]):

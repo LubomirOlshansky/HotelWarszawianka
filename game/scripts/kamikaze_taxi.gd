@@ -24,6 +24,11 @@ static var GAP: float = Pacer.num("street_moments", "kamikaze_gap")
 ## The street has had no other moment for this long.
 static var QUIET: float = Pacer.num("street_moments", "kamikaze_quiet")
 const LOOK := 1.0
+## Most come out of the town's own traffic, so for the last SOON moving seconds before one is due, and until it is
+## found, more of the cars born out of sight are taxis: one put there itself would have to start past the clear road,
+## too far to be met before the next lights.
+const SOON := 45.0
+const WISH := 0.3
 ## Where one is taken or put out from above, metres ahead. The street lens can send it farther up the road.
 const AHEAD := Vector2(45.0, 120.0)
 const SIDE := 9.0
@@ -82,6 +87,7 @@ func waiting() -> bool:
 
 
 func step(dt: float, v: Array) -> void:
+	life.traffic.taxi_wish = WISH if not active() and (forced != "" or life._recency.moving > _next_at - SOON) else 0.0
 	if active():
 		_follow(dt, v)
 		return

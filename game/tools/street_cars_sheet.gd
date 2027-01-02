@@ -3,8 +3,8 @@ extends SceneTree
 ## lens, by day and at night with the brakes on, and the traffic families from behind, from the front and
 ## in the lanes beside it. The game's own meshes, shader and lens, no city, about 20 s. Needs a renderer:
 ##
-##   xvfb-run -a godot --path game --resolution 1600x736 --script res://tools/street_cars_sheet.gd -- --out=DIR
-##       [--lean] [--car=hatch] [--paint=#d8432f] [--stripe=#f4efe4] [--only=road,...]
+##   xvfb-run -a godot --path game --resolution 1600x736 --quit-after 2400 --script res://tools/street_cars_sheet.gd
+##       -- --nosave --out=DIR [--far] [--brake] [--lean] [--car=hatch] [--paint=#d8432f] [--stripe=#f4efe4] [--only=road,...]
 ##
 ## Pictures: road.png and road_night.png (the player's view), close.png and close_night.png (the car larger),
 ## side.png, and cars_rear.png, cars_front.png, taxis_rear.png, vans_rear.png, vans_front.png ...
@@ -15,9 +15,12 @@ const EyeView := preload("res://scripts/eye_view.gd")
 const Car := preload("res://scripts/car.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
+const NearCars := preload("res://scripts/near_cars.gd")
 
 var out := "user://street_cars"
 var rich := true
+var far_bodies := false
+var half_braking := false
 var car := "hatch"
 var paint := Color("#d8432f")
 var stripe := Color("#f4efe4")
@@ -44,6 +47,10 @@ func _initialize() -> void:
 			only = v.split(",")
 		elif a == "--lean":
 			rich = false
+		elif a == "--far":
+			far_bodies = true
+		elif a == "--brake":
+			half_braking = true
 	DirAccess.make_dir_recursive_absolute(out)
 	_run.call_deferred()
 
@@ -155,13 +162,25 @@ func _family(kind: int) -> void:
 	_put(kind, rows)
 
 
-## Rows of [shape, cabin, swatch, where, turned (degrees)] in the family's one MultiMesh.
+## Mark alternating traffic rows before splitting by cabin, so day and night show the same comparison.
 func _put(kind: int, rows: Array) -> void:
+	for i in rows.size():
+		rows[i].append(half_braking and kind == Traffic.Kind.CAR and i % 2 == 0)
+	if kind == Traffic.Kind.CAR and not far_bodies:
+		for cabin in NearCars.CABINS:
+			var bank := rows.filter(func(row: Array) -> bool: return row[1] == cabin)
+			if not bank.is_empty():
+				_batch(kind, bank, NearCars.family_mesh(cabin))
+	else:
+		_batch(kind, rows, Models.traffic_mesh(kind, rich))
+
+
+func _batch(kind: int, rows: Array, mesh: ArrayMesh) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	Models.InstanceBuffers.prepare(mm)
-	mm.mesh = Models.traffic_mesh(kind, rich)
+	mm.mesh = mesh
 	mm.instance_count = rows.size()
 	Models.InstanceBuffers.whiten(mm)
 	for i in rows.size():
@@ -170,7 +189,9 @@ func _put(kind: int, rows: Array) -> void:
 		var colour: Color = FleetLooks.SWATCHES[r[2]]
 		if kind == Traffic.Kind.CAR:
 			colour = FleetLooks.pack(colour, r[1], [0, 1, 0, 3][r[0]])
-		var alpha := float(Traffic.body_alpha(kind, r[0], false)) if kind != Traffic.Kind.CAR else float(r[0])
+		var alpha := Traffic.body_alpha(kind, r[0], false)
+		if r[5]:
+			alpha += float(Traffic.BRAKE_BIT)
 		mm.set_instance_custom_data(i, Color(colour.r, colour.g, colour.b, alpha))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
