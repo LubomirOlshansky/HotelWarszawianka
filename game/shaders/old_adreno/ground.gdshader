@@ -668,34 +668,10 @@ void fragment() {
 		// sleeper (0.24 m wide) across it every 0.6 m, each a little different.
 		shade = 0.9 + 0.18 * hash12(floor(wp * 7.0));
 		float sl = fract(street.x / 0.6);
-		float sleeper = float(all(bvec2(sl > 0.3, sl < 0.7)));
-		base = mix(base, srgb_to_linear(vec3(0.43, 0.4, 0.37)), sleeper);
-		shade = mix(shade, 0.92 + 0.12 * hash12(vec2(floor(street.x / 0.6), 5.0)), sleeper);
-	} else if (any(bvec2(id == 26, id == 27))) {
-		float groove = float(id == 27);
-		// A tram track's concrete slabs (tram_look.gd): one between the rails, one outside each, a joint
-		// every 3 m, each slab its own tone, rust and grease along the rails, tar in the seams.
-		float ac = abs(street.y);
-		float part = step(0.72, ac) * sign(street.y);
-		vec2 slab = vec2(floor(street.x / 3.0 + 0.5 * abs(part)), part);
-		float near_px = max(rail_px, lot_aa.x);
-		float joint = (fract(street.x / 3.0 + 0.5 * abs(part)) - 0.5) * 3.0;
-		float jline = clamp(0.5 + (0.03 - (1.5 - abs(joint))) / near_px, 0.0, 1.0) * min(1.0, 0.05 / near_px + 0.25);
-		shade = 0.93 + 0.12 * hash12(slab + 31.0) + 0.05 * (n2 - 0.5);
-		float off = abs(ac - 0.72);
-		vec3 concrete = mix(base, base * vec3(0.74, 0.62, 0.5), 0.75 * (1.0 - smoothstep(0.05, 0.42, off)));
-		float seam = clamp(0.5 + (0.12 - off) / rail_px, 0.0, 1.0) * min(1.0, 0.24 / rail_px);
-		shade *= 1.0 - 0.5 * seam;
-		shade *= 1.0 - 0.45 * jline;
-
-		// A tram rail: bright worn steel, and where it lies flush in the street its groove (the track's
-		// inner side) and a tar seam. street.y: metres off the rail's middle, the groove at y < 0.
-		float head = clamp(0.5 + (0.045 - abs(street.y - 0.008)) / rail_px, 0.0, 1.0);
-		float dark = clamp(0.5 + (0.1 - abs(street.y + 0.03)) / rail_px, 0.0, 1.0) * (1.0 - head);
-		vec3 steel = mix(base, srgb_to_linear(vec3(0.93, 0.94, 0.95)), 0.6 + 0.25 * n1);
-		vec3 rail = mix(mix(srgb_to_linear(vec3(0.33, 0.33, 0.34)), vec3(0.012), dark), steel, head);
-		base = mix(concrete, rail, groove);
-		shade = mix(shade, 1.0, groove);
+		if (all(bvec2(sl > 0.3, sl < 0.7))) {
+			base = srgb_to_linear(vec3(0.43, 0.4, 0.37));
+			shade = 0.92 + 0.12 * hash12(vec2(floor(street.x / 0.6), 5.0));
+		}
 	} else if (id == 19) {
 		// Loop 3b-2: the tram bed: concrete track slabs, a joint across it every 3 m.
 		vec2 slab = floor(street / vec2(3.0, 2.0));
@@ -870,7 +846,7 @@ void fragment() {
 		// Car parks (22, 23) are slush like the roads under a soft, uneven dusting (s_on below): driven
 		// over but never ploughed. Hard-edged patches read as a camouflage pattern on so wide a surface.
 		float s_lot = float(any(bvec2(id == 22, id == 23)));
-		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21))) + float(id == 26) + s_lot;
+		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21))) + s_lot;
 		// The road's edge that the surface map calls ground (a texel is wider than a kerb) is bank too:
 		// left bare it showed as a row of grey wedges along the kerb.
 		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);

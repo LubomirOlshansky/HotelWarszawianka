@@ -1618,6 +1618,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_emit_sections(walls)
 	if _street_rows != null:
 		_street_rows.emit(walls, terrain_height, _out, _in_sector, _sector, street_row_audit, note_reach == 0)
+		_solid(&"building", _street_rows.solid_faces(terrain_height, _in_sector, _sector))
 		_resolve_row_shops(walls, wall_tiles)
 		for job in _row_entrances:
 			_emit_row_entrance(walls, job[0], job[1], job[2], job[3], job[4], job[5])
@@ -2697,7 +2698,6 @@ func _drive_level(x: float, z: float, near_y: float, kerbs := true) -> float:
 ## Traffic uses the lane graph and crosses where the slab runs back to the road.
 ## The temporary measuring switch is set before opening either city path.
 static var tram_look_old := false
-const L_TRAM_SLABS := 26.0
 const TRAM_HEIGHT_RATE := 8.0
 const TRAM_LOOK_NEW := &"TramLookNew"
 const TRAM_LOOK_OLD := &"TramLookOld"
@@ -9820,8 +9820,8 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# The ballast's street.y is the offset from the track's centre line, so ground.gdshader
 		# draws the two rails along it at any zoom (railway step 3: 0.2 m rail strips under a
 		# pixel read as dashes); its street.x the distance run along the track (`_along0`).
-		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST or _layer == L_TRACK or _layer == L_GUTTER or _layer >= L_TRAM_SLABS else 0.0
-		_along0 = (a.x * dir.x + a.y * dir.y - run) if _layer == L_BALLAST or _layer == L_TRAM_SLABS else 0.0
+		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST or _layer == L_TRACK or _layer == L_GUTTER else 0.0
+		_along0 = (a.x * dir.x + a.y * dir.y - run) if _layer == L_BALLAST else 0.0
 		run += d.length()
 		if extend:
 			a -= dir * hw
