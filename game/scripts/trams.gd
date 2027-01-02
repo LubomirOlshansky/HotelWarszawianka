@@ -195,7 +195,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 
 ## The coarse legacy profile is still lazy. Baked slab samples are shared with the index.
 func _load_routes(data: Dictionary) -> void:
-	if map is MapBuilderStatic and not MapBuilderStatic.tram_look_old:
+	if map is MapBuilderStatic:
 		_slab_routes = map.tram_height_profiles
 	for t in data.get("trams", []):
 		var flat: Array = t["p"]

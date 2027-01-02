@@ -51,7 +51,6 @@ const RUN_DECISIONS := ["_governor_on", "_crash_auto", "_rave_auto", "_shisha_au
 ## The lists that must play with no harness: a tester's launch and the whole-game runs of the
 ## proofs and of Autopilot (their flags without a test flag).
 const NO_HARNESS_LISTS := [
-	["--nosave", "--prebuilt", "--tram-look=old"],
 	["--nosave"], ["--nosave", "--street-records=off"], ["--nosave", "--street-records=log"], ["--nosave", "--record-drive=unknown"], ["--nosave", "--place-clock-hold", "--place-seed=17"],
 	["--nosave", "--notitle", "--prebuilt", "--gps-in=100000", "--parody-log", "--crawl-log", "--rave-log",
 		"--shisha-log", "--padel-log", "--trend-log", "--meet-log", "--boat-log", "--dekalog-log", "--kino-log",
@@ -110,21 +109,9 @@ func _go() -> void:
 	_owned_documented(owned, main_src)
 	_main_reads_no_flag(main_src)
 	_one_source()
-	var look := DevFlags.new()
 	var look_game: Node = load(MAIN).new()
 	if ResourceLoader.has_cached("res://scripts/tram_look.gd"):
 		_fails.append("loading the main scene also loaded the runtime tram planner")
-	look.m = look_game
-	look.parse_with(PackedStringArray(["--tram-look=old"]))
-	if not MapBuilder.tram_look_old:
-		_fails.append("--tram-look=old must select the old drawing and road height")
-	look.parse_with(PackedStringArray(["--tram-look=old", "--tram-look=new"]))
-	if MapBuilder.tram_look_old:
-		_fails.append("--tram-look=new must restore the new drawing and slab height")
-	look.parse_with(PackedStringArray(["--tram-look=old"]))
-	look.parse_with(PackedStringArray())
-	if MapBuilder.tram_look_old:
-		_fails.append("the default tram look must be new")
 	look_game.free()
 	var usec := _empty_list(fields)
 	var wants := _wants_names(dev, fields, owned)

@@ -30,7 +30,7 @@ const MAX_PAIR := 6.0  ## Wider separations belong to the mapped median.
 const REACH := MAX_PAIR * 0.5 + 0.15
 const SEAM_OVERLAP := 0.15  ## Covers the different sampling of the two curved track edges.
 const GRAVEL_BANDS := [0, 1, 2, 5, 6, 7]
-const GREEN_BANDS := [0, 1, 2, 5, 6, 7, 8]
+const GREEN_BANDS := [0, 1, 6, 7, 8]  ## The grass runs on under both rails.
 
 
 ## Ground track centre lines for opposing-track seam widths. The planner supplies the
@@ -106,10 +106,13 @@ static func surface_row(map: Node3D, row: PackedVector3Array) -> PackedVector3Ar
 	var world := PackedVector3Array()
 	for p in row:
 		world.append(Vector3(p.x, map.terrain_height(p.x, p.z) + map.Y_ROAD + PAVING_LIFT + p.y, p.z))
-	# The track panel underneath both rails is continuous. Set the inner rail
-	# feet on its transverse section, even where the ground falls across it.
-	world[3].y = lerpf(world[2].y, world[5].y, HEAD_HALF / (GAUGE_HALF + HEAD_HALF))
-	world[4].y = lerpf(world[5].y, world[2].y, HEAD_HALF / (GAUGE_HALF + HEAD_HALF))
+	# The track panel underneath both rails is continuous. Set the rail feet between its edges
+	# on its transverse section, even where the ground falls across it.
+	var from := 1 if row.size() == 9 else 2
+	var to := 6 if row.size() == 9 else 5
+	var width := Vector2(row[from].x, row[from].z).distance_to(Vector2(row[to].x, row[to].z))
+	for j in range(from + 1, to):
+		world[j].y = lerpf(world[from].y, world[to].y, Vector2(row[from].x, row[from].z).distance_to(Vector2(row[j].x, row[j].z)) / width)
 	return world
 
 
@@ -141,12 +144,12 @@ static func track(map: Node3D, st, run: RefCounted, planted: bool) -> void:
 			var v := Vector2(row[next].x, row[next].z).distance_to(run.line[i])
 			_quad(map, st, previous[j], row[j], row[next], previous[next], layer, colour,
 					Vector4(s0, s1, -u if j <= 2 else u, -v if next <= 2 else v),
-					BIAS if run.bed else 0.356)
+					BIAS, Color.TRANSPARENT, next == row.size() - 1)
 		var flush: float = map.Y_MARK + 0.005 - map.Y_ROAD - PAVING_LIFT
 		var h0 := lerpf(flush, rail_h, run.lift[i - 1] / top)
 		var h1 := lerpf(flush, rail_h, run.lift[i] / top)
 		for j: int in [2, 4]:
-			_rail(map, st, previous[j], previous[j + 1], row[j], row[j + 1], h0, h1, s0, s1, j == 2)
+			_rail(map, st, previous[j], previous[j + 1], row[j], row[j + 1], h0, h1, s0, s1, j == 2, not planted)
 		previous = row
 
 
@@ -183,37 +186,38 @@ static func _rusted(u: float) -> Color:
 
 
 static func _rail(map, st, a: Vector3, b: Vector3, c: Vector3, d: Vector3, h0: float,
-		h1: float, s0: float, s1: float, inner: bool) -> void:
+		h1: float, s0: float, s1: float, inner: bool, sides: bool) -> void:
 	var a_top := a + Vector3.UP * h0
 	var b_top := b + Vector3.UP * h0
 	var c_top := c + Vector3.UP * h1
 	var d_top := d + Vector3.UP * h1
 	var half := HEAD_HALF if inner else -HEAD_HALF
 	_quad(map, st, a_top, c_top, d_top, b_top, L_STEEL, STEEL, Vector4(s0, s1, half, -half))
-	_quad(map, st, a, c, c_top, a_top, map.L_RAIL, STEEL_SIDE, Vector4.ZERO)
-	_quad(map, st, b_top, d_top, d, b, map.L_RAIL, STEEL_SIDE, Vector4.ZERO)
+	if sides:
+		_quad(map, st, a, c, c_top, a_top, map.L_RAIL, STEEL_SIDE, Vector4.ZERO, BIAS, Color.TRANSPARENT, true)
+		_quad(map, st, b_top, d_top, d, b, map.L_RAIL, STEEL_SIDE, Vector4.ZERO, BIAS, Color.TRANSPARENT, true)
 
 
-## `far` colours the second edge (c, d). Emit the ground vertex format with geometric normals. MapBuilder's flat drape would
-## force even a rail wall's normal to UP, so heights and UVs are already resolved here.
+## `far` colours the second edge (c, d). A top faces straight up like the rest of the ground, so that the quads along a track
+## and beside each other share their corners (chunked_surface.gd index_arrays); only a `steep` face, a kerb's or a rail's side, has its own.
 static func _quad(map, st, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		layer: float, colour: Color, uv: Vector4, bias := BIAS, far := Color.TRANSPARENT) -> void:
+		layer: float, colour: Color, uv: Vector4, bias := BIAS, far := Color.TRANSPARENT, steep := false) -> void:
 	var u0 := Vector2(uv.x, uv.z)
 	var u1 := Vector2(uv.y, uv.z)
 	var u2 := Vector2(uv.y, uv.w)
 	var u3 := Vector2(uv.x, uv.w)
 	if far.a == 0.0:
 		far = colour
-	_triangle(map, st, a, b, c, layer, [colour, colour, far], u0, u1, u2, bias)
-	_triangle(map, st, a, c, d, layer, [colour, far, far], u0, u2, u3, bias)
+	_triangle(map, st, a, b, c, layer, [colour, colour, far], u0, u1, u2, bias, steep)
+	_triangle(map, st, a, c, d, layer, [colour, far, far], u0, u2, u3, bias, steep)
 
 
 static func _triangle(map, st, a: Vector3, b: Vector3, c: Vector3,
-		layer: float, colours: Array[Color], u0: Vector2, u1: Vector2, u2: Vector2, bias: float) -> void:
+		layer: float, colours: Array[Color], u0: Vector2, u1: Vector2, u2: Vector2, bias: float, steep: bool) -> void:
 	var cross := (c - a).cross(b - a)  # Godot's front winding is clockwise.
 	if cross.length_squared() < 1e-12 or (map._in_sector and not map._touches(a, b, c)):
 		return
-	var normal := cross.normalized()
+	var normal := cross.normalized() if steep else Vector3.UP
 	for vertex in [[a, u0, colours[0]], [b, u1, colours[1]], [c, u2, colours[2]]]:
 		st.set_normal(normal)
 		st.set_color(vertex[2])

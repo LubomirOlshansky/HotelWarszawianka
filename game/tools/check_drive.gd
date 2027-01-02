@@ -157,7 +157,7 @@ func _check_city_tram_beds(budget := false) -> int:
 	var builder := MapBuilder.new()
 	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	builder._setup(whole, ShaderMaterial.new(), ShaderMaterial.new())
-	builder._prepare_tram_looks(whole, TramLook.MEASURE_BATCH)
+	builder._prepare_tram_looks(whole, TramLook.LIVE_BATCH)
 	builder._index_decks()
 	builder._index_raised()
 	var bad := _check_tram_beds(builder, budget) + _check_track_trees(builder)
@@ -243,7 +243,6 @@ func _check_tram_beds(builder: MapBuilder, budget: bool) -> int:
 	bad += _check_tram_pose(builder, tops, vertices)
 	builder._index_platforms()
 	var mesh_sets := _tram_mesh_sets(builder)
-	bad += _check_tram_switch(builder, mesh_sets)
 	if budget:
 		_tram_sector_budget(builder, mesh_sets)
 	return bad
@@ -440,8 +439,7 @@ func _check_tram_pose(builder: MapBuilder, tops: Dictionary,
 				# including ramps and the gaps between raised runs.
 				peak = maxf(peak, absf(body.position.y - surface))
 				checks += 1
-	var ok := checks > 0 and maxf(peak, head_peak) <= 0.02 and saved._tram_planner == null and saved._tram_runs.is_empty() \
-			and saved._tram_support_switch == builder._tram_support_switch and saved._tram_kerb_switch == builder._tram_kerb_switch
+	var ok := checks > 0 and maxf(peak, head_peak) <= 0.02 and saved._tram_planner == null and saved._tram_runs.is_empty()
 	print("check_drive: tram pose %s • %d bed samples, max body %.3f m and head %.3f m error, %d bytes of baked heights on %d routes" %
 			["OK" if ok else "FAIL", checks, peak, head_peak, bytes, saved.tram_height_profiles.size()])
 	trams.free()
@@ -453,80 +451,22 @@ func _check_tram_pose(builder: MapBuilder, tops: Dictionary,
 func _tram_mesh_sets(builder: MapBuilder) -> Array[ChunkedForCheck]:
 	var ground := ChunkedForCheck.new()
 	var walls := ChunkedForCheck.new()
-	var new_ground := ChunkedForCheck.new()
-	var old_ground := ChunkedForCheck.new()
-	var new_walls := ChunkedForCheck.new()
-	var old_walls := ChunkedForCheck.new()
 	var bias := builder._drape_bias
 	builder._drape_bias = 0.35
-	builder._build_tram_sleepers(ground, old_ground)
+	builder._build_tram_sleepers(ground)
 	builder._drape_bias = 0.46
-	builder._build_trams(ground, new_ground, old_ground)
+	builder._build_trams(ground)
 	builder._drape_bias = -1.0
-	builder._build_platforms(walls, new_walls, old_walls)
+	builder._build_platforms(walls)
 	builder._drape_bias = bias
-	return [ground, walls, new_ground, new_walls, old_ground, old_walls]
-
-
-## The comparison reuses the original pavement and rails, and only one look can be visible.
-func _check_tram_switch(builder: MapBuilder, mesh_sets: Array[ChunkedForCheck]) -> int:
-	var sector := Node3D.new()
-	var previous := builder._out
-	builder._out = sector
-	builder._add_tram_look(mesh_sets[2], mesh_sets[4], builder.flat_material, "Ground")
-	builder._add_tram_look(mesh_sets[3], mesh_sets[5], builder.building_material, "Walls")
-	builder._out = previous
-	var counts := Vector2i.ZERO
-	var vertices := Vector2i.ZERO
-	var indices := Vector2i.ZERO
-	var ok := true
-	for child: MeshInstance3D in sector.get_children():
-		var old := child.is_in_group(MapBuilder.TRAM_LOOK_OLD)
-		ok = ok and child.visible != old and child.process_mode == Node.PROCESS_MODE_DISABLED
-		if old:
-			ok = ok and child.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		counts[int(old)] += 1
-		vertices[int(old)] += (child.mesh as ArrayMesh).surface_get_array_len(0)
-		indices[int(old)] += (child.mesh as ArrayMesh).surface_get_array_index_len(0)
-	ok = ok and mini(counts.x, counts.y) > 0
-	MapBuilder.tram_look_old = true
-	MapBuilder.show_tram_look_in(sector)
-	for child: MeshInstance3D in sector.get_children():
-		ok = ok and child.visible == child.is_in_group(MapBuilder.TRAM_LOOK_OLD)
-	var old_trams := Trams.new()
-	old_trams.map = builder
-	old_trams._load_routes(builder.data)
-	ok = ok and old_trams._slab_routes.is_empty()
-	old_trams.free()
-	var hidden := 0
-	for run_list: Array in builder._tram_runs.values():
-		for run: TramLook.Run in run_list:
-			if run.kind == TramLook.Kind.OLD or not run.bed:
-				continue
-			var k := run.lift.find(Array(run.lift).max())
-			if run.lift[k] < 0.04:
-				continue
-			var p := run.line[k]
-			var g := builder.terrain_height(p.x, p.y)
-			var old := builder.deck_height(-1, p.x, p.y)
-			if run.batch == TramLook.MEASURE_BATCH:
-				ok = ok and is_equal_approx(old, g)
-				ok = ok and is_equal_approx(builder.raise_at(p.x, p.y), builder.raise_at(p.x, p.y, false))
-				hidden += 1
-	ok = ok and hidden > 0
-	MapBuilder.tram_look_old = false
-	MapBuilder.show_tram_look_in(sector)
-	sector.free()
-	print("check_drive: tram switch %s • new/old meshes %s, vertices %s, indices %s" %
-			["OK" if ok else "FAIL", counts, vertices, indices])
-	return int(not ok)
+	return [ground, walls]
 
 
 ## Compare only tram geometry with the live batch and the original map, using the sector builder's
 ## triangle ownership and indexing. Vertex bytes include position, normal, colour and both UVs.
-func _tram_mesh_budget(mesh_sets: Array[ChunkedForCheck], signatures: Dictionary, old := false) -> Dictionary:
+func _tram_mesh_budget(mesh_sets: Array[ChunkedForCheck], signatures: Dictionary) -> Dictionary:
 	var totals := {}
-	for layer in range(4, 6) if old else range(4):
+	for layer in mesh_sets.size():
 		var surface := mesh_sets[layer]
 		var sectors := {}
 		for tile: Vector2i in surface._tools:
@@ -536,8 +476,7 @@ func _tram_mesh_budget(mesh_sets: Array[ChunkedForCheck], signatures: Dictionary
 			sectors[key]._tools[tile] = surface._tools[tile]
 		for key: Vector2i in sectors:
 			var size: Vector3i = totals.get(key, Vector3i.ZERO)
-			var meshes: Array = sectors[key].sector_meshes() if layer >= 2 \
-					else sectors[key].meshes(true)
+			var meshes: Array = sectors[key].meshes(true)
 			var signature := HashingContext.new()
 			signature.start(HashingContext.HASH_SHA256)
 			for mesh: ArrayMesh in meshes:
@@ -550,7 +489,7 @@ func _tram_mesh_budget(mesh_sets: Array[ChunkedForCheck], signatures: Dictionary
 						+ RenderingServer.mesh_surface_get_format_attribute_stride(format, vertices)
 				var tris := indices / 3
 				size += Vector3i(tris, vertices * vertex_stride + indices * (2 if vertices <= 65536 else 4),
-						tris if layer % 2 == 1 else 0)
+						tris if layer == 1 else 0)
 			totals[key] = size
 			if not signatures.has(key):
 				signatures[key] = []
@@ -561,16 +500,15 @@ func _tram_mesh_budget(mesh_sets: Array[ChunkedForCheck], signatures: Dictionary
 ## Variant payload estimate for the index fields affected by the tram beds.
 func _tram_index_bytes(builder: MapBuilder) -> Vector2i:
 	var payload := var_to_bytes([builder._tram_support, builder._tram_support_cells, builder._kerb_segs,
-			builder._kerb_cells, builder.tram_height_profiles, builder._tram_support_switch, builder._tram_kerb_switch])
+			builder._kerb_cells, builder.tram_height_profiles])
 	return Vector2i(payload.size(), payload.compress(FileAccess.COMPRESSION_ZSTD).size())
 
 
 func _tram_sector_budget(builder: MapBuilder, mesh_sets: Array[ChunkedForCheck]) -> void:
 	var shipping_signatures := {}
 	var shipping := _tram_mesh_budget(mesh_sets, shipping_signatures)
-	var old := _tram_mesh_budget(mesh_sets, {}, true)
 	var index_bytes := _tram_index_bytes(builder)
-	builder._prepare_tram_looks(builder.data, TramLook.MEASURE_BATCH - 1)
+	builder._prepare_tram_looks(builder.data, TramLook.LIVE_BATCH - 1)
 	builder._index_raised()
 	var baseline_signatures := {}
 	var trial := _tram_mesh_budget(_tram_mesh_sets(builder), baseline_signatures)
@@ -592,9 +530,8 @@ func _tram_sector_budget(builder: MapBuilder, mesh_sets: Array[ChunkedForCheck])
 	print("tram sector budget: live stretch minus the original map, ranked by added triangles")
 	for i in changes.size():
 		var row: Array = changes[i]
-		var optional: Vector3i = old.get(row[0], Vector3i.ZERO)
-		print("tram sector %s: %+d tris, %+d mesh bytes (%+d stop tris), OLD asset %d tris / %d bytes" %
-				[row[0], row[1].x, row[1].y, row[1].z, optional.x, optional.y])
+		print("tram sector %s: %+d tris, %+d mesh bytes (%+d stop tris)" %
+				[row[0], row[1].x, row[1].y, row[1].z])
 	print("tram sector budget: %d sectors with byte-identical tram meshes" % (sectors.size() - changes.size()))
 	var index_delta := index_bytes - trial_index_bytes
 	print("tram sector budget: %+d tris, %+d mesh bytes, index.res estimate %+d raw bytes and %+d bytes with Zstd" %

@@ -253,17 +253,6 @@ func _save_pieces(root: Node3D, key: Vector2i, building: Material) -> int:
 			res = (node as CollisionShape3D).shape  # the collider's patches (map_builder.gd COLLIDER_CHUNK)
 		if res == null or res.resource_path != "":
 			continue  # shared (map/shared/) or saved already
-		# The temporary OLD comparison is an optional asset, outside the normal piece gate.
-		# Keep it off the scene's dependency list so default phone startup allocates no OLD mesh.
-		if node.is_in_group(MapBuilder.TRAM_LOOK_OLD):
-			var optional := dir + String(node.name) + ".res"
-			var save_err := ResourceSaver.save(res, optional, ResourceSaver.FLAG_COMPRESS)
-			if save_err != OK:
-				push_error("bake_city: %s: %s" % [optional, error_string(save_err)])
-				return -1
-			node.set_meta(MapBuilder.TRAM_LOOK_MESH, optional)
-			(node as MeshInstance3D).mesh = null
-			continue
 		var path := dir + "%d.res" % n
 		var err := ResourceSaver.save(res, path, ResourceSaver.FLAG_COMPRESS)
 		if err != OK:

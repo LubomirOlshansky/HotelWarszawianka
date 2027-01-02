@@ -3,10 +3,8 @@ extends RefCounted
 
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const TramBeds := preload("res://scripts/tram_beds.gd")
-## The stretches of tram_beds.json that are drawn: batch 5 (Marszałkowska by the start) waits for
-## its phone numbers; check_drive.gd drives it all the same.
-const LIVE_BATCH := 4
-const MEASURE_BATCH := 5
+## The stretches of tram_beds.json up to this batch are drawn; the others keep the first look.
+const LIVE_BATCH := 5
 const FILE := "res://data/tram_beds.json"
 enum Kind { OLD, SLABS, GRAVEL, GREEN }
 const L_SLABS := TramBeds.PAVING_LAYER
