@@ -147,4 +147,13 @@ func _check_kerb_tubs() -> void:
 						var e := footprint[(j + 1) % footprint.size()]
 						var pair := Geometry2D.get_closest_points_between_segments(a, b, c, e)
 						closest = minf(closest, pair[0].distance_to(pair[1]) - margin)
+		# A stop's slab drawn from a line covers the paving: a tub on it stands on its top.
+		var on_slab := false
+		for row: Dictionary in data["lines"]:
+			if row["k"] == "platform":
+				var line: Array = row["p"]
+				for i in range(0, line.size() - 3, 2):
+					var near := Geometry2D.get_closest_point_to_segment(centre, Vector2(line[i], line[i + 1]), Vector2(line[i + 2], line[i + 3]))
+					on_slab = on_slab or near.distance_to(centre) < 1.2
+		_expect(on_slab == (FirstScene.tub_lift(s) > 0.0), "tub at %s: it stands %s" % [centre, "in the stop's slab" if on_slab else "over the paving"])
 		_expect(closest >= 0.05, "tub at %s: %.2f m clearance to asphalt, kerb or bus-stop paint" % [centre, closest])

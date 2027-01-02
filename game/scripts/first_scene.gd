@@ -10,6 +10,7 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
+const Solidity := preload("res://scripts/solidity.gd")
 
 ## Marszałkowska's frame here: `s` metres north along the street from FRAME_O, `t` metres east
 ## of it (the east carriageway's middle is t 17, its kerb 21.6, the cycle path 26-28, the stores'
@@ -232,13 +233,18 @@ static func tub_at(s: float) -> Vector2:
 	return FRAME_O + FRAME_S * s + FRAME_T * t
 
 
+## How far over the paving a tub stands: five are on the slab of Junior's bus stop (a `platform` line of the map).
+static func tub_lift(s: float) -> float:
+	return float(Solidity.type_row(&"platform")["height"]) if s > 100.0 and s < 121.0 else 0.0
+
+
 ## The tubs of TUBS: a bowl, a bush over its rim (each turned and sized a little differently) and
 ## its flowers. Drive-through like the other planters. ~75 triangles each.
 func _kerb_tubs(st: SurfaceTool) -> void:
 	var yaw := atan2(FRAME_S.x, FRAME_S.y) - PI * 0.5
 	for i in TUBS.size():
 		var p := tub_at(TUBS[i])
-		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y), p.y))
+		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y) + tub_lift(TUBS[i]), p.y))
 		Props.add_planter_bowl(st, xf, TUB_SIZE, Color("#a9a398"))
 		var turned := xf.rotated_local(Vector3.UP, i * 1.9)
 		var high := 0.98 + 0.12 * (i % 3)

@@ -87,7 +87,11 @@ func build() -> void:
 		Props.add_patio_heater(_st, _xf(heater, 0.0))
 	for i in PEOPLE.size():
 		var who: Array = PEOPLE[i]
-		Props.add_person(_st, _xf(Vector2(who[0], who[1]), who[2]), COATS[i % COATS.size()], TROUSERS[(i * 3) % TROUSERS.size()])
+		var xf := _xf(Vector2(who[0], who[1]), who[2])
+		var top: float = map.platform_top(xf.origin.x, xf.origin.z)
+		if not is_nan(top):
+			xf.origin.y = top  # on the tram island, not in it
+		Props.add_person(_st, xf, COATS[i % COATS.size()], TROUSERS[(i * 3) % TROUSERS.size()])
 	for bird: Array in PIGEONS:
 		_pigeon(Vector2(bird[0], bird[1]), bird[2])
 	pour(_st, true, "WilenskiSquare")
