@@ -10,6 +10,9 @@ Photos, a spec from them, the build, a side-by-side check. Detail: `reference.md
 **First ask whether this house needs a model at all.** `docs/design/street-rounds.md` sections 1 to 3: what the player sees from behind the car, the
 cheaper means, and leave / type / model. A house by hand is the dearest way.
 
+**See it without a bake.** `game/tools/front_stage.gd` draws named sites from behind the car, day and night, in about 25 s (skill `real-fronts`, step 4): use it for
+today's state and for every try; bake when the model is right.
+
 ## Gates every model passes, new or refit
 
 - **Identity pinned** (F, 2026-12-18). The spec's first line and the first reply give the address, game x,z, side of the street, facing, and a street

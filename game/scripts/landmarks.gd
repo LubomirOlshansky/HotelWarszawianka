@@ -2661,6 +2661,13 @@ const PART_DIR := "res://scripts/landmarks/"
 
 static var _part_scripts: Dictionary = {}  # part name -> its GDScript, loaded once per run
 static var _part_lock := Mutex.new()
+## The site keys a tool builds (`--solo`, `--site=`, front_stage.gd), empty in the game: only the parts that
+## name one of them are loaded, which takes about 12 s instead of the 75 s all 131 need in the cloud. Most other
+## sites are not found then, so nothing that looks at the whole city may set it. A key that no loaded part
+## finds loads them all after all.
+static var only_keys: PackedStringArray = []
+var _only := only_keys  # this object's own copy, so a tool may set and clear the static round `new`
+var _part_of := {}  # StringName function -> its part's name, with `only_keys` set
 
 var _owners: Dictionary = {}  # StringName function -> the part object that has it
 var _shared_vars: Array[StringName] = []  # the instance state the parts share (shared.gd and below)
@@ -2688,8 +2695,9 @@ func _make_parts() -> void:
 	for prop: Dictionary in base.get_script_property_list():
 		if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			_shared_vars.append(StringName(prop["name"]))
-	var scripts := part_scripts()
-	for name: String in PARTS:
+	var wanted: Array = PARTS if _only.is_empty() else _parts_naming(_only)
+	var scripts := part_scripts(wanted)
+	for name: String in wanted:
 		var s: GDScript = scripts[name]
 		var o: Object = s.new()
 		for m: Dictionary in s.get_script_method_list():
@@ -2701,11 +2709,35 @@ func _make_parts() -> void:
 			_owners[fn] = o
 
 
+## The parts whose text names one of `keys` (or puts it together: `"stem_%d"`, `"sf_" + id`), and
+## who owns which function in the rest, for `_run` to load when a build asks for it.
+func _parts_naming(keys: PackedStringArray) -> Array:
+	var found := {}
+	var func_line := RegEx.create_from_string("(?m)^(?:static )?func (\\w+)")
+	for name: String in PARTS:
+		var text := FileAccess.get_file_as_string(PART_DIR + name + ".gd")
+		for m in func_line.search_all(text):
+			_part_of[StringName(m.get_string(1))] = name
+		for key in keys:
+			if text.contains('"%s"' % key) or text.contains('"%s_%%' % key.rstrip("0123456789abcdefgh").trim_suffix("_")) \
+					or text.contains('"%s_" + ' % key.get_slice("_", 0)):
+				found[name] = true
+	return found.keys()
+
+
 ## Calls part function `fn` with this object's shared state, and takes the state back after.
 ## Packed arrays move rather than copy (the pick grid is megabytes: a shared one would be
 ## copied on the part's first write), so nothing here holds them while the part runs.
 func _run(fn: StringName, args: Array = []) -> Variant:
 	var o: Object = _owners.get(fn)
+	if o == null and not _only.is_empty():
+		if fn.begins_with("_find_") or not _part_of.has(fn):
+			return null  # a site no one asked for
+		var part: String = _part_of[fn]
+		o = part_scripts([part])[part].new()
+		for f: StringName in _part_of:
+			if _part_of[f] == part:
+				_owners[f] = o
 	if o == null:
 		push_error("landmarks: no part has %s" % fn)
 		return null
@@ -2741,6 +2773,15 @@ func _init(builder, map_data: Dictionary) -> void:
 	data = map_data
 	_make_parts()
 	_find_sites()
+	for key in _only:
+		if not sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
+			_only = []  # its name is put together somewhere else: every part, as in the game
+			sites.clear()
+			_owners.clear()
+			_shared_vars.clear()
+			_make_parts()
+			_find_sites()
+			break
 	# Loop 3c: the info cards (and so the picking ids) for every site up front, in site order,
 	# so a sector built alone gives its landmarks the same ids as the whole city.
 	for s in sites:
