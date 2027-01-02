@@ -128,6 +128,24 @@ known in that script. GitHub's Mac stood in for F's here.
 
 What it does not prove: the signatures, an upload, and the look on a phone.
 
+### Test apps for the phones
+
+`.github/workflows/phone-app.yml` builds the Android test app of any commit, so that the Mac only installs
+and measures. It is apart from the `release` workflow and uploads nothing to a store. `tools/phone_app.py`
+has both ends:
+
+1. `python3 -I tools/phone_app.py start --commit=FULL_SHA --suffix=perfNAME` from anywhere with GitHub access
+   prints `run=ID`. For a pair on one phone start two builds with two suffixes. A change that only a
+   measurement needs goes on a branch of its own, and that commit is built; a commit on no branch of this
+   repository is refused, because the build runs its code.
+2. On the Mac, `python3 -I tools/phone_app.py fetch --run=ID --commit=FULL_SHA --suffix=perfNAME --dir=DIR --keystore=JKS --alias=NAME`
+   waits, downloads, decrypts and signs the app with the Mac's test key, and refuses one under the Play id.
+   It installs nothing.
+
+The app is the release template's, arm64, with typed fences and its city baked from that commit, without the
+statistics key. Its flags come from `args.txt` and the fixed bench's result goes to `result.json` (paths in
+`phone_app.py`); only the test app's copy of the game has that code, and `--nosave` is always on there. It is encrypted to the Mac's key from `release_github.py setup` and kept for 5 days.
+
 ### What GitHub needs for a store build
 
 - **The apps stay private.** The repo is public, so an app is kept only encrypted to a key that

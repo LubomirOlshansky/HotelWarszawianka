@@ -2,18 +2,30 @@ extends "res://scripts/landmarks/shared.gd"
 ## Metro Ratusz-Arsenał's four tram islands. The boarding edges and slab levels are the map's.
 
 const RS_STATION := "Metro Ratusz-Arsenał"
-## A point inside each island, the canopy's start on its boarding axis, and length.
-## The start of each vault leaves the existing metro stairwell and its landing clear.
+## A point inside each island and the zero of its boarding axis.
 const RS_STOPS := [
-	[Vector2(-1483.2, -1169.6), Vector2(-1498.6, -1166.8), 60.0],
-	[Vector2(-1492.0, -1186.0), Vector2(-1498.3, -1177.5), 56.0],
-	[Vector2(-1576.7, -1183.8), Vector2(-1579.2, -1191.6), 14.0],
-	[Vector2(-1611.3, -1255.6), Vector2(-1610.7, -1255.8), 14.0],
+	[Vector2(-1483.2, -1169.6), Vector2(-1498.6, -1166.8)],
+	[Vector2(-1492.0, -1186.0), Vector2(-1498.3, -1177.5)],
+	[Vector2(-1576.7, -1183.8), Vector2(-1579.2, -1191.6)],
+	[Vector2(-1611.3, -1255.6), Vector2(-1610.7, -1255.8)],
 ]
+## The two Solidarności halls in the axis' metres, west to east: the free edge over the tracks and the
+## wall behind, as (along, across). Each begins at the west end of its slab and roofs the metro
+## stairwell too, so the wall runs outside the stairs and no furniture stands west of `stairs`.
+const RS_VAULTS := [
+	{"front": [Vector2(-17.9, 1.25), Vector2(-8.0, 0.95), Vector2(25.2, 1.05)],
+		"back": [Vector2(-17.9, 7.15), Vector2(-6.5, 6.9), Vector2(25.2, 2.45)], "stairs": -5.0},
+	{"front": [Vector2(-22.4, 4.4), Vector2(-19.0, 3.3), Vector2(-12.0, 2.7), Vector2(0.0, 2.4), Vector2(20.6, 2.1)],
+		"back": [Vector2(-22.4, 8.4), Vector2(-10.0, 8.4), Vector2(20.6, 6.1)], "stairs": -9.5},
+]
+## Andersa's small shelters: where each begins along its island.
+const RS_SHELTERS := [[], [], [-18.1, -2.5], [-4.6]]
+const RS_SHELTER_LENGTH := 8.3
+const RS_SHELTER_DEPTH := 2.1
 ## One mapped shelter is outside the islands, on the other side of the Andersa tracks.
 const RS_STRAY_SHELTER := Vector2(-1583.1, -1217.2)
-const RS_PROFILE := [Vector2(0.0, 0.90), Vector2(0.035, 1.80), Vector2(0.14, 2.60),
-		Vector2(0.32, 3.20), Vector2(0.55, 3.51), Vector2(0.78, 3.60), Vector2(1.0, 3.52)]
+const RS_PROFILE := [Vector2(0.0, 0.90), Vector2(0.035, 1.85), Vector2(0.14, 2.78),
+		Vector2(0.32, 3.48), Vector2(0.55, 3.86), Vector2(0.78, 3.97), Vector2(1.0, 3.87)]
 const RS_WARM := Color("#ffe0a6")
 const RS_GLASS := Color("#9ebfb9")
 const RS_FROST := Color("#bdceca")
@@ -47,9 +59,15 @@ func _find_ratusz_stops() -> void:
 			if ((survey[0] as Vector2) - track).dot(side) < 0.0:
 				side = -side
 			platforms.append({"poly": poly, "h": float(row["h"]), "origin": track,
-					"axis": axis, "inward": side, "length": survey[2], "vault": i < 2})
+					"axis": axis, "inward": side, "stop": i, "vault": i < RS_VAULTS.size()})
 			zones.append(poly)
 			prop_free.append([poly, box])
+			if i < RS_VAULTS.size():
+				# The hall's west end stands over the stairwell, outside the slab's outline.
+				var hall := PackedVector2Array()
+				for q: Vector2 in RS_VAULTS[i].front + _rs_reversed(RS_VAULTS[i].back):
+					hall.append(track + axis * q.x + side * q.y)
+				prop_free.append([hall, _box_of([hall])])
 			platform_railings[poly[0]] = true
 			# The height scan took the old canopies' ribs for a row of 4 m trees (one even in the metro's stairwell).
 			for clear: PackedVector2Array in Geometry2D.offset_polygon(poly, 2.0):
@@ -61,6 +79,22 @@ func _find_ratusz_stops() -> void:
 	_add_site("ratusz_stops", zones)
 	sites[-1]["platforms"] = platforms
 	sites[-1]["quiet"] = true  # the metro already has a card
+
+
+func _rs_reversed(line: Array) -> Array:
+	var back := line.duplicate()
+	back.reverse()
+	return back
+
+
+## The hall's edge at `u` (m along the axis) on one of RS_VAULTS' lines.
+func _rs_line_at(line: Array, u: float) -> float:
+	for i in range(1, line.size()):
+		var a: Vector2 = line[i - 1]
+		var b: Vector2 = line[i]
+		if u <= b.x or i == line.size() - 1:
+			return lerpf(a.y, b.y, clampf((u - a.x) / (b.x - a.x), 0.0, 1.0))
+	return 0.0
 
 
 ## The longest mapped boarding-edge segment sets the stop's longitudinal axis.
@@ -100,53 +134,71 @@ func _rs_point(u: float, v: float, y: float) -> Vector3:
 func _build_ratusz_stops(site: Dictionary) -> void:
 	_no_roof = true
 	for p: Dictionary in site["platforms"]:
-		_o = p.origin
-		_a = p.axis
-		_b = p.inward
-		var at: Vector2 = (p.origin as Vector2) + (p.axis as Vector2) * 2.0 + (p.inward as Vector2) * 1.5
-		_g = map.platform_top(at.x, at.y)  # the slab as drawn: the outline touches the metro's stairwell
-		if is_nan(_g):
-			_g = _ground_under(p.poly) + float(p.h) + 0.1
-		var poly := PackedVector2Array()
-		for q: Vector2 in p.poly:
-			poly.append(Vector2((q - _o).dot(_a), (q - _o).dot(_b)))
-		if p.vault:
-			_rs_vault(poly, float(p.length))
-		else:
-			_rs_flat_roof(poly, float(p.length))
+		var stop: int = p.stop
+		if stop < RS_VAULTS.size():
+			var hall: Dictionary = RS_VAULTS[stop]
+			var poly := _rs_stand(p, 0.0)
+			_rs_vault(poly, hall)
+			_rs_panel_railing(poly, hall.back[-1].x + 1.0)
+			continue
+		for start: float in RS_SHELTERS[stop]:
+			_rs_flat_roof(_rs_stand(p, start))
+		_rs_panel_railing(_rs_stand(p, 0.0))
 	_no_roof = false
 
 
-func _rs_vault(poly: PackedVector2Array, length: float) -> void:
+## Put the building frame `along` metres down the island's axis, on its slab; its outline in that frame.
+func _rs_stand(p: Dictionary, along: float) -> PackedVector2Array:
+	_a = p.axis
+	_b = p.inward
+	_o = (p.origin as Vector2) + _a * along
+	var at := _w(2.0, 1.5)
+	_g = map.platform_top(at.x, at.y)  # the slab as drawn: the outline touches the metro's stairwell
+	if is_nan(_g):
+		_g = _ground_under(p.poly) + float(p.h) + 0.1
+	var poly := PackedVector2Array()
+	for q: Vector2 in p.poly:
+		poly.append(Vector2((q - _o).dot(_a), (q - _o).dot(_b)))
+	return poly
+
+
+func _rs_vault(poly: PackedVector2Array, hall: Dictionary) -> void:
 	var across := Vector3(_a.x, 0.0, _a.y)
-	var bays := roundi(length / 4.0)
+	var west: float = hall.front[0].x
+	var east: float = hall.front[-1].x
+	var bays := roundi((east - west) / 4.0)
 	var last := PackedVector3Array()
+	var was_floored := false
 	for i in range(bays + 1):
-		var u := float(i) * 4.0
-		var edges := _rs_edges(poly, u)
-		var back := edges.y - 0.23
+		var u := lerpf(west, east, float(i) / bays)
 		_g = _rs_slab(poly, u)  # the hall steps down the street with its slab
+		var back := _rs_line_at(hall.back, u)
 		# The tube's outer face finishes at least 0.35 m short of the boarding edge.
-		var front := edges.x + 0.50
+		var front := maxf(_rs_edges(poly, u).x + 0.50, _rs_line_at(hall.front, u))
+		var floored: bool = u > hall.stairs
 		var rib := PackedVector3Array()
 		for pr: Vector2 in RS_PROFILE:
 			rib.append(_rs_point(u, lerpf(back, front, pr.x), _g + pr.y))
 		var end_frame := i == 0 or i == bays
 		kit_profile_tube(rib, across, 0.24 if end_frame else 0.20, PAL_WHITE_STONE, 6 if end_frame else 5)
 		if not last.is_empty():
-			_rs_vault_bay(last, rib, i == 1, i == bays, i % 2 == 0)
-		if i % 3 == 1:
+			_rs_vault_bay(last, rib, i == 1, i == bays, i % 2 == 0, was_floored)
+		was_floored = floored
+		last = rib
+		if not floored:
+			continue
+		if i % 3 == 1 and back - front > 2.0:
 			_rs_bench(u + 0.35, back - 0.68)
-		if i == 3 or i == bays - 3:
+		if i == bays - 2 or i == bays - 5:
 			_rs_information(u, back - 0.17)
-		if i == floori(bays * 0.5):
+		if i == ceili(bays * 0.5):
 			_rs_display(rib[4])
 			_prism(_circle(_w(u + 1.1, back - 0.62), 0.22, 8), _g - 0.03, _g + 0.86,
 					PAL_DARK_STEEL, PAL_ALUMINIUM, M_STONE, M_STONE)
-		last = rib
 
 
-func _rs_vault_bay(a: PackedVector3Array, b: PackedVector3Array, first: bool, last: bool, glint: bool) -> void:
+func _rs_vault_bay(a: PackedVector3Array, b: PackedVector3Array, first: bool, last: bool, glint: bool,
+		floored: bool) -> void:
 	# Only two bands carry fill. The two-sided seams and reflections leave a view of the platform.
 	var frosted_low := (1.40 - 0.90) / 0.90
 	var frosted_high := (1.65 - 0.90) / 0.90
@@ -169,7 +221,8 @@ func _rs_vault_bay(a: PackedVector3Array, b: PackedVector3Array, first: bool, la
 		kit_stay(mid0 + rise, mid1 + rise, face, 0.03, RS_JOINT)
 	if glint:
 		_rs_glint(a[2], b[2], b[3], a[3], 0.10)  # only this band has glass
-	_rs_shade(a[0], b[0], b[6], a[6])
+	if floored:
+		_rs_shade(a[0], b[0], b[6], a[6])
 
 	var lamp_a := a[4] - Vector3.UP * 0.10
 	var lamp_b := b[4] - Vector3.UP * 0.10
@@ -223,11 +276,12 @@ func _rs_parapet(wall: PackedVector2Array, first: bool, last: bool) -> void:
 	_cap(kit_ccw(wall), _g + 0.9, PAL_ALUMINIUM)
 
 
-## Andersa's tilted 14 m roofs. On the narrower island the eave projects over the road-side
+## Andersa's small tilted roofs. On the narrower island the eave projects over the road-side
 ## kerb, while the posts and glass wall stay on the slab and the track side stays clear.
-func _rs_flat_roof(poly: PackedVector2Array, length: float) -> void:
+func _rs_flat_roof(poly: PackedVector2Array) -> void:
+	var length := RS_SHELTER_LENGTH
 	var track := maxf(_rs_edges(poly, 0.0).x, _rs_edges(poly, length).x) + 0.17
-	var road := track + 2.6
+	var road := track + RS_SHELTER_DEPTH
 	var back_post := minf(_rs_edges(poly, 0.0).y, _rs_edges(poly, length).y) - 0.25
 	_rs_frosted_roof(length, road, track)
 
@@ -235,30 +289,29 @@ func _rs_flat_roof(poly: PackedVector2Array, length: float) -> void:
 		for v: float in [track + 0.21, back_post]:
 			_lbox(u, v, 0.065, 0.065, _g - 0.23, _g + 3.04 - 0.065 * (v - track), PAL_DARK_STEEL)
 			_collide_span(_rect(u, v, 0.065, 0.065), _g - 0.03, _g + 3.04 - 0.065 * (v - track))
-	for i in 5:
-		var u0 := lerpf(0.24, length - 0.24, float(i) / 5.0)
-		var u1 := lerpf(0.24, length - 0.24, float(i + 1) / 5.0)
+	for i in 3:
+		var u0 := lerpf(0.24, length - 0.24, float(i) / 3.0)
+		var u1 := lerpf(0.24, length - 0.24, float(i + 1) / 3.0)
 		var a := _rs_point(u0, back_post, _g + 0.28)
 		var b := _rs_point(u1, back_post, _g + 0.28)
 		var low := Vector3.UP * 1.12
 		var high := low + Vector3.UP * 0.25
 		var top := Vector3.UP * 2.60
 		_rs_band(a + low, b + low, b + high, a + high, RS_FROST)
-		if i % 2 == 0:
+		if i == 1:
 			_rs_glint(a + high, b + high, b + top, a + top, 0.085)
 		if i > 0:
 			_beam(a, a + top, 0.07, PAL_ALUMINIUM, false)
 		_beam(a, b, 0.065, PAL_ALUMINIUM, false)
 		kit_stay(a + top, b + top, Vector3(_b.x, 0.0, _b.y), 0.07, PAL_ALUMINIUM)
 
-	_rs_panel_railing(poly)
-	for u: float in [3.2, 9.0]:
+	for u: float in [1.9, 6.4]:
 		var level := _g
 		_g = _rs_slab(poly, u)
 		_rs_bench(u, back_post - 0.43)
 		_g = level
-	_rs_information(5.9, back_post - 0.12)
-	_kbox(3.3, 10.7, track + 0.12, track + 0.44, _g + 3.04, _g + 3.67, PAL_DARK_STEEL)
+	_rs_information(4.15, back_post - 0.12)
+	_kbox(0.45, length - 0.45, track + 0.12, track + 0.44, _g + 3.04, _g + 3.67, PAL_DARK_STEEL)
 	var facing := -_b
 	kit_front_out(_w(0.0, track + 0.11), _w(length, track + 0.11), facing)
 	kit_letters("METRO RATUSZ-ARSENAŁ", length * 0.5, _g + 3.15, 0.38, RS_WARM, M_NIGHT_LAMP)
@@ -283,12 +336,14 @@ func _rs_frosted_roof(length: float, road: float, track: float) -> void:
 		_beam(a - Vector3.UP * 0.095, b - Vector3.UP * 0.095, 0.09, PAL_ALUMINIUM, false)
 
 
-func _rs_panel_railing(poly: PackedVector2Array) -> void:
+## The road-side rail of an island, from `from` metres along it.
+func _rs_panel_railing(poly: PackedVector2Array, from := -INF) -> void:
 	var start := INF
 	var end := -INF
 	for p: Vector2 in poly:
 		start = minf(start, p.x)
 		end = maxf(end, p.x)
+	start = maxf(start, from - 2.0)
 	var count := ceili((end - start - 4.0) / 3.6)
 	for i in count:
 		var u0 := lerpf(start + 2.0, end - 2.0, float(i) / count) + 0.085

@@ -1,0 +1,72 @@
+{
+  "street": "Hoża",
+  "walls": [
+    {
+      "id": "hoza_06", "a": [-970.2, 973.6], "b": [-981.7, 977.6], "len": 12.2,
+      "kit": "pawilon", "seed": 3088, "base": "#b8b6aa", "plinth": "#787a74", "frame": "#c8c7bc",
+      "units": [
+        {"k": "shop", "at": 2.15, "w": 3.2, "trade": "kawa", "glazed": true, "paint": "#485260", "blade": "cup"},
+        {"k": "window", "at": 6.4, "w": 2.15, "dark": true},
+        {"k": "window", "at": 9.8, "w": 2.25, "dark": true}
+      ],
+      "signs": [{"over": [0.55, 3.75], "text": "ŁYK NA RAZ", "style": "navy box, cream letters"}],
+      "awnings": [],
+      "src": "City map retail outline and cafe point; no strip",
+      "sure": "low",
+      "note": "The compact retail footprint takes a pavilion-style base. The cafe is centred on the mapped point. Its width, the two unlabelled bays and the palette are estimates."
+    },
+    {
+      "id": "hoza_07", "a": [-824.1, 922.2], "b": [-833.8, 925.6], "len": 10.3,
+      "kit": "kamienica", "seed": 201, "base": "#c9c8c1", "plinth": "#777e7e", "frame": "#d6d4cb",
+      "units": [
+        {"k": "window", "at": 2.25, "w": 1.2, "arch": true, "dark": true},
+        {"k": "window", "at": 5.15, "w": 1.25, "arch": true, "dark": true},
+        {"k": "shop", "at": 8.1, "w": 1.85, "trade": "piekarnia", "arch": true, "paint": "#58483a", "blade": "pretzel"}
+      ],
+      "signs": [], "awnings": [],
+      "src": "Mapillary 2022-11, strips 07_1–2; 2022-08, strip 07_3; bakery point and Poznańska corner row",
+      "sure": "medium",
+      "note": "Coursed corner tenement at Hoża 41. The November strips show blue-lit glazing by the rounded corner. The oblique views also show arches beyond the corner pier, where they cannot be tied to this wall. One arched shop bay follows the map point, with its name board on the Poznańska return. The two other bays are inferred. Strip 3 looks down the street through trees."
+    },
+    {
+      "id": "hoza_08", "a": [-802.0, 914.5], "b": [-811.6, 917.8], "len": 10.2,
+      "kit": "kamienica", "seed": 201, "base": "#c9c8c1", "plinth": "#777e7e", "frame": "#d6d4cb",
+      "units": [
+        {"k": "window", "at": 1.75, "w": 1.15, "arch": true, "dark": true},
+        {"k": "shop", "at": 4.4, "w": 1.85, "trade": "apteka", "arch": true, "paint": "#51534c", "blade": "cross", "band": ["#743d40", "LEKARSTWA"]},
+        {"k": "window", "at": 8.55, "w": 1.5, "arch": true, "dark": true}
+      ],
+      "signs": [], "awnings": [],
+      "src": "Mapillary 2022-11, strips 08_1–3; city map pharmacy point",
+      "sure": "medium",
+      "note": "Same stone-toned tenement as 07. Strip 2 shows narrow arched openings at both sides and red light above a glazed bay. Parked cars hide the sills and the glazed bay shifts across the strips, so the pharmacy follows the map point. The broad pale arch to its right is left as masonry."
+    },
+    {
+      "id": "hoza_10", "a": [-777.1, 905.7], "b": [-793.1, 911.2], "len": 16.9,
+      "kit": "kamienica", "seed": 12734, "base": "#c2bdb2", "plinth": "#777d78", "frame": "#d8d2c6",
+      "units": [
+        {"k": "window", "at": 1.55, "w": 1.15, "dark": true},
+        {"k": "door", "at": 4.65, "w": 1.7, "paint": "#59534a"},
+        {"k": "shop", "at": 9.55, "w": 3.6, "trade": "kwiaty", "glazed": true, "paint": "#635342", "blade": "flower"},
+        {"k": "window", "at": 12.65, "w": 1.2, "paint": "#63594c"}
+      ],
+      "signs": [{"over": [7.75, 11.35], "text": "ŁODYGI", "style": "red neon"}],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 10_1–2; 2022-11, strip 10_3",
+      "sure": "medium",
+      "note": "Older textured render with a grey-green base. The second strip shows a vertical flower sign at the broad middle bay and a narrow glazed bay to its right. The first shows a dark opening farther left. Its use as a house door and the low left window are estimates, with trees and cars covering the lower jambs."
+    }
+  ],
+  "skipped": [
+    {"id": "hoza_02", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_03", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_04", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_05", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_09", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_11", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_12", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_13", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_01", "why": "Side wall shared with the neighbouring apartment block in the city map. Strip 1 is clipped to a pale surface without any visible opening."},
+    {"id": "hoza_14", "why": "Side of a set-back yard outbuilding, perpendicular to Hoża. The city map places the cafe on 06, and this return has no strip or street-facing entrance evidence."}
+  ]
+}

@@ -683,7 +683,7 @@ fi
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
 # STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped. Every step that runs a
 # road or lane tool belongs here (tools/ci_tier.py --selftest fails when one is left out).
-STEPS_ROADS=(map roads lanelines streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang openpassages portbridge varsolot mdmground objects tramstops drive stuckspots
+STEPS_ROADS=(map roads streetrows lanelines streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang openpassages portbridge varsolot mdmground objects tramstops drive stuckspots
 	roadlayers roadprofiles roadtruth lanechanges tapers karowaroad footroad)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
@@ -751,6 +751,18 @@ row() {
 	esac
 	rows+=("$(printf '%-24s %-5s %5ss  %s' "$name" "$res" "$secs" "$detail")")
 	printf '%-24s %-5s %5ss  %s\n' "$name" "$res" "$secs" "$detail"
+	# A run the engine aborted (a signal: exit 132-139): say what its crash handler wrote.
+	[[ $res == FAIL && $detail =~ '^exit 13[2-9][,:].*\(([^()]*\.log)\)$' ]] && crash_report $match[1]
+	return 0
+}
+
+# crash_report LOG: the engine's crash report, into the job output. The error line a row shows first
+# is often only the handler itself failing on a worker thread ("propagate_notification"), and the
+# step logs are artifacts.
+crash_report() {
+	print -u2 -- "[crash] ${1:t}: the crash handler's report:"
+	sed -nE '/Program crashed|Dumping the backtrace/,/END OF GDSCRIPT/p' $1 | head -60 >&2
+	grep -qE 'Program crashed|Dumping the backtrace' $1 || { print -u2 -- "no backtrace; the log's last lines:"; tail -15 $1 >&2 }
 }
 
 # limited SECONDS CMD...: run CMD, stop it after SECONDS (exit code 142 = stopped).
@@ -1244,11 +1256,10 @@ fi
 # side by side: from the title, in the view from behind, with the player's own collisions and fences.
 opening_play() {
 	local pick t0=$EPOCHREALTIME
-	local -a pids homes picks=(story boars)
+	local -a pids picks=(story boars)
 	for pick in $picks; do
-		# Each its own user folder: two games that start together make the same shader cache folder, and one fails.
-		homes+=($(mktemp -d ${TMPDIR:-/tmp}/opening-play-XXXXXX))
-		XDG_DATA_HOME=$homes[-1] GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
+		# playtest.py gives each game its own user data folder.
+		GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
 		pids+=($!)
 	done
 	local i code
@@ -1263,7 +1274,6 @@ opening_play() {
 			row FAIL "opening-play $pick" $secs "exit $code: ${line:-no verdict line} ($logs/opening-play-$pick.log)"
 		fi
 	done
-	for i in $homes; do python3 -I tools/safe_rm.py --root ${TMPDIR:-/tmp} $i > /dev/null; done
 }
 
 skip_prebuilt() {
@@ -1783,6 +1793,16 @@ for s in $want; do
 				0) row PASS "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1)" ;;
 				*) row FAIL "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1) ($logs/barriertiers.log)" ;;
 			esac ;;
+		# Powiśle's bollards still fit its roads and zebras (tools/bake_powisle_bollards.py).
+		powislebollards)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/bake_powisle_bollards.py --check > $logs/powislebollards.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "powislebollards" $secs "$(grep '^powisle_bollards: OK' $logs/powislebollards.log | tail -1)" ;;
+				*) row FAIL "powislebollards" $secs "$(grep -m1 'powisle_bollards' $logs/powislebollards.log) ($logs/powislebollards.log)" ;;
+			esac ;;
 		graftgraph)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
@@ -1928,6 +1948,7 @@ for s in $want; do
 		overrides) check overrides '^check_object_overrides:' --script res://tools/check_object_overrides.gd ;;
 		barrierrules) check barrierrules '^check_barrier_rules:' --script res://tools/check_barrier_rules.gd ;;
 		barrierlook) check barrierlook '^check_barrier_look:' --script res://tools/check_barrier_look.gd ;;
+		streetads) check streetads '^check_street_ads:' --script res://tools/check_street_ads.gd ;;
 		barrierpaths) skip_prebuilt barrierpaths || check barrierpaths '^check_barrier_look:' --script res://tools/check_barrier_look.gd -- --paths ;;
 		panelrule) check panelrule '^check_panel_rule:' --script res://tools/check_panel_rule.gd ;;
 		monuments)
@@ -2134,6 +2155,11 @@ for s in $want; do
 		cityzfight) check cityzfight '^check_city_zfight:' --script res://tools/check_city_zfight.gd ;;
 		railnet) check railnet '^check_rail_network: ' --script res://tools/check_rail_network.gd ;;
 		centralnataxis) skip_prebuilt centralnataxis || check centralnataxis '^check_centralna_taxis:' --script res://tools/check_centralna_taxis.gd ;;
+		# Roadside posts: sweep, restoration, six-body pool, city rows and physics timing.
+		roadposts) check roadposts '^check_road_posts:' --quit-after 18000 --script res://tools/check_road_posts.gd -- --nosave ;;
+		# No tree in a house: every drawn crown and trunk against the built sectors' walls (~2.5 min).
+		proproom) skip_prebuilt proproom || check proproom '^check_prop_room:' --quit-after 60000 --script res://tools/check_prop_room.gd -- --nosave ;;
+		treeroom) skip_prebuilt treeroom || check treeroom '^check_tree_room:' --quit-after 60000 --script res://tools/check_tree_room.gd -- --nosave ;;
 		softthings) skip_prebuilt softthings || check softthings '^check_soft_things:' --script res://tools/check_soft_things.gd ;;
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;
 		deckxray) check deckxray '^check_deck_xray:' --script res://tools/check_deck_xray.gd ;;
@@ -2147,6 +2173,8 @@ for s in $want; do
 		# F (2026-12-20, Kino Muranów "the cinema doors are buried"): a site's own floors put the ground at its
 		# doors' sill with no mound or step at their edges, and the site alone builds the flights it claims.
 		floorlevel) check floorlevel '^check_floor_level:' --script res://tools/check_floor_level.gd ;;
+		# Wall dress must still sit against its surveyed backing and fit the city's triangle budget.
+		blankwalls) skip_prebuilt blankwalls || check blankwalls '^check_blank_walls:' --quit-after 600 --script res://tools/check_blank_walls.gd -- --nosave ;;
 		siteground) check siteground '^check_site_ground:' --script res://tools/check_site_ground.gd ;;
 		# Entrance finder regression fixtures, independent of current city defects and map assets.
 		entrances) check entrances '^check_entrances:' --script res://tools/check_entrances.gd --quit-after 120 -- --nosave --gate ;;
@@ -2251,6 +2279,16 @@ for s in $want; do
 		# Loop MW-2: the storefronts and parodies (Frogs, venues, Leżaks, metro, stamps, eggs).
 		parodies) check parodies '^check_parodies:' --script res://tools/check_parodies.gd ;;
 		chainfronts) check chainfronts '^check_chain_fronts:' --script res://tools/check_chain_fronts.gd ;;
+		# Surveyed ground floors on drawn walls, with the same triangles in the packed sector.
+		streetrows)
+			if ! python3 -I $ROOT/tools/check_street_rows.py > $logs/streetrows-data.log 2>&1; then
+				row FAIL streetrows 0 "survey data ($logs/streetrows-data.log)"
+				continue
+			fi
+			local -a packed=()
+			[[ -f $GAME/map/index.res ]] && packed=(--prebuilt --all)
+			check streetrows '^check_street_rows:' --script res://tools/check_street_rows.gd --quit-after 1200 -- --nosave "${packed[@]}"
+			;;
 		# Petrol stations (2026-12-22): every modelled station's layout, its built colliders and its car routes.
 		fuelstations) check fuelstations '^check_fuel_stations:' --script res://tools/check_fuel_stations.gd ;;
 		# Loop jobs-2: the courier race, the Leżak round-up, the payphone and E40.
@@ -2286,6 +2324,7 @@ for s in $want; do
 		placescenes) check placescenes '^check_place_scenes:' --script res://tools/check_place_scenes.gd ;;
 		# Street skits: clip, car and escape footprints, bilingual cues, time windows, reuse and rollback.
 		streetskits) check streetskits '^check_street_skits:' --quit-after 4200 --fixed-fps 60 --script res://tools/check_street_skits.gd -- --nosave ;;
+		daring) check daring '^check_daring:' --script res://tools/check_daring.gd ;;
 		roadlife) check roadlife '^check_road_life:' --script res://tools/check_road_life.gd ;;
 		# Sekretny rave: LEKTI's lines, the door's questions, the rigs and the club's room, the spots on the real graph.
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;
@@ -2433,6 +2472,8 @@ for s in $want; do
 		campus) check campus '^check_campus:' --script res://tools/check_campus.gd ;;
 		# The tram fleet: the newest tram, the old pairs and today's, on the real tracks.
 		tramfleet) check tramfleet '^check_tram_fleet:' --script res://tools/check_tram_fleet.gd ;;
+		# The gravel and green track profiles in the ground surface, including their end ramps.
+		trambeds) check trambeds '^check_tram_beds:' --quit-after 120 --script res://tools/check_tram_beds.gd -- --nosave ;;
 		# The railway (docs/design/railway.md T1): the trains on the rail tracks.
 		trains) check trains '^check_trains:' --script res://tools/check_trains.gd ;;
 		# Random rain showers (weather.gd, F 2026-12-05): the envelope, the gaps, the hold, the modes, the flags.
@@ -2637,6 +2678,9 @@ for s in $want; do
 		water-prebuilt) skip_prebuilt water-prebuilt || check water-prebuilt '^check_water:' --script res://tools/check_water.gd -- --prebuilt ;;
 		# 2026-11-14: a sector is the same whatever was built before it (forward order, reverse order and a clean builder, three runs side by side).
 		sectororder) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) shown sectororder '^check_sector_order:' --script res://tools/check_sector_order.gd ;;
+		# 2027-01-01: nothing is lost where two sectors meet (five sectors against their neighbours), and the
+		# landmarks read no map key the streamed city doesn't hand them. Needs the split, no renderer.
+		sectorseams) check sectorseams '^check_sector_seams:' --script res://tools/check_sector_seams.gd ;;
 		# Loop 3c: the sectors are the whole city (meshes, pixels at 10 spots), streaming misses nothing.
 		# The loading fix (2026-10-31): seven passes now, ~13 min: at least 25 min before it's stopped.
 		# The quit fix (CI's firstlife EXIT HANG, 2026-11-27): a quit while the streamer's worker builds a

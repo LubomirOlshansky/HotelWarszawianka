@@ -91,6 +91,14 @@ func _tallest_at(at: Vector2) -> PackedVector2Array:
 	return best
 
 
+## The map's own rows under `key` ("roads", "carriage", "surfaces", "paths"). In the streamed city the
+## landmarks' `data` holds only what setup_streamed hands over; the rest is in the sector being built
+## (map.data). Read from `data` it was silently empty: the square by the Rotunda was paved across
+## Nowogrodzka and the Spire's fountain had no basin, in the game only (2027-01-01).
+func _mapped(key: String) -> Array:
+	return data[key] if data.has(key) else map.data.get(key, [])
+
+
 func _landmark(name: String) -> PackedVector2Array:
 	for l in data.get("landmarks", []):
 		if l["name"] == name:
@@ -347,6 +355,8 @@ const CLOSE_SITES: Array[String] = ["palac_blekitny", "karowa_14_16", "wielopols
 		"urzad_miasta", "spire", "prezydencki", "jablonowskich",
 		"jagiellonska_lyceum", "inflancka_pools", "the_form"]
 var _plinths: Array = []
+## Ground datums of hand-built walls carrying sheets from street_ads.json.
+var ad_wall_ground: Dictionary = {}
 ## The closed rings a car can't enter in the site being built: a foot is laid under these alone.
 var _solids: Array[PackedVector2Array] = []
 

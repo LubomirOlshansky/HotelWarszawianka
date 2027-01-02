@@ -32,6 +32,7 @@ barrierrules         quick
 barriertiers         smoke
 beach                local     slow
 bikeriders           quick
+blankwalls           smoke
 blockeaves           quick
 boarrush quick
 boatrace             quick
@@ -88,6 +89,7 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+daring               quick
 dawn                 quick
 dawn-run             local     slow
 decisions            quick
@@ -273,9 +275,11 @@ police-runs          local     slow
 police-soak          local     slow
 portbridge           roads
 postpasses           quick
+powislebollards      quick
 prebuilt             smoke
 prlists              quick
 promo                quick
+proproom             smoke
 qualitykeep          quick
 quaywalls            smoke
 questbook            quick
@@ -315,6 +319,7 @@ riverrace            smoke
 roadarrow            quick
 roadlayers           quick
 roadlife             quick
+roadposts            smoke
 roadprofiles         smoke
 roads                roads
 roadtruth            quick
@@ -324,6 +329,7 @@ roofdress            quick
 safedelete           quick
 save                 quick
 sectororder          local     slow
+sectorseams          smoke
 sectorweight         smoke
 settings             quick
 sfx                  quick
@@ -359,10 +365,12 @@ streaming            local     slow
 streampick           quick
 streamquit           smoke
 streamrace           smoke
+streetads            quick
 streetdetails        quick
 streetmesh           roads
 streetpass           quick
 streetrecords        quick
+streetrows           smoke
 streets              roads
 streetskits          quick
 strikerlift          quick
@@ -394,9 +402,11 @@ trafficbodies        quick
 trafficlevels        smoke
 trafficsounds        quick
 trains               quick
+trambeds             quick
 tramfleet            quick
 tramstops            quick
 treepaths            smoke
+treeroom             smoke
 trees                quick
 trendjob             quick
 trzy-mosty           local     slow

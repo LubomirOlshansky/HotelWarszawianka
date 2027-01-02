@@ -955,6 +955,45 @@ func _check_locked_heli() -> void:
 	hud.queue_free()
 
 
+## Even a complete tap in one frame queues a road bottle, and the boat keeps its own tap.
+func _check_quick_nitro() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_scheme(Hud.CLASSIC)
+	hud.set_nitro(true, 1.0)
+	var at := hud._nitro_centre()
+	var take := Callable(hud, "take_nitro_press")
+	for capture: bool in [false, true]:
+		hud.capture_nitro_taps = capture
+		hud._input(_touch(0, at, true))
+		hud._input(_touch(0, at, false))
+		var latched := bool(take.call()) if take.is_valid() else false
+		var twice := bool(take.call()) if take.is_valid() else false
+		if latched == capture or twice or hud.consume_nitro_taps() != int(capture):
+			problems.append("PC04 a tap between frames must register once with its vehicle (boat %s)" % capture)
+	hud.capture_nitro_taps = false
+	var game: Node = load("res://scripts/main.gd").new()
+	game.hud = hud
+	for held: bool in [false, true]:
+		var car: Node = game.Car.new()
+		game.car = car
+		car.nitro_owned = true
+		var burns := [0]
+		car.nitro_started.connect(func() -> void: burns[0] += 1)
+		hud._input(_touch(0, at, true))
+		if not held:
+			hud._input(_touch(0, at, false))
+		for i in 2:
+			game._read_input(1.0 / 60.0)
+			car._nitro_tick(1.0 / 60.0)
+		if burns[0] != 1 or car.nitro_queued > 0.0:
+			problems.append("PC04 two input frames must fire exactly one bottle (held %s)" % held)
+		hud.release_all()
+		car.free()
+	game.free()
+	hud.free()
+
+
 ## 13 Dec (onboarding quick fixes): only a steer or gas takes the ghost finger away and counts as the
 ## guide's "finger met"; a key that does not drive (a menu, a toast, Skip) leaves it on screen.
 func _check_finger_drive_only() -> void:
@@ -1449,6 +1488,7 @@ func _run() -> void:
 	_check_speed_five()
 	_check_android_points()
 	_check_feedback_lines()
+	_check_photo_save_words()
 	_check_flight_status()
 	_check_quest_mark()
 	_check_full_quest_mark()
@@ -1458,6 +1498,7 @@ func _run() -> void:
 	_check_toast_language()
 	_check_locked_heli()
 	_check_finger_drive_only()
+	_check_quick_nitro()
 	_check_coach()
 	_check_drive_lesson_input()
 	await _check_next_line()
@@ -1793,7 +1834,7 @@ func _check_view_hint(hud: Hud) -> void:
 				problems.append("view hint %s: clipped or obstructed %s" % [context, plate])
 			_gap(hud._view_label, hud._view_close, hud.pt)
 			_round_hit(hud._view_close, hud.pt)
-	hud._end_view_hint()
+	hud.end_view_hint()
 	Lang.set_code(old_lang)
 	Access.text_scale = old_scale
 	hud.apply_text_scale()
@@ -1852,6 +1893,7 @@ func _check_quiet_hud(hud: Hud) -> void:
 	if taps[0] != 1 or not hud.gas or hud._free_touches.has(1):
 		problems.append("switching view loses a held pedal, doubles a tap or starts a pinch")
 	_press(hud, 0, hud._gas_centre(), false)
+	_check_shared_pedals(hud)
 	var maps := [0]
 	var opened := func() -> void: maps[0] += 1
 	hud.map_pressed.connect(opened)
@@ -1873,7 +1915,7 @@ func _check_quiet_hud(hud: Hud) -> void:
 		var plate := hud._view_plate.get_global_rect()
 		if not hud._wallet.visible or not hud._koguty.visible or not hud._view_plate.visible or plate.intersects(hud._koguty.get_global_rect()) or plate.intersects(hud._wallet.get_global_rect()):
 			problems.append("the view highlight must clear money and police with and without zoom")
-	hud._end_view_hint()
+	hud.end_view_hint()
 	hud.set_koguty(0, 0)
 	hud._quiet_tick(Hud.PAID_TIME + Hud.WALLET_SHOW + 0.1)
 	hud.set_zoom_known(true)
@@ -1893,6 +1935,41 @@ func _check_quiet_hud(hud: Hud) -> void:
 	hud.open_radio()
 	hud._relayout()
 	_check_view_row(hud)
+
+
+## Either finger can leave a shared pedal while the other keeps it held.
+func _check_shared_pedals(hud: Hud) -> void:
+	for pedal: String in ["gas", "brake"]:
+		var at := hud._gas_centre() if pedal == "gas" else hud._brake_centre()
+		for first_up: int in [0, 1]:
+			_press(hud, 0, at, true)
+			_press(hud, 1, at, true)
+			_press(hud, first_up, at, false)
+			if not bool(hud.get(pedal)):
+				problems.append("MENU-08: %s dropped while finger %d still held it" % [pedal, 1 - first_up])
+			_press(hud, 1 - first_up, at, false)
+			if bool(hud.get(pedal)):
+				problems.append("MENU-08: %s stayed down after both releases" % pedal)
+		_press(hud, 0, at, true)
+		_press(hud, 1, at, true)
+		hud.release_all()
+		if bool(hud.get(pedal)):
+			problems.append("MENU-08: %s survived release_all" % pedal)
+		_press(hud, 0, at, true)
+		_press(hud, 0, at, false)
+		if bool(hud.get(pedal)):
+			problems.append("MENU-08: %s kept a stale finger after release_all" % pedal)
+	var gas_at := hud._gas_centre()
+	_press(hud, 0, gas_at, true)
+	_press(hud, 1, hud._brake_centre(), true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	drag.position = gas_at
+	hud._input(drag)
+	_press(hud, 1, gas_at, false)
+	if not hud.gas or hud.brake:
+		problems.append("MENU-08: sliding from brake to held gas dropped the original gas finger")
+	_press(hud, 0, gas_at, false)
 
 
 func _check_view_row(hud: Hud) -> void:
@@ -2890,9 +2967,12 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 		e.position = at
 		return e
 	ev.call(touch.call(0, mid, true))
-	ev.call(drag.call(0, mid + Vector2(100.0, 0.0)))
-	ev.call(touch.call(0, mid + Vector2(100.0, 0.0), false))
-	var moved: float = (c0 - fm.centre).x * ppm0
+	var pan_start := mid + Vector2(20.0 * pt, 0.0)
+	ev.call(drag.call(0, pan_start))
+	var pan_centre: Vector2 = fm.centre
+	ev.call(drag.call(0, pan_start + Vector2(100.0, 0.0)))
+	ev.call(touch.call(0, pan_start + Vector2(100.0, 0.0), false))
+	var moved: float = (pan_centre - fm.centre).x * ppm0
 	if absf(moved - 100.0) > 1.0:
 		problems.append("%s: a 100 px pan moved the map %.1f px" % [where, moved])
 	# iPhone 14 Dec: zoomed in, a pan stops at the city's edge (no band of off-map colour).
@@ -3631,6 +3711,27 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		await process_frame
 		if scr.coll_open != 0:
 			problems.append("%s: pad A did not open the picked KOLEKCJA tile (%d)" % [where, scr.coll_open])
+		_pad_press(fm, JOY_BUTTON_DPAD_DOWN)
+		if scr.coll_open != 1:
+			problems.append("IN-05 down on an open detail must show the next Collection tile")
+		_pad_press(fm, JOY_BUTTON_B)
+		if scr.coll_open != -1 or not scr.visible or not fm.visible:
+			problems.append("IN-05 B on a Collection detail must go back to the grid")
+		_pad_press(fm, JOY_BUTTON_B)
+		if scr.visible or not fm.visible:
+			problems.append("IN-05 a second B must return to the map")
+		fm.open_screen("collection")
+		scr.select(0)
+		_pad_press(fm, JOY_BUTTON_A)
+		_pad_press(fm, JOY_BUTTON_RIGHT_SHOULDER)
+		_pad_press(fm, JOY_BUTTON_LEFT_SHOULDER)
+		if scr.tab != "collection" or scr.coll_open != -1:
+			problems.append("IN-05 changing tabs must return to Collection on its grid")
+		scr.select(0)
+		_pad_press(fm, JOY_BUTTON_A)
+		fm.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		if scr.coll_open != -1 or not scr.visible or not fm.visible:
+			problems.append("IN-05 Android Back on a Collection detail must keep the grid open")
 	hud_pad(false)
 	# The quest under way: the NOW line, QUIT tapped twice closes the map and emits quit_quest.
 	var now := L.entry("now", "now", L.Line.CAR, "Teraz · zlecenie na czasie", "Now · on-trend job", Vector2(-600, 200),
@@ -3671,6 +3772,23 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		await process_frame
 		if quits.size() != 1 or fm.visible:
 			problems.append("%s: the second tap on QUIT did not quit and close the map" % where)
+	hud_pad(true)
+	reopen.call()
+	fm.open_screen()
+	await process_frame
+	await _check_screen_layout(scr, where + " now with pad", pt, safe)
+	var pad_quit := scr.find_child("quit_quest", true, false) as Button
+	if pad_quit == null or not pad_quit.text.begins_with(scr.Gamepad.key("y")):
+		problems.append("%s MENU-04: the QUIT button needs its Y hint" % where)
+	if not scr.pad(JOY_BUTTON_Y) or quits.size() != 1 or not fm.visible:
+		problems.append("%s MENU-04: the first Y should arm QUIT" % where)
+	if not scr.pad(JOY_BUTTON_Y) or quits.size() != 2 or fm.visible:
+		problems.append("%s MENU-04: the second Y should quit and close the map" % where)
+	fm.quit_what = []
+	scr.quit_what = []
+	if scr.pad(JOY_BUTTON_Y):
+		problems.append("%s MENU-04: Y should be free without a quest to quit" % where)
+	hud_pad(false)
 	fm.quit_quest.disconnect(on_quit)
 	fm.quit_what = []
 	f["now"] = {}
@@ -3832,7 +3950,7 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._process(0.05)
 			t += 0.05
 	var cases := [["let go early", 0.3, "early"], ["dragged", 1.0, "drag"], ["two fingers", 1.0, "two"],
-			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"],
+			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["finger drifts", 1.0, "drift"], ["C07 MY CAR held", 1.0, "car"],
 			["MAC-5 interrupted hold", 1.0, "focus"], ["MAC-5 interrupted pinch", 1.0, "pause"]]
 	for c: Array in cases:
 		hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
@@ -3849,11 +3967,17 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 				problems.append("%s hold C07: MY CAR is not over a teleportable spot" % where)
 		var want: Vector2 = fm.to_map(at)
 		touch.call(0, at, true)
-		if c[2] == "drag":
+		if c[2] in ["drag", "drift"]:
 			var d := InputEventScreenDrag.new()
 			d.index = 0
-			d.position = mid + Vector2(30.0 * pt, 0.0)
+			d.position = mid + Vector2((30.0 if c[2] == "drag" else 10.0) * pt, 0.0)
+			var before: Vector2 = fm.centre
 			fm._input(d)
+			if c[2] == "drag":
+				d.position += Vector2(20.0 * pt, 0.0)
+				fm._input(d)
+				if not fm.centre.is_equal_approx(before - Vector2(20.0 * pt / fm.ppm, 0.0)):
+					problems.append("%s MENU-07: a pan jumped when leaving hold slop" % where)
 		elif c[2] == "two":
 			touch.call(1, mid + Vector2(80.0 * pt, 0.0), true)
 		elif c[2] == "focus":
@@ -3876,12 +4000,12 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 						problems.append("%s hold: the note and %s overlap" % [where, k])
 		touch.call(0, at, false)
 		touch.call(1, mid, false)
-		var want_n := 1 if c[2] == "held" else 0
+		var want_n := 1 if c[2] in ["held", "drift"] else 0
 		if got.size() != want_n:
 			problems.append("%s hold %s: teleport emitted %d times (want %d)" % [where, c[0], got.size(), want_n])
 		elif want_n == 1:
 			if got[0].distance_to(want) > 0.5:
-				problems.append("%s hold: teleported to %s, the finger was over %s" % [where, got[0], want])
+				problems.append("%s MENU-07 hold: teleported to %s, the finger began over %s" % [where, got[0], want])
 			if fm.visible:
 				problems.append("%s hold: the map stayed open after the teleport" % where)
 		if fm.visible:
@@ -3909,6 +4033,15 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 	fm.teleport.disconnect(on_jump)
 	fm.can_teleport = Callable()
 	return 1
+
+
+## An ordinary photo without a file must report a failure in either language.
+func _check_photo_save_words() -> void:
+	var failed := Fotka.saved_words("")
+	var saved := Fotka.saved_words("user://photo.png")
+	for i in 2:
+		if str(failed[i]).is_empty() or failed[i] == saved[i]:
+			problems.append("MOB-03: Photo Mode claims success without a saved path")
 
 
 ## Loop MW-6: Fotka open (the HUD hidden): its buttons 44 pt and inside the safe area, nothing
@@ -4286,6 +4419,14 @@ func _check_street_speech() -> void:
 					if Bubbles.street_road_hit(answer[2], hud.street_road()) or (answer[2] as Rect2).intersects(hud.street_car_clear()):
 						problems.append(driver + ": the answer covers the road or the car")
 			bubbles.clear()
+			# A rival's invitation lay over the player's own car and the next one in the lane (2027-01-01).
+			hud.show_challenge("WYŚCIG · SŁOIK Z RADOMIA •• · KL. D", Color.GOLD, "RACE · SŁOIK Z RADOMIA •• · CL. D", "Dotknij albo L: mrugnij światłami", "Tap or L: flash your lights")
+			hud._layout()
+			var plate := hud._challenge.get_rect()
+			if not hud._challenge.visible or plate.intersects(hud.street_car_clear()) or plate.end.y > hud._safe.get_center().y:
+				problems.append("%s Inside %s: a race's invitation covers the car or the road before it, %s" % [phone, inside, plate])
+			hud.hide_challenge()
+			hud._layout()
 			if not inside:
 				var car_box := hud.street_car_clear()
 				var slot := hud.line_slot()

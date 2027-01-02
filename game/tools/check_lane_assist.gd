@@ -19,6 +19,7 @@ const Car := preload("res://scripts/car.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Main := preload("res://scripts/main.gd")
 
 const DT := 1.0 / 60.0
 const SPEED := 50.0 / 3.6
@@ -43,6 +44,7 @@ func _run() -> void:
 	await _deliberate()
 	_no_pull()
 	_on_map()
+	_stacked_lanes()
 	if problems.is_empty():
 		print("check_lane_assist: OK (%s)" % ", ".join(summary))
 		quit(0)
@@ -221,3 +223,59 @@ func _on_map() -> void:
 	_expect(off == along, "10 m off the road, %d of %d still found a lane" % [along - off, along])
 	map.queue_free()
 	summary.append("map: %d of %d lanes" % [ok, along])
+
+
+class DeckMap extends Fakes.FlatMap:
+	func deck_height(_g: int, _x: float, _z: float, _lanes := false) -> float:
+		return 10.0
+
+
+## Find two aligned edges overlapping in plan and check that the assist aims at each in turn.
+func _stacked_lanes() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var map := DeckMap.new()
+	var graph := LaneGraph.new(data["graph"], map)
+	for e in graph.e_len.size():
+		if graph.e_dk[e] < 0:
+			continue
+		for step in range(5, int(graph.e_len[e]), 3):
+			var at := graph.point_at(e, step, graph.lane_offset(e, 0))
+			var fwd := graph.direction(e, step)
+			var aims: Array[Vector2] = []
+			for height: float in [10.0, 0.0]:
+				var hit := graph.snap(at, LaneAssist.REACH, fwd, false, false, false, false, height)
+				if hit.is_empty() or (graph.e_dk[hit[0]] >= 0) != (height > 0.0):
+					break
+				var edge: int = hit[0]
+				var along: float = hit[2]
+				var dir := graph.direction(edge, along)
+				if absf(fwd.angle_to(dir)) > LaneAssist.ALIGN:
+					break
+				var reach := LaneAssist.ahead(SPEED)
+				var lane := graph.open_lane(edge, int(hit[1]), along, minf(along + reach + 5.0, graph.e_s1[edge]))
+				var aim := graph.point_at(edge, minf(along + reach, graph.e_s1[edge]), graph.lane_offset(edge, lane))
+				aims.append(LaneAssist.pursuit(at, aim, dir))
+			if aims.size() == 2 and aims[0].distance_to(aims[1]) > 0.04:
+				_aim_on_levels(graph, at, fwd, aims)
+				map.free()
+				return
+	_expect(false, "PC02 could not find an aligned deck and surface lane within reach")
+	map.free()
+
+
+func _aim_on_levels(graph: LaneGraph, at: Vector2, fwd: Vector2, aims: Array[Vector2]) -> void:
+	var game := Main.new()
+	var car := _car(0.0, true)
+	game.car = car
+	game.graph = graph
+	car.rotation.y = atan2(-fwd.x, -fwd.y)
+	car.vel = Vector3(fwd.x, 0.0, fwd.y) * SPEED
+	for i in aims.size():
+		car.road_contact_y = 10.0 if i == 0 else 0.0
+		car.global_position = Vector3(at.x, car.road_contact_y, at.y)
+		game._lane_t = 0.0
+		game._lane_tick(DT)
+		var aim := Vector2(car.lane_dir.x, car.lane_dir.z)
+		_expect(aim.distance_to(aims[i]) < 0.001, "PC02 lane assist must use the lane at height %.0f" % car.road_contact_y)
+	car.free()
+	game.free()

@@ -14,9 +14,10 @@ extends RefCounted
 
 ## The steps, in the order the list shows them.
 const IDS := ["kebab", "ride", "race", "rescue", "heli", "police", "garage"]
+const Upgrades := preload("res://scripts/upgrades.gd")
 ## The list's words, the promise and the cards' words live in dialogue.json's group "first_steps"
 ## (TD-19: words go to the dialogue owner), one line per key ({"only": key}): `words(key)`.
-const DIALOGUE_PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const GROUP := "first_steps"
 const TITLE := ["PIERWSZE KROKI", "First steps"]
 const KEY := "fs_"
@@ -34,6 +35,16 @@ const ALL_BUTTON := "JEDZIEMY|LET'S GO"
 static var _words: Dictionary = {}
 
 
+## Old purchases can establish a garage visit. The starter roof gift can be taken remotely.
+static func bought(cars: Dictionary, tune: Dictionary, nitro: bool) -> bool:
+	if not cars.is_empty() or nitro:
+		return true
+	for id: String in tune:
+		if id not in Upgrades.STARTERS:
+			return true
+	return false
+
+
 ## [Polish, English] for one key of dialogue.json's "first_steps" group: "step_<id>" (a step's
 ## line in the list, at most 40 characters), "promise" (the one promise, the critique's point 2,
 ## F's yes 2026-11-15 21:02 UTC), "choice_body" (the guide's choice card), "noticed" (the third tick's toast), "all_title" and "all_body" (the card for all
@@ -45,9 +56,7 @@ static var _words: Dictionary = {}
 ## (rivals.gd). [key, key] when the line is missing.
 static func words(key: String) -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGUE_PATH)) if FileAccess.file_exists(DIALOGUE_PATH) else null
-		var lines: Variant = d.get(GROUP, []) if d is Dictionary else []
-		for l: Variant in lines:
+		for l: Variant in LinesFile.lines(GROUP):
 			if l is Array and l.size() >= 3 and l[2] is Dictionary and l[2].has("only"):
 				_words[str(l[2]["only"])] = [str(l[0]), str(l[1])]
 	return _words.get(key, [key, key])

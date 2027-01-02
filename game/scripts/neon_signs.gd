@@ -234,6 +234,7 @@ const VIOLET := Color(0.62, 0.25, 1.0)
 const WORD_COLOURS := {"APTEKA": Color(0.2, 1.0, 0.45), "KANTOR": Color(1.0, 0.72, 0.12), "HOTEL": Color(1.0, 0.22, 0.25)}
 ## Font pixel size in metres, and the atlas row layout (pixels).
 const PIXEL := 0.2
+const WALL_OFFSET := 0.14
 const PAD := 2
 const GLYPH_H := 7
 const ROW_H := GLYPH_H + 2 * PAD
@@ -399,12 +400,12 @@ static func quad() -> ArrayMesh:
 ## A sign's transform on a wall: `at` is the middle of its bottom edge on the
 ## wall face, `out` the wall's outward normal. Text reads left to right from
 ## outside: the quad's +X is (out.z, 0, -out.x).
-static func place(word: String, at: Vector3, out: Vector3) -> Transform3D:
-	var length := (word_width(word) + 2 * PAD) * PIXEL
-	var height := ROW_H * PIXEL
+static func place(word: String, at: Vector3, out: Vector3, scale := 1.0) -> Transform3D:
+	var length := (word_width(word) + 2 * PAD) * PIXEL * scale
+	var height := ROW_H * PIXEL * scale
 	var right := Vector3(out.z, 0.0, -out.x).normalized()
 	var basis := Basis(right * length, Vector3.UP * height, out.normalized())
-	return Transform3D(basis, at + Vector3.UP * height * 0.5 + out.normalized() * 0.14)
+	return Transform3D(basis, at + Vector3.UP * height * 0.5 + basis.z * WALL_OFFSET)
 
 
 static func length_of(word: String) -> float:

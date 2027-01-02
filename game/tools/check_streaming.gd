@@ -39,6 +39,7 @@ extends SceneTree
 ## run (docs/DEVELOPMENT.md "Sectors and streaming"); tools/verify.sh runs 3 minutes.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const HouseRelief := preload("res://scripts/house_relief.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Models := preload("res://scripts/models.gd")
 const Solidity := preload("res://scripts/solidity.gd")
@@ -111,6 +112,7 @@ func _run() -> void:
 		await _runtime_stats()
 	if "oracle" in only:
 		_selection_oracle()
+		_car_sector_drops()
 	if "identity" in only:
 		_identity()
 	if "blocks" in only:
@@ -369,7 +371,6 @@ class SelectionFixture extends SectorStreamer:
 			if _state[key]["s"] != IN and (key == car_key or _in_reach(key, car, CAR_REACH)):
 				missing = true
 				forced += 1
-				_count_again(key)
 				_load_now(key)
 				_jump_left = JUMP_FRAMES
 		_clock += get_process_delta_time()
@@ -645,6 +646,48 @@ func _selection_oracle() -> void:
 	OS.remove_logger(errors)
 
 
+## Record deliberately injected drop errors separately from unexpected engine errors.
+class DropFixture extends SelectionFixture:
+	var required_drops: Array[Vector2i] = []
+
+	func _report_car_drop(key: Vector2i) -> void:
+		required_drops.append(key)
+
+
+## Jumps can release and reload a sector freely. A real release under a parked car (or just
+## across the border from it) must be reported, even with the view far away.
+func _car_sector_drops() -> void:
+	var s := DropFixture.new()
+	root.add_child(s)
+	var home := Vector3(256, 0, 256)
+	var far := Vector3(2250, 0, -1180)
+	var key := Vector2i.ZERO
+	s.seed(home)
+	var errors := ErrorTrap.new()
+	OS.add_logger(errors)
+	var released_and_loaded := true
+	for i in 6:
+		s.update(far, far, null)
+		released_and_loaded = released_and_loaded and s._state[key]["s"] == SectorStreamer.QUEUED
+		s.update(far, home, null)
+		released_and_loaded = released_and_loaded and s._state[key]["s"] == SectorStreamer.IN
+	if not released_and_loaded or errors.total > 0 or not s.required_drops.is_empty():
+		problems.append("car sector jumps: expected clean releases and reloads, got %d errors and %d required drops" % [
+				errors.total, s.required_drops.size()])
+	for car: Vector3 in [home, Vector3(SectorStreamer.SECTOR + SectorStreamer.CAR_REACH - 1.0, 0, home.z)]:
+		s.update(far, car, null)
+		if s._state[key]["s"] != SectorStreamer.IN:
+			problems.append("parked car: the remote view released the car's colliders")
+			continue
+		s.required_drops.clear()
+		s._unload(key)
+		if s.required_drops != [key] or s._state[key]["s"] != SectorStreamer.QUEUED:
+			problems.append("parked car at %s: a forced drop in reach must report one error" % car)
+	OS.remove_logger(errors)
+	s.free()
+	notes.append("car sector drops and returns")
+
+
 # --- (c) identity ---------------------------------------------------------------------------
 
 ## The monolithic diagnostic goes through the same Blocks conversion as the sectors.
@@ -677,6 +720,10 @@ func _identity() -> void:
 	root.add_child(whole)
 	whole.build("res://map/centrum.json", ShaderMaterial.new(), ShaderMaterial.new())
 	var t_whole := Time.get_ticks_msec() - t0
+	var relief: Vector4i = whole._relief_counts
+	var facade_triangles: int = relief.w + whole._section_triangles
+	if relief.w <= 0 or facade_triangles > HouseRelief.CITY_LIMIT or facade_triangles > whole._relief_metres * HouseRelief.TRIS_PER_METRE:
+		problems.append("identity: facades added %d triangles along %.1f m of eligible walls" % [facade_triangles, whole._relief_metres])
 	var a := {}
 	var faces_a := {}
 	_collect(whole, whole, a, faces_a)
@@ -884,7 +931,7 @@ func _check_parked_tiles(sector: Node, expected: Dictionary, allow_legacy := fal
 		if old and not allow_legacy:
 			problems.append("parked %s: tile %s is legacy and needs a refreshed bake" % [sector.name, key])
 		if mm.instance_count != rows.size() or not mm.use_colors or mm.use_custom_data \
-				or (not old and (not tagged or mesh.surface_get_array_index_len(0) != 96)):
+				or (not old and (not tagged or mesh.surface_get_array_index_len(0) != Models.parked_mesh().surface_get_array_index_len(0))):
 			problems.append("parked %s: tile %s changed its instance layout or surface budget" % [sector.name, key])
 			continue
 		# The dummy renderer can drop the buffer. Refreshed bakes require actual readback.
@@ -924,6 +971,8 @@ func _check_parked_tiles(sector: Node, expected: Dictionary, allow_legacy := fal
 func _collect(node: Node, builder: Node3D, out: Dictionary, faces: Dictionary) -> void:
 	for n in node.find_children("*", "", true, false):
 		var mi := n as MeshInstance3D
+		if mi != null and (mi.is_in_group(MapBuilder.TRAM_LOOK_NEW) or mi.is_in_group(MapBuilder.TRAM_LOOK_OLD)) and not mi.visible:
+			continue
 		if mi != null and mi.mesh is ArrayMesh:
 			var arrays := (mi.mesh as ArrayMesh).surface_get_arrays(0)
 			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -931,6 +980,8 @@ func _collect(node: Node, builder: Node3D, out: Dictionary, faces: Dictionary) -
 			var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array([0, 1, 2])
 			var c := (v[ix[0]] + v[ix[1]] + v[ix[2]]) / 3.0
 			var key := "mesh %s tile %d,%d" % [_kind(mi.material_override, builder), floori(c.x / Chunked.TILE), floori(c.z / Chunked.TILE)]
+			if mi.is_in_group(MapBuilder.TRAM_LOOK_NEW) or mi.is_in_group(MapBuilder.TRAM_LOOK_OLD):
+				key += " tram %s" % str(MapBuilder.sector_of(c.x, c.z))
 			out[key] = [v.size(), hash(arrays)]
 			continue
 		var mmi := n as MultiMeshInstance3D

@@ -989,7 +989,8 @@ func _check_late_scripts(main_text: String) -> void:
 		"club": "loaded on first entry, only entered during the build with a test flag",
 		"lounge": "loaded on first entry, only entered during the build with a test flag",
 	}
-	var indirect := {"landmarks/jarmark": true}  # _build_places calls jarmark_rides.gd, which loads the kit.
+	# _build_places calls jarmark_rides.gd, which loads the kit; road_life.gd's setup loads the other two.
+	var indirect := {"landmarks/jarmark": true, "roof_cargo": true, "kamikaze_taxi": true}
 	var paths := {}
 	var path_const := RegEx.create_from_string('(?m)^const ([A-Z_0-9]+)\\s*:?=\\s*"res://scripts/([\\w/]+)\\.gd"')
 	for hit: RegExMatch in path_const.search_all(main_text):

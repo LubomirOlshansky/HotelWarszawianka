@@ -51,6 +51,7 @@ const CAFE_FRONT_IDS := ["kawa_kropka", "glon_dobra", "kawa_storczyk", "kawa_man
 ## Cafés whose house model draws their shopfront and name (STORCZYK: Tamka 33, street_tamka.gd). They keep the
 ## venue's wall and door for the coffee run, but get no second front and no neon over the drawn fascia.
 const BUILT_IN_IDS := ["kawa_storczyk"]
+const StreetRowMeta := preload("res://scripts/street_row_meta.gd")
 const CHAIN_FRONTS_PATH := "res://data/chain_fronts.json"
 ## The chain store table (tools/chain_stores.py): the real FROGS, built into their walls by the city
 ## builder (map_builder._build_chain_fronts); their doors are the stamp stops here.
@@ -543,6 +544,8 @@ const VIADUKT := {
 ## A venue sign's letter pixel (m) and the smallest it shrinks to on a short wall.
 const VENUE_PX := 0.12
 const VENUE_PX_MIN := 0.08
+## m over the pavement: a name hangs over the shop windows and door covers of the house it is on, not across them.
+const VENUE_CLEAR := 3.7
 const KNOCK_R := 1.2
 const KNOCK_GAP := 60.0
 const LEZAK_CELL := 16.0
@@ -616,7 +619,7 @@ var _landmarks := {}
 ## The work a sector brings (`on_sector_ready`), in order: [sector, its root's id, Callable].
 var _steps: Array[Array] = []
 ## Every step is done at the next physics frame: a sector the game waited for came in.
-var _steps_now := false
+var _urgent_steps: Array[Array] = []
 ## What the steps of a sector that came in while driving may take of one frame (one always runs).
 ## In one go they were 2-10 ms in a frame in the cloud, and a jolt of 13-19 ms on the phones each
 ## time a sector came in (view-bench, 2026-12-31).
@@ -1186,9 +1189,9 @@ func on_sector_ready(root: Node3D, now := false) -> void:
 		for step in props:
 			step.call()
 		props.clear()
-	_steps_now = _steps_now or now
+	var queue := _urgent_steps if now else _steps
 	for step in props + _place_steps(key, root):
-		_steps.append([key, root.get_instance_id(), step])
+		queue.append([key, root.get_instance_id(), step])
 
 
 static func _root_key(root: Node3D) -> Vector2i:
@@ -1212,19 +1215,23 @@ func _root(key: Vector2i) -> Node3D:
 
 
 func _physics_process(_dt: float) -> void:
-	if _steps.is_empty():
+	if _steps.is_empty() and _urgent_steps.is_empty():
 		return
 	var t0 := Time.get_ticks_usec()
-	while not _steps.is_empty():
-		var step: Array = _steps.pop_front()
+	_drain_steps(_urgent_steps)
+	_drain_steps(_steps, Time.get_ticks_usec() + STEPS_USEC)
+	spent_usec += Time.get_ticks_usec() - t0
+
+
+## Only sectors the game waited for skip the ordinary physics-frame deadline.
+func _drain_steps(queue: Array[Array], deadline := 0) -> void:
+	while not queue.is_empty():
+		var step: Array = queue.pop_front()
 		# A sector that left meanwhile (or came in again: it has steps of its own) needs none.
 		if _root(step[0]) != null and int(_roots[step[0]]) == int(step[1]):
 			(step[2] as Callable).call()
-			if not _steps_now and Time.get_ticks_usec() - t0 >= STEPS_USEC:
+			if deadline > 0 and Time.get_ticks_usec() >= deadline:
 				break
-	if _steps.is_empty():
-		_steps_now = false
-	spent_usec += Time.get_ticks_usec() - t0
 
 
 ## A sector's sites on their walls, one a step (each takes up to ~20 rays), then what is drawn there.
@@ -1238,7 +1245,8 @@ func _place_steps(key: Vector2i, root: Node3D) -> Array[Callable]:
 	for i: int in b["venues"]:
 		out.append(func() -> void:
 			if int(venues[i]["state"]) == 0:
-				_place_venue(i, get_world_3d().direct_space_state))
+				var row_signs: Dictionary = root.get_meta(StreetRowMeta.VENUE_SIGNS, {})
+				_place_venue(i, get_world_3d().direct_space_state, row_signs.get(venues[i].id, Transform3D.IDENTITY)))
 	for i: int in b["chains"]:
 		out.append(func() -> void: _place_chain(chains[i], get_world_3d().direct_space_state))
 	for build: Callable in [_build_shops, _build_cafe_fronts, _build_chain_fronts, _venue_neon]:
@@ -1261,7 +1269,7 @@ func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dicti
 			return {}
 		var col: Object = hit["collider"]
 		var par := (col as Node).get_parent() if col is Node else null
-		var car := col is Node and str((col as Node).name).begins_with("Solid_parked")
+		var car := col is Node and (str((col as Node).name).begins_with("Solid_parked") or (col as Node).name == &"MetroSolids")
 		if col is StaticBody3D and not car and par != null and (str(par.name).begins_with("s_") or par == map):
 			var n: Vector3 = hit["normal"]
 			n.y = 0.0
@@ -1375,7 +1383,7 @@ func _place_shop(i: int, space: PhysicsDirectSpaceState3D) -> void:
 		_add_scooter(Vector3(at.x, map.ground_height(at.x, at.z), at.z), _hash(s["road"]) * TAU, false, -1)
 
 
-func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
+func _place_venue(i: int, space: PhysicsDirectSpaceState3D, row_sign := Transform3D.IDENTITY) -> void:
 	var v := venues[i]
 	# The site mesh carries these names. Keep the venue's wall and id for crowds and markers.
 	var sign_at: Dictionary = v["facade_sign"]
@@ -1398,7 +1406,12 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 		widest = maxi(widest, line_px(l))
 	var px := VENUE_PX
 	var w := {}
-	if v["id"] == "plan_c":
+	if row_sign != Transform3D.IDENTITY:
+		var face := row_sign.origin
+		px = minf(px, minf(row_sign.basis.x.length() / widest, row_sign.basis.y.length() / (Neon.ROW_H * lines.size())))
+		w = {"p": Vector3(face.x, map.terrain_height(face.x, face.z), face.z),
+				"n": row_sign.basis.z, "t": row_sign.basis.x.normalized()}
+	elif v["id"] == "plan_c":
 		var edge: Array = MapBuilderStatic.Landmarks.ZBP_PLAN_C_FACE
 		var mid: Vector2 = (edge[0] + edge[1]) * 0.5
 		var normal := (edge[0] as Vector2).direction_to(edge[1]).orthogonal()
@@ -1430,14 +1443,19 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 	var t: Vector3 = w["t"]
 	var p: Vector3 = w["p"]
 	var h := Neon.ROW_H * px
+	var offset := 0.14
+	var base := float(v["up"]) if VIADUKT.has(v["id"]) or v["id"] == "plan_c" else maxf(float(v["up"]), VENUE_CLEAR)
+	if row_sign != Transform3D.IDENTITY:
+		offset = 0.06
+		base = row_sign.origin.y - p.y - h * lines.size() * 0.5
 	var xfs: Array[Transform3D] = []
 	for k in lines.size():
 		var length := line_px(lines[k]) * px
-		var bottom := float(v["up"]) + (lines.size() - 1 - k) * h
-		xfs.append(Transform3D(Basis(t * length, Vector3.UP * h, n), p + Vector3.UP * (bottom + h * 0.5) + n * 0.14))
+		var bottom := base + (lines.size() - 1 - k) * h
+		xfs.append(Transform3D(Basis(t * length, Vector3.UP * h, n), p + Vector3.UP * (bottom + h * 0.5) + n * offset))
 	v["xfs"] = xfs
 	v["px"] = px
-	v["off"] = 0.14
+	v["off"] = offset
 	v["wall"] = Vector2(p.x, p.z)
 	v["p"] = p
 	v["n"] = n
@@ -1745,6 +1763,13 @@ func _write_lezaks(key: Vector2i) -> void:
 ## between granite balustrades, with no tube and no lift (F, 2026-11-09).
 const CENTRUM_OPEN_STAIRS: Array[String] = ["6", "7", "8", "9"]
 
+## M2 street canopies surveyed by station and entrance ref. Each station shares a glass colour.
+const METRO_BUTTERFLIES := {
+	"Świętokrzyska": [Color("#6fb09a"), {"1": Vector3(5.9, 7.2, 6.0), "5": Vector3(5.9, 7.2, 6.0),
+			"6": Vector3(6.0, 8.0, 6.0), "3": Vector3(3.0, 7.4, 5.0), "2": Vector3(3.8, 7.6, 5.0)}],
+}
+const SWIETOKRZYSKA_LIFTS := [Vector2(-1034.0, -154.8), Vector2(-1013.0, -126.5)]
+
 
 ## The metro entrances from the bake's `subway_entrance` pois (content-POIs switch): `yaw` is the
 ## way down (the canopy's open front faces away from it), `st` the station's name; the ones that
@@ -1758,9 +1783,21 @@ func _load_metros(pois: Array) -> void:
 			continue
 		var x := float(p["x"])
 		var z := float(p["z"])
+		var at := Vector2(x, z)
 		var station := str(p.get("st", ""))
 		var ref := str(p.get("ref", ""))
-		var form := metro_form(station, str(p.get("f", "canopy")))
+		var mapped_form := str(p.get("f", "canopy"))
+		var form := metro_form(station, mapped_form)
+		var size := Vector3.ZERO
+		var colour := Color.TRANSPARENT
+		if METRO_BUTTERFLIES.has(station):
+			var kit: Array = METRO_BUTTERFLIES[station]
+			size = kit[1].get(ref, Vector3.ZERO)
+			if size != Vector3.ZERO:
+				form = "butterfly"
+				colour = kit[0]
+		if station == "Świętokrzyska" and ref.is_empty() and mapped_form == "canopy" and at in SWIETOKRZYSKA_LIFTS:
+			form = "lift"
 		if station == WILENSKI or form == "wedge":
 			# The entrance point is off the flight. Use its centre and downhill bearing.
 			var flights := WILENSKI_FLIGHTS if station == WILENSKI else GDANSKA_FLIGHTS
@@ -1812,9 +1849,11 @@ func _load_metros(pois: Array) -> void:
 		# Świętokrzyska's entrances on the Marszałkowska side keep the older green M1 glass.
 		if form == "tent" and str(p.get("st", "")) == "Świętokrzyska" and x > -1075.0:
 			form = "tent_green"
-		metros.append({"at": Vector3(x, map.ground_height(x, z), z), "yaw": float(p["yaw"]), "station": str(p.get("st", "")),
-				"ref": str(p.get("ref", "")), "key": key_of(Vector2(x, z)), "form": form,
-				"lift": not open_stairs and (int(absf(x * 7.0 + z * 13.0)) % 5) < 3})
+		metros.append({"at": Vector3(x, map.ground_height(x, z), z), "yaw": float(p["yaw"]), "station": station,
+				"ref": ref, "key": key_of(at), "form": form, "size": size, "colour": colour,
+				"lift": form not in ["butterfly", "lift"] and not open_stairs and (int(absf(x * 7.0 + z * 13.0)) % 5) < 3})
+		if form in ["butterfly", "lift"]:
+			metros[-1]["xf"] = _laid_on_ground(metros[-1]["at"], float(p["yaw"]), Props.METRO_LIFT if size == Vector3.ZERO else size)
 
 
 ## The street wedges at Dworzec Gdański. Refs 2 and 3 follow the covered
@@ -2012,7 +2051,8 @@ func _prop_steps(key: Vector2i, root: Node3D) -> Array[Callable]:
 	for i: int in b["metros"]:
 		var m := metros[i]
 		if m["form"] != "none":
-			out.append(func() -> void: Props.add_metro_entrance(st, _stand_xf(m), m["form"], m["lift"]))
+			out.append(func() -> void: Props.add_metro_entrance(st, _stand_xf(m), m["form"], m["lift"],
+					m.get("size", Vector3.ZERO), m.get("colour", Color.TRANSPARENT)))
 	for i: int in b["zones"]:
 		out.append(func() -> void: Props.add_scooter_zone(st, _stand_xf(zones[i])))
 	for i: int in b["docks"]:
@@ -2029,12 +2069,56 @@ func _prop_steps(key: Vector2i, root: Node3D) -> Array[Callable]:
 		mi.material_override = Models.material()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		root.add_child(mi))
+		root.add_child(mi)
+		_metro_solids(b["metros"], root))
 	return out
 
 
+## The street canopies' glass sides, wedge and lift boxes stop the car: they stand as high as a house
+## and a car driven through them showed at once from behind. The mouth stays open.
+func _metro_solids(indices: Array, root: Node3D) -> void:
+	var body: StaticBody3D = null
+	for i: int in indices:
+		var m := metros[i]
+		if m["form"] not in ["butterfly", "lift"]:
+			continue
+		if body == null:
+			body = StaticBody3D.new()
+			body.name = "MetroSolids"
+			body.collision_layer = 1
+			body.collision_mask = 0
+			body.set_meta(&"solid", &"small_building")
+		for box: AABB in Props.metro_solids(m["form"], m["size"]):
+			var shape := CollisionShape3D.new()
+			shape.shape = BoxShape3D.new()
+			(shape.shape as BoxShape3D).size = box.size
+			shape.transform = _stand_xf(m) * Transform3D(Basis.IDENTITY, box.get_center())
+			body.add_child(shape)
+	if body != null:
+		root.add_child(body)
+
+
 static func _stand_xf(site: Dictionary) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, float(site["yaw"])), site["at"])
+	return site.get("xf", Transform3D(Basis(Vector3.UP, float(site["yaw"])), site["at"]))
+
+
+## A street canopy or a lift lies on the pavement's own fall: its drawn stairs are level with the
+## paving, so on the crossing's 2 % they sank under it. The plane through the ground at nine points.
+func _laid_on_ground(at: Vector3, yaw: float, size: Vector3) -> Transform3D:
+	var turn := Basis(Vector3.UP, yaw)
+	var mean := 0.0
+	var across := 0.0
+	var along := 0.0
+	for i in 3:
+		for k in 3:
+			var p := at + turn * Vector3((k - 1) * size.x * 0.5, 0, i * size.y * 0.5)
+			var h: float = map.ground_height(p.x, p.z)
+			mean += h / 9.0
+			across += h * (k - 1) / (3.0 * size.x)
+			along += h * (i - 1) / (3.0 * size.y)
+	var x := Vector3(1, across, 0).normalized()
+	var up := Vector3(-across, 1, -along).normalized()
+	return Transform3D(turn * Basis(x, up, x.cross(up)), Vector3(at.x, mean - along * size.y * 0.5, at.z))
 
 
 # --- kebab boards and billboards ------------------------------------------------------------------

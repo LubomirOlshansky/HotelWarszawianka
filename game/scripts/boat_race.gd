@@ -48,6 +48,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Lang := preload("res://scripts/lang.gd")
+const LinesFile := preload("res://scripts/lines_file.gd")
 const Models := preload("res://scripts/models.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
@@ -653,6 +654,8 @@ func _process(dt: float) -> void:
 ## call `_run_tick` while a card of the run is up) the boats still out there run on.
 func _tick(dt: float) -> void:
 	_stage_t += dt
+	if stage != Stage.RACE:
+		shake = maxf(0.0, shake - dt * 2.2)
 	if phase == Phase.RUN and (stage == Stage.OUT or stage == Stage.DONE):
 		_idle_boats(dt)
 
@@ -776,6 +779,9 @@ func _card_pressed(index: int) -> void:
 	match stage:
 		Stage.OUT, Stage.DONE:
 			if index == 0:
+				if result != Result.NONE and run_story != "" and _marked == "" and story_mark.is_valid():
+					_marked = run_story
+					story_mark.call(_marked, true)
 				_start_grid()
 			else:
 				finish(_leave_how("quit"))
@@ -1262,6 +1268,8 @@ func _race_tick_v1(dt: float) -> void:
 			_play("boat_spray")
 			_spray.burst(Vector3(b.pos.x, water_y + 0.2, b.pos.y), SPRAY_BURST / 2, 0.7)
 	_rank_finishers(first_finisher)
+	if stage != Stage.RACE:
+		return
 	_update_rings()
 	_spray_tick(dt)
 	_streaks_tick(dt)
@@ -1987,6 +1995,7 @@ func _chatter(_dt: float) -> void:
 ## A fresh grid: a part-filled tank, no burn, the crates back, nobody hugging.
 func _arcade_reset() -> void:
 	_nitro_set(false)
+	shake = 0.0
 	nitro = NITRO_START
 	nitro_burns = 0
 	_nitro_latch = false
@@ -2016,8 +2025,7 @@ static var _words := {}
 
 static func words(key: String) -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
-		for l: Variant in (d.get("boat_race", []) if d is Dictionary else []):
+		for l: Variant in LinesFile.lines("boat_race"):
 			if l is Array and l.size() >= 3 and l[2] is Dictionary and l[2].has("only"):
 				_words[str(l[2]["only"])] = [str(l[0]), str(l[1])]
 	return _words.get(key, [key, key])
@@ -2101,14 +2109,14 @@ func shake_cam(cam: Camera3D, vsize: float) -> void:
 	if shake <= 0.01 or not boating():
 		return
 	var t := Time.get_ticks_msec() * 0.001
-	var amp := shake * shake * vsize * (0.006 * Access.shake() if v2_camera() else 0.018)
+	var amp := shake * shake * vsize * (0.006 if v2_camera() else 0.018) * Access.shake()
 	FollowCamera.translate_view(cam, Vector2(sin(t * 61.0), cos(t * 53.0)) * amp)
 
 
 ## The camera's share of its size now (1.0 off the water): NITRO_VIEW while the nitro burns, eased.
 func view_k(dt: float) -> float:
 	var want := NITRO_VIEW if nitro_on and boating() else 1.0
-	if v2_camera() and Access.calm:
+	if Access.calm:
 		_view_k = 1.0
 		return _view_k
 	if v2_camera():
@@ -2641,6 +2649,9 @@ func _scare(d: Dictionary, k: int) -> void:
 ## a few degrees as the boat comes up to speed (the horizon climbs: speed you can see), leans with
 ## the turn (a dutch roll) and kicks on a boost. Returns (extra pitch down in degrees, roll in degrees).
 func look(dt: float) -> Vector2:
+	if Access.calm:
+		_look = Vector2.ZERO
+		return _look
 	var want := Vector2.ZERO
 	if (v2_camera() if v2 else boating() and player != null and stage in [Stage.RACE, Stage.COUNTDOWN, Stage.OUT, Stage.DONE]):
 		var top: float = maxf(float(player.spec["top"]), 1.0)
@@ -2648,9 +2659,6 @@ func look(dt: float) -> Vector2:
 		want.x = LOOK_PITCH * sp + (LOOK_KICK_NITRO if nitro_on else (LOOK_KICK if boost_now() else 0.0))
 		want.y = clampf(-player.yaw_rate * LOOK_ROLL_PER_RAD, -LOOK_ROLL, LOOK_ROLL) * clampf(sp * 1.5, 0.0, 1.0)
 	if v2_camera():
-		if Access.calm:
-			_look = Vector2.ZERO
-			return _look
 		want = Vector2(minf(want.x, 4.0), clampf(want.y, -2.0, 2.0))
 	_look = _look.lerp(want, 1.0 - exp(-3.2 * dt))
 	return _look

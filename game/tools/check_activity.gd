@@ -58,6 +58,7 @@ const PlayStats := preload("res://scripts/play_stats.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Stories := preload("res://scripts/story_quests.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
 const Tour := preload("res://scripts/tour.gd")
 const SCRATCH_BANK := "user://check_activity_settlement.cfg"
 const Pacer := preload("res://scripts/pacer.gd")
@@ -244,7 +245,9 @@ func _go() -> void:
 	_story_results()
 	await _resume()
 	_resume_kinds()
+	_resume_plain_job()
 	_cards()
+	_run_card_modal()
 	_target_and_end()
 	_refusals_and_looks()
 	_abort_and_limit()
@@ -254,6 +257,7 @@ func _go() -> void:
 	_director()
 	_focus_wiring()
 	_napkin_lines()
+	_napkin_reload()
 	_pacer_rules()
 	_offer_slot()
 	_opening_admission()
@@ -511,6 +515,11 @@ func _closed_story() -> void:
 	_fly = false
 	_run(a, a.first_call + a.call_cool + 30.0)
 	_expect(a.idle(), "a finished questline's friend does not phone by the clock")
+	a._waited = a._session
+	_expect(not a.call_waits(), "a fresh wait from before the questline closed holds nobody")
+	a.resume_due = true
+	_expect(a.call_waits(), "a closed questline's pending resume still counts as a waiting call")
+	a.resume_due = false
 	_expect(a.ring() and a.phase == Activity.Phase.RING, "ring() (the QUESTS screen's PHONE) still rings it")
 	hud.press(1)
 	a.start()
@@ -793,10 +802,16 @@ func _resume_kinds() -> void:
 	a.set_process(false)
 	a.invites["padel"] = ["Padel", "Padel"]
 	a.invites["kawa"] = ["Kawa", "Kawa"]
+	a.resume_rings["kawa"] = func() -> bool: return false
+	var director := Activities.new()
+	var card_up := [false]
+	director.player_world_block = func(_closing: Activity, air_ok: bool) -> String:
+		return "card" if card_up[0] else ("air" if _fly and not air_ok else "")
+	# The ordinary gate stays closed because the player just dismissed another offer.
+	director.add(a, func() -> bool: return false)
 	a.story_mark = func(id: String, on: bool) -> void: QuestBook.mark_run(intro, id, on)
 	a.story_cut = func(id: String) -> bool: return QuestBook.cut_short(intro, id)
-	a.resume_rings["padel"] = a.ring_padel
-	a.resume_rings["kawa"] = func() -> bool: return false
+	a.resume_rings["padel"] = func() -> bool: return bool(a.free_now.call()) and a.ring_padel()
 	# In the air: an activity that is not flown waits; a flown one (the TESŁO tow) may start from the air.
 	_fly = true
 	var t := 0.0
@@ -805,6 +820,11 @@ func _resume_kinds() -> void:
 		t += STEP
 	_expect(a.idle() and a.begun == 0, "not flown: the resume waits while the player flies (phase %d)" % a.phase)
 	a.flown = true
+	card_up[0] = true
+	for i in ceili(Activity.RESUME_SETTLE / STEP) + 1:
+		a._process(STEP)
+	_expect(a.idle() and a.begun == 0, "the resume waits while the other offer is on screen")
+	card_up[0] = false
 	t = 0.0
 	while a.phase != Activity.Phase.RUN and t < Activity.RESUME_SETTLE + 1.0:
 		a._process(STEP)
@@ -819,6 +839,30 @@ func _resume_kinds() -> void:
 	# Every story chapter's QUESTS call is wired as its resume (main.gd).
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main_src.contains("act.resume_rings[str(d[\"id\"])] = d[\"call\"]"), "main.gd wires each chapter's call as its resume ring")
+	a.queue_free()
+
+
+func _resume_plain_job() -> void:
+	var intro := {}
+	QuestBook.mark_run(intro, "padel", true)
+	var hud := _hud()
+	var a := _probe(hud, "chapter and plain job")
+	a.is_job = true
+	a.resume_rings["padel"] = a.ring
+	a.story_cut = func(id: String) -> bool: return QuestBook.cut_short(intro, id)
+	var marked: Array[String] = []
+	a.story_mark = func(id: String, on: bool) -> void:
+		marked.append(id)
+		QuestBook.mark_run(intro, id, on)
+	_run(a, STEP)
+	_expect(a.resume_due and a.cut_short() and a._resume_free > 0.0, "the cut chapter is settling while idle")
+	var plain := a.ring() and not a.cut_short()
+	hud.press(1)
+	_expect(plain and marked.is_empty() and QuestBook.cut_short(intro, "padel"),
+			"a plain call is not a resume, and refusing it leaves the chapter's mark alone")
+	_expect(a.meet() and a.resume_due and a._resume_free == 0.0,
+			"starting a plain job leaves the chapter pending with a fresh settle timer")
+	a.finish()
 	a.queue_free()
 
 
@@ -898,6 +942,26 @@ func _cards() -> void:
 	_expect(hud.card == "KARTA 2" and a.pressed == [1], "and is back when theirs goes, their press not taken as its own")
 	hud.press(0)
 	_expect(a.pressed == [1, 0], "then its own press")
+	a.finish()
+
+
+## Only cards that stop a run take the D-pad automatically, and only when they need a third choice.
+func _run_card_modal() -> void:
+	var hud := _hud()
+	var a := _probe(hud)
+	a.meet()
+	for holds: bool in [true, false]:
+		a.cards_hold = holds
+		for size: int in [2, 3]:
+			var buttons := PackedStringArray(["ONE", "TWO", "THREE"])
+			buttons.resize(size)
+			for side: bool in [false, true]:
+				if side:
+					a.show_side_card(["KARTA", "CARD"], ["", ""], buttons)
+				else:
+					a.show_card(["KARTA", "CARD"], ["", ""], buttons)
+				_expect(hud.card_modal == (holds and size == 3),
+						"CH-02 the D-pad follows the run card's hold and choice count (side %s, holds %s, %d choices)" % [side, holds, size])
 	a.finish()
 
 
@@ -1517,6 +1581,40 @@ func _director() -> void:
 
 # --- the real HUD (TD-16) --------------------------------------------------------------------------
 
+## A save made on the result card restores exactly one note after the HUD is free.
+func _napkin_reload() -> void:
+	var save := Fakes.Wallet.new()
+	var reboot := Fakes.Wallet.new()
+	var story := StoryQuests.new()
+	story.wallet = save
+	story.mark_result("padel", false)
+	reboot.intro = save.intro.duplicate(true)
+	_expect(StoryArc.napkin_due(reboot.intro) == "padel" and reboot.intro.get("qnap_due") is int, "CH-08 a banked result saves the pending napkin note")
+	var hud := _hud()
+	var d := Activities.new()
+	d.wallet = reboot
+	hud.show_card("WYNIK", "", PackedStringArray(["OK"]), Color.WHITE)
+	var restore := Callable(d, "restore_napkin")
+	if restore.is_valid():
+		restore.call(hud)
+	_expect(hud.notes.is_empty(), "CH-08 the note waits while a card is up")
+	hud.hide_card()
+	if restore.is_valid():
+		restore.call(hud)
+		restore.call(hud)
+	_expect(hud.notes.size() == 1 and not reboot.intro.has("qnap_due"), "CH-08 the saved note is shown once when the HUD is free")
+	var next := Activities.new()
+	save.intro = reboot.intro.duplicate(true)
+	next.wallet = save
+	var again := Callable(next, "restore_napkin")
+	if again.is_valid():
+		again.call(hud)
+	_expect(hud.notes.size() == 1, "CH-08 the next launch does not repeat the note")
+	story.free()
+	save.free()
+	reboot.free()
+
+
 ## The friends' napkin lines (story plan v3): a chapter's first finish (silver or gold) brings one note in
 ## its friend's hand and a `qnap_` mark; a replay, a gold after a silver, a run with no result, a drop,
 ## a plain job and the opening bring none.
@@ -1782,6 +1880,10 @@ func _better_first(d: Activities, a: Activity, r: Activity) -> void:
 	a._next_call = a.first_call
 	d._last = a
 	_expect(not r.better_first.call() and a._next_call == a.first_call, "better first: a great mission rang last, so 112 is not put off again")
+	d._last = null
+	_expect(bool(r.better_first.call()) and a.meet() and not a.came_forward,
+			"better first: starting the mission in person clears its early call")
+	a.finish()
 	d._last = r
 	a.invites = was[0]
 	a.flown = was[1]
@@ -1846,6 +1948,12 @@ func _offer_slot() -> void:
 	# A roadside offer (a rival's challenge, a trend fare) gives way to a waiting call of a kind before its own.
 	_expect(d.outranked(b) and not d.outranked(c), "slot: a waiting friend's or chapter's call outranks a request from the road, not a chapter's call")
 	_expect(b.outranked.call(-1), "slot: the director wires `outranked` into every activity")
+	hud.far = true
+	_expect(not d.outranked(b), "slot: a call held for minutes by the gap after a no keeps the rides away too")
+	a.resume_due = true
+	_expect(d.outranked(b), "slot: a cut mission's call back gives way to a ride")
+	a.resume_due = false
+	hud.far = false
 	a._waited = -INF
 	b._waited = -INF
 	c._waited = -INF

@@ -59,6 +59,8 @@ const FAN_OFF := 1.9
 const FAN_ROW := 0.75
 const FAN_STEP := 0.72
 const FAN_SHARE := 0.8
+## Space around a fan's feet for the torso and its turn, plus the thickness of a rail.
+const FAN_CLEAR := 0.44
 const COATS := ["#2b3440", "#5a2c33", "#28443a", "#6b6250", "#3c3a4e", "#7a7f86", "#8e3a2a", "#1f2a3a", "#a08a52"]
 ## The steel rail before the people stands this far past the fence (m).
 const RAIL_AT := 1.25
@@ -95,6 +97,10 @@ var _stood: Dictionary[Vector2i, Array] = {}
 var _cells: Dictionary[Vector2i, PackedInt32Array] = {}
 ## A person here and there, to know where people stand.
 var _fan_spots: PackedVector3Array = []
+var _fan_requests: Array[Array] = []
+var _fan_levels := PackedFloat32Array()
+var _fan_barriers: Dictionary[Vector2i, PackedInt32Array] = {}
+var _fan_lamps := PackedVector2Array()
 ## The blocks of the cloth being laid: [its upper corner to the reader's left, along it, down it, how long].
 var _cloth: Array = []
 ## The town's parked cars near the way: their bays, and whether they are to be drawn anew.
@@ -125,6 +131,7 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D, 
 		had.append(i)
 		_cells[c] = had
 	_find_guards()
+	_fan_lamps.append_array(stage.crowd_lamps)
 	_begin_set()
 	var lots: Dictionary[int, SurfaceTool] = {}
 	var paint := _begin()
@@ -150,6 +157,12 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D, 
 	for row: Dictionary in stage.crews:
 		if not row.has("fan"):
 			_crew_car(lots, row)
+	for fan: Array in _fan_requests:
+		_fan(fan[0], fan[1], fan[2], fan[3])
+	_fan_requests.clear()
+	_fan_levels.clear()
+	_fan_barriers.clear()
+	_fan_lamps.clear()
 	for k: int in lots:
 		_piece(self, lots[k], material, "Rally")
 	_people(material)
@@ -321,7 +334,7 @@ func _bar(lots: Dictionary[int, SurfaceTool], row: Dictionary) -> void:
 	for k in line.size() - 1:
 		var out := (line[k + 1] - line[k]).orthogonal().normalized() * -side
 		for j in int(row.get("rows", 0)) * 3:
-			_fan(line[k].lerp(line[k + 1], (j % 3 + 0.5) / 3.0) + out * (1.1 + (j / 3) * FAN_ROW), -out, near, m)
+			_queue_fan(line[k].lerp(line[k + 1], (j % 3 + 0.5) / 3.0) + out * (1.1 + (j / 3) * FAN_ROW), -out, near, m)
 
 
 ## The fence outside the circle round a barrel.
@@ -415,7 +428,7 @@ func _chain(lots: Dictionary[int, SurfaceTool], line: PackedVector2Array, run: A
 
 ## Block `k` of a chain from `a` to `b`, with the ways off the road at its ends; every CLOTH blocks carry one brand's cloth or none.
 func _panel(st: SurfaceTool, a: Vector3, b: Vector3, out_a: Vector2, out_b: Vector2, side: float, k: int, first: bool, last: bool, bare := false, lift := 0.0) -> void:
-	_lines.append_array([Vector2(a.x, a.z), Vector2(b.x, b.z)])
+	_fan_barrier(a, b)
 	var along := (b - a).normalized()
 	var ends: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
 	for p: Vector2 in BLOCK_SIDE:
@@ -468,6 +481,8 @@ func _find_guards() -> void:
 	for m in range(0, int(stage.length), 10):
 		box = box.expand(stage.point(m))
 	box = box.grow(20.0)
+	if _map.has_method("lamps_in"):
+		_fan_lamps = _map.lamps_in(box)
 	var whole: Dictionary = _map.index_data if not _map.index_data.is_empty() else _map.data  # `data` is a streamed sector's while one is built
 	for g: Dictionary in whole.get("guards", []):
 		var p: Array = g["p"]
@@ -640,7 +655,7 @@ func _stand(lots: Dictionary[int, SurfaceTool], row: Dictionary) -> void:
 			while a < deg_to_rad(float(row["to"])):
 				var out := Vector2.from_angle(a)
 				if _behind_rail(d.at + out * d.r, d.at + out * (r - 0.3), first):
-					_fan(d.at + out * r, -out, near, d.from)
+					_queue_fan(d.at + out * r, -out, near, d.from)
 				a += FAN_STEP / r
 		for deg: float in row.get("mast", []):
 			var out := Vector2.from_angle(deg_to_rad(deg))
@@ -661,7 +676,7 @@ func _stand(lots: Dictionary[int, SurfaceTool], row: Dictionary) -> void:
 		while m < float(row["way"][1]):
 			var i := stage._i(m)
 			var right := Vector2(cos(stage.yaws[i]), -sin(stage.yaws[i])) * side
-			_fan(stage.point(m) + right * (stage.halves[i] + FENCE_OFF + FAN_OFF + j * FAN_ROW), -right, stage.ys[i], m)
+			_queue_fan(stage.point(m) + right * (stage.halves[i] + FENCE_OFF + FAN_OFF + j * FAN_ROW), -right, stage.ys[i], m)
 			m += FAN_STEP
 	for m: float in row.get("mast", []):
 		var i := stage._i(m)
@@ -713,6 +728,55 @@ func _odd_fan(lots: Dictionary[int, SurfaceTool], row: Dictionary) -> void:
 			RallyProps.sheet_fans(st, xf)
 
 
+## Draw fans after all stands are laid. A return rail from the next stand can cross this one's row.
+func _queue_fan(p: Vector2, face: Vector2, near: float, m: float) -> void:
+	_fan_requests.append([p, face, near, m])
+
+
+func _fan_barrier(a: Vector3, b: Vector3) -> void:
+	var start := Vector2(a.x, a.z)
+	var end := Vector2(b.x, b.z)
+	var box := Rect2(start, Vector2.ZERO).expand(end).grow(FAN_CLEAR)
+	var lo := _cell(box.position)
+	var hi := _cell(box.end)
+	var i := _lines.size()
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			var key := Vector2i(x, z)
+			var barriers := _fan_barriers.get(key, PackedInt32Array()) as PackedInt32Array
+			barriers.append(i)
+			_fan_barriers[key] = barriers
+	_lines.append_array([start, end])
+	_fan_levels.append((a.y + b.y) * 0.5)
+
+
+func _fan_room(p: Vector2, y: float) -> bool:
+	for i: int in _fan_barriers.get(_cell(p), PackedInt32Array()):
+		if absf(y - _fan_levels[i / 2]) < 1.2:
+			var q := Geometry2D.get_closest_point_to_segment(p, _lines[i], _lines[i + 1])
+			if p.distance_squared_to(q) < FAN_CLEAR * FAN_CLEAR:
+				return false
+	for lamp: Vector2 in _fan_lamps:
+		if p.distance_squared_to(lamp) < 0.65 * 0.65:
+			return false
+	return true
+
+
+## Move a fan along the row or back from it, keeping its spot on walkable ground off the road.
+func _fit_fan(p: Vector2, face: Vector2, near: float, y: float) -> Vector3:
+	if not _fan_room(p, y):
+		var side := face.orthogonal()
+		for step: float in [0.24, 0.48, 0.72, 0.96, 1.2, 1.44, 1.68, 1.92]:
+			for dir: Vector2 in [side, -side, -face, (side - face).normalized(), (-side - face).normalized()]:
+				var q := p + dir * step
+				if not _fan_room(q, y) or _by_odd(q) or not _clear(q, near, FENCE_OFF + 0.7):
+					continue
+				var ground := _stands_at(q, near)
+				if not is_nan(ground) and absf(ground - y) < 0.35:
+					return Vector3(q.x, ground, q.y)
+	return Vector3(p.x, y, p.y)
+
+
 ## Somebody at `p` who looks along `face`, unless the way, a slope or a gap in the row is there.
 func _fan(p: Vector2, face: Vector2, near: float, m: float) -> void:
 	p += Vector2(_dice.randf_range(-0.12, 0.12), _dice.randf_range(-0.12, 0.12))
@@ -721,6 +785,9 @@ func _fan(p: Vector2, face: Vector2, near: float, m: float) -> void:
 	var y := _stands_at(p, near)
 	if is_nan(y):
 		return
+	var at := _fit_fan(p, face, near, y)
+	p = Vector2(at.x, at.z)
+	y = at.y
 	if _fan_spots.is_empty() or _fan_spots[-1].distance_to(Vector3(p.x, y, p.y)) > 6.0:
 		_fan_spots.append(Vector3(p.x, y, p.y))
 	var lot := int(m / LOT)
@@ -826,7 +893,7 @@ func _rail_back(lots: Dictionary[int, SurfaceTool], foot: Vector3, end: Array, d
 
 ## Solid: at a barrel it is all that stands between the cars and the people, and the people `deep` m behind it (`out`) are solid too.
 func _rail_panel(st: SurfaceTool, a: Vector3, b: Vector3, deep := 0.0, out := Vector2.ZERO) -> void:
-	_lines.append_array([Vector2(a.x, a.z), Vector2(b.x, b.z)])
+	_fan_barrier(a, b)
 	var along := (b - a).normalized()
 	var off := along.cross(Vector3.UP).normalized()
 	var back := off * signf(off.dot(Vector3(out.x, 0.0, out.y))) * deep * 0.5
@@ -875,7 +942,7 @@ func _crew_car(lots: Dictionary[int, SurfaceTool], row: Dictionary) -> void:
 			RallyProps.fan_zone(st, xf)
 			for k in 5:  # the queue
 				var p := xf * Vector3(-0.4 + (k % 2) * 0.35, 0.0, -1.9 - k * 0.7)
-				_fan(Vector2(p.x, p.z), Vector2(xf.basis.z.x, xf.basis.z.z), y, m)
+				_queue_fan(Vector2(p.x, p.z), Vector2(xf.basis.z.x, xf.basis.z.z), y, m)
 		_:
 			ShowCars.put(st, str(row["car"]), str(row.get("paint", "")), xf)
 

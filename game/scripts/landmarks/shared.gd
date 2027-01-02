@@ -50,18 +50,20 @@ func _street_shop(u: float, hw: float, label: String, frame: Color, letters: Col
 	for s: float in [-1.0, 1.0]:
 		var centre := u + s * (hw - pane_hw)
 		kit_display_window(centre, _street_pavement(centre) + 0.19, head, pane_hw, frame, PAL_GLASS_DARK, true)
-	_street_fascia(u, hw, head + 0.05, label, frame, letters, draw_letters)
+	if not label.is_empty():
+		_street_fascia(u, hw, head + 0.05, label, frame, letters, draw_letters)
 	if awning.a > 0.0:
 		kit_shop_awning(u, head + 0.045, hw, awning)
 
 
 ## A projecting sign band and its built letters, sized to clear both ends of the panel.
+## The taller transoms at no. 140 allow metre-high panels and larger letters.
 func _street_fascia(u: float, hw: float, bottom: float, label: String, panel: Color, letters: Color,
-		draw_letters := Callable()) -> void:
+		draw_letters := Callable(), height := 0.56, max_letter_h := 0.35) -> void:
 	var face := _face
-	_kbox(u - hw - 0.09, u + hw + 0.09, face + 0.01, face + 0.15, bottom, bottom + 0.56, panel)
+	_kbox(u - hw - 0.09, u + hw + 0.09, face + 0.01, face + 0.15, bottom, bottom + height, panel)
 	kit_face(face + 0.15)
-	var letter_h := minf(0.35, (hw * 2.0 - 0.26) * 7.0 / float(PixelFont.width(label)))
+	var letter_h := minf(max_letter_h, (hw * 2.0 - 0.26) * 7.0 / float(PixelFont.width(label)))
 	if draw_letters.is_valid():
 		draw_letters.call(label, u, bottom + 0.11, letter_h, letters)
 	else:
@@ -1413,6 +1415,31 @@ const MK_APPROACH := 13.0
 
 # --- the plan, shared with map_builder.gd and city_barriers.gd ---------------------------------
 
+## Centralna's green canopies (railway.gd _centralna_vault draws them; map_builder.gd asks here).
+## The six stairs of the passage under the avenue: middle, direction down, half length.
+const CEN_VAULTS := [
+	[Vector2(-1467.3, 672.8), Vector2(-0.9423, 0.3348), 7.0],
+	[Vector2(-1463.4, 685.3), Vector2(-0.9423, 0.3348), 7.0],
+	[Vector2(-1366.8, 639.5), Vector2(0.9423, -0.3348), 7.0],
+	[Vector2(-1363.8, 648.8), Vector2(0.9423, -0.3348), 7.0],
+	[Vector2(-1357.3, 669.2), Vector2(0.9423, -0.3348), 7.0],
+	[Vector2(-1469.4, 652.2), Vector2(-0.9423, 0.3348), 7.0],
+]
+const CEN_VAULT_W := 2.7  # from a canopy's middle to its walls; the roof reaches CEN_VAULT_OVER past them
+const CEN_VAULT_OVER := 0.35
+
+
+## Whether a point lies under one of the green canopies, or within `room` of it (map_builder.gd keeps
+## the tram poles out of them).
+static func under_centralna_vault(p: Vector2, room: float) -> bool:
+	for row: Array in CEN_VAULTS:
+		var d: Vector2 = p - row[0]
+		var down: Vector2 = row[1]
+		if absf(d.dot(down)) < float(row[2]) + 0.4 + room and absf(d.cross(down)) < CEN_VAULT_W + CEN_VAULT_OVER + room:
+			return true
+	return false
+
+
 ## Whether plan point p lies on the viaduct's ring (grown by `grow` metres all round): the bake's
 ## own structures there are left to this model.
 static func mk_covers(p: Vector2, grow := 0.0) -> bool:
@@ -2444,12 +2471,12 @@ static func _bar_plan(f: Array, seats: Array, standing: Array, staff: Array) -> 
 ## scattered loosely over the lawn (a fixed hash jitter, so the build and the crowd plan agree), never on a
 ## mapped path (2 m clear of its centreline) or closer than 1.6 m to another (F, 2026-12-10). Shared by the
 ## build and the crowd plan.
-static func palomka_lezaki(data: Dictionary, f: Array, hu: float) -> Array[Vector2]:
+static func palomka_lezaki(mapped: Dictionary, f: Array, hu: float) -> Array[Vector2]:
 	var o: Vector2 = f[0]
 	var a: Vector2 = f[1]
 	var b: Vector2 = f[2]
 	var segs: Array = []
-	for pth: Dictionary in data.get("paths", []):
+	for pth: Dictionary in mapped.get("paths", []):
 		var flat: Array = pth.get("p", [])
 		var clear: float = float(pth.get("w", 2.0)) * 0.5 + 1.0
 		for i in range(0, flat.size() - 3, 2):

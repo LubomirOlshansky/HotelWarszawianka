@@ -50,6 +50,8 @@ var _ids: Array[String] = []
 var _t := 0.0
 var _age := 0.0
 var _over := false
+var _reported_shown := false
+var _reported_end := false
 var _reel: PixelReel
 var _says: Array = []
 var _hold := 1.0
@@ -128,8 +130,6 @@ func _ready() -> void:
 	_skip.add_theme_color_override("font_outline_color", BARS)
 	get_viewport().size_changed.connect(_lay_out)
 	_next()
-	if not _over:
-		_tell.call_deferred(id)  # the opening's film starts a moment before the session sets `report`
 
 
 func _label(parent: Node, weight: int) -> Label:
@@ -148,6 +148,8 @@ func _words(tag: String) -> String:
 
 ## The next scene, or the end.
 func _next() -> void:
+	if not id.is_empty():
+		_report_end("done")
 	while not _ids.is_empty():
 		var next: String = _ids.pop_front()
 		var reel := load(ART % next) as PixelReel
@@ -161,6 +163,8 @@ func _next() -> void:
 ## `reel` from its first picture; `mine`: its row of the data.
 func _start(name: String, reel: PixelReel, mine: Dictionary) -> void:
 	id = name
+	_reported_shown = false
+	_reported_end = false
 	_reel = reel
 	_says = mine.get("says", [])
 	_hold = float(mine.get("hold", 1.0))
@@ -174,6 +178,7 @@ func _start(name: String, reel: PixelReel, mine: Dictionary) -> void:
 	_picture.texture = _texture
 	_panel.visible = false
 	_lay_out()
+	_tell.call_deferred(name)  # the opening's film starts just before the session sets `report`
 
 
 ## The cards of a scene: a time card stands alone, a comment has a name over it and a dot for a face. They all
@@ -281,9 +286,20 @@ func _corner_now() -> String:
 
 
 ## Says that a scene is up, once whoever counts it is listening.
-static func _tell(shown: String) -> void:
-	if report.is_valid():
+func _tell(shown: String) -> void:
+	if id == shown and not _reported_shown and report.is_valid():
+		_reported_shown = true
 		report.call(shown, "shown", 0)
+
+
+## Pair the current reel's ending with its own opening, even when it was dropped in the same frame.
+func _report_end(how: String) -> void:
+	if _reported_end:
+		return
+	_reported_end = true
+	_tell(id)
+	if report.is_valid():
+		report.call(id, how, roundi(_t * 1000.0))
 
 
 ## Plays the changes up to picture `n` onto the one on the screen.
@@ -354,7 +370,6 @@ func _end() -> void:
 	if _over:
 		return
 	_over = true
-	if report.is_valid():
-		report.call(id, "skipped" if skipped else "done", roundi(_age * 1000.0))
+	_report_end("skipped" if skipped else "done")
 	finished.emit()
 	queue_free()

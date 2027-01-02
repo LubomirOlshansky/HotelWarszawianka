@@ -17,6 +17,15 @@ const Models := preload("res://scripts/models.gd")
 const BL_O := Vector2(-1505.9, -1140.0)  # NW podium corner
 const BL_A := Vector2(0.454, 0.891)      # NNW -> SSE along Plac Bankowy (92.2 m)
 const BL_B := Vector2(-0.891, 0.454)     # outward WSW toward tram tracks & M1 metro
+## Commuters between the tower's portal and the metro entrances, in the podium frame.
+const COMMUTERS := [
+	[73.2, 3.8, 170.0, 0],
+	[75.4, 5.2, -15.0, 2],
+	[22.8, 11.2, 130.0, 4],
+	[14.2, 11.8, -45.0, 1],
+	[-4.0, -4.0, 95.0, 6],
+	[31.0, 5.6, -110.0, 3],
+]
 
 const WHITE_STONE := Color("#ebe8df")
 const CONCRETE := Color("#d0ccc2")
@@ -93,7 +102,7 @@ func build() -> void:
 
 	# Grounded warm bollard lamps guiding pedestrians from Błękitny portals to metro ref 4 & ref 3.
 	for lp: Array in [
-		[-6.5, 4.5], [-10.5, -3.5], [14.0, 6.2], [21.5, 9.2],
+		[-6.5, 4.5], [14.0, 6.2], [21.5, 9.2],
 		[38.5, 4.8], [52.0, 4.5], [69.0, 5.2], [79.0, 5.2],
 		[70.0, 10.2], [78.0, 10.2],
 	]:
@@ -104,15 +113,7 @@ func build() -> void:
 	_guard_rail(st, 46.0, 67.0, 11.3)
 	_guard_rail(st, 79.0, 88.5, 11.3)
 
-	# Commuters walking between Błękitny's monumental white portal and M1 metro entrances.
-	for pspec: Array in [
-		[73.2, 3.8, 170.0, 0],
-		[75.4, 5.2, -15.0, 2],
-		[22.8, 11.2, 130.0, 4],
-		[14.2, 11.8, -45.0, 1],
-		[-8.5, -5.5, 95.0, 6],
-		[31.0, 5.6, -110.0, 3],
-	]:
+	for pspec: Array in COMMUTERS:
 		_standing_person(st, _xf(float(pspec[0]), float(pspec[1]), float(pspec[2])), int(pspec[3]))
 		count += 1
 

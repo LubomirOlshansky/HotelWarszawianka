@@ -16,6 +16,7 @@ const StreetMeet := preload("res://scripts/street_meet.gd")
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const Police := preload("res://scripts/police.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
 const Access := preload("res://scripts/access.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -717,7 +718,11 @@ func seed_street_traffic(traffic: Traffic) -> void:
 
 
 enum OpeningLeg { CONTROLS, PICKUP, DELIVERY, ROAD, DONE }
-const OPENING_RING_LIMIT := 15.0
+## After "Just drive" the drive is the player's: he rings once, in this window (s) after the choice (tajny_klient.gd `drive_picked`).
+const OPENING_RING_FROM := 30.0
+const OPENING_RING_LIMIT := 120.0
+## A street end far enough from the door for that whole window at road speed.
+const OPENING_ROAD_TO := Vector2(37, -1119)
 const OPENING_ROAD_SPEED := 52.0 / 3.6
 
 var _opening_leg := OpeningLeg.CONTROLS
@@ -728,7 +733,6 @@ var _opening_zl := 0
 var _opening_receipt_at := INF
 var _opening_door_edge := -1
 var _opening_door_s := 0.0
-var _opening_tip_admitted := false
 
 
 ## Drive the production opening through its HUD buttons and job triggers. The rig supplies only
@@ -753,7 +757,6 @@ func _opening_drive_frame(dt: float) -> void:
 				return
 			_opening_zl = m.wallet.zl
 			m.jobs.first_receipt_changed.connect(_opening_receipt_changed)
-			m.hud.messages.started.connect(_opening_caption_started)
 			m.hud.press_card(0)
 			if m.first10.phase != "drive":
 				_opening_fail("GO did not start the lesson")
@@ -813,11 +816,6 @@ func _opening_dismiss_choice() -> void:
 	_opening_receipt_at = m.first10.t
 
 
-func _opening_caption_started(item: Dictionary) -> void:
-	if _opening_receipt_at != INF and item.get("channel") == "coach" and item.get("target") == "minimap":
-		_opening_tip_admitted = true
-
-
 ## Follow the route Jobs already planned, including the last few metres to its stop ring.
 func _opening_delivery_track() -> bool:
 	var line: RouteLine = m.jobs._route
@@ -833,7 +831,7 @@ func _opening_delivery_track() -> bool:
 
 ## Leave the door along the directed road network, with enough road for the whole ring window.
 func _opening_road_track() -> bool:
-	var to := m.graph.snap(STREET_ROUTES["marszalkowska"][1], 30.0, Vector2.ZERO, true, true, true)
+	var to := m.graph.snap(OPENING_ROAD_TO, 30.0, Vector2.ZERO, true, true, true)
 	if to.is_empty():
 		return false
 	var line := RouteLine.new(m.graph)
@@ -867,18 +865,18 @@ func _opening_place(at: Vector2, dir: Vector2, speed: float, height: float) -> v
 	m.car.reset_physics_interpolation()
 
 
-## The player who drives off without answering the receipt: it closes behind the car, no map tip gets
-## in before Kebabulo, and he rings at road speed. The receipt's own two buttons are check_tajny's.
+## The player who drives off without answering the receipt: it closes behind the car, "Just drive"
+## leaves the road quiet for a while, and then he rings once, at road speed. The receipt's own two buttons are check_tajny's.
 func _opening_road_frame(dt: float) -> void:
 	if _opening_receipt_at == INF:
 		_opening_follow(dt, OPENING_ROAD_SPEED)
 		return
 	var elapsed := m.first10.t - _opening_receipt_at
 	if elapsed > OPENING_RING_LIMIT:
-		_opening_fail("no visible owned Kebabulo ring with saved presentation within 15 s of receipt close")
+		_opening_fail("no visible owned Kebabulo ring with saved presentation within %.0f s of \"Just drive\"" % OPENING_RING_LIMIT)
 		return
-	if _opening_tip_admitted:
-		_opening_fail("the map tip came before Kebabulo's call")
+	if elapsed < OPENING_RING_FROM and m.tajny.phase == Activity.Phase.RING:
+		_opening_fail("he rings %.1f s after \"Just drive\": the drive was the player's" % elapsed)
 		return
 	if m.tajny.phase == Activity.Phase.RING and m.hud.card_is(m.tajny) and m.hud.call_visible() \
 			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY) \
@@ -995,6 +993,13 @@ func _live_switch() -> void:
 		_live_owner = m._camera_source
 
 
+## Whether this frame shows the player's camera being measured: the one set at the start, not today's
+## setting, so T and back again does not count as the same drive.
+func _view_owned() -> bool:
+	var expected: int = m.settings.camera_view if _view_start.is_empty() else int(_view_start.mode)
+	return m._camera_source == "player" and m._camera_name == Main.PlayStats.camera_name(expected)
+
+
 func _view_frame(dt: float) -> void:
 	var live := m.flags.view_bench == "live"
 	if not _street_started:
@@ -1016,6 +1021,15 @@ func _view_frame(dt: float) -> void:
 			elif m.flags.view_bench == "cycle":
 				_switches = [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_NORMAL,
 						GARAGE_SWAP, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_NORMAL]
+			if m.flags.roof_flag + m.flags.kamikaze_flag + m.flags.daring_flag != "" and m.first10 != null:
+				# The free drive's own scenes named, on or off (--roof=now, --kamikaze=0): the first steps' guide, which
+				# this fresh save starts, would hush them, and the pair would compare nothing.
+				m.first10.guide = false
+				m.first10.first_win = false
+				if m.road_life != null:
+					m.road_life.free_drive = Callable()
+				if m.daring != null:
+					m.daring.free_drive = func() -> bool: return true
 		_street_started = true
 		print("view ready ms ", Time.get_ticks_msec(), " ", JSON.stringify(_view_config()))
 		return
@@ -1056,7 +1070,7 @@ func _view_frame(dt: float) -> void:
 		_watch_switch()
 		m._set_view(mode, false, true, "bench")
 		return
-	var owned := m._camera_source == "player" and m._camera_name == Main.PlayStats.camera_name(m.settings.camera_view)
+	var owned := _view_owned()
 	if _view_start.is_empty():
 		if not owned:
 			return
@@ -2277,11 +2291,16 @@ func _bench_frame() -> void:
 		return
 	if m.flags.hud_load:
 		_hud_load_frame()
+	var folk: BenchFolk = m.crowds.bench_folk if m.crowds != null else null
+	if folk != null and m.flags.folk_drill:
+		folk.drill(Time.get_ticks_msec() / 1000.0)
 	if m._measure_t0 == 0:
 		if m.frame < m._bench_settle and Time.get_ticks_msec() - m._bench_t0 < Main.SETTLE_SECONDS * 1000.0:
 			return
 		m._measure_t0 = Time.get_ticks_msec()
 		m._stats.start()
+		if folk != null:
+			folk.measure()
 		return
 	m._stats.sample()
 	if m.flags.probe:
@@ -2310,6 +2329,8 @@ func _bench_frame() -> void:
 	for line in text.split("\n"):
 		print("%s detail: %s" % [what, line])
 	m._print_old_late(r)
+	if folk != null:
+		print("%s bench people: %s" % [what, folk.measured(m._stats.frames.size())])
 	if m.flags.probe:
 		_game_loop_usec.sort()
 		var median := (_game_loop_usec[floori((n - 1.0) * 0.5)] + _game_loop_usec[floori(n * 0.5)]) * 0.5

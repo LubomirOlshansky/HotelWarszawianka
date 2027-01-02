@@ -790,6 +790,78 @@ func railing_along(st, poly: PackedVector2Array, height: float, upstand: float, 
 		_soft_run += length
 
 
+## Paired black tube frames suggest clear stop glazing. Their gaps are visual only: collision
+## and the soft-line audit still use one uninterrupted rail face per straight run.
+func stop_rail_along(st: Variant, poly: PackedVector2Array, height: float, rail_col: Color, collide: bool,
+		cls: StringName, level := Callable(), lift := 0.0, base := NAN) -> void:
+	if poly.size() < 2:
+		return
+	var closed := poly[0].is_equal_approx(poly[-1])
+	for i in poly.size() - 1:
+		var a := poly[i]
+		var b := poly[i + 1]
+		var length := a.distance_to(b)
+		if length < 0.05:
+			if not _barrier_record.is_empty():
+				_soft_run += length
+			continue
+		var ga: float = map.terrain_height(a.x, a.y) if is_nan(base) else base
+		var gb: float = map.terrain_height(b.x, b.y) if is_nan(base) else base
+		if level.is_valid():
+			ga = float(level.call(a)) + lift
+			gb = float(level.call(b)) + lift
+		var dir := (b - a) / length
+		var n := Vector3(-dir.y, 0, dir.x)
+		var at := func(d: float, y: float) -> Vector3:
+			var p := a + dir * d
+			return Vector3(p.x, lerpf(ga, gb, d / length) + y, p.y)
+		var frames := maxi(1, roundi(length / 2.0))
+		var span := length / frames
+		var half := 0.025
+		var band := height * 0.62
+		var gap_left := 0.04 if closed or i > 0 else 0.0
+		var gap_right := 0.04 if closed or i < poly.size() - 2 else 0.0
+		if span - gap_left - gap_right > 0.15 and height > 0.32:
+			var inset := 2.0 * half
+			var corner := inset * (sqrt(2.0) - 1.0)
+			for frame in frames:
+				var left := frame * span + (gap_left if frame == 0 else 0.04)
+				var right := (frame + 1) * span - (gap_right if frame == frames - 1 else 0.04)
+				var bevel := minf(0.14, (right - left) * 0.30)
+				var outer := PackedVector2Array([Vector2(left, 0), Vector2(left, height - bevel),
+						Vector2(left + bevel, height), Vector2(right - bevel, height),
+						Vector2(right, height - bevel), Vector2(right, 0)])
+				var inner := PackedVector2Array([Vector2(left + inset, 0), Vector2(left + inset, height - bevel - corner),
+						Vector2(left + bevel + corner, height - inset), Vector2(right - bevel - corner, height - inset),
+						Vector2(right - inset, height - bevel - corner), Vector2(right - inset, 0)])
+				for k in outer.size() - 1:
+					map._quad(st, at.call(outer[k].x, outer[k].y), at.call(outer[k + 1].x, outer[k + 1].y),
+							at.call(inner[k + 1].x, inner[k + 1].y), at.call(inner[k].x, inner[k].y), n, rail_col)
+					var p := (outer[k] + inner[k]) * 0.5
+					var q := (outer[k + 1] + inner[k + 1]) * 0.5
+					var from: Vector3 = at.call(p.x, p.y)
+					var to: Vector3 = at.call(q.x, q.y)
+					var normal := (to - from).cross(n).normalized()
+					map._quad(st, from - n * half, to - n * half, to + n * half, from + n * half, normal, rail_col)
+				var x0 := left + inset
+				var x1 := right - inset
+				var from: Vector3 = at.call(x0, 0.20)
+				var to: Vector3 = at.call(x1, 0.20)
+				map._quad(st, from - Vector3.UP * half, to - Vector3.UP * half,
+						to + Vector3.UP * half, from + Vector3.UP * half, n, rail_col)
+				map._quad(st, from - n * half, to - n * half, to + n * half, from + n * half,
+						(n.cross(to - from)).normalized(), rail_col)
+				map._quad(st, at.call(x0, band - half), at.call(x1, band - half),
+						at.call(x1, band + half), at.call(x0, band + half), n, Color("#ced9d7"))
+		if collide:
+			var faces := rail_faces(a, b, ga, gb, height)
+			if _soft_line.is_empty():
+				map._solid(cls, faces, _barrier_hint(height))
+			else:
+				_soft_seg(cls, faces, a, b, 0.0, ga, gb, height)
+		_soft_run += length
+
+
 ## W2 (walls doc 6.3): a rail's height, a typed rail row's foot's thickness, and how far the second
 ## rail's bottom stands over the foot's top (m): the draw kind's own shape, the same for every row.
 const LITE_RAIL := 0.06
@@ -2149,7 +2221,7 @@ func _stadium_gates(st, segs: Array) -> void:
 					continue
 				for s: Array in segs:
 					var hit: Variant = Geometry2D.segment_intersects_segment(q[i], q[i + 1], s[0], s[1])
-					if not hit is Vector2 or (map._in_sector and not map._sector_rect.has_point(hit)):
+					if not hit is Vector2 or not map._draws(hit):
 						continue
 					var near := false
 					for p in at:
@@ -2560,6 +2632,8 @@ func build_barriers(st) -> void:
 ## typed `look`: an OSM-mapped railing (railing_along), a wall's pieces off a sunken ring's edge or
 ## between stair gaps, or the line as one piece (_draw_piece).
 func _draw_line(st, l: Dictionary, pts: PackedVector2Array, style: Array, look: Dictionary, solid: bool, cls: StringName) -> void:
+	if l["k"] != "platform" and map.get("_prop_room") != null:
+		map._prop_room.line(pts, str(l["k"]))  # benches and bins keep out of what is drawn here
 	if look.is_empty() and style.size() > 3:
 		var open: Array = style[3]
 		# A railing OSM maps (tools/barrier_tags.py) has a post every `posts_mapped` m: 30 km of them.
@@ -3121,8 +3195,8 @@ func _count_look(what: StringName) -> void:
 	look_counts[what] = int(look_counts.get(what, 0)) + 1
 
 
-## POCKET_HEDGES, each piece (two points) in the sector that holds its middle, so a runtime city
-## and the prebuilt sectors get every piece once.
+## POCKET_HEDGES, each piece (two points) in every sector it reaches: the surface and the solids
+## keep only the sector's own triangles, so nothing is drawn twice and nothing is lost at the edge.
 func _pocket_hedges(st) -> void:
 	var style := _placed("hedge")
 	if style.is_empty():
@@ -3131,9 +3205,11 @@ func _pocket_hedges(st) -> void:
 		for i in line.size() - 1:
 			var a: Vector2 = line[i]
 			var b: Vector2 = line[i + 1]
-			if map._in_sector and not map._sector_rect.has_point((a + b) * 0.5):
+			if not map._draws((a + b) * 0.5, a.distance_to(b)):
 				continue
 			wall_along(st, PackedVector2Array([a, b]), float(style[1]), float(style[2]), Color(style[0]), true, &"hedge")
+			if map.get("_prop_room") != null:
+				map._prop_room.line(PackedVector2Array([a, b]), "hedge")
 
 
 func _over_river(flat: Array) -> bool:

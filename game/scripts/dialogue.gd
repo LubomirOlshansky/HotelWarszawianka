@@ -48,7 +48,7 @@ const Chatter := preload("res://scripts/chatter.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Lang := preload("res://scripts/lang.gd")
 const CityNow := preload("res://scripts/city_now.gd")
-const PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const SHOUT_GAP := 9.0          # seconds between two drivers' shouts
 const HOST_GAP := Vector2(60.0, 120.0)
 ## Beta radio (F, 2026-11-02): the lines between songs on KEBAB FM and MORDOR FM are rarer, a
@@ -93,12 +93,10 @@ var _ident := true
 
 func _ready() -> void:
 	_rng.randomize()
-	var text := FileAccess.get_file_as_string(PATH)
-	var parsed = JSON.parse_string(text)
-	if parsed is Dictionary:
-		for key in parsed:
-			if not String(key).begins_with("_"):
-				lines[key] = parsed[key]
+	var all := LinesFile.groups()
+	for key: String in all:
+		if not key.begins_with("_"):
+			lines[key] = all[key]
 	_host_next = host_first if host_first >= 0.0 else _rng.randf_range(_gap().x, _gap().y)
 
 
@@ -108,8 +106,7 @@ static var _fixed := {}
 static func words(group: String, key: String) -> Array:
 	if not _fixed.has(group):
 		var g := {}
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
-		for l: Variant in (d.get(group, []) if d is Dictionary else []):
+		for l: Variant in LinesFile.lines(group):
 			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary and (l[2] as Dictionary).has("only"):
 				g[str(l[2]["only"])] = [str(l[0]), str(l[1])]
 		_fixed[group] = g
@@ -122,8 +119,7 @@ static var _sets := {}
 static func all_words(group: String, key: String) -> Array:
 	if not _sets.has(group):
 		var g := {}
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
-		for l: Variant in (d.get(group, []) if d is Dictionary else []):
+		for l: Variant in LinesFile.lines(group):
 			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary and (l[2] as Dictionary).has("only"):
 				(g.get_or_add(str(l[2]["only"]), []) as Array).append(l)
 		_sets[group] = g

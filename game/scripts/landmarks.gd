@@ -2646,6 +2646,7 @@ const PARTS: Array[String] = [
 	"works",
 	"first_route",
 	"street_swietokrzyska",
+	"marsz140",
 	"kp_krzyz",
 	"aleje_offices",
 	"nowogrodzka_offices",
@@ -2666,13 +2667,15 @@ var _shared_vars: Array[StringName] = []  # the instance state the parts share (
 
 
 ## The part scripts, loaded in order the first time (main thread: Landmarks.new runs there).
-static func part_scripts() -> Dictionary:
+static func part_scripts(needed: Array = PARTS) -> Dictionary:
 	_part_lock.lock()
-	if _part_scripts.is_empty():
-		for name in PARTS:
+	var scripts := {}
+	for name: String in needed:
+		if not _part_scripts.has(name):
 			_part_scripts[name] = load(PART_DIR + name + ".gd")
+		scripts[name] = _part_scripts[name]
 	_part_lock.unlock()
-	return _part_scripts
+	return scripts
 
 
 ## One object of every part, and which part answers which function. A name two parts define is
@@ -2721,6 +2724,17 @@ func _run(fn: StringName, args: Array = []) -> Variant:
 			o.set(n, type_convert(null, typeof(v)))
 	v = null
 	return r
+
+## Recover the prop exclusions from saved map data when a packed city has no landmark builder.
+static func prop_exclusions(platforms: Array) -> Array:
+	var scripts := part_scripts(["ratusz_stops", "marszalkowska_slabs"])
+	var ratusz: RefCounted = scripts["ratusz_stops"].new()
+	ratusz.data = {"platforms": platforms}
+	ratusz._find_ratusz_stops()
+	var slabs: RefCounted = scripts["marszalkowska_slabs"].new()
+	slabs._find_marszalkowska_slabs()
+	return ratusz.prop_free + slabs.prop_free
+
 
 func _init(builder, map_data: Dictionary) -> void:
 	map = builder
@@ -3700,6 +3714,7 @@ func _find_sites() -> void:
 	_run(&"_find_canaletta", [])
 	_run(&"_find_marsz136", [])
 	_run(&"_find_marsz138", [])
+	_run(&"_find_marsz140", [])
 	_run(&"_find_swieto30", [])
 	_run(&"_find_aleje42", [])
 	_run(&"_find_krucza51", [])
@@ -3778,8 +3793,21 @@ func aviation_for_halos() -> PackedVector3Array:
 	return points
 
 
+## A part keeps the shared state of its last call (`_run`), so each of the 130 parts held the whole surface of the
+## last sector it drew in: 80 MB a sector in December, 150 in January, 10 GB over a whole-city build (2027-01-02).
+func _let_go() -> void:
+	var done := {}
+	for o: Object in _owners.values():
+		if done.has(o):
+			continue
+		done[o] = true
+		for n: StringName in [&"st", &"xmas_st", &"_xm_st", &"block_fit"]:
+			o.set(n, null)
+
+
 ## `only` (the mesh-quality check, loop 0.1): build just the site with this key.
 func build(surface, near := Rect2(), only := "") -> void:
+	_let_go()
 	st = surface
 	# What this build keeps: a sector's own tiles (chunked_surface.gd `only`) when it has them,
 	# else `near`; the market skips the parts that reach none of it (jarmark.gd _jm_here).
@@ -3791,6 +3819,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 	pocket_rings.clear()
 	fp_openings.clear()
 	fp_storeys.clear()
+	ad_wall_ground.clear()
 	aviation.clear()
 	aviation_colours.clear()
 	_aviation_keep.clear()
@@ -4976,6 +5005,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"marsz138":
 				_id = 0  # not tappable
 				_run(&"_build_marsz138", [s])
+			"marsz140":
+				_id = 0  # not tappable
+				_run(&"_build_marsz140", [s])
 			"roma_office", "nowogrodzka_urzad", "nowogrodzka_palac":
 				_id = 0  # quiet buildings
 				_run(StringName("_build_" + key), [s])

@@ -51,6 +51,7 @@ trains.gd                               trains on the baked railway tracks
 campus_cart.gd                          the University guards' cart on a fixed campus ring
 pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other systems rent
      ├─ crowds.gd        queues, roof crowds, river people (still figures, same mesh); kind `bar` seats the boulevard bars (Landmarks.bulwar_bar_plans), the steps site also owns their props MultiMesh (steps_props.gdshader) and the mandat target (`steps_fine`)
+     │   └─ bench_folk.gd  people on the city's benches (map_builder.gd group `seats`) who run from the player's car; its own MultiMesh (+1 draw), in `spent_usec` of its own
      ├─ city_life.gd     dog walkers, cyclists, runners, Hyrax, the Wiralek trend cycle,
      │                   the Kukuryźnik e-scooter riders (docs/design/kukuryznik.md)
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)
@@ -69,6 +70,7 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 | `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. A club action needs three runners or two cyclists visible together. Dialogue exposure follows the bubble owner’s displayed layout. A0 uses the same registry for the [destination census](../design/place-census.md). See [the street plan](../design/chases-and-living-street.md). |
 | `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records manoeuvre starts, lateral steps, lane commits and horn requests from their owners. |
 | `traffic_manners.gd` | Town driver profiles, headway, obstruction episodes and lateral manoeuvres. Traffic supplies the lane cursor, driving gaps and reservation hooks. Crash scenes publish a directed lane span for early slowing, a safe return and occasional glances. |
+| `near_cars.gd` | Builds three cabin families from the street-car bodies and draws up to twelve cars through the street-view lens. Traffic supplies the final body rows and submits its flat headlight pools before the detailed bodies take over. |
 | `lane_move.gd` | What a lane move is doing and why (`Move`, `MoveReason`), named by traffic.gd's Driver and traffic_manners.gd alike, so neither holds the other ([ADR-0054](decisions/0054-no-script-rings.md)). |
 | `racer.gd`, `race_pace.gd` | One car in a race and its pace memory: the records race_session.gd keeps. |
 | `lap_sketch.gd` | The lap drawn on a closed race's offer card (closed_race.gd). |

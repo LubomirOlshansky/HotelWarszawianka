@@ -58,8 +58,8 @@ const PEOPLE := [
 	# On the round steps.
 	[789.0, -2294.6, 1.6], [787.6, -2282.4, 1.4], [790.6, -2277.8, 1.0],
 	# The corner opposite, by the bank of the metro's roofs, and the island between the tracks.
-	[738.6, -2322.6, 0.4], [737.4, -2323.6, 0.9], [741.2, -2326.2, -2.0], [702.4, -2274.4, 1.4], [703.6, -2273.2, -1.8],
-	[756.6, -2240.6, 2.2], [755.4, -2239.4, -0.8],
+	[745.2, -2324.7, 0.4], [746.5, -2325.3, 0.9], [747.9, -2326.0, -2.0], [701.0, -2281.7, 1.4], [702.0, -2280.2, -1.8],
+	[756.6, -2240.6, 2.2], [759.0, -2241.9, -0.8],
 	# By the church: they stand apart and look up at it.
 	[634.6, -2283.4, 2.6], [636.0, -2282.4, 2.6], [648.8, -2280.0, 2.2],
 ]
@@ -87,7 +87,11 @@ func build() -> void:
 		Props.add_patio_heater(_st, _xf(heater, 0.0))
 	for i in PEOPLE.size():
 		var who: Array = PEOPLE[i]
-		Props.add_person(_st, _xf(Vector2(who[0], who[1]), who[2]), COATS[i % COATS.size()], TROUSERS[(i * 3) % TROUSERS.size()])
+		var xf := _xf(Vector2(who[0], who[1]), who[2])
+		var top: float = map.platform_top(xf.origin.x, xf.origin.z)
+		if not is_nan(top):
+			xf.origin.y = top  # on the tram island, not in it
+		Props.add_person(_st, xf, COATS[i % COATS.size()], TROUSERS[(i * 3) % TROUSERS.size()])
 	for bird: Array in PIGEONS:
 		_pigeon(Vector2(bird[0], bird[1]), bird[2])
 	pour(_st, true, "WilenskiSquare")

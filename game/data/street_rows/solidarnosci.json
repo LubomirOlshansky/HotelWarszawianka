@@ -1,0 +1,129 @@
+{
+  "street": "Aleja Solidarności",
+  "walls": [
+    {
+      "id": "solidarnosci_05",
+      "a": [-2463.5, -643.4],
+      "b": [-2493.3, -627.4],
+      "len": 33.8,
+      "kit": "kamienica",
+      "seed": 5,
+      "base": "#b9b2a4",
+      "plinth": "#807b70",
+      "frame": "#978e83",
+      "src": "Mapillary 2024-11 strips 1 and 2, pharmacy and exchange map points",
+      "sure": "medium",
+      "note": "Masonry street house at No. 149. Tall openings and the green pharmacy fascia survive the oblique blur. The address anchors the probable house door. Both shop points project near the right edge, so the pharmacy uses the lit bays and the exchange occupies one inferred end bay.",
+      "units": [
+        {"k": "window", "at": 1.9, "w": 1.4},
+        {"k": "window", "at": 5.1, "w": 1.4},
+        {"k": "window", "at": 8.8, "w": 1.6},
+        {"k": "window", "at": 12.2, "w": 1.45},
+        {"k": "door", "at": 15.9, "w": 1.65, "number": "149", "paint": "#4e4640"},
+        {"k": "window", "at": 19.0, "w": 1.55},
+        {"k": "window", "at": 22.4, "w": 1.8},
+        {"k": "window", "at": 25.2, "w": 1.8},
+        {"k": "shop", "at": 28.9, "w": 4.1, "trade": "apteka", "glazed": true, "paint": "#3a6250", "blade": "cross"},
+        {"k": "shop", "at": 32.4, "w": 1.8, "trade": "kantor", "glazed": true, "paint": "#665448", "band": ["#665448", "KANTOR"], "blade": "coin"}
+      ],
+      "signs": [
+        {"over": [26.85, 30.95], "text": "APTEKA", "style": "green box, cream letters"}
+      ],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_18",
+      "a": [-1450.7, -1244.8],
+      "b": [-1440.9, -1249.2],
+      "len": 10.7,
+      "kit": "pawilon",
+      "seed": 18,
+      "base": "#aaa397",
+      "plinth": "#706e62",
+      "frame": "#504d43",
+      "src": "Mapillary 2024-09 strips 1 to 3 and fast-food map point",
+      "sure": "high",
+      "note": "Low post-war retail base beneath housing. The photos agree on a broad glazed bar unit, with its entry to the left of the long display. The pavement parasol stands in front of the glass.",
+      "units": [
+        {"k": "door", "at": 3.55, "w": 1.65, "glazed": true, "paint": "#4a463b"},
+        {"k": "shop", "at": 7.2, "w": 5.1, "trade": "restauracja", "glazed": true, "paint": "#514f43"}
+      ],
+      "signs": [
+        {"over": [4.65, 9.95], "text": "BAR", "style": "bronze letters"}
+      ],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_28",
+      "a": [-733.5, -1398.3],
+      "b": [-734.1, -1407.0],
+      "len": 8.7,
+      "kit": "kamienica",
+      "seed": 28,
+      "base": "#b2907d",
+      "plinth": "#79716a",
+      "frame": "#9e998d",
+      "src": "Mapillary 2026-10 strips 1 and 2 and convenience and address map points",
+      "sure": "medium",
+      "note": "Historic house on the surface above the tunnel. The seam beside No. 83 separates the visible square grocer's display from the neighbouring arched cafe entry. The house door near the No. 85 map point is inferred beyond the crop.",
+      "units": [
+        {"k": "shop", "at": 2.9, "w": 2.7, "trade": "spozywczy", "glazed": true, "paint": "#79574d", "blade": "apple"},
+        {"k": "door", "at": 5.95, "w": 1.5, "number": "85", "paint": "#62524a"}
+      ],
+      "signs": [
+        {"over": [1.3, 4.65], "text": "SPOŻYWCZY", "style": "dark red painted, cream letters"}
+      ],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_29",
+      "a": [-733.2, -1390.2],
+      "b": [-733.5, -1398.3],
+      "len": 8.1,
+      "kit": "kamienica",
+      "seed": 29,
+      "base": "#be987e",
+      "plinth": "#817469",
+      "frame": "#80786f",
+      "src": "Mapillary 2026-10 strips 1 and 2, plus the matching surface overlap in wall 28 strips 1 and 2",
+      "sure": "high",
+      "note": "Historic surface frontage at No. 83. The photographs together show the wide arched display, a small barred window and the stone-arched cafe entrance. The tunnel strip has no view of the house.",
+      "units": [
+        {"k": "shop", "at": 2.05, "w": 3.4, "trade": "kawa", "glazed": true, "paint": "#514942", "arch": true, "blade": "cup"},
+        {"k": "window", "at": 4.75, "w": 1.15, "dark": true},
+        {"k": "door", "at": 6.8, "w": 1.9, "arch": true, "glazed": true, "number": "83", "paint": "#514942"}
+      ],
+      "signs": [
+        {"over": [0.7, 4.15], "text": "KAWA", "style": "cream letters"}
+      ],
+      "awnings": []
+    }
+  ],
+  "skipped": [
+    {"id": "solidarnosci_06", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_07", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_08", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_10", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_11", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_12", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_13", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_14", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_16", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_17", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_22", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_23", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_24", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_26", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "solidarnosci_01", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_02", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_19", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_20", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_21", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_25", "why": "the city draws no wall here"},
+    {"id": "solidarnosci_03", "why": "All three 2022-12 strips show the W–Z tunnel. This is the tunnel-side wall of No. 85. The surface shop is represented on wall 28."},
+    {"id": "solidarnosci_04", "why": "All three 2022-12 strips show the W–Z tunnel. This is the tunnel-side wall of No. 83. The surface cafe is represented on wall 29."},
+    {"id": "solidarnosci_09", "why": "Mapped ruin. The 2024-11 strip shows a long boarded base beneath a protective canopy, with traces of upper openings. No active ground-floor frontage is visible."},
+    {"id": "solidarnosci_15", "why": "Two winter views show a nearly blank end stretch with a low stone foot. The 2024-11 view repeats the blue-signed pair and door seen farther along wall 14."},
+    {"id": "solidarnosci_27", "why": "All three strips show the blank tiled wall inside the W–Z tunnel. The mapped Senatorska address is above the road."}
+  ]
+}

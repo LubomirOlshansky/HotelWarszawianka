@@ -1152,6 +1152,12 @@ func gap_now() -> float:
 	return maxf(CALL_GAP, minf(DECLINE_MAX, DECLINE_GAP * float(declines)))
 
 
+## After a no the next call is still further off than a card's life and the spacing round it: a call that is due holds no
+## other offer then. Without this a player who lets calls ring out got no ride either for the five to ten minutes of the gap.
+func call_far() -> bool:
+	return declines > 0 and not _call_open and clock - _call_at < gap_now() - 2.0 * OFFER_SPACING
+
+
 ## A call rang just now. Its origin remains attached until the card closes.
 ## The rescue line's pill (card false) counts from its ring.
 func call_rang(card := true, origin := CallOrigin.AUTO) -> void:

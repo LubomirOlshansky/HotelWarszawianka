@@ -39,6 +39,7 @@ const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const Access := preload("res://scripts/access.gd")
 
 const MIN_LEN := 2800.0
 const SHORE_MIN := 14.0
@@ -150,8 +151,8 @@ func _initialize() -> void:
 	var race := _race(map, hud)
 	_fail_path(race, hud)
 	_free(race, map)
-	_skip_after_again(map, hud)
-	_skip_after_again(map, hud, true)
+	await _skip_after_again(map)
+	await _skip_after_again(map, true)
 	_lines()
 	await _play(map)
 	await _check_marina_pad()
@@ -320,7 +321,7 @@ func _v1_baseline(map: WaterMap, hud: Fakes.Hud) -> void:
 	race.free()
 
 
-func _make_race(map: WaterMap, hud: Fakes.Hud, v2 := false) -> Node:
+func _make_race(map: WaterMap, hud: CanvasLayer, v2 := false) -> Node:
 	var race := BoatRace.new()
 	race.v2 = v2
 	race.hud = hud
@@ -428,7 +429,10 @@ func _fail_path(race: Node, hud: Fakes.Hud) -> void:
 		_fail("WYJDŹ did not end the race")
 
 
-func _skip_after_again(map: WaterMap, hud: Fakes.Hud, v2 := false) -> void:
+func _skip_after_again(map: WaterMap, v2 := false) -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	await process_frame  # the HUD builds its cards in _ready
 	var career := Wallet.new()
 	career.persistent = false
 	for id: String in QuestBook.StoryArc.ids():
@@ -438,6 +442,7 @@ func _skip_after_again(map: WaterMap, hud: Fakes.Hud, v2 := false) -> void:
 	story.wallet = career
 	story.hud = hud
 	var race := _make_race(map, hud, v2) as BoatRace
+	race.set_process(false)
 	race.autopilot = false
 	race.wallet = career
 	race.invites = {"boat": ["Szprotka", "Sprat"]}
@@ -451,22 +456,25 @@ func _skip_after_again(map: WaterMap, hud: Fakes.Hud, v2 := false) -> void:
 		if int(career.intro.get("qfail_boat", 0)) != round_number + 1:
 			_fail("one elimination must count as one unsuccessful round")
 		if round_number < StoryQuests.BOAT_FAILURES - 1:
-			hud.press(0)  # AGAIN, inside the same activity
-	if hud.buttons != 3:
+			hud.press_card(0)  # AGAIN, inside the same activity
+	if hud._card_buttons.get_child_count() != 3:
 		_fail("the third unsuccessful round must offer retry, quit and skip")
 	else:
-		hud.press(2)
-		hud.press(0)
+		await process_frame
+		if not _pad_skip(hud):
+			_fail("CH-02 the elimination card must let the D-pad reach SKIP")
+		hud.press_card(0)
 		if QuestBook.StoryArc.is_skipped("boat", career.intro) or race.stage != BoatRace.Stage.OUT:
 			_fail("BACK on the skip confirmation must restore the elimination")
-		hud.press(2)
+		await process_frame
+		_ok(_pad_skip(hud), "CH-02 the restored elimination card still takes the D-pad")
 		var main: Main
 		if v2:
 			main = Main.new()
 			main.boat_race = race
 			race.v2_camera_reset.connect(main.boat_camera_reset)
 			main.fcam.lead = Vector3.FORWARD * 12.0
-		hud.press(1)
+		hud.press_card(1)
 		if v2:
 			_ok(not race.v2_camera(main.flying) and main.fcam.lead == Vector3.ZERO
 					and race.v2_states.is_empty() and race._streaks == null and not race.nitro_on,
@@ -478,6 +486,14 @@ func _skip_after_again(map: WaterMap, hud: Fakes.Hud, v2 := false) -> void:
 	race.free()
 	story.free()
 	career.free()
+	hud.free()
+
+
+func _pad_skip(hud: Hud) -> bool:
+	var down := InputEventJoypadButton.new()
+	down.button_index = JOY_BUTTON_DPAD_DOWN
+	down.pressed = true
+	return hud._card_pad_input(down) and hud._card_pad_input(down) and hud.press_card_selection()
 
 
 func _free(race: Node, map: WaterMap) -> void:
@@ -787,6 +803,7 @@ func _play(_water: WaterMap) -> void:
 	_p_call()
 	_p_chain()
 	_p_story_rematch()
+	_p_classic_results()
 	_p_classic_steering()
 	_p_player_input()
 	_p_roadside_assistance()
@@ -1030,11 +1047,58 @@ func _p_story_rematch() -> void:
 	_ok(_r.stage == BoatRace.Stage.DONE and _r.result == Activity.Result.GOLD, "crossing the line first earns gold")
 	_ok(not intro.has("qrun_boat"), "the finish clears the chapter's run mark before the result card closes")
 	_h.press(0)
+	_ok(intro.get(QuestBook.RUN_KEY + "boat") == QuestBook.RUN_REPLAY, "CH-06 a finished chapter's rematch has a replay mark at the grid")
 	_fr(BoatRace.COUNT + 1.0)
 	_ok(_r.stage == BoatRace.Stage.RACE, "REWANŻ starts another race")
 	_h.abort_pressed.emit()
 	_ok(_idle() and intro.has("qdone_boat") and intro.has("qgold_boat") and not intro.has("qrun_boat"),
 			"REWANŻ then ✕ keeps Szymek's chapter done and gold, with the run mark cleared")
+
+
+## The normal camera respects Calm, and the racing effects end with the race.
+func _p_classic_results() -> void:
+	_rig()
+	_r.board()
+	_r.stage = BoatRace.Stage.RACE
+	var cam := Camera3D.new()
+	_pw.add_child(cam)
+	var calm := Access.calm
+	Access.calm = true
+	_r.shake = 1.0
+	_r.nitro_on = true
+	var pose := cam.global_transform
+	var look: Vector2 = _r.look(1.0)
+	var zoom: float = _r.view_k(1.0)
+	_r.shake_cam(cam, 60.0)
+	_ok(cam.global_transform.is_equal_approx(pose) and look == Vector2.ZERO and zoom == 1.0,
+			"CH-03 Calm cancels the normal race's shake, tilt and zoom")
+	Access.calm = false
+	_r.shake_cam(cam, 60.0)
+	_ok(not cam.global_transform.is_equal_approx(pose), "CH-03 the normal race still shakes with Calm off")
+	Access.calm = calm
+	_r._finish_order.assign([1, 0])
+	_r._finish()
+	_fr(0.6)
+	_ok(is_zero_approx(_r.shake), "CH-04 shake runs down behind the finish card")
+	_r.shake = 1.0
+	_h.press(0)
+	_ok(is_zero_approx(_r.shake), "CH-04 another grid starts without the old shake")
+	_r.stage = BoatRace.Stage.RACE
+	var ring: Dictionary = _r.rings[0]
+	var forward := Vector2(sin(float(ring["yaw"])), cos(float(ring["yaw"])))
+	var centre: Vector2 = _r.player.pos + forward * 0.1 + forward.orthogonal() * 2.0
+	_r.rings[0] = ring.duplicate()
+	_r.rings[0].merge({"x": centre.x, "z": centre.y, "w": 1.0, "gold": false}, true)
+	_r.racers[0]["misses"] = BoatRace.MISSES - 1
+	_r.player.vel = forward * 35.0
+	_r._streaks = BoatStreaks.new()
+	_h.add_child(_r._streaks)
+	_r.shake = 1.0
+	_r._race_tick(STEP)
+	_ok(_r.stage == BoatRace.Stage.OUT and _h.status == "" and not _r._streaks.visible,
+			"CH-07 the third miss hides race status and streaks through the end of the tick")
+	_fr(0.6)
+	_ok(is_zero_approx(_r.shake), "CH-04 shake runs down behind the elimination card")
 
 
 ## Evaluate the police flag from main.gd against the real race on the road and on the river.

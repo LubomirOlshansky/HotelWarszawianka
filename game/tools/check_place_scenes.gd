@@ -82,6 +82,7 @@ func _go() -> void:
 				_clips(entry, city)
 				_car(entry)
 				await _owner(entry)
+	_figures()
 	await _pavement()
 	if problems.is_empty():
 		print("check_place_scenes: OK (%d scenes)" % scenes)
@@ -89,6 +90,19 @@ func _go() -> void:
 		for p in problems:
 			print("check_place_scenes: ", p)
 	quit(0 if problems.is_empty() else 1)
+
+
+## The cast's own figures: who sits down after a fall touches the ground, and who walks keeps his arms down.
+func _figures() -> void:
+	var people := preload("res://scripts/scene_people.gd")
+	var place: Array = people.POSES[people.Family.PLACE]
+	_expect(absf(people.low(place[Props.POSES["down"]], Basis.IDENTITY)) < 0.03, "a figure sitting on the ground hovers or sinks")
+	for look: Array in [[Pedestrians.POSE_CATCH, 0.0, 0.0], [Pedestrians.POSE_LEAP, 0.0, 0.0]]:
+		var x := Pedestrians.dive_place(look, 0.0, true)
+		_expect(absf(x.origin.y - maxf(0.0, people.low(place[look[0]], x.basis))) < 0.001, "a diving figure is lifted by another figure's feet")
+	# Light trousers (0.625 and up) round to the next pose in the shader, arms up, unless it holds a walker at 0.
+	var code := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	_expect("if (walk > 0.0 && mod(INSTANCE_CUSTOM.a, 16.0) < 2.0) {\n\t\t\tshape = 0;" in code, "actor.gdshader: a walker in light trousers takes the next pose")
 
 
 func _expect(ok: bool, text: String) -> void:

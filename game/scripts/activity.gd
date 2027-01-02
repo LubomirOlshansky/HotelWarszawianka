@@ -487,6 +487,11 @@ func target_arrow() -> bool:
 	return true
 
 
+## Beyond this distance, the HUD can show the directional arrow for an activity's target.
+func target_arrow_min_distance() -> int:
+	return 12
+
+
 ## Whether the navigation guide should find a road to this destination.
 func target_by_road() -> bool:
 	return true
@@ -786,7 +791,7 @@ func can_call() -> bool:
 ## chapter this activity resumes (`_resume_id`: known before its call has set the state `_invite` reads).
 func cut_short() -> bool:
 	var id := _invite_id()
-	if id == "":
+	if id == "" and (_restoring or (phase == Phase.IDLE and resume_due)):
 		id = _resume_id
 	return id != "" and story_cut.is_valid() and bool(story_cut.call(id))
 
@@ -820,10 +825,17 @@ func offer_kind() -> OfferSlot.Kind:
 	return OfferSlot.kind_of(self)
 
 
+## This one's waiting call is held by the long gap after a no, so an offer from the road may come before it (the director's
+## `outranked`). Not a cut mission's call back, which the player is owed.
+func gap_holds() -> bool:
+	return not resume_due and hud != null and hud.has_method("call_far") and bool(hud.call_far())
+
+
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
 ## WAIT_FRESH s (the director asks: whoever rang last lets it go first).
 func call_waits() -> bool:
-	return phase == Phase.IDLE and (resume_due or (_session - _waited < WAIT_FRESH and automatic_story(invitation_id())))
+	return phase == Phase.IDLE and (resume_due or (_session - _waited < WAIT_FRESH
+			and not story_closed_now(invitation_id()) and automatic_story(invitation_id())))
 
 
 func automatic_story(id: String) -> bool:
@@ -1212,7 +1224,11 @@ func start() -> void:
 	if before_accept.is_valid():
 		before_accept.call()
 		before_accept = Callable()
-	resume_due = false
+	if _restoring or _invite_id() == _resume_id:
+		resume_due = false
+	else:
+		_resume_free = 0.0
+	came_forward = false
 	# A night run taken by day: the clock jumps to its hour first, so the run sees the night.
 	if run_hours.x >= 0.0 and clock_node != null and clock_node.has_method("local_clock"):
 		GameTime.jump_into(clock_node, hud, run_hours)
@@ -1367,7 +1383,7 @@ func _put_card() -> void:
 		hud.show_card(str(title[0]), str(body[0]), _card_args[2], accent, cards_low, str(title[1]), str(body[1]), _card_args[3])
 	if _card_args.size() > 7 and not (_card_args[7] as Dictionary).is_empty():
 		hud.set_card_ticket(_card_args[7])  # screens v3: the order's or the receipt's parts
-	_own_card(bool(_card_args[6]))
+	_own_card(bool(_card_args[6]) or (phase == Phase.RUN and cards_hold and (_card_args[2] as PackedStringArray).size() >= 3))
 	if _handoff_pending != "" and hud.card_is(self):
 		QuestBook.StoryArc.present(wallet, _handoff_pending)
 		handoff_step(_handoff_pending, "shown")
@@ -1698,7 +1714,7 @@ func _invite_id() -> String:
 ## QUESTS). Before `_refused`, which may change the state `_invite` reads.
 func _declined() -> void:
 	var id := _invite_id()
-	if cut_short() and story_mark.is_valid():
+	if id != "" and cut_short() and story_mark.is_valid():
 		story_mark.call(id, false)  # "Dokończymy?" rings once per mark: a no or a miss lets it go
 	if id != "" and declined.is_valid():
 		declined.call(id)

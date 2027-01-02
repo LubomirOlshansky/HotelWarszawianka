@@ -102,6 +102,7 @@ enum Saved {NONE, TAKEN, BOUGHT, DONE = StoryArc.TAJNY_DONE}
 ##   The payoff (the sticker, the pay, DONE) is one write before CO DALEJ shows (`_window_done`).
 const OWED_KEY := "tajny_owed"
 const WIN_CALL_KEY := "tajny_win_call"
+const DRIVE_TREAT_KEY := "tajny_drive_treat"
 const INVITATION_KEY := "tajny_invitation"
 const CP_KEY := "tajny_cp"
 const GRADE_KEY := "tajny_grade"
@@ -401,6 +402,8 @@ func setup(world: Node3D) -> void:
 			hud.set_vehicle_shown(false)
 	if car != null and car.has_signal("impact"):
 		car.impact.connect(_on_impact)
+	if car != null and car.has_signal("bump_pressure"):
+		car.bump_pressure.connect(_on_bump_pressure)
 	_porsza = Node3D.new()
 	_porsza.name = "KebabuloPorsza"
 	var mi := MeshInstance3D.new()
@@ -429,7 +432,11 @@ func _load_run() -> void:
 	won = int(wallet.intro.get(WON_KEY, 0)) == 1
 
 
-func joined(_ctx: GameCtx) -> void:
+func joined(ctx: GameCtx) -> void:
+	if ctx.soft_things != null:
+		ctx.soft_things.connect(&"player_smash", _on_soft_smash)
+	if ctx.traffic != null and ctx.traffic.has_signal("bike_hit"):
+		ctx.traffic.connect(&"bike_hit", _on_bike_hit)
 	if not active:
 		return
 	if test_jump == "palm" or test_jump == "race":
@@ -681,6 +688,23 @@ func map_closed() -> void:
 	_due = INF
 	_clear_win_call()
 	wallet.release_save()
+
+
+## "Just drive" on the first choice (first10.gd): his offer was on that screen, so the drive is the player's. He rings
+## once, a while later, the orders and the rides stop waiting for him, and the street shows its best scene first.
+func drive_picked() -> void:
+	if not idle() or _win_ring_at == INF:
+		return
+	wallet.hold_save()
+	map_closed()
+	var key := StoryArc.RERING_KEY + StoryArc.TAJNY_KEY
+	var state: Variant = wallet.keep.get(key)
+	if state is Dictionary:
+		wallet.keep_set(key, {"left": state.left, "n": int(Pacer.num("story", "rering_max")) - 1})
+	wallet.keep_set(DRIVE_TREAT_KEY, true)
+	wallet.release_save()
+	if is_inside_tree():
+		get_tree().call_group("street_scenes", "promise", TREAT)
 
 
 ## What the ring's showing writes (story_quests.gd `_ring_shown`): presented, and his call back is armed.
@@ -940,7 +964,9 @@ func _poster() -> Dictionary:
 
 func _offer_card() -> Dictionary:
 	var body := w("offer_body_heli" if _earns_flight() else "offer_body")
-	if intent != "replay":
+	if intent == "replay":
+		body = w("offer_body_replay")
+	else:
 		if saved == Saved.TAKEN:
 			body = w("offer_taken")
 		elif saved >= Saved.BOUGHT:
@@ -1279,7 +1305,11 @@ func _run_tick(dt: float) -> void:
 			if _arrived(dt, at, kmh, v[2], _target, _shop_other, SHOP_R):
 				_counter()
 		Stage.TO_PALM:
-			_bag_t += dt
+			if jobs == null or not jobs.heat_frozen:
+				var before_treat := _bag_t < PALM_TREAT_AT
+				_bag_t += dt
+				if before_treat and _bag_t >= PALM_TREAT_AT:
+					get_tree().call_group("street_scenes", "promise", PALM_TREAT)
 			var r: Vector3 = _palm_kerb["ring"]
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
 			_palm_said = _drive_lines(PALM_LINES, _palm_said, _palm_from, Vector2(at.x - r.x, at.z - r.z).length())
@@ -1325,7 +1355,7 @@ func _drive_lines(lines: Array, said: int, from: float, left: float) -> int:
 ## His dare on the way to Kemal's, the longest quiet drive of the opening: DARE_GOAL m without a hit. He says it once
 ## the player has driven DARE_AFTER m, only while the way left has room for it (DARE_ROOM, straight line), and his
 ## saying it starts the count. A knock of BUMP_SPEED
-## of the player's own (`_on_impact`) starts the metres again. For fun only: no money, no save, no part in the
+## of the player's own starts the metres again. For fun only: no money, no save, no part in the
 ## grade, and nothing waits for it.
 const DARE_GOAL := 300.0
 const DARE_AFTER := 80.0
@@ -1333,11 +1363,21 @@ const DARE_ROOM := 400.0
 ## How long he may take to remark on a hit before it is old news, and how long the full count stays up (s).
 const DARE_KNOCK_LIFE := 4.0
 const DARE_SHOWN := 5.0
+## The sure laugh of this drive, once: a car with a whole pizza (kebab, pieróg) on its roof, asked of the street
+## (crash_scenes.gd `promise`) when the dare is won, or this many metres after he said it if it isn't.
+const TREAT := ["pizza_car", "kebab_car", "pierog_car"]
+const TREAT_AFTER := 400.0
+## And one on the way to the Palm, this many seconds in: after the AI's offer that drive had its longest empty minute.
+const PALM_TREAT := ["three_couriers", "sofa", "melons", "film_set"]
+const PALM_TREAT_AT := 55.0
+var _treat_due := false
+var _treat_m := 0.0
 ## Not said yet: `_dare_m` is then the way driven so far.
 var _dare_due := false
 var _dare := false
 var _dare_m := 0.0
 var _dare_knocks := 0
+var _dare_last_knock := -INF
 var _dare_say := ""
 var _dare_say_t := 0.0
 var _dare_shown := 0.0
@@ -1348,8 +1388,11 @@ func _dare_reset() -> void:
 	_dare = false
 	_dare_m = 0.0
 	_dare_knocks = 0
+	_dare_last_knock = -INF
 	_dare_say = ""
 	_dare_shown = 0.0
+	_treat_due = true
+	_treat_m = 0.0
 
 
 func _dare_tick(dt: float, kmh: float, flying: bool) -> void:
@@ -1357,9 +1400,15 @@ func _dare_tick(dt: float, kmh: float, flying: bool) -> void:
 	_dare_say_t -= dt
 	if _dare_say != "" and (_dare_say_t <= 0.0 or _travel_say(_dare_say, car, true)):
 		_dare_say = ""
+	var drove := 0.0 if flying else absf(kmh) / 3.6 * dt  # by speed, so a tow or a respawn adds nothing
+	if _treat_due and not _dare_due:
+		_treat_m += drove
+		if not _dare or _treat_m >= TREAT_AFTER:
+			_treat_due = false
+			get_tree().call_group("street_scenes", "promise", TREAT, _treat_seen)
 	if flying or not (_dare or _dare_due):
 		return
-	_dare_m += absf(kmh) / 3.6 * dt  # by speed, so a tow or a respawn adds nothing
+	_dare_m += drove
 	if _dare_due or _dare_m < DARE_GOAL:
 		return
 	_dare = false
@@ -1371,11 +1420,21 @@ func _dare_tick(dt: float, kmh: float, flying: bool) -> void:
 	_beat("dare", "won|%d" % _dare_knocks)
 
 
-## A knock: the metres start again at once. He remarks on the first one only.
+## He saw it too.
+func _treat_seen() -> void:
+	if phase == Phase.RUN and stage == Stage.TO_SHOP:
+		_dare_say = "way_roof"
+		_dare_say_t = DARE_SHOWN
+
+
+## A knock restarts the metres immediately, with the cues spaced during sustained contact. He remarks on the first one only.
 func _dare_knock() -> void:
 	if not _dare:
 		return
 	_dare_m = 0.0
+	if _session - _dare_last_knock < 0.35:
+		return
+	_dare_last_knock = _session
 	_dare_knocks += 1
 	hud.cue("fail")
 	if _dare_knocks == 1:
@@ -1400,6 +1459,8 @@ func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:
 	var icons := {"heat": heat} if stage == Stage.TO_PALM else {}
 	var count := ""
 	var fill := heat if stage == Stage.TO_PALM else 0.0
+	if stage == Stage.TO_PALM:
+		count = _pick("bag_heat").format({"n": roundi(heat * 20.0) * 5})  # what the bar under it measures
 	if stage == Stage.TO_SHOP and (_dare or _dare_shown > 0.0):
 		count = _pick("dare_count").format({"m": floori(_dare_m)})
 		fill = _dare_m / DARE_GOAL
@@ -1758,12 +1819,33 @@ func _park_porsza(k: Dictionary) -> void:
 func _on_impact(_collider: Object, speed: float) -> void:
 	if stage == Stage.TO_PALM and speed >= BUMP_SPEED:
 		bumps += 1
-	elif stage == Stage.TO_SHOP and car.last_hit_own >= BUMP_SPEED:
-		_dare_knock()  # his own share: a car that runs into him doesn't cost him the metres
 	elif stage == Stage.RACE and _count <= 0.0 and _porsza != null and car != null \
 			and car.last_hit_own > CollideRules.IMPACT_SPEED \
 			and _porsza.global_position.distance_to(car.global_position) < BUMP_NEAR:
 		_race_say("race_bump")
+
+
+## Closing speed can include the other driver's motion. The dare counts the player's own share.
+func _on_bump_pressure(_collider: Object, _speed: float) -> void:
+	if stage == Stage.TO_SHOP and car.last_hit_own >= BUMP_SPEED:
+		_dare_knock()
+
+
+## A breakable barrier has no solid collision to report through the car.
+func _on_soft_smash(speed: float) -> void:
+	if stage == Stage.TO_SHOP and speed >= BUMP_SPEED:
+		_dare_knock()
+
+
+## A bike hit comes from Traffic. Its player sample still has the speed before the car slowed.
+func _on_bike_hit(at: Vector3, _closing: float, _keep: float, _nudge: Vector3) -> void:
+	if stage != Stage.TO_SHOP:
+		return
+	var towards: Vector3 = at - traffic.player_pos
+	var vel: Vector3 = traffic.player_vel
+	var own := Vector2(vel.x, vel.z).dot(Vector2(towards.x, towards.z).normalized())
+	if own >= BUMP_SPEED:
+		_dare_knock()
 
 
 func _bribe_available() -> bool:

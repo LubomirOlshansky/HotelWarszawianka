@@ -18,7 +18,7 @@ extends SceneTree
 ##   B3 the map's ✕: the map is gone and the game is STILL paused under the garage card (before
 ##      TD-20 the city ran on here), and half a second later too;
 ##   B4 the same with Esc closing the map;
-##   B5 Esc closes the garage card: the game runs;
+##   B5 Esc and Android Back each close the garage card: the game runs;
 ##   B6 the map alone: paused while it is up, running after Esc;
 ##   B7 the pause screen (Esc opens it, Esc or Android Back resumes) and its USTAWIENIA route to the settings card: paused while up, running after;
 ##   B8 the HUD hidden (Kemal's counter, padel): Esc and Android Back open nothing, the game runs.
@@ -38,6 +38,7 @@ const PauseMenu := preload("res://scripts/pause_menu.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const Floor := preload("res://scripts/chair3d/floor.gd")
+const PlayAsPlayer := preload("res://tools/play_as_player.gd")
 const OWNER := "res://scripts/pause_reasons.gd"
 const MAIN := "res://scripts/main.gd"
 ## Frames the game gets to build the prebuilt city and open the garage card.
@@ -58,6 +59,7 @@ func _initialize() -> void:
 	_scripts()
 	await process_frame
 	await _direct_help()
+	_settings_back()
 	_input_routes()
 	_map_hint()
 	await _menu_snapshot()
@@ -330,6 +332,38 @@ func _direct_help() -> void:
 	host._pause.release_all()
 	view.free()
 	host.free()
+
+
+## Use the real Back routing with a HUD fixture that needs no city.
+func _settings_back() -> void:
+	var host := HelpHost.new()
+	host._started = true
+	host._pause = PauseReasons.new(self)
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	view.disable_3d = true
+	root.add_child(view)
+	host.settings.persistent = false
+	view.add_child(host)
+	host.hud = Hud.new()
+	host.hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	view.add_child(host.hud)
+	var panel: SettingsPanel = host.hud.settings_panel
+	panel.closed.connect(host._pause.release.bind(PauseReasons.SETTINGS))
+	for with_feedback: bool in [false, true]:
+		host._pause.hold(PauseReasons.SETTINGS)
+		panel.open({})
+		if with_feedback:
+			panel.open_feedback()
+			host.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			_ok(not panel._feedback.visible and panel.visible and paused, "Back dismisses Feedback alone")
+			if panel._feedback.visible:
+				panel._feedback.close()
+		host.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		_ok(not panel.visible and not paused, "Back dismisses Settings and resumes play")
+		panel.close()
+	host._pause.release_all()
+	view.free()
 
 
 ## Direct entry from a fresh Pause must build a usable guide and return to play.
@@ -681,6 +715,7 @@ func _play() -> void:
 	var stage: SubViewport = _game.garage.card.stage._vp
 	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED and stage.render_target_update_mode != SubViewport.UPDATE_DISABLED,
 			"garage must draw the car stage alone")
+	_ok(PlayAsPlayer.viewed_camera(_game) == ["covered", "covered"], "garage reply does not report a street camera")
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B1 the garage card is open and the game is not paused for it")
 	# B2, B3: the map over the card (screens v3: the card stands alone, no minimap under it, so the
 	# map comes by M or the pad's map button: main._open_full_map), closed by its ✕.
@@ -700,6 +735,7 @@ func _play() -> void:
 			"B3 the ✕ did not close the map alone (button in viewport: %s)" % close_in_view)
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B3 the map closed and the game runs on under the open garage card")
 	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "closing the map exposed the city under the garage")
+	_ok(PlayAsPlayer.viewed_camera(_game) == ["covered", "covered"], "closing the map leaves the camera covered by the garage")
 	_ok(p.still() == ", the game stays paused (garage)", "B3 the log's note after the map closed: '%s'" % p.still())
 	await _frames(30)
 	_ok(paused and _garage_open(), "B3 half a second later the game runs under the open garage card")
@@ -710,9 +746,20 @@ func _play() -> void:
 	await _key(KEY_ESCAPE)
 	_ok(not hud.full_map_open() and _garage_open(), "B4 Esc did not close the map alone (the map takes it first)")
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B4 the map closed with Esc and the game runs on under the open garage card")
-	# B5: the garage card goes.
+	_game.call("_open_full_map")
+	await _frames(3)
+	_game.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(3)
+	_ok(not hud.full_map_open() and _garage_open(), "B4 Android Back closes only the map over the garage")
+	# B5: the garage card goes, with Esc and with Android Back.
 	await _key(KEY_ESCAPE)
-	_ok(not _garage_open(), "B5 Esc did not close the garage card")
+	_ok(not _garage_open() and not paused and not p.held(PauseReasons.GARAGE), "B5 Esc did not close the garage card and resume")
+	_game.garage.open_card()
+	await _frames(3)
+	_ok(_garage_open() and paused and p.held(PauseReasons.GARAGE), "B5 the garage card did not reopen for Android Back")
+	_game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(3)
+	_ok(not _garage_open(), "B5 Android Back did not close the garage card")
 	_ok(not paused and p.still() == "", "B5 the garage card closed and the game does not run%s" % p.still())
 	await _frames(30)
 	_ok(not paused and not _garage_open(), "B5 half a second after the card closed: paused again, or the card came back")
@@ -722,6 +769,7 @@ func _play() -> void:
 	await _tap_minimap()
 	_ok(hud.full_map_open() and paused and p.held(PauseReasons.MAP) and not p.held(PauseReasons.GARAGE), "B6 the map alone: not open, or not paused for it")
 	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the city draws behind the map")
+	_ok(PlayAsPlayer.viewed_camera(_game) == ["covered", "covered"], "map reply does not report a street camera")
 	if hud.full_map_open():
 		hud.full_map.open_screen()
 		_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "quests exposed the city")
@@ -731,6 +779,8 @@ func _play() -> void:
 	await _key(KEY_ESCAPE)
 	_ok(not hud.full_map_open() and not paused and p.still() == "", "B6 the map closed and the game does not run%s" % p.still())
 	_ok(city.render_target_update_mode == driving_mode, "the map did not restore the driving viewport")
+	_ok(PlayAsPlayer.viewed_camera(_game) == [_game._camera_name, _game._camera_source],
+			"closing the map restores the drawn camera and owner in the reply")
 	# B7: screens v3: Esc opens the pause screen (paused for the menu); Esc again resumes.
 	await _key(KEY_ESCAPE)
 	_ok(hud.pause_open() and paused and p.held(PauseReasons.MENU), "B7 Esc did not open the pause screen, or the game is not paused for it")
@@ -793,7 +843,7 @@ func _play() -> void:
 	await _frames(5)
 	_ok(not hud.full_map_open() and not paused and p.still() == "", "B9 with the HUD hidden, a minimap tap or the map button opened the map or paused the game%s" % p.still())
 	hud.visible = true
-	_finish("the garage card with the map over it, closed by the ✕ and by Esc; the map and the settings card alone; no card or map behind a hidden HUD")
+	_finish("the map over the garage closed by ✕ and Esc, the garage closed by Esc and Android Back, the map and settings alone, no card or map behind a hidden HUD")
 
 
 func _garage_open() -> bool:

@@ -15,8 +15,8 @@ const INDEX_PATH := "res://map/index.json"
 const SECTORS := "res://map/sectors/"
 const DEEP := 0.35           # m under the pavement: a door loses its foot
 const LOST := 1.0            # m: the door is a hatch
-const BURIED_SHARE := 0.05
-const LOST_SHARE := 0.017
+const BURIED_SHARE := 0.04
+const LOST_SHARE := 0.012
 const OPEN_BENDS := 0        # bends of the streets with a gap, may only fall
 const L_ROAD := 6.0
 const PLAIN_STONE := 3.0     # facade_kit.gd M_STONE: a plinth or a pier; nothing is drawn on it, so it may go down
@@ -160,17 +160,17 @@ func _walls(at: Transform3D, v: PackedVector3Array, nrm: PackedVector3Array, uv:
 			continue
 		if uv2[q[0]].y < 3.0 or absf(nrm[q[0]].y) > 0.2 or uv[q[0]].x < -0.5 and uv[q[0]].y < -0.5:
 			continue
-		q.sort_custom(func(i: int, k: int) -> bool: return v[i].y < v[k].y)
-		if absf(v[q[0]].y - v[q[1]].y) > 1.0 or uv[q[1]].y > 1.0:
+		var edge := floor_segment(v, uv, q)
+		if edge.size() != 2:
 			continue
-		var a := at * v[q[0]]
-		var b := at * v[q[1]]
+		var a := at * edge[0]
+		var b := at * edge[1]
 		var length := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
-		if length < 1.0:
+		if length < 0.03:
 			continue
 		var n := at.basis * nrm[q[0]]
 		var out := Vector2(n.x, n.z).normalized()
-		var line := a.y - uv[q[0]].y
+		var line := _floor_line(at, v, uv, q)
 		var mid := Vector2(a.x + b.x, a.z + b.z) * 0.5
 		var street := false
 		for d in range(4, int(STREET), 3):
@@ -187,3 +187,40 @@ func _walls(at: Transform3D, v: PackedVector3Array, nrm: PackedVector3Array, uv:
 			worst = maxf(worst, under)
 		if worst >= DEEP:
 			walls.append([worst, length, mid.x, mid.y, uv2[q[0]].x])
+
+
+## Height of UV.y = 0. A house cut out of a long wall fits its storeys by stretching UV.y (facade_sections.gd
+## uv_height), so a corner's height less its UV.y is off by that stretch: the triangle's own scale carries it down.
+static func _floor_line(at: Transform3D, v: PackedVector3Array, uv: PackedVector2Array, tri: Array) -> float:
+	var low: int = tri[0]
+	var high: int = tri[0]
+	for i: int in tri:
+		low = i if uv[i].y < uv[low].y else low
+		high = i if uv[i].y > uv[high].y else high
+	var y0 := (at * v[low]).y
+	var rise := uv[high].y - uv[low].y
+	return y0 - uv[low].y * (((at * v[high]).y - y0) / rise if rise > 0.01 else 1.0)
+
+
+## Intersect the drawn triangles with the inherited UV.y = 0 line. Clipping a facade
+## can leave only one foot vertex on an individual triangle. Use both crossings so the
+## check counts the full floor line, including the pieces at section boundaries.
+static func floor_segment(v: PackedVector3Array, uv: PackedVector2Array, tri: Array) -> PackedVector3Array:
+	var edge := PackedVector3Array()
+	var high := maxf(uv[tri[0]].y, maxf(uv[tri[1]].y, uv[tri[2]].y))
+	if high <= 0.0:
+		return edge
+	var low := minf(uv[tri[0]].y, minf(uv[tri[1]].y, uv[tri[2]].y))
+	if low > 1.0:
+		return edge
+	var y := maxf(low, 0.0)
+	for i in 3:
+		var a: int = tri[i]
+		var b: int = tri[(i + 1) % 3]
+		var ya := uv[a].y
+		var yb := uv[b].y
+		if ya == y:
+			edge.append(v[a])
+		elif (ya < y and yb > y) or (ya > y and yb < y):
+			edge.append(v[a].lerp(v[b], (y - ya) / (yb - ya)))
+	return edge
