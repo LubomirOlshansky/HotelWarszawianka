@@ -1373,7 +1373,7 @@ func _put_card() -> void:
 		hud.show_card(str(title[0]), str(body[0]), _card_args[2], accent, cards_low, str(title[1]), str(body[1]), _card_args[3])
 	if _card_args.size() > 7 and not (_card_args[7] as Dictionary).is_empty():
 		hud.set_card_ticket(_card_args[7])  # screens v3: the order's or the receipt's parts
-	_own_card(bool(_card_args[6]))
+	_own_card(bool(_card_args[6]) or (phase == Phase.RUN and cards_hold and (_card_args[2] as PackedStringArray).size() >= 3))
 	if _handoff_pending != "" and hud.card_is(self):
 		QuestBook.StoryArc.present(wallet, _handoff_pending)
 		handoff_step(_handoff_pending, "shown")

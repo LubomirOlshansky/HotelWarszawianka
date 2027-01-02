@@ -235,18 +235,23 @@ func place(at: Vector3, yaw: float, height_above_ground: float) -> void:
 	rotation.y = yaw
 	yaw_rate = 0.0
 	vel = Vector3.ZERO
-	vy = 0.0
 	_acc = Vector3.ZERO
-	lift_y = -INF
-	_lift_hold = 0.0
-	_lift_wait = 0.0
+	forget_lift()
 	landing = false
 	_launching = true
 	alt_target = height_above_ground
-	_ceiling_wait = 0.0
 	_spin = 0.6
 	reset_physics_interpolation()
 	_shadow.reset_physics_interpolation()
+
+
+## Vertical speed and roof avoidance belong to the old site. Keep the pilot's target altitude.
+func forget_lift() -> void:
+	vy = 0.0
+	lift_y = -INF
+	_lift_hold = 0.0
+	_lift_wait = 0.0
+	_ceiling_wait = 0.0
 
 
 func speed() -> float:

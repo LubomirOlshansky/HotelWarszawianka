@@ -851,7 +851,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 		jobs.first_entered.connect(sample_stand)
 	# First steps: what an existing save already shows ticks quietly, with no reward.
 	if wallet != null:
-		var bought: bool = not wallet.cars.is_empty() or not wallet.tune.is_empty() or bool(wallet.nitro)
+		var bought := FirstSteps.bought(wallet.cars, wallet.tune, wallet.nitro)
 		for id in FirstSteps.from_wallet(wallet.jobs, wallet.ladder, bought):
 			_tick_step(id, true)
 		if wallet.has_signal("job_paid"):
@@ -1793,7 +1793,7 @@ func _delivery_tick() -> bool:
 			return false
 		if _delivery_screen != null:
 			return true
-		if not delivery_pause.is_valid() or str(_boars.start_blocker.call()) != "" or hud.modal_open():
+		if not delivery_pause.is_valid() or not hud.visible or str(_boars.start_blocker.call()) != "" or hud.modal_open():
 			return false
 		_show_delivery_choice()
 		return true
@@ -1809,7 +1809,8 @@ func _delivery_tick() -> bool:
 		wallet.release_save()
 	elif state == DeliveryPick.STORY and _boars != null \
 			and StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs):
-		_boars.offer_after_story(_boars_offer_answered)
+		_boars.offer_after_story(_boars_offer_answered.bind(DeliveryPick.BOARS),
+				_boars_offer_answered.bind(DeliveryPick.DONE))
 	return false
 
 
@@ -1826,6 +1827,14 @@ func _show_delivery_choice() -> void:
 	beat.emit("delivery_choice", "shown", t)
 	if _choice_auto:
 		_pick_delivery.call_deferred(DeliveryChoice.DISMISS)
+
+
+## The delivery choice owns Back even while it is waiting for the pedals to go quiet.
+func back() -> bool:
+	if _delivery_screen == null:
+		return false
+	_delivery_screen.back()
+	return true
 
 
 func _pick_delivery(index: int) -> void:
@@ -1854,13 +1863,15 @@ func _pick_delivery(index: int) -> void:
 
 func _boars_banked() -> void:
 	if _delivery_pick() == DeliveryPick.BOARS:
-		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.BOARS_BANKED, false)
+		var after_story := StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE if after_story else DeliveryPick.BOARS_BANKED, false)
 
 
 ## An explicit in-game quit ends the hunt. Closing the app leaves the saved pick to resume it.
 func _delivery_run_ended(a: Node, _how: String, _seconds: float) -> void:
 	if a == _boars and _delivery_pick() == DeliveryPick.BOARS:
-		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DRIVE)
+		var after_story := StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE if after_story else DeliveryPick.DRIVE)
 
 
 func _boars_offer() -> Dictionary:
@@ -1871,13 +1882,15 @@ func _boars_offer() -> Dictionary:
 
 func _boars_reply(taken: bool) -> void:
 	wallet.hold_save()
-	if not taken or _boars.start_from_choice():
-		_boars_offer_answered()
+	if not taken:
+		_boars_offer_answered(DeliveryPick.DONE)
+	elif _boars.start_from_choice():
+		_boars_offer_answered(DeliveryPick.BOARS)
 	wallet.release_save()
 
 
-func _boars_offer_answered() -> void:
-	_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE)
+func _boars_offer_answered(pick: DeliveryPick) -> void:
+	_keep(Wallet.DELIVERY_CHOICE_KEY, pick)
 
 
 ## LATER to Kebabulo's call leads somewhere: once per save, two things to do close by (`_show_later`).

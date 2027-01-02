@@ -106,6 +106,7 @@ func _initialize() -> void:
 	_skip_round_trip()
 	_settings()
 	_resume()
+	_new_game_flush()
 	await process_frame  # the title's _ready runs inside the tree's first frame
 	_title()
 	await _flush()
@@ -1173,6 +1174,30 @@ func _resume() -> void:
 	off.start_over()
 	_expect(not FileAccess.file_exists(_scratch_off) and not FileAccess.file_exists(off.previous_path()), "--nosave wrote on a new game")
 	off.free()
+
+
+## NEW GAME must keep live progress, and a failed flush must preserve both careers.
+func _new_game_flush() -> void:
+	var w := Wallet.new()
+	w.path = _scratch_dir.path_join("check_save_new_game.cfg")
+	var old := Wallet.new()
+	old.path = w.previous_path()
+	old.pay(20)
+	old.free()
+	w.pay(100)
+	var prior := _bytes(w.previous_path())
+	var primary := _bytes(w.path)
+	w.zl += 50
+	var temp := ProjectSettings.globalize_path(w.path + ".tmp")
+	DirAccess.make_dir_absolute(temp)
+	_expect(not w.start_over() and w.zl == 150 and _bytes(w.path) == primary and _bytes(w.previous_path()) == prior,
+			"SV11: a failed New Game flush must keep the live balance and both save files")
+	DirAccess.remove_absolute(temp)
+	_expect(w.start_over() and w.zl == 0, "SV11: New Game works once the save can be written")
+	var kept := ConfigFile.new()
+	_expect(Wallet.read_whole(w.previous_path(), kept) == "" and kept.get_value("wallet", "zl", 0) == 150,
+			"SV11: New Game keeps the live 150 zł rather than the last written 100 zł")
+	w.free()
 
 
 func _title() -> void:

@@ -59,6 +59,7 @@ func _initialize() -> void:
 	_scripts()
 	await process_frame
 	await _direct_help()
+	_settings_back()
 	_input_routes()
 	_map_hint()
 	await _menu_snapshot()
@@ -331,6 +332,38 @@ func _direct_help() -> void:
 	host._pause.release_all()
 	view.free()
 	host.free()
+
+
+## Use the real Back routing with a HUD fixture that needs no city.
+func _settings_back() -> void:
+	var host := HelpHost.new()
+	host._started = true
+	host._pause = PauseReasons.new(self)
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	view.disable_3d = true
+	root.add_child(view)
+	host.settings.persistent = false
+	view.add_child(host)
+	host.hud = Hud.new()
+	host.hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	view.add_child(host.hud)
+	var panel: SettingsPanel = host.hud.settings_panel
+	panel.closed.connect(host._pause.release.bind(PauseReasons.SETTINGS))
+	for with_feedback: bool in [false, true]:
+		host._pause.hold(PauseReasons.SETTINGS)
+		panel.open({})
+		if with_feedback:
+			panel.open_feedback()
+			host.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			_ok(not panel._feedback.visible and panel.visible and paused, "Back dismisses Feedback alone")
+			if panel._feedback.visible:
+				panel._feedback.close()
+		host.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		_ok(not panel.visible and not paused, "Back dismisses Settings and resumes play")
+		panel.close()
+	host._pause.release_all()
+	view.free()
 
 
 ## Direct entry from a fresh Pause must build a usable guide and return to play.
@@ -717,9 +750,15 @@ func _play() -> void:
 	await _key(KEY_ESCAPE)
 	_ok(not hud.full_map_open() and _garage_open(), "B4 Esc did not close the map alone (the map takes it first)")
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B4 the map closed with Esc and the game runs on under the open garage card")
+	_game.call("_open_full_map")
+	await _frames(3)
+	_game.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(3)
+	_ok(not hud.full_map_open() and _garage_open(), "B4 Android Back closes only the map over the garage")
 	# B5: the garage card goes.
-	await _key(KEY_ESCAPE)
-	_ok(not _garage_open(), "B5 Esc did not close the garage card")
+	_game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(3)
+	_ok(not _garage_open(), "B5 Android Back did not close the garage card")
 	_ok(not paused and p.still() == "", "B5 the garage card closed and the game does not run%s" % p.still())
 	await _frames(30)
 	_ok(not paused and not _garage_open(), "B5 half a second after the card closed: paused again, or the card came back")

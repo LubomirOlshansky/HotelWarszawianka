@@ -138,7 +138,9 @@ func _flow() -> void:
 		s.collect(str(s.entries[i]["id"]))
 	_expect(w.zl == 0, "paid before the 10th")
 	var respect := w.respect
+	var writes := w.write_count()
 	s.collect(str(s.entries[9]["id"]))
+	_expect(w.write_count() == writes + 1, "the tenth mermaid and its milestone did not write together")
 	_expect(w.zl == 150 and w.respect == respect + 5 + 50, "10th: %d zł, respect %d -> %d" % [w.zl, respect, w.respect])
 	_expect(not s.collect(str(s.entries[9]["id"])) and w.zl == 150, "the 10th reward repeated")
 	_expect(Garage.rule("silver", "red", 0, {}, 0, 19) == "locked", "silver open at 19")

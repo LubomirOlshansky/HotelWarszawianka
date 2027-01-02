@@ -176,6 +176,7 @@ func _initialize() -> void:
 	_stand_exits()
 	_window_exits()
 	await process_frame  # The pixel tasting needs its viewport before opening.
+	_replay_offer()
 	_palm_exits()
 	await _first_call()
 	_checkpoint_callback()
@@ -201,6 +202,31 @@ func _initialize() -> void:
 		print("FAIL: " + problem)
 	print("check_tajny: %s" % ("OK (%d checks)" % checks if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
+
+
+## A repeat customer brings the same job, with no promise of a second advance.
+func _replay_offer() -> void:
+	var w := SaveWallet.new()
+	First10.prepare_career(w)
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var t := _opening_install(w, hud, dlg, StopProbe.new())
+	for line: String in t._offer_card()["body"]:
+		_expect("50" in line and "BLIP" in line, "M15-04 the first offer shows the advance in both languages")
+	Tajny.settle(w.intro, true)
+	t.intent = "replay"
+	t.replay_run = true
+	for line: String in t._offer_card()["body"]:
+		_expect("50" not in line and "BLIP" not in line, "M15-04 the replay offer does not promise another advance")
+	var before := w.zl
+	t.start()
+	_expect(t.phase == Tajny.Phase.RUN and w.zl == before, "M15-04 accepting a replay keeps the wallet balance")
+	t.free()
+	dlg.free()
+	hud.free()
+	w.free()
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -1214,9 +1240,13 @@ func _overlapping_choice_input() -> void:
 
 
 func _delivery_choice() -> void:
+	var game := DareGame.new()
+	game._started = true
+	root.add_child(game)
 	var hud := Hud.new()
 	var dlg := Dialogue.new()
-	root.add_child(hud)
+	game.hud = hud
+	game.add_child(hud)
 	root.add_child(dlg)
 	var ui := First10.DeliveryChoice
 	var pick := First10.DeliveryPick
@@ -1251,8 +1281,13 @@ func _delivery_choice() -> void:
 		guide.hud = hud
 		guide._running = true
 		guide._boars = boars
+		a.run_ended.connect(guide._delivery_run_ended)
 		var held := [false]
-		guide.delivery_pause = func(on: bool) -> void: held[0] = on
+		var pauses: Array[bool] = []
+		guide.delivery_pause = func(on: bool) -> void:
+			held[0] = on
+			pauses.append(on)
+			paused = on
 		guide.link_tajny(t)
 		var beats: Array[String] = []
 		guide.beat.connect(func(id: String, how: String, _at: float) -> void: beats.append(id + ":" + how))
@@ -1271,20 +1306,30 @@ func _delivery_choice() -> void:
 		var reloaded := _opening_reload(w)
 		w.intro = reloaded.intro
 		reloaded.free()
-		_expect(guide._delivery_tick() and held[0] and hud.alone_now(), "the saved pending choice opens full screen")
+		hud.hide()
+		_expect(not guide._delivery_tick() and guide._delivery_screen == null and pauses.is_empty()
+				and guide._delivery_pick() == pick.PENDING and guide._delivery_holds_call(),
+				"an expired receipt in PHOTO leaves the choice pending without pausing the tree")
+		hud.show()
+		_expect(guide._delivery_tick() and held[0] and hud.alone_now() and pauses == [true],
+				"the saved pending choice opens full screen once the HUD returns")
 		var screen := guide._delivery_screen
 		_expect(screen != null and screen.buttons.size() == 3 and screen.buttons[1].text.contains(str(boars.opening_pay())),
 				"the screen has one action per path and the hunt's own pay")
 		if screen == null:
 			continue
 		_choice_fits(screen)
-		_choice_waits(guide, screen, i)
+		_choice_waits(guide, screen, i, game)
 		t.story_ring_shown = func(_act: Node) -> void:  # story_quests.gd `_ring_shown`
 			StoryArc.present(w, StoryArc.TAJNY_KEY)
 			w.keep_set(RETRY_KEY, {"left": 90.0, "n": 0})
 		# A finger resting on another button: the screen lets go of it as it hides, which is a press too.
 		screen.hidden.connect(func() -> void: screen.buttons[1 if i == 0 else 0].pressed.emit())
-		screen.buttons[i].pressed.emit()
+		if i == ui.DISMISS:
+			_expect(guide.back() and guide._delivery_screen == null and not paused and game.pause_requests == 0,
+					"Back after the grace period dismisses the choice without opening Pause")
+		else:
+			screen.buttons[i].pressed.emit()
 		screen.buttons[i].pressed.emit()
 		_expect(not held[0] and not hud.alone_now() and guide._delivery_screen == null and beats.size() == 2,
 				"one shown event and one pick, even on a double press")
@@ -1299,8 +1344,14 @@ func _delivery_choice() -> void:
 						"the story's result offers boars and leaves TESŁO available to call")
 				_expect(is_equal_approx(t._card_life, Tajny.NEXT_LIFE), "the story's result leaves the street by itself")
 				t.card_pressed(t._boars_button)
-				_expect(boars.stage == BoarRush.Stage.READY and guide._delivery_pick() == pick.DONE,
-						"the result's boar button starts the hunt directly")
+				_expect(boars.stage == BoarRush.Stage.READY and guide._delivery_pick() == pick.BOARS,
+						"the result's boar button starts the hunt and saves the pending run")
+				boars.phase = Activity.Phase.IDLE
+				guide._delivery_tick()
+				_expect(boars.run_serial == 2 and boars.phase == Activity.Phase.RUN, "a story-first hunt resumes after closing the app")
+				guide._boars_banked()
+				boars.finish()
+				_expect(guide._delivery_pick() == pick.DONE, "banking the story-first hunt ends the handoff")
 			1:
 				_expect(guide._delivery_pick() == pick.BOARS and boars.stage == BoarRush.Stage.READY and t.idle(),
 						"JADĘ starts the hunt without a second offer")
@@ -1331,7 +1382,7 @@ func _delivery_choice() -> void:
 		guide.free()
 		boars.free()
 		_heli_done(t)
-	hud.free()
+	game.free()
 	dlg.free()
 
 
@@ -1349,7 +1400,10 @@ func _choice_fits(screen: First10.DeliveryChoice) -> void:
 
 ## The choice opens over the driving with a button where GAS was: a thumb that goes on tapping the pedal, or lets go of
 ## it late, picks nothing; a press after a moment's rest does.
-func _choice_waits(guide: First10, screen: First10.DeliveryChoice, i: int) -> void:
+func _choice_waits(guide: First10, screen: First10.DeliveryChoice, i: int, game: DareGame) -> void:
+	_expect(guide.back(), "the choice owns Back")
+	_expect(guide._delivery_screen == screen and paused and game.pause_requests == 0,
+			"Android Back has no effect inside the choice's grace period")
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.position = screen.buttons[i].get_global_rect().get_center()
@@ -1428,10 +1482,17 @@ func _restored_boar_offer() -> void:
 					"accept": boars.card_pressed(0)
 					"decline": boars.card_pressed(1)
 					"expire": boars._process(boars.life_now() + 0.1)
-				_expect(w.intro[key] == pick.DONE and w.saved.size() == 1,
+				var want: int = pick.BOARS if answer == "accept" else pick.DONE
+				_expect(w.intro[key] == want and w.saved.size() == 1,
 						"%s: resolving the offer saves the handoff exactly once" % answer)
 				_expect((boars.phase == Activity.Phase.RUN) == (answer == "accept"),
 						"%s: only accepting starts the hunt" % answer)
+			elif launch == 3 and answer == "accept":
+				_expect(w.intro[key] == pick.BOARS and boars.phase == Activity.Phase.RUN and not hud.card_showing(),
+						"the accepted restored offer resumes the hunt directly")
+				boars.drop(true)
+				guide._delivery_run_ended(boars, "quit", 0.0)
+				_expect(w.intro[key] == pick.DONE, "explicitly quitting the story-first hunt ends the handoff")
 			elif launch == 3:
 				_expect(w.intro[key] == pick.DONE and boars.idle() and not hud.card_showing(),
 						"%s: the resolved handoff does not return after another launch" % answer)
@@ -1517,8 +1578,13 @@ class Street extends Node:
 
 
 class DareGame extends Main:
+	var pause_requests := 0
+
 	func _ready() -> void:
 		pass
+
+	func _open_settings(_menu := false) -> void:
+		pause_requests += 1
 
 
 ## Real collision reports and soft sweeps reach the quest through the game's usual signal wiring.
@@ -1569,7 +1635,23 @@ func _dare_contacts() -> void:
 	game.soft_things.car = car
 	var ctx := Main.GameCtx.new()
 	ctx.soft_things = game.soft_things
+	var traffic := Main.Traffic.new()
+	game.add_child(traffic)
+	traffic.set_physics_process(false)
+	t.traffic = traffic
+	ctx.traffic = traffic
 	t.joined(ctx)
+	t._session += 1.0
+	t._dare_m = 100.0
+	var before := t._dare_knocks
+	traffic.player_pos = car.global_position
+	var bike := traffic.player_pos + Vector3(4, 0, 0)
+	traffic.bike_hit.emit(bike, 10.0, 0.5, Vector3.ZERO)
+	_expect(t._dare_m == 100.0 and t._dare_knocks == before, "a bike hitting a stationary player leaves the dare alone")
+	traffic.player_vel = Vector3(10, 0, 0)
+	car.vel = Vector3.ZERO
+	traffic.bike_hit.emit(bike, 10.0, 0.5, Vector3.ZERO)
+	_expect(t._dare_m == 0.0 and t._dare_knocks == before + 1, "driving into a bike resets the clean distance once")
 	var sector := Node3D.new()
 	sector.name = "s_0_0"
 	sector.set_meta(&"soft", {"ids": PackedStringArray(["fence"]), "kinds": PackedStringArray(["fence"]),
@@ -1581,7 +1663,7 @@ func _dare_contacts() -> void:
 	car.vel = Vector3.FORWARD * 15.0
 	t._dare_m = 100.0
 	t._session += 1.0
-	var before := t._dare_knocks
+	before = t._dare_knocks
 	game.soft_things.step(1.0 / 60.0)
 	for i in 50:
 		car.position += car.vel / 60.0

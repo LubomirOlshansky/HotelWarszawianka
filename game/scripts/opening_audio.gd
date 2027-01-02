@@ -8,7 +8,6 @@ extends Node
 ## tenth of the loudness: heard, not listened to) and back over 3 s: the mixer's "opening" row
 ## (sfx.gd DUCKS).
 
-const CameraShots := preload("res://scripts/camera_shots.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const LINE_FILE := "res://audio/opening/opening_line.ogg"
 const LINE_DB := 0.0
@@ -59,10 +58,8 @@ func _process(_dt: float) -> void:
 
 
 ## The shot of the car ended (done or skipped by a tap).
-func flight_ended() -> void:
+func flight_ended(skipped: bool) -> void:
 	_flight_over = true
-	# A shot that ends well before its length was skipped by a tap (the signal does not say).
-	var skipped := (Time.get_ticks_msec() * 0.001 - _t0) < CameraShots.OPEN_TIME - 0.3
 	if skipped and _voice != null and _voice.playing:
 		var t := create_tween()
 		t.tween_property(_voice, "volume_db", -40.0, 0.3)

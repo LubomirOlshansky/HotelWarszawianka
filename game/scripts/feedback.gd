@@ -234,7 +234,7 @@ func _build() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	# A tap beside the card puts the keyboard away first, and closes the card when it is already down.
 	shade.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			if _keyboard_height() > 0.0 or _text.has_focus() or _email.has_focus():
 				_hide_keyboard()
 			else:

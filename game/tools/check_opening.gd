@@ -34,11 +34,41 @@ func _run() -> void:
 		_street(heading)
 		_street(heading, true)
 	_far_palace()
+	_end_reason()
 	if _problems == 0:
 		print("opening: OK (%.1f s, from above and from the street)" % Shots.OPEN_TIME)
 	else:
 		print("opening: %d problem(s)" % _problems)
 	quit(0 if _problems == 0 else 1)
+
+
+## A late tap and a natural finish must tell the audio owner which way the shot ended.
+func _end_reason() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var cam := Camera3D.new()
+	world.add_child(cam)
+	var shots := Shots.new()
+	world.add_child(shots)
+	shots.setup(cam, world)
+	var reasons: Array[String] = []
+	shots.ended.connect(func(what: String) -> void: reasons.append(what))
+	for tapped: bool in [true, false]:
+		reasons.clear()
+		shots.opening(Vector3.ZERO, 0.0, -30.0)
+		for frame in 2:
+			shots.frame(Transform3D.IDENTITY, 80.0, 1.0 / FPS)
+		shots.frame(Transform3D.IDENTITY, 80.0, 1.8)
+		if tapped:
+			shots.skip()
+		for frame in _frames():
+			if not shots.playing():
+				break
+			shots.frame(Transform3D.IDENTITY, 80.0, 1.0 / FPS)
+		var expected := "opening skipped" if tapped else "opening"
+		if reasons != [expected]:
+			_fail("expected '%s' at the audio handoff, got %s" % [expected, reasons])
+	world.free()
 
 
 func _above(heading: float) -> void:

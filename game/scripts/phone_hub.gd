@@ -62,6 +62,7 @@ var unread: Callable
 var over: Callable
 
 var _frame: PanelContainer
+var _locked := false
 var _body: VBoxContainer
 var _scroll: ScrollContainer
 ## The wallpaper under the handset's glass, on the home only.
@@ -181,6 +182,16 @@ func _feedback_open() -> bool:
 	return _feedback != null and _feedback.visible
 
 
+## A screen above the handset takes the GUI focus while its buttons are visible.
+func lock_focus(on: bool) -> void:
+	_locked = on
+	_frame.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if on or _feedback_open() else Control.FOCUS_BEHAVIOR_INHERITED
+	if on:
+		Gamepad.drop_focus(_frame)
+	elif visible and Gamepad.in_use():
+		_focus_pad("unread")
+
+
 func open_feedback(where: String) -> void:
 	if _feedback == null:
 		_feedback = Feedback.new()
@@ -203,7 +214,7 @@ func _keep_feedback_focus(focused: Control) -> void:
 
 
 func _feedback_closed() -> void:
-	_frame.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	_frame.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if _locked else Control.FOCUS_BEHAVIOR_INHERITED
 	if visible and _app == "":
 		_focus_pad("app_cotam")
 		home_layout_changed.emit()
@@ -250,7 +261,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventJoypadButton and event.is_pressed()):
+	if _locked or not visible or not (event is InputEventJoypadButton and event.is_pressed()):
 		return
 	if _feedback_open():
 		get_viewport().set_input_as_handled()
@@ -532,7 +543,7 @@ func _header(title: Array) -> void:
 
 ## Start on the screen's own first button, so the D-pad has a focus target that is not the cross.
 func _focus_pad(preferred := "") -> void:
-	if _feedback_open():
+	if _locked or _feedback_open():
 		return
 	Gamepad.focus_all(_body, pt)
 	var last: Button

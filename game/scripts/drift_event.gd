@@ -724,6 +724,9 @@ func _run_card(total: int, fresh: bool) -> void:
 func _track_card(total: int, fresh: bool) -> void:
 	var save: Dictionary = wallet.keep if wallet != null else {}
 	var got := DriftStars.earned(line.goals, drive.points) if finished else 0
+	var hold := wallet != null and wallet.has_method("hold_save")
+	if hold:
+		wallet.hold_save()
 	var paid: Array = DriftStars.take(save, line.key, got)
 	if fresh:
 		_keep_best(DriftStars.run_key(line.key), total)
@@ -731,6 +734,8 @@ func _track_card(total: int, fresh: bool) -> void:
 		wallet.pay(int(paid[1]), int(paid[2]), "")
 		_paid += int(paid[1])
 		wallet.save()
+	if hold:
+		wallet.release_save()
 	var head := "%s · %s" % [_w("no_finish" if not finished else "record" if fresh else "run"), DriftUi.num(total)]
 	if fresh:
 		best = total
@@ -758,7 +763,7 @@ func _rival_says(fresh: int, kept: int) -> void:
 		_queue_say(line.key + "_lost")
 
 
-## The final's two (or more) runs are in: a win, a loss or a draw (one more pair).
+## The pair's two runs are in: a win, a loss or a draw (one more pair).
 func final_result(you: int, him: int) -> void:
 	_ui.bar_on = false
 	var line_t := "%s %s · %s %s" % [_w("you"), DriftUi.num(you), _w("hrabia"), DriftUi.num(him)]
@@ -812,6 +817,9 @@ func _award() -> void:
 		return
 	_won_paid = true
 	_paid += PRIZE_ZL
+	var hold := wallet != null and wallet.has_method("hold_save")
+	if hold:
+		wallet.hold_save()
 	if wallet != null:
 		var paints: Variant = wallet.get("paints")
 		if paints is Dictionary:
@@ -821,7 +829,9 @@ func _award() -> void:
 		story_finished.call(run_story)
 	run_story = ""
 	if wallet != null:
-		wallet.keep_set(FINAL_LOST_KEY, null)  # saves the paint and the done mark with the money, at once
+		wallet.keep_set(FINAL_LOST_KEY, null)
+	if hold:
+		wallet.release_save()
 
 
 func _prize_words() -> String:
@@ -850,6 +860,8 @@ func _card_button(id: String) -> void:
 		"again":
 			pair += 1
 			final_run = 1
+			you_runs.clear()
+			him_runs.clear()
 			_ui.hide_result()
 			_new_run()
 		"take":

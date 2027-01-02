@@ -87,7 +87,7 @@ const EVENT_KEYS: Array[Dictionary] = [
 
 enum { IDLE, FLY, OUT_MID, OUT, HOLD, BACK_MID, HOME, OPEN, EVENT }
 
-## A moment ended (done, skipped or stopped): its name ("fly-in", "look", "opening").
+## A moment ended: its name, with a reason for an interrupted opening.
 signal ended(what: String)
 
 var host: Node
@@ -299,7 +299,7 @@ func stop() -> void:
 	state = IDLE
 	print("camera: %s stopped" % moment)
 	_caption_free()
-	var what := moment
+	var what := "opening stopped" if moment == "opening" else moment
 	moment = ""
 	_skipped = false
 	ended.emit(what)
@@ -496,9 +496,10 @@ func _open_frame(follow_xf: Transform3D, follow_size: float, dt: float) -> bool:
 		cam.size = follow_size
 	state = IDLE
 	print("camera: opening done")
+	var what := "opening skipped" if _skipped else "opening"
 	moment = ""
 	_skipped = false
-	ended.emit("opening")
+	ended.emit(what)
 	return not street
 
 

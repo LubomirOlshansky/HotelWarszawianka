@@ -30,23 +30,31 @@ extends Node3D
 ##                  seconds out of the picture (from later than to: across the loop's end); "y" may be a map height; "link": [id, id] stretches a line between two others; "linear": no
 ##                  stop at each key
 ##                  "flock": n draws it n times, scattered in the air round its own place; "flap": wingbeats and "spin":
-##                  turns a loop, in whole numbers
-## "pose" on a "boar" or "piglet" of the cast: "yoga", "fall", "back", "sit" or "graze" (`_boar_pose`).
+##                  turns a loop, in whole numbers; "size": [[second, times], ...] lets it (and its flock's spread)
+##                  grow or shrink, so nothing pops into the picture
+## "pose" on a "boar" or "piglet" of the cast: "yoga", "fall", "back", "sit", "graze" or "dance" (`_boar_pose`).
 ## "slide": [[metres, degrees], ...] turns a mover's nose off its way, eased between the marks: a car that drifts on snow (+ to the right).
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
 ## "match": a match day in Stadion Leguminy (match_show.gd, and match_ultras.gd for one with "flares", have the line's format).
 ## "rave": a techno rave under a bridge, with a lens of its own (rave_show.gd has the line's format).
 ## "cam": [[second, [x, y, z] in the middle of the picture, metres of height], ...]: the camera's way, at the frame's own angle.
+## "lamps": [{"at": [x, z], "up", "range", "paint", "energy": [[second, energy], ...]}]: lights on the
+## boars alone, whose coats are dark in the evening.
 ## "air": true on a mover or a figure: it flies, so it touches nobody and may be faster than a car.
 ## "lift": a camera on a bridge that a boar knocks over, then a flight to the skyline (lift_show.gd).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
-## Karowa's night rally: still_reel_rally.gd IDS; Hotel Warszawa's star and its roof snow: still_reel_hotel.gd IDS.
+## Karowa's night rally: still_reel_rally.gd IDS; Fabryka Norblina's conga and its choir: still_reel_norblin.gd IDS.
+## Hotel Warszawa's star and its roof snow: still_reel_hotel.gd IDS.
 ## Towarowa in a few years, its flying cars: still_reel_future.gd IDS.
 ## Dworzec Wileński's lads, regulars and boar riders: still_reel_praga.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
+## "swing": true with it: seven poses from one side to the other in place of two, for the meshes that have them (still_reel_norblin.gd);
+## "reach": half the wheelbase it is turned on, where a lamp has to turn like the lorry that carries it.
+## "phase": strides ahead of the others, so that a line of dancers moves as a wave.
+## "sway": [degrees, times a loop] of a mover that leans from side to side as it goes, everybody together: a choir.
 ## "marks": [[x, z, x, z, ...], ...]: dark tyre marks on what one walks on there (a bridge's deck), each one brush of rubber.
 ## "door": true lets one walk into a house: its way ends inside a real doorway.
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
@@ -82,6 +90,7 @@ const River := preload("res://scripts/still_reel_river.gd")
 const Evening := preload("res://scripts/still_reel_evening.gd")
 const Knit := preload("res://scripts/still_reel_knit.gd")
 const Rally := preload("res://scripts/still_reel_rally.gd")
+const Norblin := preload("res://scripts/still_reel_norblin.gd")
 const Future := preload("res://scripts/still_reel_future.gd")
 const Hotel := preload("res://scripts/still_reel_hotel.gd")
 const Praga := preload("res://scripts/still_reel_praga.gd")
@@ -113,6 +122,8 @@ var cast: Array[Dictionary] = []
 var _map: Node = null
 var _main: Node = null
 var _show: Node3D = null  ## the match day, if the place has one
+const BOAR_LIGHT := 1 << 15  ## the layer that the reel's own "lamps" shine on
+var _lamps: Array = []  ## the place's own "lamps": [light, [[second, energy], ...]]
 var _clear: Array = []  ## the parked cars still to be taken away: [x, z]
 var _t := 0.0
 var shown := 0.0  ## the second that this picture shows
@@ -180,6 +191,16 @@ func setup(spec: Dictionary, map: Node) -> void:
 	if spec.has("marks"):
 		_tyre_marks(spec["marks"])
 	_build_pools()
+	for d: Dictionary in spec.get("lamps", []):
+		var o := OmniLight3D.new()
+		var at := Vector2(d["at"][0], d["at"][1])
+		o.position = Vector3(at.x, _level(at, "ground") + float(d["up"]), at.y)
+		o.omni_range = float(d["range"])
+		o.light_color = Color(str(d["paint"]))
+		o.shadow_enabled = false
+		o.light_cull_mask = BOAR_LIGHT
+		add_child(o)
+		_lamps.append([o, d["energy"]])
 	if spec.has("match") and map != null:
 		var day: Dictionary = spec["match"]
 		_show = MatchBear.new() if day.has("bear") else (MatchUltras.new() if day.has("flares") else MatchShow.new())
@@ -193,6 +214,10 @@ func setup(spec: Dictionary, map: Node) -> void:
 		var fly := Flight.new()
 		fly.way = _camera_way
 		fly.reel = self
+		if _main != null and _main.get("flags") is Object:
+			(_main.get("flags") as Object).set("no_ghost", true)  # the see-through hole round the player's car, which nobody sees here
+		for m: ShaderMaterial in map.get("cut_materials"):
+			m.set_shader_parameter("fade_radius", 0.0)  # and the trunks' own, which waits in the middle of the picture
 		add_child(fly)
 	elif spec.has("rave") and map != null:
 		_show = RaveShow.new()
@@ -376,6 +401,10 @@ static func _kind(mesh: String) -> String:
 		return "bike"
 	if mesh in ["flake", "wurst", "puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool", "camera_flash", "star_shades", "star_chain", "star_hat", "roof_slab", "roof_burst", "roof_heap", "snow_lump"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
+	if mesh in Norblin.PROPS or mesh in ["glow_pool", "glow_beam"]:  # snow, paint and light on the ground
+		return "line"
+	if Norblin.owns(mesh):
+		return "person"
 	return "car" if mesh in ["car", "taxi", "van", "police", "teslo", "teslo_fly", "city_sedan", "city_suv", "city_hatch", "city_van", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
 
@@ -440,7 +469,7 @@ func figures(t: float) -> Array:
 	var out := []
 	for m in movers:
 		var road: Dictionary = roads[m["road"]]
-		var reach: float = REACH[m["kind"]]
+		var reach: float = m.get("reach", REACH[m["kind"]])
 		for k: int in m["copies"]:
 			var s := along(m, k, t)
 			if is_nan(s):
@@ -455,11 +484,15 @@ func figures(t: float) -> Array:
 				fwd = fwd.rotated(Vector3.UP, -deg_to_rad(_eased(m["slide"], s)))
 			var mesh := str(m["mesh"])
 			if m.has("stride"):
-				var u := s / float(m["stride"])
+				var u := s / float(m["stride"]) + float(m.get("phase", 0.0))
 				side.y += float(m.get("bound", 0.28)) * absf(sin(PI * u))
-				if mesh.ends_with("_a") and int(u) % 2 == 1:
+				if m.has("swing"):
+					mesh = "%s_p%d" % [mesh.trim_suffix("_a"), roundi(sin(PI * u) * 3.0) + 3]
+				elif mesh.ends_with("_a") and int(u) % 2 == 1:
 					mesh = mesh.trim_suffix("_a") + "_b"
 			var one := _stand((a + b) * 0.5 + side, fwd, 0.0, m)
+			if m.has("sway"):
+				one *= Transform3D(Basis(Vector3.BACK, deg_to_rad(float(m["sway"][0])) * sin(TAU * float(m["sway"][1]) * t / span)), Vector3.ZERO)
 			if m.has("stroke"):
 				one *= River.stroke(str(m["mesh"]), TAU * float(m["stroke"]) * t / span + float(m.get("beat", 0.0)))
 			out.append([m["id"], m["kind"], mesh, one, _boar_step(m, s) if _is_boar(mesh) else _paint(m)])
@@ -474,10 +507,12 @@ func figures(t: float) -> Array:
 				out.append([c["id"], "line", c["mesh"], Transform3D(Basis.looking_at(d) * Basis.from_scale(Vector3(1.0, 1.0, d.length())), (ends[0] + ends[1]) * 0.5), _paint(c)])
 			continue
 		var f: Variant = _keyed(c, fposmod(t, span))
+		var size := _eased(c["size"], fposmod(t, span)) if c.has("size") else 1.0
 		for i in int(c.get("flock", 1)) if f != null else 0:
 			var one: Transform3D = f
+			one.basis = one.basis.scaled(Vector3.ONE * size)
 			if i > 0:  # a spiral, each a little higher or lower than the last
-				one.origin += Vector3(cos(i * 2.4), 0.45 * sin(i * 1.7), sin(i * 2.4)) * 2.1 * sqrt(i)
+				one.origin += Vector3(cos(i * 2.4), 0.45 * sin(i * 1.7), sin(i * 2.4)) * 2.1 * sqrt(i) * size
 			if c.has("flap"):
 				one.basis *= Basis.from_scale(Vector3(1.0, 1.1 + sin(TAU * (float(c["flap"]) * t / span + i * 0.37)), 1.0))
 			if c.has("pose"):
@@ -517,6 +552,11 @@ func _boar_pose(c: Dictionary, t: float) -> Transform3D:
 			var roll := sin(u * (13.0 if falls else 9.0)) * (0.22 if falls else 0.04) * up * (1.0 - down) - PI * 0.5 * down
 			var h := (0.38 if a > 0.0 else -0.27) * sin(a) * k
 			return Transform3D(Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, a), Vector3(-0.2 * k * down, h + 0.4 * k * down, -0.4 * k * up * (1.0 - down)))
+		"dance":  # up on its hind legs when it comes ("hide"), then from side to side, a beat a side at 120 a minute
+			var since := float(c["hide"][1]) if c.has("hide") else 0.0
+			var rise := smoothstep(since + own * 0.3, since + 0.4 + own * 0.3, t)
+			var beat := sin(TAU * t)
+			return Transform3D(Basis(Vector3.BACK, 0.3 * beat * rise) * Basis(Vector3.RIGHT, 1.2 * rise), Vector3(0.12 * beat * rise, (0.36 + 0.12 * absf(beat)) * k * rise, 0.0))
 		"back":
 			return Transform3D(Basis(Vector3.BACK, PI + sway * 0.16), Vector3(0.0, 1.15 * k, 0.0))
 		"sit":
@@ -638,6 +678,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		return Knit.mesh(id)
 	if id in Rally.IDS:
 		return Rally.mesh(id)
+	if Norblin.owns(id):
+		return Norblin.mesh(id)
 	if id in Future.IDS:
 		return Future.mesh(id)
 	if id in Praga.IDS:
@@ -1003,6 +1045,11 @@ func _build_pools() -> void:
 	var gait: ShaderMaterial = null
 	var most := {}
 	for m in movers:
+		if m.has("swing"):
+			for k in 7:
+				var pose := "%s_p%d" % [str(m["mesh"]).trim_suffix("_a"), k]
+				most[pose] = int(most.get(pose, 0)) + int(m["copies"])
+			continue
 		for mesh: String in [m["mesh"], str(m["mesh"]).trim_suffix("_a") + "_b"] if str(m["mesh"]).ends_with("_a") else [m["mesh"]]:
 			most[mesh] = int(most.get(mesh, 0)) + int(m["copies"])
 	for c in cast:
@@ -1036,6 +1083,8 @@ func _build_pools() -> void:
 			mmi.set_instance_shader_parameter(&"soft_fan", true)
 		mmi.material_override = Knit.material(id) if id in Knit.IDS and Knit.material(id) != null else mat
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		if _is_boar(id):
+			mmi.layers |= BOAR_LIGHT
 		add_child(mmi)
 		_pools[id] = {"mm": mm}
 
@@ -1062,6 +1111,8 @@ func _hero_nodes(id: String, n: int) -> Array:
 func _place(t: float) -> void:
 	if _show != null:
 		_show.call("pose", fposmod(t, span) if _show is RaveShow or _show is LiftShow else fposmod(t + 8.0, span) - 8.0)  # the lead-in before the first second is before the show
+	for l: Array in _lamps:
+		(l[0] as OmniLight3D).light_energy = _eased(l[1], fposmod(t, span))
 	var used := {}
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and has_node("TyreMarks"):

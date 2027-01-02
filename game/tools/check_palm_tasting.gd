@@ -152,6 +152,20 @@ func _test_version() -> void:
 	tap.position = view._buttons[1].get_global_rect().get_center()
 	view._input(tap)
 	_expect(view.beat == Tasting2.Beat.SHOWN and not view._show_portion, "tasting2: the second button shows the delivery")
+	var down := InputEventJoypadButton.new()
+	down.button_index = JOY_BUTTON_DPAD_DOWN
+	down.pressed = true
+	var confirm := InputEventJoypadButton.new()
+	confirm.button_index = JOY_BUTTON_A
+	confirm.pressed = true
+	for choose_delivery: bool in [true, false]:
+		view._go(Tasting2.Beat.CHOOSE)
+		view._process(0.5)
+		if choose_delivery:
+			view._input(down)
+		view._input(confirm)
+		_expect(view.beat == Tasting2.Beat.SHOWN and view._show_portion != choose_delivery,
+				"tasting2: D-pad down then A shows delivery, A alone shows portion (down %s)" % choose_delivery)
 	tap.position = view._skip.get_global_rect().get_center()
 	view._input(tap)
 	for i in 30:

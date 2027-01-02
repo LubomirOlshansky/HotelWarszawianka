@@ -75,7 +75,7 @@ func _initialize() -> void:
 	_physics()
 	_turn_and_match()
 	_tipsy()
-	_room_and_door()
+	await _room_and_door()
 	_view()
 	if _bad == 0:
 		print("check_tapczan: OK")
@@ -894,8 +894,43 @@ func _room_and_door() -> void:
 				if not MapMarkers.shows(int(mk["layer"]), view, ctx):
 					_fail("the pub's mark should show on both maps, free and in the air")
 	t.tipsy._stop()
+	t.start()
+	var pad_ui: Control = t.room._ui
+	_pub_button(pad_ui, JOY_BUTTON_DPAD_DOWN)
+	_pub_button(pad_ui, JOY_BUTTON_A)
+	if not pad_ui.taps_open:
+		_fail("IN-01 D-pad and A do not open the taps")
+	_pub_button(pad_ui, JOY_BUTTON_DPAD_DOWN)
+	_pub_button(pad_ui, JOY_BUTTON_A)
+	if t.room.pints != 1:
+		_fail("IN-01 A on a tap row must pour once")
+	pad_ui.open_taps()
+	_pub_button(pad_ui, JOY_BUTTON_B)
+	if pad_ui.taps_open or not t.room.inside:
+		_fail("IN-01 B must close only the list")
+	_pub_button(pad_ui, JOY_BUTTON_B)
+	if t.room.inside:
+		_fail("IN-01 a second B must leave the pub")
+	t.start()
+	t.room.play("office")
+	var match_view: PongMatch = t.room._pong
+	match_view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.room.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await process_frame
+	if match_view.inside or not t.room.inside:
+		_fail("IN-04 Android Back must leave Pong and keep the pub open")
+	t.room.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	if t.room.inside:
+		_fail("IN-04 the next Android Back must leave the pub")
 	t.room._ui_layer.queue_free()
 	t.room.queue_free()
+
+
+func _pub_button(ui: Control, button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = true
+	ui._input(event)
 
 
 # --- 7. the view ---------------------------------------------------------------------------------
@@ -906,6 +941,16 @@ func _view() -> void:
 	var v := PongMatch.new()
 	root.add_child(v)
 	_check_pong_words(v)
+	v.start("office", Room.rival("office"))
+	var low := InputEventKey.new()
+	low.keycode = KEY_S
+	low.pressed = true
+	v._input(low)
+	v.leave()
+	v.start("office", Room.rival("office"))
+	if v._key_low:
+		_fail("IN-10 a held S must not carry over to a new match")
+	v.leave()
 	var got: Array = []
 	var shut := [false]
 	v.finished.connect(func(result: int, st: int, dr: int) -> void: got.append([result, st, dr]))
