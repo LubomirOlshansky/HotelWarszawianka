@@ -372,7 +372,7 @@ func _speak(group: String) -> void:
 		broadcast(radio, l, {}, Messages.INFO if city else Messages.RADIO, Callable(), true)
 
 
-## KEBAB FM (`nocna_fm`) is on: Mirek's ad runs there only, not on RONDO FM or MORDOR FM, which read
+## KEBAB FM (`nocna_fm`) is on: Mirek's ad runs there only, not on MORDOR FM, which read
 ## the same radio_host lines (Codex review of the one offer PR 6).
 func _on_kebab_fm() -> bool:
 	return radio != null and radio.has_method("station_index") and int(radio.station) == int(radio.station_index("nocna_fm"))

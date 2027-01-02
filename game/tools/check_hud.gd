@@ -2055,7 +2055,7 @@ func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
 		var expected := Rect2(status.position * pt, status.size * pt)
 		for code: String in [Lang.PL, Lang.EN]:
 			Lang.set_code(code)
-			for station: String in ["KEBAB FM", "RONDO FM", "MORDOR FM", "PÓŁNOC FM", "OFF"]:
+			for station: String in ["KEBAB FM", "MORDOR FM", "PÓŁNOC FM", "OFF"]:
 				for skip: bool in [true, false]:
 					hud.set_radio_name(station)
 					hud.set_radio_skip(skip)

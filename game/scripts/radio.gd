@@ -48,7 +48,6 @@ const PATH := "res://data/radio.json"
 ## tuning static).
 const STATIONS := [
 	{"id": "nocna_fm", "name": "KEBAB FM", "freq": "87,3", "colour": Color("#ff5fc8")},
-	{"id": "rondo_fm", "name": "RONDO FM", "freq": "86,6", "colour": Color("#4ff0ff")},
 	{"id": "mordor_fm", "name": "MORDOR FM", "freq": "108,8", "colour": Color("#b98cff")},
 ]
 ## First scene item 7 (docs/design/first-scene.md, 2026-11-02): the first launch's radio starts its

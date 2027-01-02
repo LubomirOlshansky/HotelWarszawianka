@@ -76,23 +76,6 @@
       ]
     },
     {
-      "id": "rondo_fm",
-      "name": "RONDO FM",
-      "freq": "86,6",
-      "colour": "#4ff0ff",
-      "tracks": [
-        {
-          "file": "res://audio/radio/rondo_fm/rondo_3am.ogg",
-          "title": "Rondo Dmowskiego 3 A.M.",
-          "artist": "Around Warsaw",
-          "seconds": 48.0,
-          "gain_db": -0.45,
-          "licence": "own: synthesised by tools/make_music.py (all rights reserved)",
-          "source": "rondo_3am.wav"
-        }
-      ]
-    },
-    {
       "id": "mordor_fm",
       "name": "MORDOR FM",
       "freq": "108,8",
