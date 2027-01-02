@@ -13,6 +13,9 @@ const Storefronts := preload("res://scripts/storefronts.gd")
 const StreetRowMeta := preload("res://scripts/street_row_meta.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const INDEX := "res://map/index.json"
+## Rows whose house leaves less than a door's height under its first-floor line where the ground is highest
+## (street_rows.gd `_mesh`): the house keeps its ordinary ground floor there. Looked at on 2027-01-02.
+const TOO_LOW: Array[String] = ["zelazna_14", "zelazna_16", "kopernika_12"]
 ## Each sector takes 10 to 30 s to build, so a run looks at a few; `--all` looks at every one (after a bake).
 const SAMPLE := 2
 const EPS := 0.001
@@ -337,6 +340,10 @@ func _sector(map: MapBuilder, key: Vector2i, owned: Array, prebuilt: bool, cross
 	var by_row := {}
 	for row: StreetRows.Row in owned:
 		var id: String = row.spec.id
+		if id in TOO_LOW:
+			if records.has(id):
+				_problems.append("%s stands now: take it off TOO_LOW" % id)
+			continue
 		if not records.has(id):
 			_problems.append("%s has no drawn wall in %s" % [id, key])
 			continue
