@@ -78,10 +78,12 @@ static func floor38_flag(tier: String) -> int:
 ## `car_lamp` false (Low): the player's car has no real light at night, only its light fan and glowing lenses. Every surface paid
 ## for the second light: 2.2 ms at the median and 4.3 at p95 on the Nothing Phone, for 0.2 % of the picture (1 January 2027).
 ## `lens_windscreen_full` lets Inside use the opaque screen copy and a second layer of drops. Missing means true.
+## `street_kit` false (Low): no signs, terraces, bikes and wall pieces of street_kit.gd. They cost the Nothing Phone 1.4 to 1.7 ms at
+## p95 behind the car (2 January 2027). Poured into the street's meshes at launch, so a new level counts from the next start.
 const QUALITY := [
 	{"name": "Low", "lens_cars": 4, "car_lamp": false, "lens_trees": -1.0, "lens_upscale": 1, "lens_outline": 0.6, "lens_birth": 120.0, "lens_budget": 0.26, "lens_weather": true, "lens_windscreen_full": false, "lens_benches": 40.0, "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "wheel_spray": 24, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
-		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
+		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "street_kit": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
 	{"name": "Medium", "lens_cars": 4, "lens_trees": -1.0, "lens_upscale": 1, "lens_outline": 0.64, "lens_birth": 140.0, "lens_benches": 55.0, "lens_sight": 170.0, "lens_shadow": 70.0, "lens_fine": 50.0, "lens_street": 170.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "wheel_spray": 48, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},

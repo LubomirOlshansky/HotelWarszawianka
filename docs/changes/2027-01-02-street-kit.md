@@ -5,7 +5,7 @@
 - Places come from data, not from dice: signs from dated Mapillary detections (since 2018) moved to the nearest legal kerb and faced to the traffic, terraces and lockers from the map's shops, bikes from its racks, wall pieces from a survey of the built walls.
 - 294 items, 21,850 triangles, at most 3,983 in one 256 m cell, 1.43 MB of mesh. They are poured into the 16 street-detail meshes that exist already: 110 draws before and after. No colliders: a car drives through them.
 - Kept empty: the pavement and walls of Junior, Sawa and Wars, Marszałkowska 140, both Warszawa Śródmieście pavilions, Krucza from Hoża to the Mercure. No air conditioners on Nowy Świat, a listed street.
-- Drawn at every quality level, Low too, on purpose: it adds triangles, no draws. Switch: `--gfx=street_kit=0`. Guard: verify step `streetkit` (clear walk of 1.5 m, carriageway, crossings, doors, signs that agree with one-way streets, the empty places, budgets).
+- Medium and up only. At Low it cost the Nothing Phone 1.4 to 1.7 ms at p95 behind the car (+0.08 without it), so Low and Blocks leave it out (`tiers.gd` `street_kit`). It is poured into the street's meshes at launch: a level changed in Settings counts from the next start. Switch: `--gfx=street_kit=0`, and `=1` brings it back at Low. Guard: verify step `streetkit` (clear walk of 1.5 m, carriageway, crossings, doors, signs that agree with one-way streets, the empty places, budgets).
 
 ## Backlog
 - found: almost no downpipes (1) and house numbers (2) passed the wall survey, because windows drawn on ordinary walls come right up to the party lines; they belong into the facade shader or the front kit.
