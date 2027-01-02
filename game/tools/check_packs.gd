@@ -615,6 +615,8 @@ func _check_lite_shapes(limits: Dictionary) -> void:
 			var ratio := bounds.size / size
 			_expect(ratio[ratio.min_axis_index()] >= 0.92
 					and ratio[ratio.max_axis_index()] <= 1.08, "%s changed the bounds from %s to %s" % [label, size, bounds.size])
+			_expect(absf(_pose_bounds(old).position.y - bounds.position.y) < 0.12, "the full %s stands %.2f m off the lite one" % [
+					label, _pose_bounds(old).position.y - bounds.position.y])
 			if what == "thrown":
 				# Its local origin is the pelvis. Test the drawn points at the crash's ground contact.
 				var angles := [[0.0], [90.0], [0.0, 8.0, 45.0, 90.0], [-11.5, 0.0]]

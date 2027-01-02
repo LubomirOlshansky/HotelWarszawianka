@@ -237,6 +237,15 @@ static func _courier(pose: int, k: int, lite := false) -> Models.Shape:
 	b.block(box, Vector3.ZERO, Vector3(0.5, 0.48, 0.44), jacket)
 	b.block(box, Vector3(0, 0.255, 0), Vector3(0.53, 0.05, 0.47), Models.fin(Color("#8f2a5d")))
 	b.block(box, Vector3(0, -0.02, 0), Vector3(0.52, 0.13, 0.46), Models.fin(CREAM), b.lite)
+	# Our mark over the band, on both sides and towards the car behind: a wheel and three speed lines.
+	for face: Array in [[Vector3(-0.254, 0.14, 0), Vector3.BACK], [Vector3(0.254, 0.14, 0), Vector3.FORWARD], [Vector3(0, 0.14, 0.224), Vector3.RIGHT]]:
+		var right: Vector3 = face[1]
+		var spot: Vector3 = face[0]
+		var out := right.cross(Vector3.UP)
+		b.panel(box, spot - right * 0.06, right * 0.055, Vector3.UP * 0.055, Models.fin(CREAM))
+		b.panel(box, spot - right * 0.06 + out * 0.004, right * 0.025, Vector3.UP * 0.025, jacket)
+		for j in 3:
+			b.panel(box, spot + right * (0.07 - j * 0.012) + Vector3.UP * (0.042 - j * 0.042), right * 0.05, Vector3.UP * 0.011, Models.fin(CREAM))
 	return b.s
 
 
@@ -258,9 +267,8 @@ static func _corn(shape: int, lite := false) -> Models.Shape:
 	var hoodie := Models.fin(Color.WHITE, Models.PAINT)
 	var speaker := Models.fin(Color("#ff3df0"), Models.LIT_SIGN)
 	if shape == 2:
-		# A fallen lite deck rests on its edge.
-		var height := 0.224 if b.lite else 0.1
-		b.root = Transform3D(Basis(Vector3.BACK, PI * 0.5 - 0.06), Vector3(0.42, height, 0.0))
+		# A fallen deck rests on its edge.
+		b.root = Transform3D(Basis(Vector3.BACK, PI * 0.5 - 0.06), Vector3(0.42, 0.224, 0.0))
 	_fat_scooter(b)
 	b.root = Transform3D.IDENTITY
 	var q: Array
@@ -282,9 +290,9 @@ static func _corn(shape: int, lite := false) -> Models.Shape:
 		2:
 			# Sitting on the kerb by it, filming.
 			var hips := Vector3(-0.45, 0.17, 0.5)
-			var ankle := 0.118 if b.lite else 0.11
+			var ankle := 0.118
 			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(-0.32, ankle, -0.12), Vector3(-0.58, ankle, -0.22)], Vector3(0, 1, -0.3), legs, shoe, -0.3)
-			var torso := hips + Vector3.UP * (0.033 if b.lite else 0.0)
+			var torso := hips + Vector3.UP * 0.033
 			q = RiderModels._torso(b, torso, Vector3.ZERO, -6.0, [Vector3(-0.36, 0.72, 0.06), Vector3(-0.54, 0.7, 0.06)], hoodie)
 			_hood(b, q, hoodie)
 			b.block(Transform3D.IDENTITY, Vector3(-0.45, 0.78, 0.0), Vector3(0.11, 0.19, 0.03), speaker)
