@@ -1833,8 +1833,7 @@ func _build_world() -> void:
 		await _build_police(data, world)
 	await _build_crowds(data, world)
 	await LoadYield.tick("_build_crowds")
-	var figures := FigureDetail.start_loading(world, Tiers.drawn(quality_choice, auto_quality), model_name,
-			flags.life_flag != 0 and notes != null and notes.ready_ok, jobs.courier._rider if jobs != null and not flags.film_riders else null)
+	var figures := FigureDetail.start_loading(self, world)
 	await _build_city_life(data, world)
 	dziki = await Dziki.build(self, data, world)
 	await _load_mark(0.85)
