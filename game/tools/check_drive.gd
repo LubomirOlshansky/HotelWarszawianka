@@ -157,6 +157,7 @@ func _check_city_tram_beds(budget := false) -> int:
 	var builder := MapBuilder.new()
 	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	builder._setup(whole, ShaderMaterial.new(), ShaderMaterial.new())
+	builder._prepare_tram_looks(whole, TramLook.MEASURE_BATCH)
 	builder._index_decks()
 	builder._index_raised()
 	var bad := _check_tram_beds(builder, budget) + _check_track_trees(builder)

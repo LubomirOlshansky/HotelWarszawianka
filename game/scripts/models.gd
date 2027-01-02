@@ -2381,56 +2381,10 @@ static func parked_mesh() -> ArrayMesh:
 	var shapes: Array[Shape] = []
 	for profile: Array in PARKED_OUTLINES:
 		shapes.append(_parked_saloon(profile))
-	var mesh := _parked_far(family(shapes, 0.0))
+	var mesh := family(shapes, 0.0)
 	# The renderer culls using the base mesh, so cover the taller alternate outlines too.
 	mesh.custom_aabb = AABB(Vector3(-0.9, 0.0, -2.1), Vector3(1.8, 1.5, 4.2))
 	return blocky(mesh)
-
-
-## A whole batch of parked cars is drawn at one detail, by the distance to its box, so the batches the camera does
-## not stand in drop what nobody sees there: first the tyre treads, hubs, sills and lens corners (174 to 92
-## triangles), then the plates and the wheels' corners (72). Triangles go by their place in _parked_saloon().
-const PARKED_TRIS := 174
-const PARKED_WHEELS_AT := 86
-const PARKED_WHEEL_TRIS := 22
-## The longest edge each step gives up, in metres: the renderer compares it, on the screen, with Tiers' "lod".
-const PARKED_FAR_EDGES := [0.08, 0.16]
-
-
-static func _parked_far(mesh: ArrayMesh) -> ArrayMesh:
-	var arrays := mesh.surface_get_arrays(0)
-	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	if index.size() != PARKED_TRIS * 3:
-		push_error("models: a parked car has %d triangles, its far forms know %d" % [index.size() / 3, PARKED_TRIS])
-		return mesh
-	var body: Array[int] = []
-	for t in PARKED_WHEELS_AT:
-		# 38-43 the sill's underside; 64 and 67 the front lens corners, 72 and 77 the rear ones, 73-74 and 78-79
-		# the red lower lamps, 82-83 the plate's blue strip
-		if not (t in range(38, 44) or t in [64, 67, 72, 73, 74, 77, 78, 79, 82, 83]):
-			body.append(t)
-	var near := PackedInt32Array()
-	var far := PackedInt32Array()
-	for t in body:
-		near.append_array(index.slice(t * 3, t * 3 + 3))
-		if not t in [68, 69, 80, 81, 84, 85]:  # the plates
-			far.append_array(index.slice(t * 3, t * 3 + 3))
-	for wheel in 4:
-		var fan := (PARKED_WHEELS_AT + wheel * PARKED_WHEEL_TRIS + 14) * 3
-		near.append_array(index.slice(fan, fan + 18))
-		# ring 0, 2, 4 and 6 of the octagon, in the fan's own winding
-		var turn := 2 if at[index[fan + 2]].distance_to(at[index[fan]]) > at[index[fan + 1]].distance_to(at[index[fan]]) else 1
-		var ring: Array[int] = [index[fan], index[fan + turn], index[fan + 6 + turn], index[fan + 12 + turn]]
-		for pair: Array in [[1, 2], [2, 3]]:
-			if turn == 1:
-				pair.reverse()
-			far.append_array([ring[0], ring[pair[0]], ring[pair[1]]])
-	var out := ArrayMesh.new()
-	var custom := mesh.surface_get_format(0) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-			| Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {PARKED_FAR_EDGES[0]: near, PARKED_FAR_EDGES[1]: far}, custom)
-	return out
 
 
 ## One parked outline (PARKED_OUTLINES) in its plain vertex colours, for a place that dresses a car up
@@ -2441,128 +2395,26 @@ static func parked_shape_plain(outline: int) -> Shape:
 	return s
 
 
-## The profiles share the same end stampings, so the fixed-colour lenses, plates and wheels
-## can keep their finish while the parked shader morphs the painted shell and glass.
 static func _parked_saloon(profile: Array) -> Shape:
 	var s := Shape.new()
 	var body := fin(Color.WHITE, PARKED_BODY)
-	var trim := fin(Color.WHITE, PARKED_BUMPER)
-	var deck: float = profile[3]
-	var lower := PackedVector3Array()
-	var upper := PackedVector3Array()
-	var widths := PackedFloat32Array([0.69, 0.86, 0.86, 0.86, 0.86, 0.71])
-	var lengths := PackedFloat32Array([-2.06, -1.93, -0.85, profile[2], 1.96, 2.06])
-	var heights := PackedFloat32Array([0.71, 0.77, deck, deck, 0.78, 0.74])
-	for i in lengths.size():
-		lower.append(Vector3(widths[i], 0.27, lengths[i]))
-		upper.append(Vector3(widths[i], heights[i], lengths[i]))
-	for i in lengths.size() - 1:
-		var a := upper[i]
-		var b := upper[i + 1]
-		s.quad(a, b, _parked_left(b), _parked_left(a), body, Vector3.UP)
-		for side: float in [-1.0, 1.0]:
-			var mirror := Vector3(side, 1.0, 1.0)
-			s.quad(lower[i] * mirror, lower[i + 1] * mirror, b * mirror, a * mirror,
-					body, Vector3(side, 0.0, 0.0))
-	for i in [0, 5]:
-		var end := Vector3(0.0, 0.0, signf(lengths[i]))
-		# The bumper tag turns to body paint at 0.5 m, vertex by vertex: both its rows stay below that,
-		# so the bumper is one flat colour and doesn't fade up the car.
-		var lip := Vector3(widths[i], 0.49, lengths[i])
-		s.quad(lower[i], lip, _parked_left(lip), _parked_left(lower[i]), trim, end)
-		s.quad(lip, upper[i], _parked_left(upper[i]), _parked_left(lip), body, end)
-	for i in [0, 1, 4]:
-		var next: int = 4 if i == 1 else i + 1
-		s.quad(lower[i], lower[next], _parked_left(lower[next]), _parked_left(lower[i]), trim, Vector3.DOWN)
-
-	var roof: float = profile[4]
-	var foot := PackedVector3Array()
-	var rail := PackedVector3Array()
-	var crown := PackedVector3Array()
-	for side: float in [-1.0, 1.0]:
-		foot.append(Vector3(side * 0.81, deck, -0.85))
-		rail.append(Vector3(side * 0.71, roof - 0.055, float(profile[0]) - 0.06))
-		crown.append(Vector3(side * 0.655, roof, profile[0]))
-	for side: float in [1.0, -1.0]:
-		foot.append(Vector3(side * 0.81, deck, profile[2]))
-		rail.append(Vector3(side * 0.71, roof - 0.055, float(profile[1]) + 0.045))
-		crown.append(Vector3(side * 0.655, roof, profile[1]))
+	var bumper := fin(Color.WHITE, PARKED_BUMPER)
 	var glass := fin(PARKED_GLASS, PARKED_WINDOW)
-	var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
-	for i in 4:
-		var j := (i + 1) % 4
-		s.quad(foot[i], foot[j], rail[j], rail[i], glass, outward[i])
-		s.quad(rail[i], rail[j], crown[j], crown[i], body, outward[i] + Vector3.UP)
-	s.quad(crown[0], crown[1], crown[2], crown[3], fin(Color.WHITE, PARKED_ROOF), Vector3.UP)
-	_parked_end(s, -1.0, 0.69, fin(Color("#dedbc1")))
-	_parked_end(s, 1.0, 0.71, fin(Color("#b6292e")))
-	for z: float in [-1.35, 1.30]:
-		for side: float in [-1.0, 1.0]:
-			_parked_wheel(s, side, z)
+	var deck: float = profile[3]
+	var roof: float = profile[4]
+	# Four exposed bands and two three-triangle sides. The canopy sits on the level deck.
+	var lower := PackedVector2Array([Vector2(-2.1, 0.28), Vector2(-2.05, 0.70),
+			Vector2(-0.85, deck), Vector2(2.04, deck), Vector2(2.1, 0.28)])
+	var lw := PackedFloat32Array([0.84, 0.84, 0.87, 0.87, 0.84])
+	s.loft(lower, lw, [bumper, body, body, bumper, null], body)
+	var house := PackedVector2Array([Vector2(-0.85, deck), Vector2(profile[0], roof),
+			Vector2(profile[1], roof), Vector2(profile[2], deck)])
+	var hw := PackedFloat32Array([0.83, 0.68, 0.68, 0.83])
+	s.loft(house, hw, [glass, fin(Color.WHITE, PARKED_ROOF), glass, null], glass)
+	for z: float in [-1.35, 1.3]:
+		for sgn: float in [-1.0, 1.0]:
+			s.side_rect(sgn * 0.885, sgn, 0.0, 0.42, z - 0.32, z + 0.32, fin(TYRE, PARKED_WHEEL))
 	return s
-
-
-static func _parked_left(p: Vector3) -> Vector3:
-	return Vector3(-p.x, p.y, p.z)
-
-
-## The lamps share an edge with the corner lens. All the end details use fixed paint
-## and no emissive tags. The dark plate surround reads as a recess at street distance.
-static func _parked_end(s: Shape, end: float, corner: float, lens: Array) -> void:
-	var out := Vector3(0.0, 0.0, end)
-	var z := end * 2.078
-	for side: float in [-1.0, 1.0]:
-		var edge := Vector3(side * corner, 0.55, z)
-		var top := edge + Vector3(0.0, 0.105, 0.0)
-		var inside := Vector3(side * (corner - 0.28), 0.55, z)
-		s.quad(inside, edge, top, inside + Vector3(0.0, 0.105, 0.0), lens, out)
-		s.tri(edge, top, Vector3(side * 0.815, 0.60, end * 2.01),
-				lens, Vector3(side, 0.0, end))
-		if end > 0.0:
-			s.quad(Vector3(side * 0.48, 0.36, z), Vector3(side * 0.63, 0.36, z),
-					Vector3(side * 0.63, 0.395, z), Vector3(side * 0.48, 0.395, z),
-					fin(Color("#7d2026")), out)
-	if end < 0.0:
-		s.quad(Vector3(-0.36, 0.55, z), Vector3(0.36, 0.55, z),
-				Vector3(0.36, 0.635, z), Vector3(-0.36, 0.635, z), fin(Color("#25292e")), out)
-		return
-	var y := 0.49
-	s.quad(Vector3(-0.28, y - 0.072, z), Vector3(0.28, y - 0.072, z),
-			Vector3(0.28, y + 0.072, z), Vector3(-0.28, y + 0.072, z), fin(Color("#2d3035")), out)
-	var face := end * 2.093
-	s.quad(Vector3(-0.245, y - 0.049, face), Vector3(-0.204, y - 0.049, face),
-			Vector3(-0.204, y + 0.049, face), Vector3(-0.245, y + 0.049, face), fin(Color("#35588a")), out)
-	s.quad(Vector3(-0.204, y - 0.049, face), Vector3(0.245, y - 0.049, face),
-			Vector3(0.245, y + 0.049, face), Vector3(-0.204, y + 0.049, face), fin(Color("#dadbd4")), out)
-
-
-## The octagon gets the silhouette and a flat contact patch. The four inner corners close
-## the tyre inside the sill with enough tread width to read from behind.
-static func _parked_wheel(s: Shape, side: float, z: float) -> void:
-	var out := Vector3(side, 0.0, 0.0)
-	var tyre := fin(TYRE)
-	var tread := PackedVector2Array([
-			Vector2(-0.117, 0.0), Vector2(0.117, 0.0), Vector2(0.282, 0.165), Vector2(0.282, 0.399),
-			Vector2(0.117, 0.564), Vector2(-0.117, 0.564), Vector2(-0.282, 0.399), Vector2(-0.282, 0.165)])
-	var ring := PackedVector3Array()
-	for p in tread:
-		ring.append(Vector3(side * 0.884, p.y, z + p.x))
-	var core := PackedVector3Array([Vector3(side * 0.69, 0.0, z), Vector3(side * 0.69, 0.282, z + 0.282),
-			Vector3(side * 0.69, 0.564, z), Vector3(side * 0.69, 0.282, z - 0.282)])
-	for i in 4:
-		var a := ring[2 * i]
-		var b := ring[2 * i + 1]
-		var c := ring[(2 * i + 2) % 8]
-		var j := (i + 1) % 4
-		var radial := Vector3(0.0, b.y - 0.282, b.z - z)
-		s.tri(a, b, core[i], tyre, radial)
-		s.quad(b, c, core[j], core[i], tyre, radial)
-	s.quad(core[0], core[1], core[2], core[3], tyre, -out)
-	for i in range(1, 7):
-		s.tri(ring[0], ring[i], ring[i + 1], tyre, out)
-	var x := side * 0.899
-	s.quad(Vector3(x, 0.123, z), Vector3(x, 0.282, z + 0.159), Vector3(x, 0.441, z),
-			Vector3(x, 0.282, z - 0.159), fin(Color("#a3a9ae"), PARKED_WHEEL), out)
 
 
 ## Loop 2c: the player's hatchback (car.gd): [body, head lamps, tail lamps] (three draw
