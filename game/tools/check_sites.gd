@@ -72,6 +72,7 @@ const BUDGET := {
 		"marsz138": 6500,
 		"marsz140": 11399,  # Round 2 frontage: 10,857 measured, with up to 5% headroom.
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
+		"poznanska_office": 2600,
 		"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 		"bulwar_kopernik": 7000, "statki_powisle": 7000,
 		"bulwar_stone_a": 9000, "bulwar_stone_b": 9000,
@@ -2994,7 +2995,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"scena_relax":
 			marks.build(rec, Rect2(), key)
 			_check_wiecha_lane(key, map._wall_faces, walls0)
-		"wolf_marszalkowska", "pko_marszalkowska", "dom_schichta":
+		"wolf_marszalkowska", "pko_marszalkowska", "dom_schichta", "poznanska_office":
 			marks.build(rec, Rect2(), key)
 		"marszalkowska_87", "marszalkowska_85", "wspolna_47", "marsz138", "marsz140":
 			marks.build(rec, Rect2(), key)
@@ -3419,7 +3420,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: %d triangles without a landmark material code" % [key, plain])
 	if walls < 4:
 		problems.append("%s: no car walls" % key)
-	if key in ["desa_unicum", "scena_relax"] and s.has("quiet"):
+	if key in ["desa_unicum", "scena_relax", "poznanska_office"] and s.has("quiet"):
 		if wrong_id:
 			problems.append("%s: quiet site adds a landmark card" % key)
 		return

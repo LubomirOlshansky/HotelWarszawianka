@@ -202,6 +202,7 @@ SITE_AREAS = [
     (-724.0, -1182.0, -679.0, -1056.0),
     (-1065.4, 715.4, -1063.3, 717.5),  # roma_office (landmarks/nowogrodzka_offices.gd)
     (-1135.0, 670.3, -1132.9, 672.4),  # nowogrodzka_urzad (former Bank Rolny)
+    (-762.0, 1165.0, -730.0, 1250.0),  # poznanska_office and its neighbours' columns (landmarks/poznanska_office.gd)
     (-830.0, 645.0, -797.0, 672.0),  # wolf_marszalkowska podium, plant and east frontage
     (-842.0, 606.0, -810.0, 640.0),  # pko_marszalkowska shaft, podium and service court
     (-781.0, 719.0, -770.0, 735.0),  # marszalkowska_87 footprint has no OSM building
