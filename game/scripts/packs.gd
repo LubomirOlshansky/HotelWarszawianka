@@ -588,7 +588,8 @@ func _new_club(id: String, kind: String, spec: Dictionary, via: Array) -> Dictio
 		shirt.append(colour if _rng.randf() < CLUB_KIT else Color(str(bag.pop_at(_rng.randi() % bag.size()))))
 		tr.append(_rng.randf() * 0.99 if kind == "run" else float(_rng.randi() % 2))
 		var key := id.hash() + tr.size() - 1
-		looks.append(RiderModels.alpha(RiderModels.runner_look(key) if kind == "run" else RiderModels.roadie_look(key, tr[-1] > 0.5)))
+		var look := RiderModels.runner_look(key) if kind == "run" else RiderModels.roadie_look(key, tr[-1] > 0.5)
+		looks.append(RiderModels.alpha(look) + tr[-1])
 	var pos := PackedVector3Array()
 	pos.resize(cap)
 	var yaw := PackedFloat32Array()
@@ -1417,7 +1418,7 @@ func _place_club(c: Dictionary) -> void:
 	var actors := int(LEAD[c["kind"]])
 	var bunch: PackedInt32Array = c["bunch"]
 	var drift: Vector2 = DRIFT[c["kind"]]
-	var fine := FigureDetail.is_fine(_run_mm)
+	var has_stride := FigureDetail.is_fine(_run_mm)
 	for j in int(c["n"]):
 		var along := head - back[j]
 		if bunch[j] > 0:
@@ -1430,8 +1431,8 @@ func _place_club(c: Dictionary) -> void:
 			side = lerpf(side, clampf(slot.y, -width, width), minf(envelope * 4.0, 1.0))
 			turn = slot.z
 		var ps := route_pose(route, along, side)
-		# A runner's bounce in the stride (the detailed figure's stride has its own).
-		var y := ps.y + (absf(sin(t * 9.0 + j * 1.7)) * 0.06 if run and not fine else 0.0)
+		# The box runner bounces in place. The jointed stride already rises and falls.
+		var y := ps.y + (absf(sin(t * 9.0 + j * 1.7)) * 0.06 if run and not has_stride else 0.0)
 		pos[j] = Vector3(ps.x, y, ps.z)
 		yaw[j] = ps.w + turn
 	c["pos"] = pos
@@ -1470,7 +1471,7 @@ func move_packs() -> void:
 	var nd := 0
 	var rbox := AABB()
 	var dbox := AABB()
-	var fine := FigureDetail.is_fine(_run_mm)
+	var has_stride := FigureDetail.is_fine(_run_mm)
 	for c in clubs:
 		if not bool(c["near"]):
 			continue
@@ -1482,19 +1483,18 @@ func move_packs() -> void:
 		var pos: PackedVector3Array = c["pos"]
 		var yaw: PackedFloat32Array = c["yaw"]
 		var shirt: PackedColorArray = c["shirt"]
-		var tr: PackedFloat32Array = c["tr"]
-		var looks: PackedFloat32Array = c["looks"]
+		var alpha: PackedFloat32Array = c["looks"] if has_stride else c["tr"]
 		for j in int(c["n"]):
 			if run:
 				if nr >= _run_mm.instance_count:
 					break
-				Crowds.put(_run_buf, nr, pos[j], yaw[j], Crowds.STAND, shirt[j], tr[j] + (looks[j] if fine else 0.0))
+				Crowds.put(_run_buf, nr, pos[j], yaw[j], Crowds.STAND, shirt[j], alpha[j])
 				rbox = AABB(pos[j], Vector3.ZERO) if nr == 0 else rbox.expand(pos[j])
 				nr += 1
 			else:
 				if nd >= _ride_mm.instance_count:
 					break
-				CityLife.put(_ride_buf, nd, pos[j], yaw[j], Vector3.ONE, shirt[j], tr[j] + looks[j])
+				CityLife.put(_ride_buf, nd, pos[j], yaw[j], Vector3.ONE, shirt[j], alpha[j])
 				dbox = AABB(pos[j], Vector3.ZERO) if nd == 0 else dbox.expand(pos[j])
 				nd += 1
 	_send(_run_mm, _run_mmi, _run_buf, nr, rbox)

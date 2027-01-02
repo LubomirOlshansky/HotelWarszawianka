@@ -205,7 +205,7 @@ static func _clamp() -> Models.Shape:
 ## A double-sided lizak with a broad red annulus and a white reflector on each face.
 static func _lizak() -> Models.Shape:
 	var b := Body.new()
-	var red := Models.fin(RED)
+	var red := Models.fin(RED, Models.LIT_SIGN)
 	var white := Models.fin(CREAM, Models.LIT_SIGN)
 	var rim := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.67, 0))
 	b.turned(rim, [[-0.035, 0.0, 0.0], [-0.035, 0.255, 0.255]], 12, white)

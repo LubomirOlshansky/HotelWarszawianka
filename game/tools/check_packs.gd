@@ -20,6 +20,7 @@ extends SceneTree
 
 const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const BikeRiders := preload("res://scripts/bike_riders.gd")
 const FigureDetail := preload("res://scripts/figure_detail.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -517,48 +518,131 @@ func _check_film(p: Packs) -> void:
 	p._ride_mmi.layers = 1
 
 
-## figure_detail.gd: at High every light figure's MultiMesh draws the detailed one of its name with no
-## node added, and below High it gets back the very mesh and material it had. Each has a mesh to go to.
+## Drive the real club MultiMeshes through each level, including overrides and a return to lite.
 func _check_figures(p: Packs) -> void:
 	var was := Tiers.level
-	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "bench": BenchFolk.mesh(), "courier": Props.pedzik_rider(), "corn": CityLife.kukuryznik_mesh(),
-			"city": CityLife.bike_mesh(), "roller": CityLife.scooter_mesh(), "moto": BikeRiders.bike_mesh(), "bare_moto": BikeRiders.bike_mesh(false),
-			"thrown": BikeRiders.rider_mesh(), "runner": p._run_mm.mesh, "roadie": Packs.roadie_mesh()}
-	var all := FigureDetail.figures()
-	_expect(lights.size() == all.size(), "%d light figures, %d detailed" % [lights.size(), all.size()])
+	var overrides := Tiers.overrides
+	Tiers.overrides = {}
+	var limits := {"runner": 300, "roadie": 480, "courier": 420, "corn": 500, "city": 620,
+		"roller": 1120, "moto": 820, "bare_moto": 340, "thrown": 240}
+	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "bench": BenchFolk.mesh(), "courier": Props.pedzik_rider(),
+		"corn": CityLife.kukuryznik_mesh(), "city": CityLife.bike_mesh(), "roller": CityLife.scooter_mesh(),
+		"moto": BikeRiders.bike_mesh(), "bare_moto": BikeRiders.bike_mesh(false), "thrown": BikeRiders.rider_mesh(),
+		"runner": p._run_mm.mesh, "roadie": p._ride_mm.mesh}
 	var host := Node3D.new()
 	root.add_child(host)
-	var drawn := {}
+	var drawn := {"runner": p._run_mmi, "roadie": p._ride_mmi}
+	var materials := {}
 	for what: String in lights:
-		_expect(all.has(what) and str(lights[what].get_meta("figure", "")) == what, "the light %s has no detailed figure" % what)
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = MultiMesh.new()
-		mmi.multimesh.mesh = lights[what]
-		mmi.material_override = Models.material()
-		host.add_child(mmi)
-		drawn[what] = mmi
-	var detail := FigureDetail.new()
-	Tiers.level = Tiers.ULTRA
-	host.add_child(detail)
-	for i in 600:
-		await process_frame
-		if FigureDetail.is_fine(drawn["walker"].multimesh):
-			break
-	for what: String in drawn:
+		if not drawn.has(what):
+			var fresh := MultiMeshInstance3D.new()
+			fresh.multimesh = MultiMesh.new()
+			fresh.multimesh.mesh = lights[what]
+			fresh.material_override = Models.material()
+			host.add_child(fresh)
+			drawn[what] = fresh
 		var mmi: MultiMeshInstance3D = drawn[what]
-		_expect(FigureDetail.is_fine(mmi.multimesh) and mmi.multimesh.mesh.get_meta("figure") == what, "Ultra leaves the %s its light mesh" % what)
-		_expect((mmi.material_override == RiderModels.material()) == (what in FigureDetail.MOVING), "the detailed %s has the wrong material" % what)
-		var light: AABB = lights[what].get_aabb()
-		var fine: AABB = mmi.multimesh.mesh.get_aabb()
-		_expect(absf(fine.position.y - light.position.y) < 0.12 and absf(fine.end.y - light.end.y) < 0.3, "the detailed %s stands %.2f to %.2f m, the light one %.2f to %.2f" % [what, fine.position.y, fine.end.y, light.position.y, light.end.y])
-	# High too: there the detailed ones cost the Galaxy A56 1.5 ms of GPU (2026-12-23).
-	Tiers.level = Tiers.HIGH
+		materials[what] = mmi.material_override
+		_expect(str(lights[what].get_meta("figure", "")) == what, "the %s box has no figure name" % what)
+	var traffic := Traffic.new()
+	traffic._mm.resize(Traffic.POOL.size())
+	for kind in Traffic.POOL.size():
+		traffic._mm[kind] = MultiMesh.new() if kind != Traffic.Kind.BIKE else drawn["moto"].multimesh
+	traffic._ready_done = true
+	var racer := MeshInstance3D.new()
+	racer.mesh = lights["courier"]
+	host.add_child(racer)
+	var detail := FigureDetail.new()
+	detail.courier = racer
+	detail._model = "Android"
+	Tiers.level = Tiers.LOW
+	host.add_child(detail)
+	for step: Array in [[Tiers.LOW, "", true, false], [Tiers.MEDIUM, "", true, false],
+			[Tiers.HIGH, "", true, false], [Tiers.ULTRA, "", true, true], [Tiers.EXPERIMENTAL, "", true, true],
+			[Tiers.HIGH, "", true, false], [Tiers.HIGH, "fine_people=on", true, true],
+			[Tiers.ULTRA, "fine_people=off", true, false], [Tiers.ULTRA, "riders=off", false, true],
+			[Tiers.LOW, "riders=off", false, false], [Tiers.LOW, "", true, false]]:
+		Tiers.level = step[0]
+		Tiers.overrides = Tiers.parse_overrides(step[1])
+		var limit := Time.get_ticks_msec() + 10000
+		await process_frame
+		while not detail._settled(Tiers.level) and Time.get_ticks_msec() < limit:
+			await process_frame
+		_expect(detail._settled(Tiers.level), "riders did not finish changing quality")
+		traffic.request_body_detail(Tiers.level >= Tiers.HIGH)
+		traffic.refresh_body_detail(true)
+		for what: String in drawn:
+			var mmi: MultiMeshInstance3D = drawn[what]
+			var mesh: ArrayMesh = mmi.multimesh.mesh
+			var upgraded: bool = step[2] if limits.has(what) else step[3]
+			var lite: bool = upgraded and not step[3]
+			var expected: Mesh = RiderModels.cached(what, lite) if upgraded else lights[what]
+			var label := "%s %s (%s)" % [Tiers.name_of(step[0]), what, step[1]]
+			_expect(mesh == expected and FigureDetail.is_fine(mmi.multimesh) == upgraded, "%s has the wrong mesh" % label)
+			var mat: Material = RiderModels.material() if upgraded and what in FigureDetail.MOVING else materials[what]
+			_expect(mmi.material_override == mat, "%s has the wrong material" % label)
+			if lite:
+				var count := mesh.surface_get_array_index_len(0) / 3
+				_expect(count <= int(limits[what]), "%s uses %d triangles (limit %d)" % [label, count, limits[what]])
+		_expect(racer.mesh == drawn["courier"].multimesh.mesh, "the race courier has the wrong mesh")
+	Tiers.overrides = Tiers.parse_overrides("riders=off")
 	await process_frame
 	await process_frame
-	for what: String in drawn:
-		_expect(drawn[what].multimesh.mesh == lights[what] and drawn[what].material_override == Models.material(), "High keeps the detailed %s" % what)
+	traffic.free()
 	host.free()
 	Tiers.level = was
+	Tiers.overrides = overrides
+	_check_lite_shapes(limits)
+
+
+## Test all four keys before packing, including the shapes hidden by look bits.
+func _check_lite_shapes(limits: Dictionary) -> void:
+	var lite := FigureDetail.figures(true)
+	var full := FigureDetail.figures()
+	for what: String in limits:
+		var small: Array = (lite[what] as Callable).call()
+		var large: Array = (full[what] as Callable).call()
+		var first: Models.Shape = small[0]
+		_expect(small.size() == 4 and large.size() == 4, "%s needs four shapes" % what)
+		for k in small.size():
+			var s: Models.Shape = small[k]
+			var old: Models.Shape = large[k]
+			var label := "%s pose %d" % [what, k]
+			_expect(s.pos.size() == first.pos.size() and s.col == first.col and s.uv == first.uv,
+					"%s changes the triangle slots" % label)
+			_expect(s.pos.size() / 3 <= int(limits[what]), "%s exceeds its triangle budget" % label)
+			var bounds := _pose_bounds(s)
+			var size := _pose_bounds(old).size
+			var ratio := bounds.size / size
+			_expect(ratio[ratio.min_axis_index()] >= 0.92
+					and ratio[ratio.max_axis_index()] <= 1.08, "%s changed the bounds from %s to %s" % [label, size, bounds.size])
+			_expect(absf(_pose_bounds(old).position.y - bounds.position.y) < 0.12, "the full %s stands %.2f m off the lite one" % [
+					label, _pose_bounds(old).position.y - bounds.position.y])
+			if what == "thrown":
+				# Its local origin is the pelvis. Test the drawn points at the crash's ground contact.
+				var angles := [[0.0], [90.0], [0.0, 8.0, 45.0, 90.0], [-11.5, 0.0]]
+				for angle: float in angles[k]:
+					var basis := Basis(Vector3.RIGHT, deg_to_rad(angle))
+					var ground := BikeRiders.low_reach(basis, k)
+					var low := INF
+					for v: Vector3 in s.pos:
+						low = minf(low, (basis * v).y + ground)
+					_expect(low >= -0.01001, "%s crosses the ground at %.1f degrees" % [label, angle])
+			else:
+				var surface := FigureDetail.SURFACE if what in FigureDetail.ON_WHEELS else 0.0
+				_expect(bounds.position.y >= surface - 0.01001, "%s sinks into the road" % label)
+			var outward := true
+			for at in range(0, s.pos.size(), 3):
+				var normal := (s.pos[at + 2] - s.pos[at]).cross(s.pos[at + 1] - s.pos[at])
+				outward = outward and normal.dot(s.nrm[at]) >= -0.000001
+			_expect(outward, "%s has a triangle facing the wrong way" % label)
+
+
+func _pose_bounds(shape: Models.Shape) -> AABB:
+	var bounds := AABB(shape.pos[0], Vector3.ZERO)
+	for v: Vector3 in shape.pos:
+		bounds = bounds.expand(v)
+	return bounds
 
 
 ## Real scheduling on a straight road with a parallel footpath.

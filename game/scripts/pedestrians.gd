@@ -185,6 +185,7 @@ var _stops_new := false
 ## Scene slots keep their own buffer and fill one draw only while the scene stands.
 var _scene_buf := PackedFloat32Array()
 var _scene_order := PackedInt32Array()
+var _scene_sent := PackedFloat32Array()
 var _scene_mmi: MultiMeshInstance3D
 var _scene_dirty := false
 ## What `reserve` keeps clear of walkers: id -> (x, z, radius), and the footways' stretches in it.
@@ -706,6 +707,9 @@ func _queue_scene() -> void:
 
 func _draw_scene() -> void:
 	_scene_dirty = false
+	if _scene_buf == _scene_sent:
+		return  # a cast that stands still
+	_scene_sent = _scene_buf.duplicate()
 	var drawn := InstanceBuffers.living(_scene_buf, _scene_order)
 	_scene_mmi.visible = not _scene_order.is_empty()
 	var mm := _scene_mmi.multimesh
@@ -714,10 +718,12 @@ func _draw_scene() -> void:
 		return
 	InstanceBuffers.send(mm.get_rid(), drawn)
 	mm.visible_instance_count = _scene_order.size()
-	# Only as wide as the cast, so a scene behind the camera is not drawn.
-	var box := AABB(Vector3(drawn[3], drawn[7], drawn[11]), Vector3.ZERO)
-	for i in range(1, _scene_order.size()):
-		box = box.expand(Vector3(drawn[i * 16 + 3], drawn[i * 16 + 7], drawn[i * 16 + 11]))
+	# Only as wide as the cast, so a scene behind the camera is not drawn. The last row is never a hole.
+	var last := (_scene_order.size() - 1) * 16
+	var box := AABB(Vector3(drawn[last + 3], drawn[last + 7], drawn[last + 11]), Vector3.ZERO)
+	for i in _scene_order.size():
+		if _scene_order[i] >= 0:
+			box = box.expand(Vector3(drawn[i * 16 + 3], drawn[i * 16 + 7], drawn[i * 16 + 11]))
 	mm.custom_aabb = box.grow(2.5)
 
 

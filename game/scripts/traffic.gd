@@ -1722,7 +1722,8 @@ func refresh_body_detail(stopped: bool) -> void:
 			# Warm both signs on a stopped upgrade, even if the clock currently wants day.
 			night_bus_mesh(_rich_bodies)
 			_apply_bus_sign()
-		else:
+		elif k != Kind.BIKE:
+			# FigureDetail owns the bike mesh, including when a richer car body waits for a stop.
 			_mm[k].mesh = _pilot_mesh(k, _rich_bodies)
 	for id: int in _fixed_body_builders.keys():
 		var body := instance_from_id(id) as MeshInstance3D
