@@ -24,6 +24,7 @@ const BikeRiders := preload("res://scripts/bike_riders.gd")
 const FigureDetail := preload("res://scripts/figure_detail.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const RiderModels := preload("res://scripts/rider_models.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
 const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const Packs := preload("res://scripts/packs.gd")
@@ -520,7 +521,7 @@ func _check_film(p: Packs) -> void:
 ## node added, and below High it gets back the very mesh and material it had. Each has a mesh to go to.
 func _check_figures(p: Packs) -> void:
 	var was := Tiers.level
-	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "courier": Props.pedzik_rider(), "corn": CityLife.kukuryznik_mesh(),
+	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "bench": BenchFolk.mesh(), "courier": Props.pedzik_rider(), "corn": CityLife.kukuryznik_mesh(),
 			"city": CityLife.bike_mesh(), "roller": CityLife.scooter_mesh(), "moto": BikeRiders.bike_mesh(), "bare_moto": BikeRiders.bike_mesh(false),
 			"thrown": BikeRiders.rider_mesh(), "runner": p._run_mm.mesh, "roadie": Packs.roadie_mesh()}
 	var all := FigureDetail.figures()

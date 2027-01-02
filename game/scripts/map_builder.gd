@@ -18117,6 +18117,8 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			for i: int in members:
 				placed.append(spots[i])
 			mmi.set_meta(&"r2_spots", placed)
+		if mesh != null and (mesh == _shared.get("bench") or mesh == _shared.get("bench_chopin")):
+			_note_seats(mmi, spots, members, 0.0 if mesh == _shared["bench"] else 0.15)
 		(parent if parent != null else _out).add_child(mmi)
 		if post_kind != &"":
 			mmi.set_meta(RoadPosts.KIND_META, post_kind)
@@ -18124,6 +18126,21 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			_posts.draw(mmi, members, post_slots, wet_offsets)
 		made.append(mmi)
 	return made
+
+
+## Where the benches of a tile stand, for the people who sit on them (bench_folk.gd): x, y, z (the seat
+## 0.45 m above y) and the turn (radians) of each, kept on the node, so the prebuilt city has them
+## without reading the renderer's buffer. Any other node of the city may carry the same group and meta.
+const SEATS := &"seats"
+
+
+func _note_seats(node: Node3D, spots: Array[Transform3D], members: Array, lift: float) -> void:
+	var out := PackedFloat32Array()
+	for i: int in members:
+		var x := spots[i]
+		out.append_array([x.origin.x, x.origin.y + lift, x.origin.z, atan2(x.basis.z.x, x.basis.z.z)])
+	node.set_meta(SEATS, out)
+	node.add_to_group(SEATS, true)
 
 
 ## A faceted crown: an icosahedron cut once (an icosphere), stretched a little, flat-shaded.
