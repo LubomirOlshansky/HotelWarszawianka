@@ -27,13 +27,16 @@ const LOOK := 1.0
 ## Most come out of the town's own traffic, so for the last SOON moving seconds before one is due, and until it is
 ## found, more of the cars born out of sight are taxis: one put there itself would have to start past the clear road,
 ## too far to be met before the next lights.
-const SOON := 45.0
-const WISH := 0.3
+const SOON := 90.0
+const WISH := 0.5
 ## Where one is taken or put out from above, metres ahead. The street lens can send it farther up the road.
 const AHEAD := Vector2(45.0, 120.0)
 const SIDE := 9.0
 ## It is slower than the town until it acts, so the player catches up; then it is late.
 const DAWDLE := 0.45
+## Farther than READS through the street lens nobody can tell a car's pace: there it crawls, so they meet sooner.
+const CRAWL := 0.2
+const READS := 92.0
 ## What the town's traffic does, m/s.
 const PACE := 13.9
 const HURRY := 1.45
@@ -134,7 +137,7 @@ func _send(v: Array) -> void:
 	var away := d.pos.distance_to(me)
 	var patience := LIFE
 	if traffic.through_lens() and away > AHEAD.y:
-		patience = maxf(LIFE, _catch_time(away, speed) + STOPS + CUTS + TURN_TRIES + LOOK)
+		patience = maxf(LIFE, _catch_up(away, speed).x + STOPS + CUTS + TURN_TRIES + LOOK)
 	out = {"d": d, "generation": d.generation, "act": act, "n": sent, "pace": d.pace(), "age": 0.0, "t": 0.0, "state": 0, "try_at": 0.0, "spoke": false, "patience": patience}
 	_last = act
 	d.persistent = true
@@ -171,11 +174,13 @@ func _town_taxi(me: Vector3, way: Vector2, speed: float) -> Traffic.Driver:
 	return best
 
 
-## How long a distant taxi needs to reach the stop act's reaction gap at this speed. The closing
-## speed floor keeps the wait bounded if the player crawls as slowly as the taxi.
-static func _catch_time(away: float, speed: float) -> float:
+## The seconds until a taxi this far ahead is near enough to act, and the metres it covers meanwhile: it crawls
+## while it is too far to read, then dawdles. The floor keeps the wait bounded behind a player as slow as it.
+static func _catch_up(away: float, speed: float) -> Vector2:
 	var react_at := clampf(speed * float(REACT[&"stop"]), LEAST.x, LEAST.y)
-	return maxf(away - react_at, 0.0) / maxf(speed - PACE * DAWDLE, 1.0)
+	var far := maxf(away - READS, 0.0) / maxf(speed - PACE * CRAWL, 1.0)
+	var near := maxf(minf(away, READS) - react_at, 0.0) / maxf(speed - PACE * DAWDLE, 1.0)
+	return Vector2(far + near, (far * CRAWL + near * DAWDLE) * PACE)
 
 
 ## Whether it can be caught up with before its next stop line: a light would only put it in a queue.
@@ -183,7 +188,7 @@ func _runway(e: int, s: float, away: float, speed: float) -> bool:
 	var pace := PACE * DAWDLE
 	var goes := maxf(away - LEAST.y, 0.0) * pace / maxf(speed - pace, 2.0)
 	if away > AHEAD.y and life.traffic.through_lens():
-		goes = _catch_time(away, speed) * pace
+		goes = _catch_up(away, speed).y
 	var stops: PackedFloat32Array = life.graph.e_stops[e]
 	for k in range(0, stops.size(), 3):
 		if stops[k] > s:
@@ -232,8 +237,11 @@ func _follow(dt: float, v: Array) -> void:
 	if int(out["state"]) == 0 and _at_work():
 		_over("not met")  # before it can act: an order may have come since the last step
 		return
+	var traffic: Traffic = life.traffic
+	var unread: bool = traffic.through_lens() and away > READS
 	match int(out["state"]):
 		0:
+			d.set_pace(Vector2.ONE * (CRAWL if unread else DAWDLE))
 			var speed := float(v[1]) / 3.6
 			if away < clampf(speed * float(REACT[out["act"]]), LEAST.x, LEAST.y) and away > maxf(speed * 2.0, LEAST.x * 0.8) and along > 0.0 \
 					and absf(rel.cross(way)) < SIDE and Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) > 0.85 \
@@ -256,12 +264,11 @@ func _follow(dt: float, v: Array) -> void:
 		out["spoke"] = _say(d)
 		if bool(out["spoke"]):
 			life._log("kamikaze: says its line")
-	# Caught by a red light, or the player is already on its bumper: no fair surprise left in it. It drives on as
+	# Caught by a red light with the player close, or the player is already on its bumper: no fair surprise left in it. It drives on as
 	# the town does instead of holding them up, and the next one gets its turn.
-	if int(out["state"]) == 0 and ((d.v < 1.0 and float(out["age"]) > 3.0) or (along > 0.0 and away < LEAST.x)):
+	if int(out["state"]) == 0 and ((d.v < 1.0 and float(out["age"]) > 3.0 and away < LEAST.y) or (along > 0.0 and away < LEAST.x)):
 		_over("held up")
 		return
-	var traffic: Traffic = life.traffic
 	var far := maxf(FAR, traffic.scene_reach(AHEAD.y) + 20.0)
 	if int(out["state"]) != 1 and (float(out["age"]) > float(out["patience"]) or along < -BEHIND or away > far or life._quiet() or _at_work()):
 		_over("done" if int(out["state"]) == 2 else "not met")

@@ -37,6 +37,8 @@ const SIDE := 14.0
 ## Its share of the town's speed until it has been seen: the player catches up, and one coming towards them
 ## is in the picture for 3 s.
 const PACE := 0.45
+## While it is too far to read through the street lens (SEPARATION) one ahead crawls, so they meet sooner.
+const CRAWL := 0.2
 ## Seconds it goes on like that once it has been seen.
 const SHOWN := 5.0
 ## Then it pulls away, so that it makes room for the next thing.
@@ -218,7 +220,7 @@ func _send(v: Array) -> bool:
 	life.traffic.add_child(node)
 	var towards := Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) < 0.0
 	out = {"d": d, "generation": d.generation, "kind": _next, "n": sent, "node": node, "pace": d.pace(), "age": 0.0, "seen": false,
-			"shown": 0.0, "spoke": false, "answered": false, "try_at": 0.0, "music": 0.0, "check": CHECK, "from": d.pos.distance_to(me), "top": life.traffic.roof_height(d), "flip": towards and _next != &"kayak" and _next != &"tree"}
+			"shown": 0.0, "spoke": false, "answered": false, "try_at": 0.0, "music": 0.0, "check": CHECK, "from": d.pos.distance_to(me), "top": life.traffic.roof_height(d), "coming": towards, "flip": towards and _next != &"kayak" and _next != &"tree"}
 	_ready = null
 	d.drawn = Transform3D(Basis(Vector3.UP, d.yaw), d.pos)
 	life.traffic.carriers.append(d)
@@ -242,6 +244,7 @@ func _unread(at: Vector3) -> bool:
 	return not traffic.birth_visible(at, height, RoofModels.BOUNDS.size.z * 0.5)
 
 
+## A load may come onto a car that is there already from LENS_SEEN on, where it is a few dots; a whole car only out of sight.
 func _town_car(me: Vector3, way: Vector2) -> Traffic.Driver:
 	var best: Traffic.Driver
 	var best_cost := INF
@@ -254,7 +257,7 @@ func _town_car(me: Vector3, way: Vector2) -> Traffic.Driver:
 			continue
 		var rel := Vector2(d.pos.x - me.x, d.pos.z - me.z)
 		var along := rel.dot(way)
-		if along < AHEAD.x or along > coming or absf(rel.cross(way)) > SIDE or not _unread(d.pos):
+		if along < AHEAD.x or along > coming or absf(rel.cross(way)) > SIDE or not (_unread(d.pos) or (traffic.through_lens() and d.pos.distance_to(me) > Traffic.LENS_SEEN)):
 			continue
 		var facing := Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way)
 		if absf(facing) < 0.9 or (facing < 0.0 and along < SEPARATION) or (facing > 0.0 and along > reach):
@@ -310,6 +313,8 @@ func _follow(dt: float, v: Array) -> void:
 			_met_at = life._recency.moving
 			seen += 1
 			life._log("roof cargo: %s seen at %d m after %.0f s" % [out["kind"], roundi(away), out["age"]])
+		if not bool(out["coming"]):
+			d.set_pace(Vector2.ONE * (CRAWL if life.traffic.through_lens() and away > SEPARATION else PACE))
 	if bool(out["seen"]):
 		out["shown"] = float(out["shown"]) + dt
 		if float(out["shown"]) > SHOWN:
