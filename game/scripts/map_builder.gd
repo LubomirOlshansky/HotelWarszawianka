@@ -1618,6 +1618,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_emit_sections(walls)
 	if _street_rows != null:
 		_street_rows.emit(walls, terrain_height, _out, _in_sector, _sector, street_row_audit, note_reach == 0)
+		_solid(&"building", _street_rows.solid_faces(terrain_height, _in_sector, _sector))
 		_resolve_row_shops(walls, wall_tiles)
 		for job in _row_entrances:
 			_emit_row_entrance(walls, job[0], job[1], job[2], job[3], job[4], job[5])
