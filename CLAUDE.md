@@ -162,7 +162,8 @@ itself. Say which model each delegation used.
 ## Modelling the city
 
 Start from `docs/design/street-rounds.md` (F, 2026-12-31): what is seen from behind the car first, the cheapest
-means that reaches most houses, a plan from above, the loop, who may see which pictures. A landmark or
+means that reaches most houses, a plan from above, the loop, who may see which pictures. A driven street
+that looks dull or generic gets its real fronts from photos (F, 2027-01-02; skill `real-fronts`). A landmark or
 other single building, new or refit, also follows the model-from-photos skill, whose "Gates" section holds F's rules
 (`tools/check_spec.py` S5 to S7 enforce them).
 
