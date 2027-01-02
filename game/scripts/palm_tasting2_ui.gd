@@ -12,6 +12,7 @@ signal finished(result: Dictionary)
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Lang := preload("res://scripts/lang.gd")
+const LinesFile := preload("res://scripts/lines_file.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Access := preload("res://scripts/access.gd")
 const Tasting := preload("res://scripts/palm_tasting.gd")
@@ -131,9 +132,7 @@ static var _group: Array = []
 
 static func _lines() -> Array:
 	if _group.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Tasting.WORDS_PATH))
-		if d is Dictionary:
-			_group = (d as Dictionary).get(GROUP, [])
+		_group = LinesFile.lines(GROUP)
 	return _group
 
 
