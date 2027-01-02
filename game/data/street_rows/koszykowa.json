@@ -1,0 +1,47 @@
+{
+  "street": "Koszykowa",
+  "walls": [
+    {"id": "koszykowa_25", "a": [-783.9, 1273.1], "b": [-797.1, 1271.9], "len": 13.3,
+     "kit": "kamienica", "seed": 25, "base": "#6d6055", "plinth": "#585049", "frame": "#bcb3a0",
+     "units": [
+       {"k": "shop", "at": 1.82, "w": 2.85, "trade": "piekarnia", "arch": true, "paint": "#63584c", "blade": "pretzel"},
+       {"k": "door", "at": 5.98, "w": 2.65, "arch": true, "glazed": true, "paint": "#3b332c"},
+       {"k": "window", "at": 10.4, "w": 2.3, "arch": true, "dark": true}
+     ], "signs": [{"over": [0.35, 3.3], "text": "CHLEB", "style": "cream box, black letters"}], "awnings": [],
+     "src": "Mapillary 2021-08, strips koszykowa_25_1; walls.json; koszyki_loop/koszykowa_east.json", "sure": "medium", "note": "Two dark stone arches show through pavement furniture. The map puts the bakery in the left bay. The second glazed arch is treated as an entry; the last arch is beyond the image coverage and follows the authored stone frontage."}
+  ],
+  "skipped": [
+    {"id": "koszykowa_04", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_05", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_06", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_07", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_09", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_11", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_12", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_13", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_14", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_15", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_16", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_17", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_18", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_19", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_20", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_21", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_22", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_24", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_29", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_32", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_33", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "koszykowa_01", "why": "Shared wall with the lower mapped wing. The ivy, windows and clinic signage in the strips are on the exposed frontage beyond this covered join."},
+    {"id": "koszykowa_02", "why": "Pale blank side wall overlooking the hotel yard in the matching street-level reference. The dark curtain glass in the strips belongs to the hotel across the yard."},
+    {"id": "koszykowa_03", "why": "Blind wall at the courtyard mouth in the matching street-level reference. The partial strip shows adjacent windows and an iron fence."},
+    {"id": "koszykowa_08", "why": "Party wall. The full edge is shared with the building behind frontage 07."},
+    {"id": "koszykowa_10", "why": "Party wall along the neighbouring office. Neither projected address places an entrance on this shared edge."},
+    {"id": "koszykowa_23", "why": "Set-back courtyard wall behind the two streetfront wings; the street-level reference identifies the rear wall."},
+    {"id": "koszykowa_26", "why": "Party wall against the neighbouring apartment footprint on the side of the white block."},
+    {"id": "koszykowa_27", "why": "Party wall behind the bakery house, whose footprint covers the full edge."},
+    {"id": "koszykowa_28", "why": "Party wall where the return of the slab-fronted building meets the footprint of address 20."},
+    {"id": "koszykowa_30", "why": "Party wall of address 20 against the building behind frontage 07. The address projection comes from the street side."},
+    {"id": "koszykowa_31", "why": "Same party line as 08, on the other building."}
+  ]
+}

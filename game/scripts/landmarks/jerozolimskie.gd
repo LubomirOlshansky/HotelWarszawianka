@@ -164,6 +164,28 @@ func _jz_shops(cols: Array, hw: float, top: float, frame: Color) -> void:
 	kit_face(0.0)
 
 
+## A shop lease across the existing stone courses, with its own door, display and lit fascia.
+func _jz_shop_unit(u: float, hw: float, head: float, name: String, paint: Color, glass: Color,
+		awning := Color.TRANSPARENT) -> void:
+	kit_face(0.06)
+	var p := _w(u, 0.15)
+	var sill: float = map.terrain_height(p.x, p.y) + 0.12
+	var lintel := _g + head
+	kit_night("glass_lantern")
+	kit_shopfront(u, sill, lintel, hw, paint.darkened(0.32), glass, paint)
+	kit_face(0.10)
+	kit_letters(name, u, lintel + 0.07, 0.56, Color("#fff4d9"), M_LAMP)
+	kit_face(0.06)
+	# Broad silhouettes in the display leave the separate full-height door clear.
+	var mid := u - hw * 0.3
+	_kquad(u - hw + 0.23, u + hw * 0.4 - 0.16, sill + 0.78, sill + 0.88, 0.14, paint)
+	_kquad(mid - 0.42, mid + 0.55, sill + 0.88, sill + 1.33, 0.14, glass.lightened(0.33))
+	if awning.a > 0.0:
+		MeasuredGroundKit.on(self)._gf_awning(u - hw, u + hw, lintel, awning)
+	kit_face(0.0)
+	kit_night("flats_warm")
+
+
 # --- numbers 63 and 61, round one glazed court ----------------------------------------------------
 
 func _build_jerozolimskie_61(_site: Dictionary) -> void:
@@ -449,12 +471,13 @@ func _build_jerozolimskie57(_site: Dictionary) -> void:
 		kit_face(-1.3)
 		kit_casement(u, g + 24.0, 1.3, 0.6, JZ_SASH, JZ_GLASS, Bars.MULLION, false)
 		kit_face(0.0)
-	# The shops are still closed off: a grey hoarding with a red and white band.
-	_kbox(0.2, width - 0.2, 1.9, 2.0, g, g + 2.4, Color("#a59c96"))
-	_collide(_jz_box(488.7, 521.4, 13.7, 15.7))
-	for k in 18:
-		_kquad(0.2 + k * 1.815, 0.2 + (k + 1) * 1.815, g + 1.1, g + 1.4, 2.04, Color("#c5392f") if k % 2 == 0 else Color("#f1eee9"))
-	_kbox(0.2, width - 0.2, 0.0, 2.1, g + 2.9, g + 3.05, Color("#8c7a63"))
+	# Reopened ground floor. The arched entry divides the bakery from the smaller shops.
+	kit_face(0.05)
+	kit_gateway(10.74, g + 0.13, 2.25, 1.14, plaster)
+	kit_face(0.0)
+	_jz_shop_unit(5.7, 3.55, 3.0, "OKRUSZEK", Color("#713629"), Color("#a58c6a"), Color("#e29b3d"))
+	_jz_shop_unit(16.7, 3.35, 3.0, "DRUK", Color("#344d66"), Color("#829b9c"))
+	_jz_shop_unit(26.4, 3.8, 3.0, "GUZIK", Color("#664453"), Color("#9c847b"))
 	_jz_south(495.2, 508.0, 27.8, [1.6, 4.9, 8.2, 11.6, 15.0, 18.4])
 	width = _jz_flank(495.0, 28.0, 43.0, 1)
 	_jz_yard(width, [4.9, 8.2, 11.6, 15.0])
@@ -525,7 +548,8 @@ func _build_jerozolimskie_55(_site: Dictionary) -> void:
 	kit_face(0.05)
 	kit_gateway(cols[5], g + 0.1, 2.2, 1.25, stone)
 	kit_face(0.0)
-	_jz_shops([cols[0], cols[1] + 0.4, cols[2] + 0.6, cols[7], cols[8], cols[9], cols[10]], 1.15, 3.3, Color("#3d3a34"))
+	_jz_shop_unit(6.7, 4.85, 3.12, "APTEKA ZYGZAK", Color("#236746"), Color("#95b2a5"), Color("#337c55"))
+	_jz_shop_unit(width - 8.0, 5.1, 3.12, "ALIBI BANK", Color("#38395e"), Color("#9aa4af"))
 	kit_cornice(0.0, width, g + 15.8, stone, 0.4, 0.8)
 	# Pankiewicza: the first bays still yellow, then the unrestored part.
 	width = _jz_flank(558.4, 16.0, 42.2, 1)
@@ -588,7 +612,10 @@ func _build_jerozolimskie_53(_site: Dictionary) -> void:
 	kit_face(0.05)
 	kit_gateway((cols[4] + cols[5]) * 0.5, g + 0.1, 2.0, 1.4, stone)
 	kit_face(0.0)
-	_jz_shops([cols[0], cols[1], cols[2], cols[3], cols[6], cols[7], cols[8], cols[9]], 1.05, 3.4, Color("#2f4438"))
+	# The chain front covers u 2.5–9.6 on the east half. The new leases are west of the entry.
+	_jz_shops([cols[0], cols[1], cols[2], cols[3]], 1.05, 3.4, Color("#2f4438"))
+	_jz_shop_unit(20.6, 2.75, 3.1, "PARA", Color("#385967"), Color("#a59178"), Color("#397f85"))
+	_jz_shop_unit(26.1, 2.35, 3.1, "OPTYK", Color("#6c4333"), Color("#99aaa5"))
 	# The rounded corner, one window a floor behind bowed balconies.
 	var a := ring[4]
 	var out := _out(ring, ring[3], ring[5])

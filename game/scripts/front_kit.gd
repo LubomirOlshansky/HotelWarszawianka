@@ -407,6 +407,11 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 			_b(st, xf, Vector3(tu, 2.1, 1.6), Vector3(3.0, 0.08, 1.6), Color("#c9cbcd"))
 			_b(st, xf, Vector3(tu, 1.05, 2.35), Vector3(3.0, 2.1, 0.04), Color("#b8c4c8"))
 			_b(st, xf, Vector3(tu, 0.5, 1.6), Vector3(2.6, 1.0, 1.0), Color("#8f9499"))
+			# its back towards the street: a steel frame, a kick plate and the chain's band
+			for k in 3:
+				_b(st, xf, Vector3(tu + (k - 1) * 1.47, 1.05, 2.38), Vector3(0.07, 2.1, 0.07), Color("#4b5157"))
+			_b(st, xf, Vector3(tu, 0.25, 2.38), Vector3(3.0, 0.5, 0.05), Color("#6c737a"))
+			_b(st, xf, Vector3(tu, 1.35, 2.38), Vector3(3.0, 0.22, 0.05), col)
 			built.append("parking %d bays + trolleys" % bays)
 		return built
 	# built-in: the big sign box at the host's glass top, the bug mark at its left end

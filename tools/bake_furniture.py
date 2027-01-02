@@ -175,7 +175,7 @@ class Claim:
 
 # Oriented half-envelopes of FirstScene's Props, including boarding/door clearance.
 FIRST_SIZES = {
-    "planter": (.7, .7), "cafe": (2., 2.), "kiosk": (2., 1.6), "stall": (1.7, 1.4),
+    "planter": (.7, .7), "garden": (.85, .45), "cafe": (2., 2.), "kiosk": (2., 1.6), "stall": (1.7, 1.4),
     "column": (.8, .8), "bench": (1.3, .55), "lamp": (.35, .35), "plates": (.65, .65),
     "shelter": (2.15, 2.8), "stop": (3., 1.), "ticket": (1., 1.), "bikes": (1.5, 5.5),
     "bollards": (3.5, .4), "bollards_x": (.4, 3.5), "stone": (.8, .8),

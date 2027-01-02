@@ -355,6 +355,8 @@ const CLOSE_SITES: Array[String] = ["palac_blekitny", "karowa_14_16", "wielopols
 		"urzad_miasta", "spire", "prezydencki", "jablonowskich",
 		"jagiellonska_lyceum", "inflancka_pools", "the_form"]
 var _plinths: Array = []
+## Ground datums of hand-built walls carrying sheets from street_ads.json.
+var ad_wall_ground: Dictionary = {}
 ## The closed rings a car can't enter in the site being built: a foot is laid under these alone.
 var _solids: Array[PackedVector2Array] = []
 
