@@ -2649,6 +2649,7 @@ const PARTS: Array[String] = [
 	"marsz140",
 	"kp_krzyz",
 	"aleje_offices",
+	"poznanska_office",
 	"nowogrodzka_offices",
 	"marszalkowska_slabs",
 	"powstancow",
@@ -3047,6 +3048,7 @@ func _find_sites() -> void:
 	_run(&"_find_skins", [])
 	_run(&"_find_staszic", [])
 	_run(&"_find_aleje_offices", [])
+	_run(&"_find_poznanska_office", [])
 	_run(&"_find_vizja_park", [])
 	_run(&"_find_architektura_garden", [])
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
@@ -5011,6 +5013,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"roma_office", "nowogrodzka_urzad", "nowogrodzka_palac":
 				_id = 0  # quiet buildings
 				_run(StringName("_build_" + key), [s])
+			"poznanska_office":
+				_id = 0  # a quiet building
+				_run(&"_build_poznanska_office", [s])
 			"wolf_marszalkowska":
 				_run(&"_build_wolf_marszalkowska", [s])
 			"pko_marszalkowska":
