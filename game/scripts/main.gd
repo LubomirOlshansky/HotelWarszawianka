@@ -1089,6 +1089,8 @@ func _put_at_resume() -> void:
 	else:
 		car.relocate(Transform3D(Basis(Vector3.UP, lane[1]), lane[0]))
 	cam_focus = car.global_position
+	if flags.free_view(not shots.is_empty()):
+		_cut_camera()
 
 
 ## Every REMEMBER_EVERY s (and on the way to the background): the car's spot into the save, when
@@ -2049,8 +2051,6 @@ func _build_life(data: Dictionary, world: Node3D, promo_script: GDScript) -> voi
 	world.add_child(trains)
 	trains.setup(map, data)
 	await LoadYield.tick("trains.setup")
-	# The railway audit (2026-11-07): the trains' rumble, horn and platform gong.
-	trains.sfx = sfx
 	if flags.train_at != Vector2.INF:
 		trains.place_near(flags.train_at, flags.train_kind)
 	walkers = Pedestrians.new()
@@ -2168,6 +2168,8 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx.square_box = FIRST_SCENE  # first scene item 7: the square's talk at the start
 	world.add_child(sfx)
 	sfx.setup(data, eyes.effective.bind(fcam), eyes.wiper_motion)
+	if trains != null:
+		trains.sfx = sfx  # rumble, horn and platform gong
 	if trams != null:
 		trams.bell.connect(sfx.tram_bell)
 	if traffic != null:
@@ -2475,6 +2477,10 @@ func _start_phone_bench() -> void:
 			busy = "Brak trasy · No route"
 	if busy != "":
 		hud.toast(Lang.split(busy))
+		return
+	var refusal := _teleport_refusal()
+	if not refusal.is_empty():
+		hud.toast(refusal[0], refusal[1])
 		return
 	_phone_saved = {"at": car.global_transform, "mask": car.collision_mask, "size": base_size, "pitch": camera_pitch, "top_down": top_down,
 			"wallet": [wallet.zl, wallet.respect, wallet.jobs.duplicate(true), wallet.best.duplicate(true),
@@ -5912,9 +5918,9 @@ func _process(dt: float) -> void:
 	if jobs != null:
 		# Loop 2b: no side job starts on the bench route (the ghost stops at red lights).
 		jobs.flying = flying or _bench_ghost != null or boating or touring
-		# Loop 2d-1: no ride is offered from the helicopter, on the title screen or the bench.
+		# Loop 2d-1: no ride is offered from the helicopter, on the title screen, the bench or in Fotka.
 		rides.flying = flying or boating or touring
-		rides.away = title != null or _bench_ghost != null or _phone_bench
+		rides.away = title != null or _bench_ghost != null or _phone_bench or (fotka != null and fotka.is_open())
 		# 2026-11-07 (BACKLOG "Secret rave"): no ride or "Na czasie" card while Mati's rave run,
 		# the club or Bartek's tow is on (their calls already held the rescue calls).
 		rides.away = rides.away or (rave != null and rave.busy()) or (club != null and club.inside) \

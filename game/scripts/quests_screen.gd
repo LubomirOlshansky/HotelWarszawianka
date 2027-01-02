@@ -95,6 +95,7 @@ var _filled_tab := ""
 var _list: VBoxContainer
 var _detail: PanelContainer
 var _detail_scroll: ScrollContainer
+var _filled_item := ""
 var _detail_box: VBoxContainer
 var _buttons: BoxContainer
 var _row_buttons: Array[Button] = []
@@ -599,6 +600,10 @@ func _fill_detail() -> void:
 		c.queue_free()
 	_detail_buttons.clear()
 	var it := picked()
+	var id := str(it.get("id", ""))
+	if id != _filled_item:
+		_filled_item = id
+		_detail_scroll.scroll_vertical = 0
 	if it.is_empty():
 		var t := _tab_of(tab)
 		var head: Array = t.get("head", QuestBook.words("empty")) if not t.is_empty() else QuestBook.words("empty")

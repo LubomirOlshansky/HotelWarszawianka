@@ -1094,8 +1094,8 @@ func _on_bumped(d, _closing: float) -> void:
 	if flying or own < BUMP:
 		return
 	var u = _unit_of.get(d)
-	if u != null and u.role() in ["ambulance", "pursuit"]:
-		return  # road life (road_life.gd): the ambulance's own rules, a pursuit's none; never a police offence
+	if u != null and u.role() in ["ambulance", "pursuit", "guard", "guard_follow"]:
+		return  # road life and guard cars never count as police offences
 	if u != null and u.role() == "crash":
 		# The crash scenes: the scene's car stays put; the offence is anyone's (a ram's chase
 		# goes to the nearest other unit).
@@ -2803,8 +2803,7 @@ func _escort_tick() -> void:
 	var aboard: bool = missions != null and missions.has_target() and missions.state == 4 and not flying
 	if _escort != null:
 		if _escort.driver == null or _escort.role() != "escort":
-			_escort = null
-			_log("escort lost (its car left)")
+			_escort_end("its car left")
 		elif not aboard:
 			_escort_end("at the hospital" if missions != null and missions.state == 5 and missions.get("_success") else ("in the helicopter" if flying else "the rescue ended"))
 		else:
@@ -2939,7 +2938,7 @@ func _escort_end(why: String) -> void:
 	var u = _escort
 	_escort = null
 	_escort_state = ""
-	if u.driver != null:
+	if u.driver != null and u.role() == "escort":
 		u.tree.blackboard.set_value("escort_wait", false)
 		traffic.set_lights(u.driver, false)
 		u.set_role("patrol")

@@ -135,6 +135,7 @@ func _run() -> void:
 	g.wallet.zl = 100000
 	await _clear()
 	await _frames(30)
+	await _startup_guards()
 	if part != "moments":
 		await _reserved_starts()
 	if part != "starts":
@@ -463,6 +464,32 @@ func _clear() -> void:
 		await process_frame
 		if _on().is_empty():
 			return
+
+
+func _startup_guards() -> void:
+	var before := fails
+	if g.trains == null or g.sfx == null or g.trains.sfx != g.sfx:
+		_fail("boot", "the real game's trains must use its sound system")
+	g._open_fotka()
+	await _frames(2)
+	if not g.fotka.is_open() or not g.rides.away:
+		_fail("Fotka", "an open viewfinder must hold ride offers")
+	g.fotka.close()
+	await _frames(2)
+	if g.rides.away:
+		_fail("Fotka", "closing the viewfinder must release ride offers")
+	if not g._teleport_refusal().is_empty():
+		_fail("BENCH", "the fixture must be free before the chase")
+	var still: Transform3D = g.car.global_transform
+	g.police.phase = Main.Police.Phase.CHASE
+	g._start_phone_bench()
+	if g._phone_bench or g.car.global_transform != still:
+		_fail("BENCH", "a police chase must block the bench before it moves the car")
+	if g._phone_bench:
+		g._end_phone_bench(false)
+	g.police.phase = Main.Police.Phase.CALM
+	if fails == before:
+		print("offer_pairs: train sound wiring, Fotka ride gate and BENCH refusal passed")
 
 
 func _last_button() -> int:

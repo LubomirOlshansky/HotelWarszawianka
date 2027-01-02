@@ -275,6 +275,27 @@ func _init() -> void:
 	_finish.call_deferred(size)
 
 
+func _resume_cut() -> void:
+	var game := LookGame.new()
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game)
+	game.car = Car.new()
+	game.add_child(game.car)
+	game.follow = true
+	game.fcam.set_mode(FollowCamera.VIEW_TOP_FOLLOW)
+	game._spawn = Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(10, 0, 20))
+	game._resume_yaw = -PI / 2.0
+	game.cam_yaw = 45.0
+	game.cam_yaw_target = 45.0
+	game._put_at_resume()
+	var yaw := rad_to_deg(game.car.rotation.y)
+	_expect(game.cam_focus.is_equal_approx(game.car.global_position) and is_equal_approx(game.cam_yaw, yaw)
+			and is_equal_approx(game.cam_yaw_target, yaw), "resume aligns the overhead camera with the car")
+	# Test views keep theirs: only the command line may write a flag (check_dev_flags), so ask the rule.
+	_expect(not game.flags.free_view(true), "a shot run keeps its view")
+	game.free()
+
+
 ## Preview output can fail before rendering, or when a particular image is written.
 func _front_stage_output() -> void:
 	var path := "user://check_camera_front_stage_%d" % OS.get_process_id()
@@ -680,6 +701,7 @@ func _check_mount() -> void:
 
 
 func _finish(size: float) -> void:
+	_resume_cut()
 	await _check_mount()
 	if "--mount-only" in OS.get_cmdline_user_args():
 		quit(0 if _problems == 0 else 1)
