@@ -9,3 +9,4 @@
 - fixed: first-hour side-card width in Inside view and shadows-only parked copies
 - fixed: C04 placement clearance for larger vehicles, automatic activity recovery, and corner contacts on the bus
 - fixed: garage handling leaking into lent vehicles and incomplete GROUNDED motion recovery
+- found: from the helicopter at the station side, day and night: signal heads with no pole under them on the wide avenue; the Christmas market gate's greeting reads mirrored from behind; the night searchlight's pool ends in hard rings and does not sit on the helicopter's shadow
