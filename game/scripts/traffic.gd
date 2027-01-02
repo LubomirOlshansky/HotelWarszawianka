@@ -663,6 +663,8 @@ class Driver extends NearCars.Row:
 	var size := Vector3(1.8, 1.5, 4.2)
 	var width_scale := 1.0  ## Compact parked skit cars share the body and lamp meshes.
 	var upload_paint := Color.WHITE
+	## The pose it was last drawn with, kept only while it is in `carriers`.
+	var drawn := Transform3D.IDENTITY
 	var paint := Color.WHITE:
 		set(value):
 			paint = value
@@ -1353,6 +1355,10 @@ var _frame_dt := 1.0 / 60.0
 ## Road life (2026-11-26): the Elkas' share (main.gd --elka=X; 0: none), the Elkas out now, their
 ## generator.
 var elka_share := 0.0
+## More taxis among the newly born town cars, while the street looks for a wild one (kamikaze_taxi.gd).
+var taxi_wish := 0.0
+## Cars with something on their roof (roof_cargo.gd): their drawn pose is kept each frame.
+var carriers: Array[Driver] = []
 var elka_count := 0
 var _elka_rng := RandomNumberGenerator.new()
 ## Loop 2c: picks the shapes, apart from _rng so where and what kind of car spawns is as before.
@@ -2374,6 +2380,11 @@ func lens_birth() -> float:
 	return _lens_birth if street_view else LENS_SEEN
 
 
+## Leave room beyond the clear road for several placement samples, even with the camera behind the car.
+func scene_reach(above: float) -> float:
+	return maxf(above, lens_birth() + 40.0) if through_lens() else above
+
+
 ## Past the clear stretch of road, a scene may appear in the haze.
 func beyond_sight(p: Vector3) -> bool:
 	return _lens and (p - _cam_o).dot(_cam_forward) > lens_birth()
@@ -2618,7 +2629,7 @@ func _try_spawn(anywhere: bool) -> bool:
 		kind = Kind.BUS
 	elif r < 0.17:
 		kind = Kind.VAN
-	elif r < 0.27 and cls <= 1:
+	elif r < 0.27 + taxi_wish and cls <= 1:
 		kind = Kind.TAXI
 	if _free_slots[kind].is_empty():
 		kind = Kind.CAR
@@ -8380,8 +8391,37 @@ func _write(dt := 0.0) -> void:
 			_send(_mm[k], k)
 
 
+## The pose a car is drawn with this frame, kept for what rides on it: braking and slopes are in the
+## finished row, and a near body folds that row away right after.
+func _keep_pose(d: Driver) -> void:
+	var buf := _buf[d.kind]
+	var b := d.row * 16
+	d.drawn = Transform3D(Vector3(buf[b], buf[b + 4], buf[b + 8]),
+			Vector3(buf[b + 1], buf[b + 5], buf[b + 9]), Vector3(buf[b + 2], buf[b + 6], buf[b + 10]),
+			Vector3(buf[b + 3], buf[b + 7], buf[b + 11]))
+
+
+## Where a car's roof starts, metres up. Its cabin is in the paint (fleet_looks.gd), and the detailed
+## body of the street view has its own height.
+func roof_height(d: Driver) -> float:
+	var cabin := clampi(int(d.upload_paint.r * 0.5), 0, NearCars.CABINS - 1)
+	if d.kind != Kind.CAR:
+		return d.size.y
+	if through_lens():
+		return NearCars.roof(d.shape, cabin)
+	return d.size.y - 0.03 if cabin == 0 else float(Models.ROAD_CABINS[d.shape][cabin - 1][3])
+
+
+## A pickup's roof ends before the middle of the car: nothing stands on it.
+func short_roof(d: Driver) -> bool:
+	return d.kind == Kind.CAR and Vector2i(d.shape, int(d.upload_paint.r * 0.5)) == NearCars.PICKUP
+
+
 ## The CAR beam pool has already received the real row. Only the far body can be folded now.
 func _send_cars() -> void:
+	for d in carriers:
+		if d.row >= 0:
+			_keep_pose(d)
 	_near_cars.upload(int(Tiers.value(Tiers.level, "lens_cars", NearCars.LIMIT)) if street_view and _lens and not Tiers.blocks else 0, _active, cam, _buf[Kind.CAR])
 	if _drawn[Kind.CAR] > 0:
 		_send(_mm[Kind.CAR], Kind.CAR)
