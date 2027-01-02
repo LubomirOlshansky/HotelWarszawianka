@@ -448,9 +448,13 @@ func settle_full_chapters() -> void:
 		var total := chapter_places(ci).size()
 		if total == 0 or found_in(ci) < total or wallet.chapters_done.has(cid):
 			continue
-		wallet.settle(func() -> void:
-			wallet.chapters_done[cid] = today()
-			wallet.pay(CHAPTER_ZL, CHAPTER_RESPECT))
+		wallet.settle(_pay_chapter.bind(cid, today()))
+
+
+## The chapter's mark and its reward, always together inside one save.
+func _pay_chapter(cid: String, day: int) -> void:
+	wallet.chapters_done[cid] = day
+	wallet.pay(CHAPTER_ZL, CHAPTER_RESPECT)
 
 
 ## A place found for the first time: the save, +5 respect, the toast, the sound, the buzz; a
@@ -469,8 +473,7 @@ func record(id: String, date := 0) -> bool:
 		var found := found_in(ci)
 		var complete: bool = found >= total and not wallet.chapters_done.has(cid)
 		if complete:
-			wallet.chapters_done[cid] = wallet.notes[id]
-			wallet.pay(CHAPTER_ZL, CHAPTER_RESPECT)
+			_pay_chapter(cid, wallet.notes[id])
 			chapter_done.emit(cid)
 		return [found, complete]
 	)
