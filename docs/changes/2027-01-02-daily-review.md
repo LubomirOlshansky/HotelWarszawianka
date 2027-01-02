@@ -6,4 +6,4 @@
 ## Backlog
 - fixed: saves, quests, scenes and receipts (14); streaming, camera, street ads, benches and shaders (16); CI, phone test app and dev tools (16)
 - found: the guardhouse booth look writes 2.6 m over a building's tagged height (tools/building_heights.py); needs a re-bake with the next map batch
-- found: check_road_life fails its quiet-street roof load on main (4e92131), before this change
+- found: check_road_life fails its quiet-street roof load in a cloud container on main (1dd165d12), before this change

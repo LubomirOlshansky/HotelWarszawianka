@@ -61,6 +61,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Models := preload("res://scripts/models.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const BUBBLE := 70
 ## A road of 300 + 500 m, and one that turns off it at 300 m.
 const PASS_NODES: Array[Vector2] = [Vector2(0, 0), Vector2(300, 0), Vector2(800, 0), Vector2(300, 700)]
@@ -175,8 +176,12 @@ func _run() -> void:
 	await _check_wedding(map, digest)
 	await _check_elka(map, digest)
 	await _check_elka_stall(map, digest)
-	await _check_roof(map, digest)
+	var slope := RoofSlope.new()
+	root.add_child(slope)
+	await _check_roof(slope, digest)
+	slope.queue_free()
 	await _check_kamikaze(map, digest)
+	await _check_street_placements(map, digest)
 	await _check_passes(map)
 	if problems.is_empty():
 		print("check_road_life: OK (%s)" % " · ".join(digest))
@@ -2272,6 +2277,12 @@ func _check_elka_stall(map: Node3D, digest: PackedStringArray) -> void:
 	await process_frame
 
 
+## A pitched and banked stretch under the borrowed car, with flat road at the player's start.
+class RoofSlope extends Fakes.FlatMap:
+	func terrain_height(x: float, z: float) -> float:
+		return clampf(x - 115.0, 0.0, 30.0) * 0.05 + z * 0.04
+
+
 ## The odd load on a roof: every one builds, in bounds and cheap; it waits for a quiet street, takes its place
 ## where nobody can read it, slows its car until it was seen, and leaves an ordinary car behind.
 func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
@@ -2336,9 +2347,9 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 	_want(roof._room(), "roof: a promised scene without a place keeps the street empty")
 	life.peers = held
 	life._recency._small_at = -INF
-	_want(roof._unread(d.pos, car.global_position), "roof: a car out of the picture counts as readable")
+	_want(roof._town_car(car.global_position, Vector2.RIGHT) == d, "roof: a car out of the picture is skipped")
 	look.call(d.pos.x)
-	_want(not roof._unread(d.pos, car.global_position), "roof: a car in plain view may take a load")
+	_want(roof._town_car(car.global_position, Vector2.RIGHT) == null, "roof: a car in plain view may take a load")
 	look.call(at.x)
 	roof._wait = 0.0
 	roof.step(RoadLife.TICK, driving)
@@ -2348,6 +2359,21 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 		var kind: StringName = roof.out["kind"]
 		var node: Node3D = roof.out["node"]
 		_want(roof.out["d"] == d, "roof: not on the town's own car")
+		## A hard brake tilts the body whatever the road does.
+		d.brake_pitch = 0.06
+		traffic._brake_visuals.append(d)
+		traffic._write()
+		d.brake_pitch = 0.0
+		var body := traffic._buf[Traffic.Kind.CAR]
+		var row := d.row * 16
+		var up := Vector3(body[row + 1], body[row + 5], body[row + 9])
+		var origin := Vector3(body[row + 3], body[row + 7], body[row + 11])
+		_want(not up.is_equal_approx(Vector3.UP), "roof slope: fixture car is level")
+		for flip: bool in [false, true]:
+			roof.out["flip"] = flip
+			roof.frame()
+			_want(node.global_basis.y.is_equal_approx(up), "roof slope: up %s differs from body %s (flip %s)" % [node.global_basis.y, up, flip])
+			_want(node.global_position.is_equal_approx(origin + up * (traffic.roof_height(d) - 0.01)), "roof slope: roof offset ignores the drawn pose (flip %s)" % flip)
 		_want(d.persistent and d.pace().is_equal_approx(Vector2.ONE * RoofCargo.PACE), "roof: its car isn't held and slow")
 		_want(bool(life.moment_status()["small_waiting"]), "roof: the beat not told")
 		look.call(d.pos.x)
@@ -2413,6 +2439,13 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 	it.step(RoadLife.TICK, driving)
 	_want(not it.active(), "kamikaze: within the quiet time of another moment")
 	life._recency._small_at = -INF
+	_want(it._room(), "kamikaze: no room on a quiet street")
+	var held := life.peers
+	var crash := Rules.Recency.new()
+	crash.moving = 1000.0
+	life.peers = [func() -> Dictionary: return crash.status(true)] as Array[Callable]
+	_want(not it._room(), "kamikaze: sent while a crash or road works stand on the street")
+	life.peers = held
 	it.forced = "turn"
 	it._wait = 0.0
 	life.free_drive = func() -> bool: return false
@@ -2477,6 +2510,113 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 	_pool_whole(bits[1], "kamikaze")
 	_free(bits)
 	await process_frame
+
+
+## High's clear stretch is longer than the old search. First make the whole reachable stretch visible,
+## then open the road and count the births beyond it, including at a modest closing speed.
+func _check_street_placements(map: Node3D, digest: PackedStringArray) -> void:
+	var bits := _life(map, 0)
+	await process_frame
+	var life: RoadLife = bits[0]
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	var cam: Camera3D = bits[6]
+	var graph: LaneGraph = life.graph
+	var old_level := Tiers.level
+	var old_blocks := Tiers.blocks
+	Tiers.level = Tiers.HIGH
+	Tiers.blocks = false
+	var at := graph.point_at(0, 60.0, graph.lane_offset(0, 0))
+	var me := Vector3(at.x, 0.0, at.y)
+	car.global_position = me
+	car.rotation.y = -PI * 0.5
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.global_transform = Transform3D(Basis.IDENTITY, me + Vector3(-7.0, 3.0, 0.0)).looking_at(me + Vector3(25.0, 1.0, 0.0))
+	cam.reset_physics_interpolation()
+	traffic.street_view = true
+	traffic.player_pos = me
+	traffic._update_view()
+	_want(traffic.lens_birth() > 150.0 and traffic.birth_visible(me + Vector3(150.0, 0.0, 0.0), 3.4, 4.0), "street placements: fixture lacks High's clear stretch")
+	var taxi := Kamikaze.new(life)
+	taxi.forced = "stop"
+	var roof := RoofCargo.new(life)
+	var roof_mesh := RoofModels.build(&"piano")
+	roof._next = &"piano"
+	var driving := [me, 29.0, false, 29.0 / 3.6]
+	graph.e_shut[0] = 60.0 + 150.0
+	taxi._send(driving)
+	var taxi_born_visible := taxi.active()
+	if taxi_born_visible:
+		var d: Traffic.Driver = taxi.out["d"]
+		taxi._over("test")
+		traffic.remove(d)
+	var town := traffic.add_car(0, 0, 165.0, 0, Color.WHITE)
+	town.persistent = false
+	_want(roof._town_car(me, Vector2.RIGHT) == null, "street placements: borrowed car may take a load in sight")
+	traffic.remove(town)
+	roof._ready = roof_mesh
+	var roof_born_visible := roof._send(driving)
+	if roof_born_visible:
+		var d: Traffic.Driver = roof.out["d"]
+		roof.end("test")
+		traffic.remove(d)
+	_want(not taxi_born_visible and not roof_born_visible, "street placements: births on the visible-only stretch, taxi %s, roof %s" % [taxi_born_visible, roof_born_visible])
+	graph.e_shut[0] = INF
+	var safe_taxis := 0
+	var safe_loads := 0
+	for i in 3:
+		taxi._send(driving)
+		if taxi.active():
+			var d: Traffic.Driver = taxi.out["d"]
+			if not traffic.birth_visible(d.pos, 2.5, d.length * 0.5):
+				safe_taxis += 1
+				taxi._follow(0.25, driving)
+				_want(taxi.active(), "street placements: newly sent taxi is already too far away")
+				if taxi.active() and i == 0:
+					var elapsed := Kamikaze.LIFE + 1.0
+					d.pos.x -= elapsed * (float(driving[3]) - Kamikaze.PACE * Kamikaze.DAWDLE)
+					taxi._follow(elapsed, driving)
+					_want(taxi.active(), "street placements: approaching taxi expired at the old timeout")
+			if taxi.active():
+				taxi._over("test")
+			traffic.remove(d)
+		roof._ready = roof_mesh
+		if roof._send(driving):
+			var d: Traffic.Driver = roof.out["d"]
+			if not traffic.birth_visible(d.pos, 3.4, 4.0):
+				safe_loads += 1
+			if i > 0:
+				_check_street_roof_cleanup(roof, d, driving, i == 2)
+			if roof.active():
+				roof.end("test")
+			traffic.remove(d)
+	_want(safe_taxis > 0 and safe_loads > 0, "street placements: safe births on open road, %d taxis, %d loads" % [safe_taxis, safe_loads])
+	roof.dispose()
+	digest.append("High straight road: %d hidden taxi births, %d hidden roof births" % [safe_taxis, safe_loads])
+	Tiers.level = old_level
+	Tiers.blocks = old_blocks
+	_free(bits)
+	await process_frame
+
+
+## Move the same car through the visibility boundary without recycling its driver generation.
+func _check_street_roof_cleanup(roof: RoofCargo, d: Traffic.Driver, driving: Array, previous: bool) -> void:
+	var life: RoadLife = roof.life
+	var traffic: Traffic = life.traffic
+	var me: Vector3 = driving[0]
+	d.pos = me + Vector3(105.0, 0.0, 0.0)
+	_want(traffic.birth_visible(d.pos, 3.4, 4.0), "street placements: cleanup fixture is out of sight")
+	life.hushed = func() -> bool: return true
+	if previous:
+		roof.out["shown"] = RoofCargo.HOLD + 1.0
+		roof.step(RoadLife.TICK, driving)
+	roof.step(RoadLife.TICK, driving)
+	_want(not roof.past.is_empty() if previous else roof.active(),
+			"street placements: %s load removed in sight" % ("previous" if previous else "active"))
+	d.pos.x = me.x + traffic.lens_birth() + 30.0
+	roof.step(RoadLife.TICK, driving)
+	_want(roof.past.is_empty() and not roof.active(), "street placements: load kept outside the clear stretch")
+	life.hushed = Callable()
 
 
 ## Once the producer stops holding the street, another owner still waits the configured gap.
