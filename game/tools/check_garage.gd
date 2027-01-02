@@ -83,6 +83,17 @@ class TurnCar extends CharacterBody3D:
 		global_transform = to
 
 
+## A HUD whose last card may have been a moment ago (messages.gd `spaced`).
+class Rest:
+	var rested := false
+	func spaced() -> bool:
+		return rested
+
+
+class RestHud extends Fakes.Hud:
+	var messages := Rest.new()
+
+
 ## The rivals as garage.gd `car_races` asks them.
 class RacingRival extends Node:
 	var on := true
@@ -551,6 +562,20 @@ func _check_invite() -> void:
 	_pass_time(m, m.card_life + 0.5)
 	_expect("invite: unread twice is the end, the gift stays", not m.pending() and m.garage.gift_waiting(), true)
 	_free_mirek(m)
+	w.free()
+	# A second after Kebabulo's call (1 Jan): he lets the other card rest first.
+	w = _saved_wallet(PATH)
+	var fresh := RestHud.new()
+	root.add_child(fresh)
+	m = _mirek(w, fresh, [""])
+	m.garage.earn_gift()
+	_pass_time(m, 10.0)
+	_expect("invite: not on the heels of another card", m.idle(), true)
+	fresh.messages.rested = true
+	_pass_time(m, MirekCall.SETTLE + 1.0)
+	_expect("invite: after its rest he comes", int(m.phase), int(m.Phase.OFFER))
+	_free_mirek(m)
+	fresh.free()
 	w.free()
 	# LATER: for good, also after a restart and after more missions.
 	w = _saved_wallet(PATH)
@@ -1082,6 +1107,11 @@ func _check_rear_lights(car: Car) -> void:
 	car.forward_speed = -0.2
 	car._sync_reversing()
 	_expect("reversing does not switch back on in the dead band", reverse.visible, false)
+	car.forward_speed = -2.0
+	car._sprung = true
+	car._sync_reversing()
+	_expect("a wall rebound leaves the reverse lights dark", reverse.visible, false)
+	car._sprung = false
 	car.vel = Vector3.FORWARD * 5.0
 	car.braking = true
 	car._physics_process(1.0 / 60.0)
@@ -2498,6 +2528,8 @@ func _check_card_language() -> void:
 	var garage := Garage.new()
 	garage.hud = hud
 	garage.wallet = _wallet(119)
+	var eggs := [Garage.GOLD_EGGS - 1]
+	garage.eggs_found = func() -> int: return eggs[0]
 	var lang: GDScript = load("res://scripts/lang.gd")
 	var before: String = lang.code
 	lang.set_code("pl")
@@ -2511,6 +2543,16 @@ func _check_card_language() -> void:
 	var paint_name: Label = paint.find_child("name", true, false)
 	_expect("A24 reopened garage tab after switching to English", (garage.card._tabs["paint"] as Button).text, "PAINT")
 	_expect("A24 reopened garage paint after switching to English", paint_name.text, str(Garage.PAINTS[0]["name"][1]))
+	var gold: Button = garage.card._swatches["gold"]
+	var swatch := gold.find_child("art", true, false) as TextureRect
+	var locked := swatch.texture.get_image().get_data()
+	_expect("the gold paint starts locked", garage.rule_now("gold"), "locked")
+	garage.close_card()
+	eggs[0] += 1
+	garage.open_card()
+	garage.card._signs["paint"].pressed.emit()
+	_expect("the fifth secret opens gold on the cached tile", garage.card._swatches["gold"] == gold and garage.rule_now("gold") == "switch", true)
+	_expect("the gold swatch brightens when its paint unlocks", swatch.texture.get_image().get_data() != locked, true)
 	garage.close_card()
 	lang.set_code(before)
 	garage.wallet.free()

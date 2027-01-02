@@ -20,8 +20,6 @@ var _board: Control
 var buttons: Array[Button] = []
 ## Seconds since the screen opened, or since the last press that came too soon.
 var _quiet := 0.0
-## The press that is down now came too soon: letting go picks nothing, however late.
-var _too_soon := false
 
 
 static func words(key: String) -> Array:
@@ -68,12 +66,14 @@ func _process(dt: float) -> void:
 			_show_ready(1.0)
 
 
+## Drop early presses before the GUI can arm a button for their eventual release.
 func _input(event: InputEvent) -> void:
-	if event.is_pressed() and not event.is_echo() and (event is InputEventScreenTouch or event is InputEventMouseButton
+	if _quiet >= GRACE or not (event is InputEventScreenTouch or event is InputEventMouseButton
 			or event is InputEventJoypadButton or event is InputEventKey):
-		_too_soon = _quiet < GRACE
-		if _too_soon:
-			_wait()
+		return
+	if event.is_pressed() and not event.is_echo():
+		_wait()
+	get_viewport().set_input_as_handled()
 
 
 func _wait() -> void:
@@ -87,7 +87,7 @@ func _show_ready(alpha: float) -> void:
 
 
 func _press(index: int) -> void:
-	if not _too_soon and _quiet >= GRACE:
+	if _quiet >= GRACE:
 		picked.emit(index)
 
 

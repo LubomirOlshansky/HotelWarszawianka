@@ -2172,6 +2172,16 @@ func _failed_chair_charges(world: Node3D) -> void:
 	if not v._fund_paid or not v._race_open or not shop.committed(100 - v._fund(), -v._fund()) \
 			or (shop.receipt.get_value("keep", "chair_paid", 0) != 1):
 		_fail("Floor 38 coffee fund retry: the price and slot land in one write")
+	v._race_open = false  # The first Cup has ended and left another paid slot available.
+	shop.changes.clear()
+	shop.block()
+	v._on_started(true)
+	if not shop.failed() or v._race_open or ChairRace.slots_used(shop.wallet, ChairRace.today()) != 1:
+		_fail("failed Floor 38 rematch: no race or extra slot after the fund was paid")
+	shop.unblock()
+	v._on_started(true)
+	if not v._race_open or not shop.committed(100 - v._fund(), 0, false) or shop.receipt.get_value("keep", "chair_paid", 0) != 2:
+		_fail("Floor 38 rematch retry: takes only the next slot and charges no fund")
 	shop.close()
 
 	shop = Fakes.ShopWrite.new("procurement", 100)

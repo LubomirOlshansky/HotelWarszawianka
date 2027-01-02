@@ -26,7 +26,6 @@ var _drawn: Array[MultiMeshInstance3D] = []
 var _fresh: Array[MultiMeshInstance3D] = []
 var _light := {}
 var _fine := false
-static var _live: Node
 ## The phone's model id: High draws these on some phones only (tiers.gd draws_fine_people).
 var _model := OS.get_model_name()
 
@@ -36,16 +35,8 @@ static func is_fine(mm: MultiMesh) -> bool:
 	return mm != null and mm.mesh != null and mm.mesh.has_meta("fine")
 
 
-## Look at `mmi` again: its owner has just put a light mesh back (traffic.gd, when the street lens goes).
-static func look_again(mmi: MultiMeshInstance3D) -> void:
-	if is_instance_valid(_live):
-		_live._drawn.erase(mmi)
-		_live._fresh.append(mmi)
-
-
 func _ready() -> void:
 	name = "FigureDetail"
-	_live = self
 	for n: Node in get_tree().root.find_children("*", "MultiMeshInstance3D", true, false):
 		_fresh.append(n)
 	get_tree().node_added.connect(_on_node)

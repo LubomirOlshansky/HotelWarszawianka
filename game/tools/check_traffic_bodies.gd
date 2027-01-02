@@ -122,6 +122,7 @@ func _run() -> void:
 	if not stand_only:
 		if not only_near:
 			_check_near_meshes()
+		_check_near_fleet(traffic, cam)
 		_check_near_rows(traffic, cam)
 		_bench_near(traffic, cam)
 		_check_near_parking(traffic, cam)
@@ -457,6 +458,60 @@ func _near_once(t: Traffic, d: Traffic.Driver, expected: PackedFloat32Array, nea
 		problems.append("street row: %s did not submit the complete row to exactly one body" % step)
 
 
+## Taxis and the rest: only the nearest few of a kind get the street body, each row drawn by exactly one body, and none
+## is left behind when its driver goes or the level turns them off.
+func _check_near_fleet(t: UploadTraffic, cam: Camera3D) -> void:
+	var fleet := t._near_fleet
+	var far := t._buf[Traffic.Kind.TAXI]
+	var was_level := Tiers.level
+	Tiers.level = Tiers.HIGH
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.position = Vector3.ZERO
+	cam.rotation = Vector3.ZERO
+	cam.far = 140.0
+	var was_active := t._active.duplicate()
+	var taxis: Array[Traffic.Driver] = []
+	for k in 5:
+		var d := Traffic.Driver.new()
+		d.kind = Traffic.Kind.TAXI
+		d.slot = k
+		d.active = true
+		d.generation = 900 + k
+		d.edge = -1
+		d.pos = Vector3(0, 0, -60.0 + 10.0 * k)  # 60, 50, 40, 30 and 20 m ahead
+		taxis.append(d)
+	t._active.assign(taxis)
+	var most := int(Tiers.value(Tiers.level, "lens_fleet", 4))
+	var mm: MultiMesh = fleet.batches[Traffic.Kind.TAXI]
+	t.street_view = true
+	t._update_view()
+	fleet._tick = 0
+	t._write(0.1)
+	for k in 5:
+		var d := taxis[k]
+		var folded := d.row >= 0 and far[d.row * 16 + 5] == 0.0
+		if d.row < 0 or folded != (k >= 5 - most):
+			problems.append("near fleet: the taxi %d m ahead is drawn by the wrong body (row %d)" % [60 - 10 * k, d.row])
+	if mm.visible_instance_count != most or not fleet._nodes[Traffic.Kind.TAXI].visible or fleet._nodes[Traffic.Kind.VAN].visible:
+		problems.append("near fleet: %d street taxis drawn, %d wanted, or an empty batch left on" % [mm.visible_instance_count, most])
+	taxis[4].active = false
+	fleet.drop(taxis[4])
+	if mm.visible_instance_count != 0:
+		problems.append("near fleet: a freed taxi kept its street body")
+	t._active.erase(taxis[4])
+	Tiers.overrides["lens_fleet"] = 0
+	t._write(0.1)
+	if mm.visible_instance_count != 0 or far[taxis[3].row * 16 + 5] == 0.0:
+		problems.append("near fleet: lens_fleet=0 left a street body or hid a plain one")
+	Tiers.overrides.erase("lens_fleet")
+	t._active.assign(was_active)
+	far.fill(0.0)
+	Tiers.level = was_level
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	t._update_view()
+	t._write()
+
+
 func _check_near_rows(t: UploadTraffic, cam: Camera3D) -> void:
 	var kind := Traffic.Kind.CAR
 	var saved_level := Tiers.level
@@ -478,6 +533,11 @@ func _check_near_rows(t: UploadTraffic, cam: Camera3D) -> void:
 	d.brake_lamp = true
 	d.indicator = Traffic.Indicator.RIGHT
 	t._update_view()
+	t._write()
+	# The road's tilt is read every eighth frame and eased in; settled, two writes of a still car are the same row.
+	for f in Traffic.LIE_EVERY + 1:
+		t._write()
+	d.lie = d.lie_to
 	t._write()
 	var expected := t._buf[kind].slice(d.row * 16, (d.row + 1) * 16)
 	t.street_view = true
@@ -639,7 +699,7 @@ func _check_near_parking(t: UploadTraffic, cam: Camera3D) -> void:
 	var saved_level := Tiers.level
 	var saved_blocks := Tiers.blocks
 	var saved_overrides := Tiers.overrides.duplicate()
-	Tiers.level = Tiers.HIGH
+	Tiers.level = Tiers.ULTRA
 	Tiers.blocks = false
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	cam.fov = 50.0
@@ -682,7 +742,7 @@ func _check_near_parking(t: UploadTraffic, cam: Camera3D) -> void:
 	cam.position.z = -4.0
 	t._write()
 	if near._parked_size != NearCars.PARKED_LIMIT:
-		problems.append("parked row: could not fill the High quota")
+		problems.append("parked row: could not fill the full quota")
 	_parked_body(near, tile, 4, true, "saloon body")
 	_parked_body(near, tile, 8, true, "estate body")
 	_parked_body(near, tile, 12, true, "SUV body")
@@ -720,7 +780,7 @@ func _check_near_parking(t: UploadTraffic, cam: Camera3D) -> void:
 	_parked_body(near, tile, 0, true, "approach after the push")
 	Tiers.level = Tiers.LOW
 	t._write()
-	if near._parked_size != 8:
+	if near._parked_size != int(Tiers.value(Tiers.LOW, "lens_parked_near", 99)):
 		problems.append("parked row: Low did not reduce the live quota")
 	for key: String in ["lens_parked_near", "lens_cars"]:
 		Tiers.overrides = Tiers.parse_overrides(key + "=0")
@@ -2118,7 +2178,7 @@ func _check_lamp_contract(traffic: Traffic) -> void:
 	InstanceBuffers.widen = widen
 	for child in traffic.find_children("*", "MultiMeshInstance3D", true, false):
 		var batch := child as MultiMeshInstance3D
-		if batch.multimesh in traffic._mm or batch.multimesh in traffic._near_cars.batches:
+		if batch.multimesh in traffic._mm or batch.multimesh in traffic._near_cars.batches or batch.multimesh in traffic._near_fleet.batches.values():
 			if batch.material_override != Models.material():
 				problems.append("traffic family lost its shared actor material")
 		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in traffic._lamps and batch.multimesh not in traffic._halos \
@@ -6346,9 +6406,65 @@ func _check_map_clearance(cam: Camera3D, runtime: bool) -> void:
 	_check_ramp(traffic, car)
 	_check_ramp_pass(traffic, car)
 	_check_bridge_tram(traffic, car)
+	_check_wheels_on_road(traffic)
 	traffic.queue_free()
 	map.queue_free()
 	await process_frame
+
+
+## The four wheels of a car and of a long bus, written as the game draws them, against the real map's road: they stood level
+## on every slope, a bus with its back wheels up to 30 cm under the street (2027-01-01).
+func _check_wheels_on_road(traffic: Traffic) -> void:
+	const SUNK := 0.1
+	const SUNK_SHARE := 0.02  # (the road bends within a vehicle's length here and there; level ones had 2.8 and 5.4 %)
+	var g := traffic.graph
+	var was := traffic._active.duplicate()
+	for size: Vector3 in [Vector3(1.8, 1.5, 4.3), Vector3(2.5, 3.0, 12.0)]:
+		var wheels := 0
+		var sunk := 0
+		var level := 0
+		var worst := 0.0
+		var where := Vector3.ZERO
+		for e in range(0, g.e_len.size(), 5):
+			if g.e_len[e] < 30.0 or g.e_dk[e] >= 0 or g.e_tn[e] >= 0:
+				continue
+			var d := Traffic.Driver.new()
+			d.kind = Traffic.Kind.CAR
+			d.slot = 0
+			d.edge = e
+			d.s = g.e_len[e] * 0.5
+			d.size = size
+			d.length = size.z
+			var way := g.direction(e, d.s)
+			var at := g.point_at(e, d.s, g.lane_offset(e, 0))
+			d.pos = Vector3(at.x, g.height(e, d.s), at.y)
+			d.yaw = atan2(-way.x, -way.y)
+			traffic._active.assign([d])
+			traffic._write(0.0)
+			if d.row < 0:
+				continue
+			var b := d.row * 16
+			var buf := traffic._buf[d.kind]
+			var drawn := Transform3D(Vector3(buf[b], buf[b + 4], buf[b + 8]), Vector3(buf[b + 1], buf[b + 5], buf[b + 9]),
+					Vector3(buf[b + 2], buf[b + 6], buf[b + 10]), Vector3(buf[b + 3], buf[b + 7], buf[b + 11]))
+			var flat := Transform3D(Basis(Vector3.UP, d.yaw), d.pos)
+			for x: float in [-0.4, 0.4]:
+				for z: float in [-Traffic.AXLE_REACH, Traffic.AXLE_REACH]:
+					var foot := Vector3(x * size.x, 0.0, z * size.z)
+					var p := drawn * foot
+					var under := traffic.map.terrain_height(p.x, p.z) - p.y as float
+					wheels += 1
+					sunk += int(under > SUNK)
+					level += int(traffic.map.terrain_height(p.x, p.z) - (flat * foot).y > SUNK)
+					if under > worst:
+						worst = under
+						where = p
+		print("traffic wheels, %.0f m long: %d of %d over %.0f cm under the road (level they would be %d), worst %.2f m at %s" % [
+				size.z, sunk, wheels, SUNK * 100.0, level, worst, where])
+		if wheels < 400 or sunk > wheels * SUNK_SHARE:
+			problems.append("wheels: %d of %d of a %.0f m vehicle lie more than %.0f cm under the road" % [sunk, wheels, size.z, SUNK * 100.0])
+	traffic._active.assign(was)
+	traffic._buf[Traffic.Kind.CAR].fill(0.0)
 
 
 ## The car ahead is stopped on the same uphill lane of the real map.

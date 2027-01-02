@@ -374,6 +374,15 @@ func _boar_start(data: Dictionary, car: Vector2, heading: Vector2) -> void:
 			and tr.road_m < 0.0 and hud.markers.target() == at,
 			"the herd keeps its pin but drops the road, turn arrow and road distance")
 
+	# However the round ends, the car stands in a lane, its nose along the traffic: the start is 155 m from a street.
+	var out := Vector2(place["exit"][0], place["exit"][1])
+	var way := (Vector2(place["exit_toward"][0], place["exit_toward"][1]) - out).normalized()
+	var hit: Array = graph.snap(out, 10.0, way, true, true)
+	_expect(not hit.is_empty(), "the boar round leaves the car by a lane")
+	if not hit.is_empty():
+		var lies := graph.point_at(hit[0], hit[2], graph.lane_offset(hit[0], hit[1])).distance_to(out)
+		_expect(lies < 1.0, "the boar round leaves the car in its lane, %.1f m off it" % lies)
+
 	tr.free()
 	hud.free()
 	map.free()
