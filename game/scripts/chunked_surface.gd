@@ -128,6 +128,12 @@ func add_overlay(key: Vector2i, arrays: Array) -> bool:
 	return true
 
 
+## Attach a staged triangle surface to these existing tiles without changing their split threshold.
+func add_tile_overlays(surface: RefCounted) -> void:
+	for key: Vector2i in surface._tools:
+		add_overlay(key, (surface._tools[key] as SurfaceTool).commit_to_arrays())
+
+
 static func tile_of(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / TILE), floori(p.z / TILE))
 

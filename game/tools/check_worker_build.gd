@@ -111,6 +111,11 @@ func _initialize() -> void:
 				print("check_worker_build: Sawa's two prints must share one opaque ad surface")
 				quit(1)
 				return
+			if not _sawa_ground_ok(_built):
+				_built.free()
+				print("check_worker_build: Sawa's granite must be in the existing flat city batch")
+				quit(1)
+				return
 		_built.free()
 		if not wide.is_empty():
 			print("check_worker_build: %s sends the graphics chip what the view doesn't show (ADR-0053):\n  %s" % [
@@ -148,6 +153,30 @@ func _sawa_campaign_ok(campaign: MeshInstance3D) -> bool:
 	map.show_xmas(true)
 	return prints.all(func(present: bool) -> bool: return present) and dark \
 			and material.get_shader_parameter("fairy_lights") == true
+
+
+## Probe the middle of the former grass patch in the real sector's ground mesh.
+func _sawa_ground_ok(sector: Node3D) -> bool:
+	var p := Vector2(-920.7, 181.6)
+	var grade: float = map.terrain_height(p.x, p.y)
+	var base := Vector3(p.x, grade + 0.035, p.y)
+	var top := Vector3(p.x, grade + 0.14, p.y)
+	for node in sector.get_children():
+		var ground := node as MeshInstance3D
+		if ground == null or ground.material_override != map.flat_material:
+			continue
+		if not ground.get_aabb().grow(0.1).has_point(base):
+			continue
+		var arrays := ground.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, indices.size(), 3):
+			var a := indices[i]
+			if uv[a].y == MapBuilder.L_PLAZA and Geometry3D.segment_intersects_triangle(top, base,
+					vertices[a], vertices[indices[i + 1]], vertices[indices[i + 2]]) != null:
+				return true
+	return false
 
 
 ## Headless may let a worker read meshes without blocking. Require that only the main-thread

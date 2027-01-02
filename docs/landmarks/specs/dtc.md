@@ -149,55 +149,54 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 | --- | --- | --- | --- | --- | --- |
 | west | Marszałkowska | 270 | refs/dtc/real/strip24.jpg, refs/dtc/real/drive2026aug_m-28_1805984907242648.jpg, refs/s1_dtcn/street/map_1069142070384686.jpg, refs/s1_dtcn/street/map_1547114349346042.jpg, refs/s1_dtcn/street/map_1889845351502999.jpg, refs/s1_pkos/street/map_398608398935953.jpg, refs/s1_pkos/street/map_1182216236373221.jpg | yes | Two display rows, banners and corner LED over the shaded arcade and street shops. |
 | south | Chmielna and Złota | 0 | refs/first_route/day/000.jpg, refs/first_route/day/005.jpg | yes | The curtain wall's end, banners and the shops wrapping the Widok corner |
-| north | Sienkiewicza | 180 | refs/s1_pkos/street/map_392727975492100.jpg | yes | The recessed shopfront returns around the corner. Slim dark frames divide full-height glazing. |
+| north | Sienkiewicza | 180 | refs/dtc/real/drive2026aug_m-46_1612927533900664.jpg, refs/dtc/real/drive2026aug_m-60_2165855133966713.jpg, refs/s1_pkos/street/map_392727975492100.jpg | yes | Sawa’s pale green return, maroon poster field and red strips by the clear corner. The recessed shopfront wraps the corner. |
 | east | Pasaż Wiecha | 90 | none (F's written ground-floor survey, 2027-01-01) | no | Ivy stair towers, a shallow arcade, tenant glazing and four-row blocks of colour |
 
 ### Sawa on Marszałkowska
 
 The red 0 m tick is at x 36 on the 3,494 px September 2024 strip. Ten metres measure 182 px.
-At x 109, 337, 655, 865, 1,092, 1,329, 1,602 and 1,838 the fronts change finish, allowing
-about 1 m for features repeated at the joins. Positions below are strip metres measured south
-from the north corner. The 106 m elevation fits the 103.1 m mapped slab. The narrower glazed
-part of the link fills the centre of the 19.4 m mapped gap, with grey shoulders on either side.
+The 106 m elevation fits the 103.1 m mapped slab. The glazed link is set back in the 19.4 m
+gap between Sawa and Wars. The August 2026 approach at m−46 and m−60 shows the north return
+with a maroon poster field at the left and two red strips beside the clear corner.
 
 | Strip metres | Upper wall, 6.3–16.9 m | Ground floor or pavement |
 | --- | --- | --- |
-| 0–4 | Dark clear glass, two lines of PÓŁ CENY | Glass returns around the north corner |
-| 4–16.5 | Scarlet PÓŁ CENY campaign, illustrated boar | LOTNY KOT, a hanging LOTNY KOT sign, POMARAŃCZ screen and the first column |
-| 16.5–34 | Frosted blue-green glass | ZAWIJAS, oval planters towards the north and the stair parapet at 26–37 |
-| 34–45.5 | Clear glass with red-lit rooms, two lines of white letters | ROSOMAK lightbox, white KROMKA lettering, LUKA and the bus-stop post |
-| 45.5–58 | Scarlet PÓŁ CENY campaign, illustrated pigeon | Red goods and shelves, pleached trees |
-| 58–71 | Frosted blue-green glass | Second advertising column around 60 and the recessed shop glass |
-| 71–86 | Near-black ribbed plate, three white slanted skewers | TRZY PASKI glazing, small signs and tree bays |
-| 86–99 | Clear glass, two smaller lines of white letters | TRZY PASKI displays and tree bays |
-| 99–106 | Frosted glass meets the south return | Glazed return behind the soffit |
-| 106–121 | Recessed TAK MAKS glass, its own lower cornice and red perimeter | Red ground-floor portal and low planted bowls across the link |
+| 0–4 | Blue-grey clear corner with two lines of PÓŁ CENY | The warm shop windows wrap the north corner |
+| 4–16.5 | Scarlet PÓŁ CENY campaign, illustrated boar | LOTNY KOT toys and POMARAŃCZ gifts, with projected signs |
+| 16.5–34 | Pale green frost by day, almost black at night | White ZAWIJAS, green KROMKA and white-and-red ROSOMAK, three round planters and a lit column between the stairs |
+| 34–45.5 | Blue-grey clear bays, pale slab edges, short white lights and red sales floors after dark | Red PÓŁ CENY sales boards and clothes displays |
+| 45.5–58 | Scarlet PÓŁ CENY campaign, illustrated pigeon | Clothes rails, two mannequins across the shop and the red entrance at 52 with two lit picture panels |
+| 58–71 | Pale green frost by day, almost black at night | Advertising column around 60, then the first TRZY PASKI sports bays |
+| 71–86 | Flat charcoal field, three wide diagonals cropped at the bottom | Wide TRZY PASKI panes, shoes on white steps, one tree near 80 |
+| 86–99 | Blue-grey clear bays with two lines of white letters | TRZY PASKI displays and a small three-bar mark at 90 |
+| 99–106 | Frosted glass meets the south return | Glazed return behind the soffit and the last tree pair across the 94–101 m stretch |
+| 106–121 | Blue-grey TAK MAKS glass, wide lettering, 0.25 m glowing upper frame and a slim red ledge | Deep, dark entrance with clothes rails and low planted bowls out front |
 
-The west wall uses opaque geometry. Clear upper bays show dark glass colour and two 2.8 m deep
-rooms with columns, dark slab edges and short ceiling strips. At 34–45.5 m two red wall fields
-light up behind the letters. Frosted bays read as a flat #9fc3c0 sheet with darker 5 cm joints
-on the four observed rows and roughly 2.9 m bays. The frost carries no light at night. The
-double aluminium cornice has a fine rail. The 2.76 m pavilion starts about 4 m in from the north
-corner, with dark fins and a rounded coping. SAWKA stands lit above the south return.
-Pavilion fittings rise only where their full footprint fits. A closed riser joins the link's
-lower west roof to its passage-side cap, 0.85 m higher.
+The opaque clear bays show two shallow sales floors with blue-grey backs, pale edges and
+columns. Two rows of white ceiling lights show in each floor. The frost uses four rows of
+about 1.5 m wide panes, darker 0.10 m joints, and an existing night-only mode on nearly black
+faces. The double aluminium cornice has a fine rail. The 2.76 m pavilion starts about 4 m in
+from the north corner, with dark fins and a rounded coping. SAWKA stands lit above the south
+return. Pavilion fittings rise only where their full footprint fits. A closed riser joins
+the link's lower west roof to its passage-side cap, 0.85 m higher.
 
-The shop glass sits 4.65 m back under a dark soffit, with round downlights, 1.5 m dark joinery,
-a 2.6 m transom, pale piers and 2.7 m deep rooms. Display stock and pools of warm, white or red
-light stand behind the dark storefronts and bright doorways occur about every 8–10 m.
-White shop names and the two red campaign layouts follow the November 2026 drive photos.
-The posters use one opaque ad surface and original artwork. The faces and bold Polish titles
-sit in the lower two thirds so the street camera catches them as it passes. The lettering is
-triangulated from the game's IBM Plex Sans. Three slanted skewers distinguish the dark ribbed wall.
+The shop fronts sit 4.65 m back under a dark soffit with round downlights, a high transom
+and pale piers. Painted display backs, floor stock and doorway light differ by tenant.
+Entrances are spaced about 8–10 m along the department stores, with closer pairs between
+the small corner tenants. The two campaign prints use original art in one opaque ad surface
+with the switched winter fringe. The IBM Plex Sans lettering is triangulated in the shared
+building surface, with each projecting shop sign ahead of its pier line.
 
-Pale slabs cover the west pavement up to the mapped kerb, including its curved north return.
-The seven trees have dark green chamfered crowns about 4 × 2 × 1.5 m, raised about 1.9 m on
-two or three slim trunks, with low dark timber benches. Five mapped lamp supports and their
-night pools remain. The site's exclusion clears mapped trees, bins, bike racks and advertising
-columns from the rebuilt pavement. Four bowls beside the link sit on the kerb side of the
-mapped footway. The stair descends 3.35 m at the mapped underpass approach. Its pale grey stone
-collider reaches the visible coping. Recessed glazing, piers, the link's ground-floor flanks,
-bowls, advertising columns and tree trunks are solid. The west arcade stays open to the car.
+The granite joins the mapped kerb through the north curve and runs between the two
+stair entrances. It follows the city's terrain grid and stops outside each sunken rim.
+Six boxed trees stand at 51, 57.1, 63.5, 80, 94.1 and 100.4 strip metres. Each sits on a single
+trunk with a rounded crown, a 0.4 m bevel and a low timber bench round its foot. Five mapped
+lamp supports and their night pools stay. The site clears scan trees and duplicate furniture
+from the rebuilt pavement and eight trees from the tram median north of the crossing.
+Three round bowls stand between the stairs and four longer bowls sit by the link. The
+Sawa underpass stair descends 3.35 m and its collider reaches the stone coping. Recessed glazing,
+piers, the link's dark ground-floor returns, bowls, columns and tree trunks remain solid.
+The city’s street crowds use their existing standing-group sites near the corner and red entrance.
 
 ### Pasaż Wiecha
 
@@ -273,15 +272,15 @@ the west faces (parked in QUESTIONS).
 | Air-handling units | #a3aaac, top #8d9497 | M_STONE |
 | Sign | tube (1.0, 0.86, 0.55), warm white | neon atlas (LandmarkSigns) |
 
-Sawa's clear panes and pictures share one file-backed material and one surface. Mullions, letters,
-rooms and street furniture use the city's building surface. The fringe goes in the existing
-Christmas geometry path.
+Sawa’s rooms, glazing, trim, lettering and furniture share the city’s building surface.
+The campaign prints and switched fringe share the existing opaque ad surface. Granite slabs
+join the existing flat ground batches, using the ground material’s plaza paving.
 
 ## 6. Ground and night
 
 The pavement under the cantilever is open up to the recessed shop wall. Collision follows the
 piers and closed door recesses. Thresholds take the higher of two samples half a metre out.
-Display figures stand on sill plates attached to the plinth. Sawa’s west paving and solid furniture are part of the site. The opposite pavement furniture
+Display figures stand on sill plates attached to the plinth. Sawa’s west paving is part of the city ground batch and its solid furniture is part of the site. The opposite pavement furniture
 comes from first-scene items 4–5 (`first_scene.gd`). Card:
 "Domy Towarowe Centrum", PL "Trzy szklane domy towarowe Ściany Wschodniej, 1962–1970. Nazwy
 po Warsie i Sawie z legendy.", EN "The Eastern Wall's three glass department stores,
@@ -307,8 +306,9 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 | letters | JUNIOREK, SAWKA and WARSIK over the south ends | Warm white | All night | Neon atlas (`_dtc_sign`) |
 | lobby | Sawa's shop arcade and clear upper rooms | Warm, white and red displays, cool upper ceiling strips, strong red at 34–45.5 m | Dusk through dawn | M_LAMP, M_NIGHT_LAMP and M_MEMBRANE on solid room surfaces |
 | screen | Sawa's two flush campaign prints | Red light boxes | Day and night | One compressed 1024 × 1024 atlas with mipmaps, loaded into the opaque street-ad material |
-| letters | Sawa's shop and upper names | Separate white strokes, with a red field on the ROSOMAK lightbox | Day and night | Font triangles in the shared building mesh |
-| edges | TAK MAKS upper frame and Sawa's soffit fringe | Red perimeter and white Christmas drops | Night; white drops only with Christmas enabled | M_NIGHT_LAMP for the link, switched fringe in the opaque campaign draw |
+| letters | Sawa's shop and upper names | White tenant strokes, with red lettering on the pale ROSOMAK lightbox | Day and night | Font triangles in the shared building mesh |
+| screen | Advertising column between the stair approaches | Warm illuminated prints | Dusk through dawn | M_MEMBRANE with the lit finish |
+| edges | TAK MAKS upper frame and Sawa's soffit fringe | Red perimeter and white Christmas drops | Night; white drops only with Christmas enabled | Existing red LED trim mode and switched fringe in the opaque campaign draw |
 
 By day and in rain: the frosted west panes read pale green-blue by day and near-black green
 at night. The dark west soffit frames the warm shop light and the wet pale pavement.
@@ -317,9 +317,10 @@ at night. The dark west soffit frames the warm shop light and the wet pale pavem
 
 L2 for the whole site, with Sawa's photographed street elevation modelled at L3. The DTC site
 budget is 52,000 triangles, an exception for the three department stores. Before the refit DTC emitted
-25,782 triangles on flat ground. Round 2 emits 42,455 triangles in the shared building tiles,
-12 for the prints and 642 for the Christmas drops, for 43,109 total against the round 1
-limit of 47,373. The two prints and the 321 switched drops occupy one extra opaque draw together.
+25,782 triangles on flat ground. Round 2 emitted 43,109. Round 3 measures 41,582 triangles in the
+shared building tiles, 12 for the prints, 642 for the Christmas drops and 5,926 granite triangles
+on the map's terrain, for 48,162 total. The prints and 321 switched drops share the same opaque
+draw as in round 2. The granite joins existing ground tiles without affecting their split threshold.
 
 ## 8. Parts table
 

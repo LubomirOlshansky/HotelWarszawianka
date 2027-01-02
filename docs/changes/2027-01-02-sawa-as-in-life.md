@@ -1,11 +1,12 @@
-- Sawa's Marszałkowska face has its pale curtain wall, illustrated boar and pigeon campaigns, and a recessed arcade with bright entrances. At night the red sales floors, posters and SAWKA roof sign light up above the pavement.
+- Sawa’s blue-grey windows show two sales floors above the shops. The west arcade has distinct displays, a red entrance, and granite paving between the stairs.
 
 ## Backlog
 
-- fixed: The full-screen pass hid Sawa's glass and both campaign pictures. The facade is opaque and the poster light boxes share one draw with the Christmas fringe.
-- fixed: Sawa has its SAWKA sign, link flank colliders and closed roof step. The link bowls clear the footway, the paving stops at the kerb and the stair collider ends at the stone coping. Roof fittings with overhanging footprints stay on the main deck.
+- fixed: Sawa’s west paving faded with the building around the camera. It now shares the city ground draw and clears both stair openings.
+- fixed: The corner and upper link windows show their floors by day. The red trim follows the link’s upper glass, and the three broad bars reach the bottom of the sports poster.
+- fixed: The shops have their own goods and doorway lights, and the six clipped trees have single trunks and timber seats. Eight trees in the north median no longer hide the approach.
 
 ## Evidence
 
-- The September 2024 elevation, November 2026 night drive and existing day and night game comparisons are in `refs/dtc/real/`.
-- The software elevation, night comparison and street-heading day views 7 m behind and 3.5 m above the car's position are in `build/sawa/round2-*.png`.
+- The September 2024 strip, August 2026 approach photos, November 2026 night photos and round 2 game comparisons are in `refs/dtc/real/`.
+- The round 3 software comparison sheets are in `build/sawa/round3/`. In-game Behind stills, prebuilt sectors and the final street-level review need a renderer.

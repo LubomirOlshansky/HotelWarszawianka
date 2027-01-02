@@ -1539,6 +1539,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_cover_reset()
 		if _flat_cancelled():
 			return
+		_build_sawa_paving(flat)
 		_add_mesh(flat, flat_material, false)
 		_add_tram_look(tram_new, tram_old, flat_material, "Ground")
 
@@ -11117,6 +11118,39 @@ func _build_photo_ground(st) -> void:
 	_axis = axis
 	_axis_origin = origin
 	_layer = L_GROUND
+
+
+## Sawa's slabs use the ground's existing granite joints and never enter the building cut-away.
+## Drape them on the same grid as the lawn and paths, above both with a kerb-height margin.
+## Attach after the city ground is built, so the granite cannot split its draw batches.
+func _build_sawa_paving(st) -> void:
+	var outline := FirstScene.sawa_granite()
+	var bounds := _ground_outline_bounds(outline)
+	if _in_sector and not _sector_rect.grow(1.0).intersects(bounds):
+		return
+	var holes := []
+	for well: Dictionary in _sunk:
+		var box: Rect2 = well["box"]
+		if bounds.intersects(box) and not bool(well["raise"]):
+			# Stay just outside the height sampler's sunken boundary as well as the coping.
+			var rim := Geometry2D.offset_polygon(well["grown"], 0.012, Geometry2D.JOIN_MITER)
+			holes.append([box.grow(0.012), rim[0]])
+	var paving = _new_surface() if st is Chunked else st
+	var origin := _axis_origin
+	var axis := _axis
+	var bias := _drape_bias
+	_axis_origin = outline[0]
+	_axis = -FirstScene.FRAME_S
+	_drape_bias = 0.12
+	_layer = L_PLAZA
+	for piece: PackedVector2Array in _cut_out(outline, holes):
+		_fill_on_grid(paving, piece, 0.082, Color("#c9c6bb"))
+	if st is Chunked:
+		st.add_tile_overlays(paving)
+	_layer = L_GROUND
+	_drape_bias = bias
+	_axis_origin = origin
+	_axis = axis
 
 
 ## Patches narrower than a proxy cell still contribute their share of its colour.

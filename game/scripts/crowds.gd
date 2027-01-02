@@ -519,8 +519,8 @@ const FIRST_SCENE := {
 	# Junior's north end to the start box's south edge. Standers only: the walkers are busy_bands'.
 	"street_arcade_junior_n": [140.0, 34.0, 8, 9.0, false],
 	"street_arcade_junior_s": [100.0, 34.5, 8, 9.0, false],
-	"street_arcade_sawa_n": [30.0, 34.5, 8, 9.0, false],
-	"street_arcade_sawa_s": [-18.0, 34.5, 8, 9.0, false],
+	"street_arcade_sawa_n": [37.9, 34.2, 4, 1.2, false],
+	"street_arcade_sawa_s": [-8.2, 34.4, 4, 1.2, false],
 	"street_arcade_wars": [-58.0, 34.5, 6, 8.0, false],
 }
 ## The Palace of Culture's venues (F, 2026-11-07): Bar Studio's garden (landmarks.gd

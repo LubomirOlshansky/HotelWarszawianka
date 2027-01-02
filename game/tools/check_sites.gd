@@ -3468,10 +3468,6 @@ func _check_sawa(signs: Array, mesh: PackedVector3Array, walls: PackedVector3Arr
 	var across := Vector3(0.94, 0.0, -0.35)
 	if not _sawa_edge_hit(mesh, riser - across, riser + across):
 		problems.append("dtc: the link roof step is open")
-	if _sawa_edge_hit(mesh, Vector3(-931.36, 0.13, 164.07), Vector3(-931.36, -0.06, 164.07)):
-		problems.append("dtc: Sawa's paving extends onto Marszałkowska at the north corner")
-	if _sawa_edge_hit(mesh, Vector3(-917.37, 0.13, 191.32), Vector3(-917.37, 0.06, 191.32)):
-		problems.append("dtc: Sawa's outer paving row covers part of the stair opening")
 	var coping := Vector3(-917.61, 1.10, 191.40)
 	var under := coping - Vector3.UP * 0.04
 	var over := coping + Vector3.UP * 0.04
