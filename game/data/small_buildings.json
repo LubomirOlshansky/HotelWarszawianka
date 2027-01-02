@@ -8526,6 +8526,492 @@
    "conf": "low",
    "src": "site",
    "why": "storeroom cut into the slope: its roof clears the bank behind it"
+  },
+  {
+   "x": -2392.2,
+   "z": -861.0,
+   "u": "garage",
+   "h": 3.8,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -2164.5,
+   "z": -1253.6,
+   "u": "substation",
+   "h": 4.0,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "substation by its tag, taller than most"
+  },
+  {
+   "x": -2907.3,
+   "z": 144.0,
+   "u": "house",
+   "h": 5.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low pavilion"
+  },
+  {
+   "x": -1567.2,
+   "z": 880.8,
+   "u": "house",
+   "h": 4.9,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low substation"
+  },
+  {
+   "x": 548.1,
+   "z": -1789.0,
+   "u": "garage",
+   "h": 3.2,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -2425.4,
+   "z": 1389.8,
+   "u": "garage",
+   "h": 3.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 1712.2,
+   "z": -35.6,
+   "u": "house",
+   "h": 7.4,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 2160.5,
+   "z": -386.2,
+   "u": "garage",
+   "h": 3.1,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 2062.5,
+   "z": -127.9,
+   "u": "house",
+   "h": 9.2,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 2077.3,
+   "z": 616.9,
+   "u": "garage",
+   "h": 3.1,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 2072.1,
+   "z": 612.3,
+   "u": "garage",
+   "h": 3.1,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -188.7,
+   "z": 929.4,
+   "u": "garage",
+   "h": 3.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 51.7,
+   "z": 918.5,
+   "u": "garage",
+   "h": 3.4,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 378.7,
+   "z": -311.1,
+   "u": "garage",
+   "h": 3.2,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 369.2,
+   "z": -467.4,
+   "u": "garage",
+   "h": 3.5,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 1777.7,
+   "z": 68.3,
+   "u": "garage",
+   "h": 4.0,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -557.0,
+   "z": -1240.7,
+   "u": "house",
+   "h": 6.9,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 1735.8,
+   "z": 1589.4,
+   "u": "garage",
+   "h": 3.2,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 563.6,
+   "z": 549.0,
+   "u": "house",
+   "h": 6.8,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": -1382.0,
+   "z": 1717.3,
+   "u": "garage",
+   "h": 3.0,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -1160.6,
+   "z": -957.3,
+   "u": "garage",
+   "h": 3.5,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -1495.8,
+   "z": 987.7,
+   "u": "house",
+   "h": 4.5,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low substation"
+  },
+  {
+   "x": 234.1,
+   "z": 726.3,
+   "u": "garage",
+   "h": 3.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 165.7,
+   "z": 809.2,
+   "u": "garage",
+   "h": 3.1,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -1175.8,
+   "z": 629.2,
+   "u": "garage",
+   "h": 3.6,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 1739.4,
+   "z": -328.4,
+   "u": "garage",
+   "h": 3.5,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -387.4,
+   "z": 1367.0,
+   "u": "house",
+   "h": 6.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": -975.6,
+   "z": 1020.5,
+   "u": "garage",
+   "h": 4.2,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -824.7,
+   "z": 1350.0,
+   "u": "garage",
+   "h": 3.5,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -208.9,
+   "z": 841.4,
+   "u": "garage",
+   "h": 3.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -307.3,
+   "z": 709.0,
+   "u": "substation",
+   "h": 3.1,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "substation by its tag, taller than most"
+  },
+  {
+   "x": -977.4,
+   "z": 727.5,
+   "u": "house",
+   "h": 6.5,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low substation"
+  },
+  {
+   "x": -55.8,
+   "z": -805.1,
+   "u": "garage",
+   "h": 3.2,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 604.8,
+   "z": -191.7,
+   "u": "house",
+   "h": 7.7,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 613.9,
+   "z": -203.4,
+   "u": "house",
+   "h": 6.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 433.8,
+   "z": -492.3,
+   "u": "garage",
+   "h": 3.9,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 411.2,
+   "z": -1925.4,
+   "u": "garage",
+   "h": 3.7,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -26.0,
+   "z": 25.8,
+   "u": "house",
+   "h": 4.8,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": -2514.6,
+   "z": -767.0,
+   "u": "garage",
+   "h": 3.4,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -1002.3,
+   "z": -1797.7,
+   "u": "garage",
+   "h": 3.4,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 1751.5,
+   "z": 100.0,
+   "u": "house",
+   "h": 7.6,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 1820.1,
+   "z": 240.1,
+   "u": "house",
+   "h": 12,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 1934.1,
+   "z": -6.4,
+   "u": "garage",
+   "h": 3.6,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 2154.9,
+   "z": -254.3,
+   "u": "house",
+   "h": 10.7,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 208.4,
+   "z": -2493.8,
+   "u": "garage",
+   "h": 4.0,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 1911.3,
+   "z": -2636.2,
+   "u": "garage",
+   "h": 3.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 1699.7,
+   "z": -2598.2,
+   "u": "substation",
+   "h": 3.1,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "substation by its tag, taller than most"
+  },
+  {
+   "x": 1106.7,
+   "z": -2722.7,
+   "u": "garage",
+   "h": 3.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 1281.3,
+   "z": -2090.4,
+   "u": "garage",
+   "h": 3.0,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": 313.1,
+   "z": -2623.1,
+   "u": "house",
+   "h": 5.8,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 324.6,
+   "z": -2623.7,
+   "u": "house",
+   "h": 5.4,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "a house of two floors, not a low garage"
+  },
+  {
+   "x": 214.4,
+   "z": -2491.1,
+   "u": "garage",
+   "h": 3.3,
+   "conf": "medium",
+   "src": "GUGiK LoD2 height, checked against a 3D view",
+   "why": "garage by its tag, taller than most"
+  },
+  {
+   "x": -697.9,
+   "z": -74.0,
+   "u": "pavilion",
+   "h": 2.9,
+   "conf": "medium",
+   "src": "site",
+   "why": "glass pavilion over the stairs of the square's car park (built 2026)"
+  },
+  {
+   "x": -725.0,
+   "z": -152.0,
+   "u": "pavilion",
+   "h": 2.9,
+   "conf": "medium",
+   "src": "site",
+   "why": "glass pavilion over the stairs of the square's car park (built 2026)"
   }
  ]
 }

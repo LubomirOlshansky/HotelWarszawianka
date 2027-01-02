@@ -3704,6 +3704,7 @@ const POWSTANCOW_RAMP_BOX := [Vector2(-729.0, -189.0), Vector2(-711.0, -155.0)]
 const TARASY_PLAZA_BOX := [Vector2(-1436.0, 456.0), Vector2(-1352.0, 499.0)]
 ## Rondo Dmowskiego's twelve stairwells (SUNKEN `rondo_w0`..`rondo_w11`, site `rondo_wells`).
 const RONDO_WELLS_BOX := [Vector2(-890.0, 400.0), Vector2(-772.0, 521.0)]
+const SmallBuildings := preload("res://scripts/small_buildings.gd")
 ## The lifts beside the M2 stairs (OSM's little boxes 3.1-5 m across; street photos 2025-26, 3D Tiles):
 ## a glass box in its station's own colour, steel at every corner, as tall as the shelters' flanks.
 const M2_LIFTS := {
@@ -4427,7 +4428,7 @@ func _m2_lift(ring: PackedVector2Array, col: Color, hub: Vector2) -> void:
 		if score > best:
 			best = score
 			front = i
-	var faces: Array = map.SmallBuildings.lift_faces(ring, front, _ground_under(ring), TOP, col)
+	var faces: Array = SmallBuildings.lift_faces(ring, front, _ground_under(ring), TOP, col)
 	var at: PackedVector3Array = faces[0]
 	var keep := _mode
 	_mode = M_STONE
@@ -7504,7 +7505,15 @@ func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: Pack
 		var y: float = map.terrain_height(at.x, at.y)
 		_prism(_rect_dir(at, _a, 0.37, 0.31), y - 0.14, y + 0.56, Color("#8c8b84"), Color.TRANSPARENT, M_STONE, M_STONE)
 		_prism(_rect_dir(at, _a, 0.405, 0.34), y + 0.56, y + 0.70, Color("#a5a29a"), Color("#77796e"), M_STONE, M_STONE)
-	path.append_array(PackedVector2Array([_w(span.x, front), _w(span.y, front), _w(span.y, 0.0)]))
+	# The pairs of plant boxes and the ivy outside them are solid too: a car climbed over the boxes
+	# and drove its bonnet into the leaves. The door between the pairs stays open.
+	path.append(_w(span.x, front + 0.5))
+	for pair: float in [-1.0, 1.0]:
+		var near := mid + pair * 2.465 - 0.99
+		for edge: Vector2 in [Vector2(near, front + (0.5 if pair < 0.0 else 0.0)), Vector2(near, front + 0.96),
+				Vector2(near + 1.98, front + 0.96), Vector2(near + 1.98, front + (0.0 if pair < 0.0 else 0.5))]:
+			path.append(_w(edge.x, edge.y))
+	path.append_array(PackedVector2Array([_w(span.y, front + 0.5), _w(span.y, 0.0)]))
 
 
 ## Three curtains fill the street-level part of each mesh enclosure. A folded backing

@@ -57,6 +57,7 @@ F, about two cubes on Targowa: find the cubes on the whole map and make real obj
 - **Blind walls** of a garage row, which the street often sees, carry a pier between the boxes and an air grille in each, in grey, sandy, brick or lime-brick colour; doors stand on every wall that looks the same way as the front.
 - **A judged row wins over LoD2**: a shed or annex with a wall colour of its own (`c`) was seen on a photo, so it replaces LoD2's plain box too (`SMALL_OVER_JUDGED`).
 - **Garage ramps** end in a door with a lit strip and a P board, under a hood with walls where the road into it leaves room.
+- **Heights checked a second time.** LoD2 (GUGiK) knows the height of 238 of these buildings. Where it says 4 to 5 m, the row carries that height; 17 garages and substations that turned out to be houses of two floors have the use `house`: no small-building look, LoD2's own house stays. A garage stays low where LoD2 measured a tree or a tower beside it.
 - **Photos first where the car passes:** about 100 spots were judged from Mapillary; the rest follow their tag (`conf` low).
 
 ## Every building

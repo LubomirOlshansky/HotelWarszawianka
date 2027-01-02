@@ -209,7 +209,7 @@ func _camera_migration() -> void:
 		game._hints_frame(0.2)
 		_expect(game.settings.camera_view == view and not game.settings.camera_offer_pending and not hud.card_is(game.hints),
 				"the next career keeps the answer")
-		hud._end_view_hint()
+		hud.end_view_hint()
 	for scratch: String in [path, game.wallet.path, game.wallet.previous_path()]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
 	for node: Node in [activity, game.car, game.wallet, game.missions, game.tod, game.weather, hud, game]:
@@ -697,15 +697,22 @@ func _spotlight() -> void:
 		returning.show_view(wallet, hud, true)
 		_expect(wallet.keep.get(Hints.VIEW_DRIVES) == 1, "a temporary owner returning the HUD isn't a new drive")
 		for drive in range(2, Hints.MAX_VIEW_DRIVES + 1):
-			hud._end_view_hint()
+			hud.end_view_hint()
 			returning.start_view_hint(wallet, true)
 			_expect(returning.show_view(wallet, hud, true), "the introduction retries on drive %d" % drive)
 			returning.show_view(wallet, hud, true)
-		hud._end_view_hint()
+		hud.end_view_hint()
 		returning.start_view_hint(wallet, true)
 		_expect(not returning.show_view(wallet, hud, true) and not wallet.keep.has(Hints.VIEW_KEY),
 				"the drive limit retires the callout without marking it acknowledged")
 		wallet.keep.erase(Hints.VIEW_DRIVES)
+		returning.start_view_hint(wallet, true)
+		for i in ceili(Hints.VIEW_LIFE) + 2:  # 3 min of it held the other driving hints back (1 Jan)
+			returning.show_view(wallet, hud, true, 1.0)
+			if i == 5:  # a card hides it for a while: the time it had is not given back
+				hud.end_view_hint()
+		_expect(not hud.showing_view_hint() and not returning.show_view(wallet, hud, true) and not wallet.keep.has(Hints.VIEW_KEY),
+				"unanswered, the introduction leaves the road to the other hints until the next drive")
 		returning.start_view_hint(wallet, true)
 		returning.show_view(wallet, hud, true)
 		var close: Button = hud._view_close

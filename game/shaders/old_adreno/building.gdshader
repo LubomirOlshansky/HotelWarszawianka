@@ -98,6 +98,7 @@ const vec3 TV = vec3(0.22, 0.36, 1.0);
 // as a lit shop front (a street lamp alone stays under it: its pool is about 0.3-0.8 at a facade, two overlapping rarely 1.3;
 // bake_lights.py SHOP_PEAK puts the spill over it), and how much brighter its windows glow.
 const vec2 SHOP_FRONT_ON = vec2(1.3, 1.6);
+const float SHOP_FRONT_GAIN = 0.7;
 // The inner faces of a building the ghost cuts (sRGB, unlit): a step darker than the
 // street seen beside them, by day and at night (the look loop).
 const vec3 INNER_DAY = vec3(0.3, 0.31, 0.34);
@@ -270,8 +271,8 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 	float shop = (1.0 - portal) * step(ax, 0.36 * sp) * step(0.55, h) * step(h, g - 0.75);
 	float shop_frame = (1.0 - portal) * step(ax, 0.36 * sp + 0.14) * step(0.41, h) * step(h, g - 0.61);
 	float lit = float(night) * shop * step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on);
-	vec3 ground = mix(base, frame * 0.9, shop_frame);
 	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
+	vec3 ground = mix(base, frame * 0.9, shop_frame);
 	ground = mix(ground, window_col * mix(1.0, 0.6, lit), shop);
 	ground = mix(ground, srgb_to_linear(vec3(0.83, 0.8, 0.74)), portal * step(edge, 1.0));
 	ground = mix(ground, srgb_to_linear(vec3(0.24, 0.17, 0.12)), portal * step(edge, 0.72));
@@ -344,79 +345,7 @@ vec3 ground_stone(vec4 pa, vec4 pd, float office, float s, out vec2 weight) {
 	return mix(stone, vec3(0.084, 0.102, 0.109), office) * (0.8 + 0.4 * fract(s * 11.7));
 }
 
-// Pair repeats the same back wall, display and hours on both panes of a shop. On a street
-// where two fitted fronts meet, the wall mesh can carry a different look in its colour alpha.
-void ordinary_shop(vec2 m, float g, float sp, float px, float bay, float seed, float shop_kind,
-		float sf, float on, vec3 paint, out vec3 pane, out vec3 light) {
-	float pair = floor(bay * 0.5);
-	float look = mix(mod(pair + floor(seed * 29.0), 7.0), mod(max(shop_kind, 0.0), 7.0), step(0.0, shop_kind));
-	float dye = fract(pair * 0.618034 + seed * 19.17);
-	float x = clamp(m.x / (0.84 * sp) + 0.5, 0.0, 1.0);
-	float y = clamp((m.y - 0.45) / max(g - 1.17, 0.1), 0.0, 1.0);
-	float curtain = float(look == 1.0);
-	float posters = float(look == 2.0);
-	float plants = float(look == 3.0) * (1.0 - mod(bay, 2.0));
-	float cafe = float(look == 4.0);
-	float frosted = float(look == 5.0);
-	float hours = clamp(HOUR_SHARE.z, 0.0, 1.0);
-	float closed = step(14.0, shop_kind);
-	float shutter = closed;
-	float depth = smoothstep(0.04, 0.72, y);
-	float shade = mix(0.72, 1.0, depth) * mix(0.78, 1.0, smoothstep(0.02, 0.23, x));
-	vec3 cream = vec3(0.61, 0.48, 0.32) * shade;
-	float shelf = step(y, 0.23) * step(0.18, fract(x * 3.0)) * step(fract(x * 3.0), 0.86);
-	pane = mix(cream, vec3(0.31, 0.15, 0.07), 0.67 * shelf);
-	float cloth = curtain * step(x, 0.54 + 0.16 * depth);
-	pane = mix(pane, vec3(0.68, 0.61, 0.51) * (0.82 + 0.18 * step(0.25, fract(x * 5.3))), cloth);
-	float poster = posters * max(step(y, 0.37), step(abs(x - 0.67), 0.16) * step(y, 0.84));
-	pane = mix(pane, mix(vec3(0.11, 0.32, 0.32), vec3(0.62, 0.23, 0.12), step(0.45, x)), poster);
-	float leaf = step(abs(x - 0.40) * 1.65 + abs(y - 0.41), 0.36);
-	float leaf_tip = step(abs(x - 0.65) * 1.65 + abs(y - 0.49), 0.27);
-	float pot = step(abs(x - 0.48), mix(0.16, 0.24, depth)) * step(y, 0.21);
-	float foliage = plants * max(leaf, leaf_tip);
-	pane = mix(pane, vec3(0.10, 0.28, 0.13), foliage);
-	pane = mix(pane, vec3(0.49, 0.18, 0.08), plants * pot);
-	// The counter and furniture are silhouettes in front of a darker back wall.
-	float counter = step(y, 0.32) * step(0.41, x);
-	float counter_top = step(abs(y - 0.32), 0.024) * step(0.41, x);
-	float table = step(abs(x - 0.25), 0.15) * step(abs(y - 0.23), 0.021);
-	table = max(table, step(abs(x - 0.25), 0.027) * step(y, 0.23));
-	vec2 lamp_at = vec2((fract(x * 3.0) - 0.5) * 0.72, y - 0.72);
-	float pendants = 1.0 - smoothstep(0.035, 0.058, length(lamp_at));
-	float wire = step(abs(lamp_at.x), 0.012) * step(0.72, y);
-	vec3 back = mix(vec3(0.10, 0.069, 0.052), vec3(0.24, 0.16, 0.105), depth);
-	back = mix(back, vec3(0.20, 0.105, 0.053), counter);
-	back = mix(back, vec3(0.46, 0.27, 0.13), counter_top);
-	back = mix(back, vec3(0.066, 0.045, 0.034), max(table, wire));
-	back = mix(back, vec3(0.78, 0.47, 0.17), pendants);
-	pane = mix(pane, back, cafe);
-	float frosting = frosted * step(y, 0.55);
-	float stripe = max(step(abs(y - 0.524), 0.009), step(abs(y - 0.484), 0.012));
-	pane = mix(pane, mix(vec3(0.31, 0.35, 0.35) * shade, vec3(0.46, 0.50, 0.49), stripe), frosting);
-	float lap = step(fract(m.y / 0.20), 0.24) * (1.0 - smoothstep(0.08, 0.18, px));
-	vec3 steel = mix(vec3(0.19, 0.23, 0.25), paint * 0.84, 0.45);
-	// Closed shops keep the same painted shutter through the day and night.
-	steel = mix(steel, mix(vec3(0.13, 0.31, 0.32), vec3(0.48, 0.21, 0.12), step(0.45, x)),
-			closed * posters * step(y, 0.47)) * (1.0 - 0.35 * lap);
-	float timber = cafe * max(step(min(x, 1.0 - x), 0.09), step(abs(y - 0.77), 0.035));
-	pane = mix(pane, vec3(0.24, 0.087, 0.028), timber);
-	pane = mix(pane, steel, shutter) * mix(1.0, 0.18, lights_on);
-	// The build assigns the same shop schedule to all its panes.
-	float lit = 1.0 - step(7.0, shop_kind);
-	float hue = fract(dye * 7.13);
-	float mixed_lamps = 1.0 - max(cafe, max(float(look == 3.0), frosted));
-	vec3 tint = mix(vec3(1.0, 0.69, 0.38), vec3(0.90, 0.89, 0.78), mixed_lamps * step(0.63, hue));
-	tint = mix(tint, vec3(0.57, 0.78, 0.79), mixed_lamps * step(0.93, hue));
-	float silhouettes = max(max(foliage, plants * pot), max(poster * 0.55, cafe * max(table, counter * 0.65)));
-	float details = max(silhouettes, max(0.42 * cloth, 0.46 * shelf));
-	float ceiling = smoothstep(0.13, 0.92, y);
-	float power = mix(0.49, 0.84, ceiling) * (0.94 + 0.03 * sf + 0.03 * hours);
-	power *= 1.0 - 0.52 * details - frosting * mix(0.19, 0.04, stripe);
-	power = min(0.88, power + cafe * (0.08 * (1.0 - details) + pendants * 0.22));
-	light = tint * (on * lit * power);
-}
-
-vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, float shop_kind, vec2 slant, out vec3 glow) {
+vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, vec2 slant, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
 	vec4 pc = HOUSE_C[t];
@@ -545,6 +474,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	glow = up_glow * is_upper;
 	} else {
 	// The ground floor: shop windows under a fascia on some axes, a door or a window on the rest.
+	vec2 unit = vec2(room_x, s * 77.0);
 	vec2 weight;
 	vec3 stone = ground_stone(pa, pd, office, s, weight);
 	vec3 wall = col;
@@ -552,6 +482,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	col = mix(col, stone, 0.4 * step(0.5, float(t))) * weight.x;
 	float trade = step(0.3, pc.x);
 	vec3 band_col = mix(stone * 0.72, col * 0.82, step(0.6, fract(s * 23.3)));
+	// On a lit high street (sf, the shop fronts' spill in the lamp-light map) every shop is lit.
 	float door_bay = step(pc.y, 0.5) * step(0.001, pc.x + white + postwar) * door_axis;
 	float shop = step(axis_pick(bay, axis_s * 77.0), pc.x) * (1.0 - door_bay);
 	float plain_bay = (1.0 - shop) * (1.0 - door_bay);
@@ -567,10 +498,12 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	vec2 in_g = vec2(dx, h) - clamp(slant * od, vec2(-0.6 * ow), vec2(0.6 * ow));
 	float back = hole * step(abs(in_g.x), ow) * step(ob, in_g.y) * step(in_g.y, ot);
 	float shop_win = shop * back;
+	float lit = on * shop_win * max(step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on), step(0.5, sf));
 	float gwin = plain_bay * back;
 	float fanlight = door_bay * back * step(2.08, in_g.y);
 	float gedge = min(min(ow - abs(in_g.x), min(in_g.y - ob, ot - in_g.y)) - 0.02, abs(in_g.x));
 	float gbar = (1.0 - door_bay) * back * clamp((0.05 - gedge) * soft + 0.5, 0.0, 1.0) * clamp(0.08 * soft, 0.0, 1.0);
+	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
 	float dye = hash12(vec2(floor(bay * 0.5), s * 77.0) + 11.3);  // two bays are one shop
 	vec3 paint = mix(mix(vec3(0.025, 0.059, 0.051), vec3(0.233, 0.033, 0.025), step(0.36, dye)),
 			mix(vec3(0.163, 0.084, 0.036), vec3(0.040, 0.064, 0.113), step(0.66, dye)), step(0.5, dye));
@@ -582,19 +515,18 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	ground = mix(ground, band_col, trade * step(g - 0.65, h) * step(h, g - 0.18));            // the band for the names
 	ground *= mix(0.62, 1.0, smoothstep(0.0, 0.3, g - h));                                    // the string course's shadow
 	ground = mix(ground, paint, shop * step(ax, 0.46 * sp) * step(0.45, h) * step(h, g - 0.65));
+	float board = shop * step(ax, 0.46 * sp) * step(g - 0.62, h) * step(h, g - 0.21);
+	ground = mix(ground, paint * 1.1, board);
 	ground = mix(ground, mix(col * 1.16, frame_col, white), door_bay * step(ax, 0.94) * step(h, door_t + 0.26));
 	ground = mix(ground, mix(col * 0.5, paint * 0.4, shop), hole);
-	vec3 shop_day = vec3(0.0);
-	vec3 shop_light = vec3(0.0);
-	if (shop_win > 0.0) {
-		ordinary_shop(in_g, g, sp, px, bay, axis_s, shop_kind, sf, on, paint, shop_day, shop_light);
-	}
-	ground = mix(ground, mix(shop_day, glass * mix(mix(0.5, 1.0, smoothstep(0.02, 0.3, gt - h)), 1.0, room_on), plain_bay), back);
+	vec3 shop_day = mix(window_col * 0.62, vec3(0.16, 0.21, 0.27), smoothstep(0.9, g - 0.7, in_g.y + 0.25 * dx / sp)) * (0.75 + 0.5 * fract(dye * 13.7));
+	ground = mix(ground, mix(shop_day * mix(1.0, 0.6, lit), glass * mix(mix(0.5, 1.0, smoothstep(0.02, 0.3, gt - h)), 1.0, room_on), plain_bay), back);
 	ground = mix(ground, door_col, door_bay * back * (1.0 - fanlight));
 	ground = mix(ground, mix(frame_col, paint * 1.4, shop), gbar);
+	vec3 shop_glow = mix(vec3(1.0, 0.9, 0.74), WARM_PALE, max(step(hash12(unit + 5.1), 0.65), step(0.5, sf) * step(hash12(unit + 2.3), 0.8))) * 1.35 * (1.0 + SHOP_FRONT_GAIN * sf);
 	c = ground;
 	col = wall;
-	vec3 ground_glow = (shop_light * shop_win + pane_glow * gwin) * (1.0 - 0.8 * gbar) + WARM_PALE * on * 0.95 * fanlight;
+	vec3 ground_glow = (shop_glow * lit * mix(0.34, 0.95, smoothstep(0.5, g - 0.8, in_g.y)) + pane_glow * gwin) * (1.0 - 0.8 * gbar) + WARM_PALE * on * 0.95 * fanlight;
 	glow = ground_glow;
 	}
 	c = mix(c, col * 0.52, tall * has_cornice * step(top - pa.w - 0.3, h));
@@ -622,8 +554,6 @@ const int M_SKIN = 13;
 const int M_GOTHIC = 14;
 const int M_PANE = 15;
 const int M_ICE = 16;
-const int M_SHOP_SIGN = 17;
-
 
 // The towers' own skins (landmarks.gd TOWERS, the landmarks loop): M_SKIN's fraction picks the
 // pattern (style / 16), the vertex colour is the glass. Each reads as its tower from the
@@ -1500,97 +1430,6 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 			glow = col * vec3(1.0, 0.95, 0.9) * (param > 0.25 ? 0.7 : 0.18);
 		}
 		return col * (0.96 + 0.06 * value_noise(wp.xz * 0.5));
-	} else if (mode == M_SHOP_SIGN) {
-		// Matches the trade order in ordinary_shop_dress.gd. Packed masks avoid indexed
-		// const tables on the old Adrenos. UV2.y carries the trade and the width in metres / 16.
-		int trade = clamp(int(floor(top)), 0, 127);
-		float width = max(0.1, fract(top) * 16.0);
-		vec2 p = vec2(uv.x, -uv.y - 1.0);
-		float ink;
-		if (param > 0.25) {
-			// A blade's icon is a 7 by 7 mask split after the fourth row.
-			ivec2 dot_at = ivec2(floor((p - vec2(0.15, 0.08)) * vec2(10.0, 8.333333)));
-			int bit = clamp(dot_at.x, 0, 6) + 7 * clamp(dot_at.y, 0, 6);
-			int icon = (trade & 15) - 4 * int(trade == 56); // HERBATY uses the cup
-			int icon_lo = ivec4(183143936, 114073344, 25363968, 59607580)[icon & 3] * int((icon >> 2) == 0) +
-					ivec4(164593664, 251654528, 17109248, 59416320)[icon & 3] * int((icon >> 2) == 1) +
-					ivec4(266800640, 89104128, 236466224, 72327361)[icon & 3] * int((icon >> 2) == 2) +
-					ivec4(266017808, 266798088, 59744028, 196055576)[icon & 3] * int((icon >> 2) == 3);
-			int icon_hi = ivec4(8063, 7742, 7708, 132904)[icon & 3] * int((icon >> 2) == 0) +
-					ivec4(495166, 900087, 891668, 1044)[icon & 3] * int((icon >> 2) == 1) +
-					ivec4(3612, 42, 200505, 3626)[icon & 3] * int((icon >> 2) == 2) +
-					ivec4(16347, 132124, 132124, 4437)[icon & 3] * int((icon >> 2) == 3);
-			int mask = int(bit < 28) * icon_lo + int(bit >= 28) * icon_hi;
-			float inside = float(all(bvec4(dot_at.x >= 0, dot_at.x < 7, dot_at.y >= 0, dot_at.y < 7)));
-			ink = inside * float((mask >> (bit % 28)) & 1);
-		} else {
-			// Six 5-bit letters and a seventh if needed, with a 3 by 5 mask per glyph.
-			int group = trade >> 2;
-			int slot = trade & 3;
-			int word = ivec4(2236579, 308577517, 538050, 550541799)[slot] * int(group == 0) +
-					ivec4(48167, 1443178, 141002087, 1623242)[slot] * int(group == 1) +
-					ivec4(41039169, 154714482, 17075945, 204524)[slot] * int(group == 2) +
-					ivec4(535692, 24400406, 545512, 548552427)[slot] * int(group == 3) +
-					ivec4(102602, 546347304, 549489751, 149227)[slot] * int(group == 4) +
-					ivec4(1293351, 252746119, 199881, 729125066)[slot] * int(group == 5) +
-					ivec4(203912, 10199084, 1347305, 417707523)[slot] * int(group == 6) +
-					ivec4(269682729, 17502567, 785424533, 409447564)[slot] * int(group == 7) +
-					ivec4(6529474, 1351823, 217204077, 1432850)[slot] * int(group == 8) +
-					ivec4(149543, 47334453, 140624428, 21010519)[slot] * int(group == 9) +
-					ivec4(217820817, 204520, 35572, 154904617)[slot] * int(group == 10) +
-					ivec4(24350998, 438000993, 548548756, 24387075)[slot] * int(group == 11) +
-					ivec4(440620066, 781638922, 3641900, 440606146)[slot] * int(group == 12) +
-					ivec4(1150710, 373499946, 10203186, 210931143)[slot] * int(group == 13) +
-					ivec4(437333125, 517490018, 41244712, 460675815)[slot] * int(group == 14) +
-					ivec4(729122285, 17158602, 440479468, 545312906)[slot] * int(group == 15) +
-					ivec4(209226794, 12001423, 140617767, 409958)[slot] * int(group == 16) +
-					ivec4(4633640, 7756999, 140775841, 557881431)[slot] * int(group == 17) +
-					ivec4(243750090, 1727842, 224431849, 41158707)[slot] * int(group == 18) +
-					ivec4(46226, 209293591, 373497288, 762599)[slot] * int(group == 19) +
-					ivec4(209770219, 449328162, 208995591, 140772897)[slot] * int(group == 20) +
-					ivec4(24157223, 246559944, 4840807, 43473)[slot] * int(group == 21) +
-					ivec4(383124746, 449555505, 8105681, 548122124)[slot] * int(group == 22) +
-					ivec4(11749511, 326317800, 4474927, 546859)[slot] * int(group == 23) +
-					ivec4(550669762, 43529260, 270148652, 154702194)[slot] * int(group == 24) +
-					ivec4(241239393, 546520809, 243407526, 209074439)[slot] * int(group == 25) +
-					ivec4(1334481, 278956, 709103337, 546512950)[slot] * int(group == 26) +
-					ivec4(51691874, 4400879, 248906947, 245087796)[slot] * int(group == 27) +
-					ivec4(591977844, 546352338, 236608675, 680672296)[slot] * int(group == 28) +
-					ivec4(306545873, 211206691, 319336502, 143373035)[slot] * int(group == 29) +
-					ivec4(289621046, 204519, 43031249, 53996)[slot] * int(group == 30) +
-					ivec4(6532236, 272836647, 211333642, 209017578)[slot] * int(group == 31);
-			int last_group = ivec4(512, 3072, 352, 0)[group & 3] * int((group >> 2) == 0) +
-					ivec4(0, 196800, 0, 0)[group & 3] * int((group >> 2) == 1) +
-					ivec4(7168, 0, 4, 0)[group & 3] * int((group >> 2) == 2) +
-					ivec4(1, 32768, 48, 0)[group & 3] * int((group >> 2) == 3) +
-					ivec4(0, 11264, 6, 0)[group & 3] * int((group >> 2) == 4) +
-					ivec4(7, 192, 16, 0)[group & 3] * int((group >> 2) == 5) +
-					ivec4(16384, 1025, 0, 197632)[group & 3] * int((group >> 2) == 6) +
-					ivec4(38916, 230624, 23, 4224)[group & 3] * int((group >> 2) == 7);
-			int last = (last_group >> (slot * 5)) & 31;
-			float letters = 4.0 + float(word >= 1048576) + float(word >= 33554432) + float(last > 0);
-			float cells = 4.0 * letters - 1.0;
-			float pitch = min(0.112, width * 0.82 / cells);
-			vec2 dot_at = vec2((p.x - 0.5) * width / pitch + cells * 0.5, (p.y - 0.17) / 0.132);
-			ivec2 cell = ivec2(floor(dot_at));
-			int place = clamp(cell.x / 4, 0, 6);
-			int letter = (word >> (min(place, 5) * 5)) & 31;
-			letter = int(place < 6) * letter + int(place == 6) * last;
-			int glyph = ivec4(0, 23530, 15083, 25166)[letter & 3] * int((letter >> 2) == 0) +
-					ivec4(29391, 23533, 29847, 23277)[letter & 3] * int((letter >> 2) == 1) +
-					ivec4(29257, 24573, 4843, 23275)[letter & 3] * int((letter >> 2) == 2) +
-					ivec4(14478, 9367, 31597, 24557)[letter & 3] * int((letter >> 2) == 3) +
-					ivec4(9389, 29351, 4815, 11046)[letter & 3] * int((letter >> 2) == 4) +
-					ivec4(15211, 27470, 23549, 31599)[letter & 3] * int((letter >> 2) == 5);
-			int column = cell.x & 3;
-			int shift = clamp(cell.y, 0, 4) * 3 + column;
-			float inside = float(all(bvec4(cell.x >= 0, float(cell.x) < cells, column < 3, uint(cell.y) < 5u)));
-			ink = inside * float((glyph >> shift) & 1);
-		}
-		float edge = min(min(p.x, 1.0 - p.x) * width, min(p.y, 1.0 - p.y) * 0.48);
-		ink *= 1.0 - step(0.625, param); // the neon is the only lettering on a plain fascia
-		col = mix(col * mix(0.58, 1.1, step(0.026, edge)), vec3(0.72, 0.58, 0.39), ink);
-		glow = col * (0.23 + 0.08 * smoothstep(0.1, 0.9, p.y)) + vec3(0.15, 0.11, 0.06) * ink;
 	}
 	return col;
 }
@@ -1789,7 +1628,7 @@ void fragment() {
 	vec3 to_eye = mix((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, INV_VIEW_MATRIX[2].xyz, step(0.5, abs(PROJECTION_MATRIX[3].w)));
 	float along = dot(dFdx(world_pos), side_t) * dFdx(UV.x) + dot(dFdy(world_pos), side_t) * dFdy(UV.x);
 	vec2 slant = clamp(vec2(dot(to_eye, side_t) * sign(along), to_eye.y) / max(dot(to_eye, side_n), 0.12), vec2(-3.5), vec2(3.5));
-	int mode = int(style_x) * int(style_x >= 2.0);
+	int mode = style_x >= 2.0 ? int(style_x) : 0;
 	// The lamp-light map a step out from the wall, read once for the lamp wash below and the lit
 	// shop fronts: tools/bake_lights.py SHOP_STREETS bakes the shop windows' spill on the high
 	// streets' pavements, so a ground floor standing in it lights every shop window (night only).
@@ -1820,10 +1659,7 @@ void fragment() {
 		if (t == T_OLDTOWN) {
 			col = old_town_facade(col, UV.x, UV.y, sd, style.y, glow);
 		} else {
-			float overlay = step(style.y, -5.0);
-			float shop_schedule = step(style.y, -512.0);
-			float shop_kind = round((1.0 - COLOR.a) * mix(64.0, 128.0, shop_schedule)) * overlay - 1.0;
-			col = house_facade(t, col, UV.x, UV.y, sd, mix(style.y, -style.y - 512.0 * shop_schedule, overlay), px, sf, shop_kind, slant, glow);
+			col = house_facade(t, col, UV.x, UV.y, sd, mix(style.y, -style.y - 512.0 * step(style.y, -512.0), step(style.y, -5.0)), px, sf, slant, glow);
 		}
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, glow);
@@ -1862,7 +1698,7 @@ void fragment() {
 	}
 
 	if (all(bvec2(lights_on > 0.001, (any(bvec2(walls, mode > 0)))))) {
-		if (all(bvec2(walls, mode != M_SHOP_SIGN))) {
+		if (walls) {
 			// Street lamps light the lower floors facing them: sample the pools a step
 			// out from the wall, so a wall only catches the lamps on its own side.
 			// On a lit shop front (sf) the spill lights the ground floor, not the floors above it (a dim lamp's wash there).

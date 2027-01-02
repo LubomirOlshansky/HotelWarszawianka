@@ -1252,7 +1252,7 @@ static func _metro_lift(st: SurfaceTool, xf: Transform3D, size: Vector3, glass: 
 	var metal := Color("#3e4544")
 	_xbox(st, xf, Vector3(0, 0.125, z * 0.5), Vector3(w - 0.15, 0.25, z - 0.10), Color("#898683"))
 	_xbox(st, xf, Vector3(0, h * 0.5, z * 0.5), Vector3(w - 0.40, h - 0.54, z - 0.46), glass.darkened(0.65))
-	_xbox(st, xf, Vector3(0, h - 0.30, z * 0.5), Vector3(w - 0.38, 0.10, z - 0.41), metal)
+	_xbox(st, xf, Vector3(0, h - 0.30, z * 0.5), Vector3(w - 0.33, 0.14, z - 0.36), metal)
 	for side: float in [-1.0, 1.0]:
 		var top := h if side > 0.0 else h - 0.09
 		var x := side * (w * 0.5 - 0.03)
@@ -1261,7 +1261,7 @@ static func _metro_lift(st: SurfaceTool, xf: Transform3D, size: Vector3, glass: 
 		_metro_panel(st, xf, [Vector3(x - side * 0.03, 0.18, 0.125), Vector3(x - side * 0.03, 0.18, z - 0.125),
 				Vector3(x - side * 0.03, top, z - 0.125), Vector3(x - side * 0.03, top, 0.125)],
 				Vector3(side * 0.06, 0, 0), tone, part)
-		_metro_shaft(st, xf, Vector3(x + side * 0.045, 0, z * 0.5), Vector3.BACK * (z * 0.5 - 0.50), h, Vector3(side, 0, 0), glass, part)
+		_metro_shaft(st, xf, Vector3(x + side * 0.06, 0, z * 0.5), Vector3.BACK * (z * 0.5 - 0.50), h, Vector3(side, 0, 0), glass, part)
 		_xbox(st, xf, Vector3(side * (w * 0.5 - 0.18), (top + 0.32) * 0.5, 0.075),
 				Vector3(0.27, top - 0.32, 0.05), glass.darkened(0.10))
 		_xbox(st, xf, Vector3(side * (door + 0.065), (h - 0.02) * 0.5, 0.16), Vector3(0.14, h - 0.48, 0.13), metal)
@@ -1270,7 +1270,7 @@ static func _metro_lift(st: SurfaceTool, xf: Transform3D, size: Vector3, glass: 
 	_metro_panel(st, xf, [Vector3(0.055 - w * 0.5, 0.18, z - 0.06), Vector3(w * 0.5 - 0.055, 0.18, z - 0.06),
 			Vector3(w * 0.5 - 0.055, h - 0.05, z - 0.06), Vector3(0.055 - w * 0.5, h - 0.05, z - 0.06)],
 			Vector3.BACK * 0.06, glass.darkened(0.05), part)
-	_metro_shaft(st, xf, Vector3(0, 0, z + 0.015), Vector3.RIGHT * (w * 0.5 - 0.35), h, Vector3.BACK, glass, part)
+	_metro_shaft(st, xf, Vector3(0, 0, z + 0.03), Vector3.RIGHT * (w * 0.5 - 0.35), h, Vector3.BACK, glass, part)
 	_xbox(st, xf, Vector3(0, 2.42, 0.095), Vector3(door * 2.07, 0.18, 0.16), Color("#e3e7d0"), LIT_WINDOW if lit else FIXED)
 
 

@@ -121,6 +121,9 @@ USES = {"lift", "metro_vent", "metro_vent_tower", "metro_entrance_roof", "kiosk"
         "canopy", "bus_tram_shelter", "houseboat", "boathouse", "chapel_shrine",
         "monument_structure", "staircase_or_lift_head", "historic", "annex", "unknown", "part", "none",
         "kiosk_dark", "kiosk_wood", "pavilion_dark", "metro_head", "vent_box", "pier", "gatehouse"}
+# "house": a garage or service by its tag that LoD2 knows as a real house of two floors: it gets no use,
+# so LoD2's own house with its windows stays.
+USES.add("house")
 # Heights (m) for a researched use when no height was seen (small_buildings.gd LOOK keeps the same).
 USE_HEIGHTS = {"lift": 4.0, "metro_vent": 4.0, "metro_vent_tower": 5.5, "metro_entrance_roof": 3.2,
                "kiosk": 2.8, "kiosk_ruch": 2.9, "pavilion": 3.6, "bin_shelter": 2.0, "substation": 2.7, "toilet": 2.8,
@@ -338,6 +341,11 @@ def apply(out):
     for i, r in found.items():
         b = out["buildings"][i]
         b["u"] = r["u"]
+        if r["u"] == "house":
+            for key in ("u", "uf", *LOOKS.values()):
+                b.pop(key, None)
+            b["h"] = float(r["h"])
+            continue
         if "h" in r:
             b["h"] = float(r["h"])
         elif r["u"] in USE_HEIGHTS:
@@ -408,7 +416,7 @@ def main(argv):
             return 1
         found, missing = researched(out)
         bad = [r for r in found.values() if r["u"] not in USES]
-        unwritten = [i for i, r in found.items() if out["buildings"][i].get("u") != r["u"]]
+        unwritten = [i for i, r in found.items() if out["buildings"][i].get("u", "house") != r["u"]]
         near = Outlines(out)
         for i, b in enumerate(out["buildings"]):
             use = told_use(b, i, near) if i not in found else ""
