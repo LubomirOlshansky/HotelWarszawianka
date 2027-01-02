@@ -537,10 +537,15 @@ func _check_near_rows(t: UploadTraffic, cam: Camera3D) -> void:
 	t._update_view()
 	t._write()
 	var expected := t._buf[kind].slice(d.row * 16, (d.row + 1) * 16)
+	t.carriers.append(d)
 	t.street_view = true
 	t._update_view()
 	t._write()
 	_near_once(t, d, expected, true, "hit pose and clipped, compact row")
+	# What rides on the roof follows the pose the car had before its far row was folded (roof_cargo.gd).
+	if not d.drawn.basis.y.is_equal_approx(Vector3(expected[1], expected[5], expected[9])) or not d.drawn.origin.is_equal_approx(Vector3(expected[3], expected[7], expected[11])):
+		problems.append("near rows: a roof load lost its car's pose when the near body took over (%s)" % d.drawn)
+	t.carriers.erase(d)
 	if d.row != 0 or hidden.row != -1 or t._near_cars.batches[2].visible_instance_count != 1:
 		problems.append("street row: wrong compact row or cabin")
 	if t._near_cars.batches[2].custom_aabb != t.cars_box:
