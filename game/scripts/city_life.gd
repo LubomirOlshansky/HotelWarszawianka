@@ -141,8 +141,10 @@ const CORN_CLEAR := 0.5
 ## reaches CORN_BAR m from its middle to its wheels and to its bar.
 const CORN_ROOM := 1.05
 const CORN_BAR := 0.78
-## Turns of the flight (radians) tried until the place is free.
-const CORN_TURNS := [0.0, 0.4, -0.4, 0.8, -0.8]
+const CORN_BAR_LESS := 0.4
+## Turns of the flight (radians) and shares of its length tried until the place is free.
+const CORN_TRIES := [Vector2(0.0, 1.0), Vector2(0.4, 1.0), Vector2(-0.4, 1.0), Vector2(0.0, 0.7), Vector2(0.5, 0.7), Vector2(-0.5, 0.7), Vector2(0.8, 1.0), Vector2(-0.8, 1.0),
+		Vector2(0.0, 0.45), Vector2(0.7, 0.45), Vector2(-0.7, 0.45), Vector2(1.1, 0.8), Vector2(-1.1, 0.8)]
 const CORN_ASIDE_V := 6.0
 ## A circle needs this much empty lane behind it (m).
 const GANG_CIRCLE_ROAD := 50.0
@@ -5817,18 +5819,25 @@ func _corn_end(from: Vector3, delta: Vector2, reach: float) -> Vector3:
 	return from
 
 
-## Where the others of the gang lie, sit or will land.
+## Where the others of the gang lie, sit or will land (x, z), and the room less that it needs (y): a
+## scooter's bar takes less than a body.
 func _corn_taken(m: Mover) -> PackedVector3Array:
 	var taken := PackedVector3Array()
 	for other in _mob:
 		var c := other.corn_crash
 		if other == m or c == null:
 			continue
-		taken.append(c.slide)
-		taken.append(c.bike)
+		taken.append(Vector3(c.slide.x, 0.0, c.slide.z))
+		_corn_lies(taken, c.bike, c.side.normalized() * CORN_BAR)
 		if other.base == SC_DUO:
-			taken.append(c.slide2)
+			taken.append(Vector3(c.slide2.x, 0.0, c.slide2.z))
 	return taken
+
+
+static func _corn_lies(taken: PackedVector3Array, at: Vector3, bar: Vector3) -> void:
+	taken.append(Vector3(at.x, 0.0, at.z))
+	if bar != Vector3.ZERO:
+		taken.append(Vector3(at.x - bar.x, CORN_BAR_LESS, at.z - bar.z))
 
 
 ## The end of a flight where nobody lies yet, else the roomiest one tried; it joins `taken`. A scooter
@@ -5837,22 +5846,30 @@ func _corn_taken(m: Mover) -> PackedVector3Array:
 func _corn_spot(from: Vector3, delta: Vector2, reach: float, taken: PackedVector3Array, bar := Vector3.ZERO) -> Vector3:
 	var best := from
 	var room := -1.0
-	for turn: float in CORN_TURNS:
-		var at := _corn_end(from, delta.rotated(turn), reach)
+	# The side of the car's lane they fly to: nobody comes to rest in the lane or right beside it.
+	var at3: Vector3 = vehicle.call()[0] if vehicle.is_valid() and _car_v != Vector2.ZERO else Vector3.INF
+	var car := Vector2(at3.x, at3.z) if at3 != Vector3.INF else Vector2.INF
+	var side := Vector2(-_car_v.y, _car_v.x).normalized()
+	if side.dot(delta) < 0.0:
+		side = -side
+	for how: Vector2 in CORN_TRIES:
+		var at := _corn_end(from, delta.rotated(how.x) * how.y, reach)
 		if bar != Vector3.ZERO and map != null and is_inside_tree():
 			for out: Vector3 in [bar, -bar]:
 				var hit := BikeRiders.wall_hit(get_world_3d().direct_space_state, at + Vector3.UP * 0.45, at + out + Vector3.UP * 0.45, 0.0)
 				if not hit.is_empty():
 					at -= out * (1.0 - Vector2(hit.position.x - at.x, hit.position.z - at.z).length() / CORN_BAR)
-		var near := INF
+		var near := INF if car == Vector2.INF else (Vector2(at.x, at.z) - car).dot(side) - _car_half.x + CORN_ROOM - CORN_BAR
 		for other in taken:
-			near = minf(near, Vector2(other.x - at.x, other.z - at.z).length())
+			near = minf(near, Vector2(other.x - at.x, other.z - at.z).length() + other.y)
+			if bar != Vector3.ZERO:
+				near = minf(near, Vector2(other.x - at.x + bar.x, other.z - at.z + bar.z).length() + other.y + CORN_BAR_LESS)
 		if near > room:
 			best = at
 			room = near
 		if near >= CORN_ROOM:
 			break
-	taken.append(best)
+	_corn_lies(taken, best, bar)
 	return best
 
 
