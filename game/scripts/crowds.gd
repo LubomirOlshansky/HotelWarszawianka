@@ -691,6 +691,9 @@ var amount := 1.0
 ## The Powiśle take fills the stage, terrace and café tables regardless of time or weather.
 var _powisle_reel: bool
 const PowisleTerrace := preload("res://scripts/promo_powisle_terrace.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
+## The people on the city's benches (none in the Powiśle take).
+var bench_folk: BenchFolk
 ## The weather (main.gd's Weather): in the rain every figure carries an umbrella (Models.umbrella_twin).
 var weather: Node
 ## City-life satire #1: the car meet's crowd (main.gd: off with --loud=0).
@@ -2834,6 +2837,7 @@ func _build_drawing() -> void:
 	_walk_mmi.visible = false
 	add_child(_walk_mmi)
 	_walk_umb = Models.umbrella_twin(_walk_mmi)
+	_add_bench_folk()
 	_drawn = true
 
 
@@ -3053,9 +3057,25 @@ func _redraw() -> void:
 
 # --- the logic -----------------------------------------------------------------------------
 
+## The people on the benches, on this node's clock, car and voice.
+func _add_bench_folk() -> void:
+	if _powisle_reel or map == null:
+		return
+	bench_folk = BenchFolk.new()
+	bench_folk.name = "BenchFolk"
+	bench_folk.map = map
+	bench_folk.dialogue = dialogue
+	bench_folk.amount = amount
+	for hook: StringName in [&"clock", &"calendar", &"focus", &"vehicle", &"on_screen"]:
+		bench_folk.set(hook, get(hook))
+	add_child(bench_folk)
+
+
 ## Refresh every site together on the next process frame after a look or quality change.
 func refresh() -> void:
 	focus_cut()
+	if bench_folk != null:
+		bench_folk.amount = amount
 	for s in sites:
 		s["next"] = 0.0
 
