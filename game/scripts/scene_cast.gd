@@ -303,6 +303,11 @@ func head(member: String) -> Vector3:
 	return _pos[i] + Vector3.UP * (_up[i] + 1.9 * _stretch[i].y * _size[i])
 
 
+## `member` is drawn now.
+func shown(member: String) -> bool:
+	return _pose[_ids[member]] != GONE
+
+
 ## The horn: everybody on foot starts.
 func hop() -> void:
 	_hop = HOP_TIME

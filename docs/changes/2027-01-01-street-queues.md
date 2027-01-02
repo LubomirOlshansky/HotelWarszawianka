@@ -14,3 +14,5 @@
 - found: two people stand in each other on the tram platform at Plac Zbawiciela
 - found: a pole stands by the zebra seen from Marszałkowska near (-577, 1102), and the radio caption covers the player's car from behind
 - fixed: small things of a street scene built during play cast shadows in the wide view until the next change of quality; they ask what is on now (tiers.gd `small_shadows`)
+- fixed: a street scene no longer appears or goes in the far part of the picture at Medium and above, and nobody speaks while out of sight behind a door
+- found: who comes out of a queue's door comes through a closed leaf

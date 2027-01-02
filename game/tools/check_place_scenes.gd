@@ -56,6 +56,9 @@ class View extends Node3D:
 	var cam: Camera3D
 	var shown := false
 
+	func birth_visible(p: Vector3, h: float, _half := 0.0) -> bool:
+		return on_screen(p, h)
+
 	func on_screen(_p: Vector3, _h: float) -> bool:
 		return shown
 
@@ -243,6 +246,9 @@ func _queue(e: Dictionary, city: Dictionary) -> void:
 				var name_: String = e["cast"][i]["id"]
 				if k > 0 and c._held[i] < 0 and gone[i] != Cast.GONE and last[i].distance_to(c._pos[i]) / DT > FAST:
 					problems.append("%s, %s: %s jumps at %.1f s" % [id, gag, name_, k * DT])
+				if c._phone[i] == 1:
+					var arms_up: bool = c._pose[c._held[i]] == Props.POSES["up"]
+					_expect((c._up[i] - c._up[c._held[i]] > 1.5) == arms_up, "%s: %s is not in its owner's hand" % [id, name_])
 				var at := Vector2(c._pos[i].x, c._pos[i].z)
 				for r: Array in roads:
 					if Geometry2D.get_closest_point_to_segment(at, r[0], r[1]).distance_to(at) < r[2]:

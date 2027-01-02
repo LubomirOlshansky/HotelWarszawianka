@@ -19,6 +19,8 @@ const FIRST := 1.15
 const ASIDE := 0.15
 ## The right hand of a standing figure (scene_people.gd): a phone, an umbrella's stick.
 const HAND := Vector3(0.3, 0.98, -0.11)
+## The same hand with both arms up.
+const HAND_UP := Vector3(0.405, 1.79, -0.1)
 ## Who queues (scene_people.gd ROLES): their hair, hats and coats. The colour is the kind's own.
 const LOOKS := ["guest", "lady", "customer", "actor", "courier", "guest", "customer", "actor", "lady", "passenger"]
 ## The line moves up every TURN s, one after the other RIPPLE s apart, each step STEP_T s long.
@@ -57,6 +59,8 @@ var _drawn := 0
 var _still := PackedByteArray()
 ## The line waits for the surprise.
 var _halted := false
+## Member -> 1 when it is the phone in somebody's hand.
+var _phone := PackedByteArray()
 ## Somebody has stood here since it woke.
 var _posed := false
 
@@ -163,6 +167,8 @@ func setup(scene: Dictionary, height := Callable()) -> void:
 	for m: Dictionary in scene["cast"]:
 		_only.append(str(m.get("only", "")))
 	super(scene, height)
+	for m: Dictionary in scene["cast"]:
+		_phone.append(int(m.get("thing", "") == "phone"))
 	for i in _only.size():
 		var moves: bool = _is_person[i] == 1 or _held[i] >= 0 or _clips[i][Clip.LOOP].size() > STRIDE or not _clips[i][Clip.ACT].is_empty()
 		_still.append(0 if moves or _only[i] != "" else 1)
@@ -258,6 +264,8 @@ func _landing(i: int, c: Vector2, side: Vector2, lat: float, clear: float) -> Ve
 ## Most of a queue only looks round: who stands in the line is drawn every third time, a rope post once. Whoever
 ## steps, walks, cheers or leaps is drawn every time.
 func _step(i: int, dt: float, blend: float) -> void:
+	if _phone[i] == 1:
+		_mount[i] = (HAND_UP if _pose[_held[i]] == Props.POSES["up"] else HAND) + Vector3.FORWARD * 0.05
 	if _posed and _stand[i] == Stand.CLIP:
 		if _still[i] == 1:
 			return

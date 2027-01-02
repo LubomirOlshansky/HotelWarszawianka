@@ -14,6 +14,7 @@ const QueueCast := preload("res://scripts/queue_cast.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Pacer := preload("res://scripts/pacer.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 const DIR := "res://data/place_scenes/"
 const PLACES := ["karowa"]
@@ -21,6 +22,8 @@ const TICK := 0.1
 ## A scene wakes inside WAKE m and sleeps past SLEEP m, both only out of sight.
 const WAKE := 220.0
 const SLEEP := 260.0
+## Where the picture behind the car reaches further up a street (tiers.gd "lens_birth"), WAKE is this far past its end.
+const PAST_SIGHT := 40.0
 ## The surprise: its look is inside the picture's middle MIDDLE, clear of roofs, within REACH m, for
 ## Rules.VISIBLE_SECONDS, and will be there STILL_THERE s later at this speed (it shows its point by then).
 const REACH := 90.0
@@ -251,14 +254,15 @@ func step(dt: float) -> void:
 	# The way the vehicle really went: a car sliding sideways is in the way sideways.
 	_vel = Vector2(moved.x, moved.z) / dt if moved.length() < 12.0 else Vector2.ZERO
 	_recency.advance(dt, not flying and float(v[1]) > Rules.PACING_SPEED * 3.6)
+	var wake := maxf(WAKE, float(Tiers.value(Tiers.level, "lens_birth", 0.0)) + PAST_SIGHT)
 	for show in shows:
 		var dist := Vector2(player.x, player.z).distance_to(Vector2(show.cast.middle.x, show.cast.middle.z))
 		show.dist = dist
 		if show.stage == Stage.ASLEEP:
-			if (dist < WAKE or forced) and _open(show) and not _on_screen(show):
+			if (dist < wake or forced) and _open(show) and not _on_screen(show, true):
 				_wake(show)
 			continue
-		if not forced and (dist > SLEEP or not _open(show)) and not _on_screen(show):
+		if not forced and (dist > wake + SLEEP - WAKE or not _open(show)) and not _on_screen(show, true):
 			_sleep(show)
 			continue
 		if flying:
@@ -409,7 +413,8 @@ func _talk(show: Show, dt: float) -> void:
 
 
 func _say(show: Show, member: String, tag: String, acted := false) -> bool:
-	if dialogue == null:
+	# Whoever is inside or has gone says nothing.
+	if dialogue == null or not show.cast.shown(member):
 		return false
 	if not show.mouths.has(member):
 		var cast := show.cast
@@ -458,12 +463,13 @@ func _framed(at: Vector3) -> bool:
 	return absf(d.x) < rect.size.x * 0.5 * MIDDLE and absf(d.y) < rect.size.y * 0.5 * MIDDLE
 
 
-## Anything of the scene is on the screen (the wide test: what appears and goes must not be seen to).
-func _on_screen(show: Show) -> bool:
+## Anything of the scene is on the screen (the wide test: what appears and goes must not be seen to). `deep`: as far
+## as the picture behind the car is clear, not only as far as people are seen to move.
+func _on_screen(show: Show, deep := false) -> bool:
 	var r := float(show.cast.spec["radius"])
 	var m := show.cast.middle
 	for at: Vector3 in [m, show.cast.look, m + Vector3(r, 0, 0), m - Vector3(r, 0, 0), m + Vector3(0, 0, r), m - Vector3(0, 0, r)]:
-		if traffic.on_screen(at, 5.0):
+		if (traffic.birth_visible(at, 5.0) if deep else traffic.on_screen(at, 5.0)):
 			return true
 	return false
 
