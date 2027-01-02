@@ -185,6 +185,7 @@ var _stops_new := false
 ## Scene slots keep their own buffer and fill one draw only while the scene stands.
 var _scene_buf := PackedFloat32Array()
 var _scene_order := PackedInt32Array()
+var _scene_sent := PackedFloat32Array()
 var _scene_mmi: MultiMeshInstance3D
 var _scene_dirty := false
 ## What `reserve` keeps clear of walkers: id -> (x, z, radius), and the footways' stretches in it.
@@ -706,6 +707,9 @@ func _queue_scene() -> void:
 
 func _draw_scene() -> void:
 	_scene_dirty = false
+	if _scene_buf == _scene_sent:
+		return  # a cast that stands still
+	_scene_sent = _scene_buf.duplicate()
 	var drawn := InstanceBuffers.living(_scene_buf, _scene_order)
 	_scene_mmi.visible = not _scene_order.is_empty()
 	var mm := _scene_mmi.multimesh
@@ -714,10 +718,12 @@ func _draw_scene() -> void:
 		return
 	InstanceBuffers.send(mm.get_rid(), drawn)
 	mm.visible_instance_count = _scene_order.size()
-	# Only as wide as the cast, so a scene behind the camera is not drawn.
-	var box := AABB(Vector3(drawn[3], drawn[7], drawn[11]), Vector3.ZERO)
-	for i in range(1, _scene_order.size()):
-		box = box.expand(Vector3(drawn[i * 16 + 3], drawn[i * 16 + 7], drawn[i * 16 + 11]))
+	# Only as wide as the cast, so a scene behind the camera is not drawn. The last row is never a hole.
+	var last := (_scene_order.size() - 1) * 16
+	var box := AABB(Vector3(drawn[last + 3], drawn[last + 7], drawn[last + 11]), Vector3.ZERO)
+	for i in _scene_order.size():
+		if _scene_order[i] >= 0:
+			box = box.expand(Vector3(drawn[i * 16 + 3], drawn[i * 16 + 7], drawn[i * 16 + 11]))
 	mm.custom_aabb = box.grow(2.5)
 
 
@@ -898,6 +904,21 @@ static func walk_alpha(a: float) -> float:
 	return look + (f if f >= 0.0 else f + 1.0)
 
 
+## A dive or a cartoon landing keeps the body's low path out of the city's roof cells.
+static func dive_clear(city: Node3D, from: Vector3, to: Vector3, reach: float) -> bool:
+	if city == null:
+		return true
+	var a := from + Vector3.UP * 0.45
+	var b := to + Vector3.UP * 0.45
+	var side := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized() * reach
+	if side == Vector3.ZERO:
+		side = Vector3.RIGHT * reach
+	if city.has_method("roof_line_clear"):
+		return city.roof_line_clear(a + side, b + side) and city.roof_line_clear(a, b) \
+				and city.roof_line_clear(a - side, b - side)
+	return city.roof_height(b.x, b.z) < b.y
+
+
 ## Fun drives lane C: walker k `lat` m off the car's line (`side` its left) dives to DIVE_CLEAR past
 ## the car's side: the side he is on, unless the other gets him clearly further (a footway's end, a
 ## narrow one). The leap's way is split along and across his footway, the landing kept on it or its
@@ -916,8 +937,10 @@ func _dive_from(k: int, side: Vector2, lat: float, half_w: float) -> void:
 		var e := side * sgn * (half_w + DIVE_CLEAR - lat * sgn)
 		var ts := clampf(s + e.dot(t), _lo[i], _hi[i])
 		var to := clampf(_off[k] + e.dot(n), -edge, edge)
-		var clear := absf(lat + (_at(i, ts, to) - here).dot(side))
-		if clear > best + 0.25:
+		var land := _at(i, ts, to)
+		var clear := absf(lat + (land - here).dot(side))
+		if clear > best + 0.25 and dive_clear(map, Vector3(here.x, _height(i, s, here), here.y),
+				Vector3(land.x, _height(i, ts, land), land.y), 0.24):
 			best = clear
 			to_s = ts
 			to_o = to

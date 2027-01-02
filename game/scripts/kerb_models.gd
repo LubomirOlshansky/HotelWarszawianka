@@ -2,6 +2,7 @@ extends RefCounted
 ## The pavement scenes' hand props, shaped for the low driving view and packed into the existing batches.
 
 const Models := preload("res://scripts/models.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const PropFamily := preload("res://scripts/prop_family.gd")
 const PeopleModels := preload("res://scripts/people_models.gd")
 const RiderModels := preload("res://scripts/rider_models.gd")
@@ -44,15 +45,10 @@ static func prop_shapes() -> Array:
 		frame_end += 3
 	for i in range(frame_end, stopped.pos.size()):
 		stopped.pos[i] += Vector3(0.05, 0, 0.20)
-	var extra := riding.pos.size() - stopped.pos.size()
-	if extra > 0:
-		var start := stopped.pos.size()
-		stopped.pos.resize(start + extra)
-		stopped.nrm.append_array(riding.nrm.slice(start))
-		stopped.col.append_array(riding.col.slice(start))
-		stopped.uv.append_array(riding.uv.slice(start))
-		stopped.flip.append_array(riding.flip.slice(start / 3))
-		stopped.solid.resize(riding.solid.size())
+	# The same triangle has one colour in both poses, and each keeps what only it has (the phone).
+	var poses := MotoModels._paired([riding, stopped])
+	riding = poses[0]
+	stopped = poses[1]
 	var clamp_model := _clamp()
 	var paddle := _lizak()
 	var shapes := [riding, stopped, Models.Shape.new(), Models.Shape.new()]
@@ -205,7 +201,7 @@ static func _clamp() -> Models.Shape:
 ## A double-sided lizak with a broad red annulus and a white reflector on each face.
 static func _lizak() -> Models.Shape:
 	var b := Body.new()
-	var red := Models.fin(RED)
+	var red := Models.fin(RED, Models.LIT_SIGN)
 	var white := Models.fin(CREAM, Models.LIT_SIGN)
 	var rim := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.67, 0))
 	b.turned(rim, [[-0.035, 0.0, 0.0], [-0.035, 0.255, 0.255]], 12, white)

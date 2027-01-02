@@ -456,16 +456,46 @@ func _ground(x: float, z: float, near: float) -> float:
 static func low_reach(bas: Basis, pose := POSE_STAR) -> float:
 	var most := 0.0
 	for b: Array in POSES[pose]:
-		var c: Vector3 = bas * (b[0] as Vector3)
-		var h: Vector3 = (b[1] as Vector3) * 0.5
-		var reach := absf(bas.x.y) * h.x + absf(bas.y.y) * h.y + absf(bas.z.y) * h.z - c.y
-		most = maxf(most, reach)
+		most = maxf(most, box_reach(bas, b[0], (b[1] as Vector3) * 0.5))
 	return most
+
+
+## Vertical clearance of a transformed box, shared by the cartoon crash poses.
+static func box_reach(bas: Basis, centre: Vector3, half: Vector3) -> float:
+	return absf(bas.x.y) * half.x + absf(bas.y.y) * half.y + absf(bas.z.y) * half.z - (bas * centre).y
 
 
 ## The planned flight's length (s) for up speed `up`: from LAUNCH_Y down to LAND_Y on level ground.
 static func flight_time(up: float) -> float:
-	return (up + sqrt(up * up + 2.0 * FALL * (LAUNCH_Y - LAND_Y))) / FALL
+	return arc_time(up, FALL, LAUNCH_Y - LAND_Y)
+
+
+## Ballistic time to a floor below the launch point. Scooters choose their own gravity.
+static func arc_time(up: float, gravity: float, drop := 0.0) -> float:
+	return (up + sqrt(up * up + 2.0 * gravity * drop)) / gravity
+
+
+static func arc_lift(e: float, up: float, gravity: float) -> float:
+	return maxf(0.0, e * (up - 0.5 * gravity * e))
+
+
+## A slide covers the same fraction of its distance as a constant brake to rest.
+static func slide_speed(speed: float, brake: float, e: float) -> float:
+	return maxf(speed - brake * e, 0.0)
+
+
+static func slide_share(e: float, span: float) -> float:
+	var u := clampf(e / span, 0.0, 1.0)
+	return u * (1.0 + slide_speed(1.0, 1.0, u))
+
+
+## Ease the change of posture at both ends of getting up.
+static func rise_share(e: float, span: float) -> float:
+	return smoothstep(0.0, span, e)
+
+
+static func run_bob(e: float) -> float:
+	return RUN_BOB * absf(sin(e * PI * RUN_STEPS))
 
 
 ## The thrown rider's turn `air` s into a `flight` s flight: facing `face`, turned about his own across
@@ -473,15 +503,18 @@ static func flight_time(up: float) -> float:
 ## tucks round onto his back; a quarter-turn just eases), with the corkscrew there and back.
 static func flight_basis(face: float, turn: float, cork: float, air: float, flight: float) -> Basis:
 	var u := clampf(air / (TURN_DONE * flight), 0.0, 1.0)
-	var p := smoothstep(0.0, 1.0, u)
-	if turn < 0.0:
-		if u < 0.37:
-			p = 0.28 * u / 0.37
-		elif u < 0.65:
-			p = 0.28 + 0.15 * (u - 0.37) / 0.28
-		else:
-			p = 0.43 + 0.57 * smoothstep(0.65, 1.0, u)
-	return Basis(Vector3.UP, face) * Basis(Vector3.RIGHT, turn * p) * Basis(Vector3.BACK, cork * sin(PI * u))
+	return Basis(Vector3.UP, face) * Basis(Vector3.RIGHT, flight_pitch(turn, u)) * Basis(Vector3.BACK, cork * sin(PI * u))
+
+
+## The two passengers turn through the same pitch, with their own corkscrews layered over it.
+static func flight_pitch(turn: float, u: float) -> float:
+	if turn >= 0.0:
+		return turn * rise_share(u, 1.0)
+	if u < 0.37:
+		return turn * (0.28 * u / 0.37)
+	if u < 0.65:
+		return turn * (0.28 + 0.15 * (u - 0.37) / 0.28)
+	return turn * (0.43 + 0.57 * smoothstep(0.65, 1.0, u))
 
 
 ## His pose `air` s into a `flight` s flight: tucked as he leaves the seat, spread at the top, tucked
@@ -544,7 +577,7 @@ func _rider_step(c: Crash, dt: float) -> void:
 			c.rv.y = 0.0
 	if c.r_down:
 		var hv := Vector2(c.rv.x, c.rv.z)
-		var sp := maxf(hv.length() - RIDER_SLIP * dt, 0.0)
+		var sp := slide_speed(hv.length(), RIDER_SLIP, dt)
 		hv = hv.normalized() * sp if sp > 0.0 else Vector2.ZERO
 		c.rv = Vector3(hv.x, 0.0, hv.y)
 		# On his back feet first along the slide, sitting up (facing on) once it slows.
@@ -598,7 +631,7 @@ func _run_step(c: Crash, dt: float) -> void:
 	c.ground = _ground(c.rp.x, c.rp.z, c.ground)
 	c.r_basis = Basis(Vector3.UP, face) * Basis(Vector3.RIGHT, -RUN_LEAN)
 	_dirty = true
-	c.rp.y = c.ground + low_reach(c.r_basis, POSE_UP) + RUN_BOB * absf(sin(c.run_t * PI * RUN_STEPS))
+	c.rp.y = c.ground + low_reach(c.r_basis, POSE_UP) + run_bob(c.run_t)
 
 
 func _run_end(c: Crash, face: float) -> void:
@@ -651,10 +684,8 @@ func _wall(from: Vector3, to: Vector3, c: Crash, rider: bool) -> void:
 	if not rays or not is_inside_tree() or step.length_squared() < 1e-6:
 		return  # (a wreck at rest asks nothing)
 	# Swept with the leading edge (a half span ahead of the centre), at the bike's middle height.
-	var ahead := step.normalized() * (RIDER_REACH if rider else BIKE_REACH)
 	var lift := Vector3(0.0, 0.45 + c.b_up, 0.0) if not rider else Vector3.ZERO
-	var q := PhysicsRayQueryParameters3D.create(from + lift, to + lift + ahead, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var hit := wall_hit(get_world_3d().direct_space_state, from + lift, to + lift, RIDER_REACH if rider else BIKE_REACH)
 	if hit.is_empty():
 		return
 	var n: Vector3 = hit["normal"]
@@ -674,6 +705,13 @@ func _wall(from: Vector3, to: Vector3, c: Crash, rider: bool) -> void:
 		c.bv = Vector3(v.x, c.bv.y, v.z)
 
 
+## Layer 1 holds the city's solids. Cast a body half-span past the planned end.
+static func wall_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, reach: float) -> Dictionary:
+	var ahead := Vector3(to.x - from.x, 0.0, to.z - from.z).normalized() * reach
+	var q := PhysicsRayQueryParameters3D.create(from, to + ahead, 1)
+	return space.intersect_ray(q)
+
+
 func _put_bike(c: Crash, i: int) -> void:
 	var bas := Basis(Vector3.UP, c.b_yaw) * Basis(Vector3.BACK, c.b_roll)
 	# On its side its middle lies a half-width up: lift by the roll so it rests on the ground.
@@ -691,12 +729,20 @@ func _put_rider(c: Crash, i: int) -> void:
 ## One instance into `buf` at `i`: the basis's columns in the rows, its paint, its shape.
 static func put(buf: PackedFloat32Array, i: int, bas: Basis, at: Vector3, paint: Color, shape: int) -> void:
 	var b := i * 16
-	for r in 3:
-		buf[b + r * 4] = bas.x[r]
-		buf[b + r * 4 + 1] = bas.y[r]
-		buf[b + r * 4 + 2] = bas.z[r]
+	var x := bas.x
+	var y := bas.y
+	var z := bas.z
+	buf[b] = x.x
+	buf[b + 1] = y.x
+	buf[b + 2] = z.x
 	buf[b + 3] = at.x
+	buf[b + 4] = x.y
+	buf[b + 5] = y.y
+	buf[b + 6] = z.y
 	buf[b + 7] = at.y
+	buf[b + 8] = x.z
+	buf[b + 9] = y.z
+	buf[b + 10] = z.z
 	buf[b + 11] = at.z
 	buf[b + 12] = paint.r
 	buf[b + 13] = paint.g

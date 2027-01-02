@@ -1,6 +1,6 @@
 extends RefCounted
 ## The low-poly walkers, crowds, Pędzik couriers and Kukuryźnik scooters (F 2026-12-23), made of
-## rider_models.gd's limbs. figure_detail.gd puts them into the city from Ultra up.
+## rider_models.gd's limbs. FigureDetail selects their detail for the street.
 ##
 ## People keep models.gd PERSON's paint, trousers and looks (person_look's bag, pack, long hair, coat
 ## and phone) and its codes, so whatever the game writes for a box person dresses this one.
@@ -200,18 +200,18 @@ static func courier_poses_mesh() -> ArrayMesh:
 	return RiderModels.mesh("courier", courier_shapes)
 
 
-static func courier_shapes() -> Array:
-	return MotoModels._paired([_courier(0, 1), _courier(1, 1), _courier(2, 1), _courier(3, 1)])
+static func courier_shapes(lite := false) -> Array:
+	return MotoModels._paired([_courier(0, 1, lite), _courier(1, 1, lite), _courier(2, 1, lite), _courier(3, 1, lite)])
 
 
-static func _courier(pose: int, k: int) -> Models.Shape:
-	var b := Body.new()
+static func _courier(pose: int, k: int, lite := false) -> Models.Shape:
+	var b := Body.new(lite)
 	# The bike tips about its tyres' contact line, as the box one does.
 	if pose == 2:
 		b.root = Transform3D(Basis(Vector3.BACK, 0.7), Vector3.ZERO)
 	elif pose == 3:
 		b.root = Transform3D(Basis(Vector3.BACK, 1.33), Vector3(0.0, 0.03, 0.0))
-	RiderModels._road_bike(b, k, Models.fin(METAL))
+	RiderModels._road_bike(b, k, Models.fin(METAL), false)
 	b.root = Transform3D.IDENTITY
 	var legs := Models.fin(Color("#2d3442"))
 	var shoe := Models.fin(CREAM)
@@ -245,7 +245,16 @@ static func _courier(pose: int, k: int) -> Models.Shape:
 	var box := chest * Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, 0.22, 0.375))
 	b.block(box, Vector3.ZERO, Vector3(0.5, 0.48, 0.44), jacket)
 	b.block(box, Vector3(0, 0.255, 0), Vector3(0.53, 0.05, 0.47), Models.fin(Color("#8f2a5d")))
-	b.block(box, Vector3(0, -0.02, 0), Vector3(0.52, 0.13, 0.46), Models.fin(CREAM))
+	b.block(box, Vector3(0, -0.02, 0), Vector3(0.52, 0.13, 0.46), Models.fin(CREAM), b.lite)
+	# Our mark over the band, on both sides and towards the car behind: a wheel and three speed lines.
+	for face: Array in [[Vector3(-0.254, 0.14, 0), Vector3.BACK], [Vector3(0.254, 0.14, 0), Vector3.FORWARD], [Vector3(0, 0.14, 0.224), Vector3.RIGHT]]:
+		var right: Vector3 = face[1]
+		var spot: Vector3 = face[0]
+		var out := right.cross(Vector3.UP)
+		b.panel(box, spot - right * 0.06, right * 0.055, Vector3.UP * 0.055, Models.fin(CREAM))
+		b.panel(box, spot - right * 0.06 + out * 0.004, right * 0.025, Vector3.UP * 0.025, jacket)
+		for j in 3:
+			b.panel(box, spot + right * (0.07 - j * 0.012) + Vector3.UP * (0.042 - j * 0.042), right * 0.05, Vector3.UP * 0.011, Models.fin(CREAM))
 	return b.s
 
 
@@ -256,57 +265,122 @@ static func corn_scooter_mesh() -> ArrayMesh:
 	return RiderModels.mesh("corn", corn_shapes)
 
 
-static func corn_shapes() -> Array:
-	return MotoModels._paired([0, 1, 2, 3].map(func(n: int) -> Models.Shape: return _corn(n)))
+static func corn_shapes(lite := false) -> Array:
+	return MotoModels._paired([0, 1, 2, 3].map(func(n: int) -> Models.Shape: return _corn(n, lite)))
 
 
-static func _corn(shape: int) -> Models.Shape:
-	var b := Body.new()
+static func _corn(shape: int, lite := false) -> Models.Shape:
+	var b := Body.new(lite)
+	b.only = Models.NOT_LOOK + RiderModels.Corn.NO_BIKE
 	var legs := Models.fin(DARK_CLOTH)
 	var shoe := Models.fin(CREAM)
 	var hoodie := Models.fin(Color.WHITE, Models.PAINT)
 	var speaker := Models.fin(Color("#ff3df0"), Models.LIT_SIGN)
 	if shape == 2:
-		b.root = Transform3D(Basis(Vector3.BACK, PI * 0.5 - 0.06), Vector3(0.42, 0.1, 0.0))
+		# A fallen deck rests on its edge.
+		b.root = Transform3D(Basis(Vector3.BACK, PI * 0.5 - 0.06), Vector3(0.42, 0.224, 0.0))
 	_fat_scooter(b)
+	if shape == 0:
+		_speaker(b, Vector3(0.13, 1.28, -0.5), speaker)
+	b.only = Models.NOT_LOOK + RiderModels.Corn.NO_RIDER
 	b.root = Transform3D.IDENTITY
-	var q: Array
 	match shape:
 		0, 1:
-			var hips := Vector3(0, 1.2, 0.04)
-			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(0.075, 0.395, -0.1), Vector3(-0.075, 0.395, 0.24)], Vector3.FORWARD, legs, shoe)
-			q = RiderModels._torso(b, hips, Vector3.ZERO, -12.0, [Vector3(0.24, 1.22, -0.4), Vector3(-0.24, 1.22, -0.4)], hoodie)
-			_hood(b, q, hoodie)
-			if shape == 0:
-				_speaker(b, Vector3(0.13, 1.28, -0.5), speaker)
-			else:
+			var hips := Vector3(0, 1.31, 0.04)
+			var top := _corn_adult(b, hips, [Vector3(0.075, 0.395, -0.1), Vector3(-0.075, 0.395, 0.24)],
+					[Vector3(0.24, 1.22, -0.4), Vector3(-0.24, 1.22, -0.4)], Vector3.FORWARD, -12.0, legs, shoe, hoodie)
+			_corn_head(b, top, false)
+			if shape == 1:
 				var tee := Models.fin(Color("#e8e4d8"))
-				var back := Vector3(0, 1.21, 0.42)
-				RiderModels._legs(b, back, Vector3.ZERO, [Vector3(0.09, 0.395, 0.42), Vector3(-0.06, 0.395, 0.46)], Vector3.FORWARD, legs, shoe)
-				q = RiderModels._torso(b, back, Vector3.ZERO, -2.0, [Vector3(0.52, 1.86, 0.36), Vector3(-0.17, 1.42, 0.12)], tee)
-				RiderModels._hair(b, q[1], Models.fin(RiderModels.BROWN))
+				var back := Vector3(0, 1.34, 0.42)
+				var passenger := _corn_adult(b, back, [Vector3(0.09, 0.395, 0.42), Vector3(-0.06, 0.395, 0.46)],
+						[Vector3(0.52, 1.86, 0.36), Vector3(-0.17, 1.42, 0.12)], Vector3.FORWARD, -2.0, legs, shoe, tee)
+				RiderModels._hair(b, passenger, Models.fin(RiderModels.BROWN))
 				_speaker(b, Vector3(0.54, 2.0, 0.36), speaker)
 		2:
 			# Sitting on the kerb by it, filming.
 			var hips := Vector3(-0.45, 0.17, 0.5)
-			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(-0.32, 0.11, -0.12), Vector3(-0.58, 0.11, -0.22)], Vector3(0, 1, -0.3), legs, shoe, -0.3)
-			q = RiderModels._torso(b, hips, Vector3.ZERO, -6.0, [Vector3(-0.36, 0.72, 0.06), Vector3(-0.54, 0.7, 0.06)], hoodie)
-			_hood(b, q, hoodie)
+			var ankle := 0.118
+			var top := _corn_adult(b, hips, [Vector3(-0.32, ankle, -0.12), Vector3(-0.58, ankle, -0.22)],
+					[Vector3(-0.36, 0.72, 0.06), Vector3(-0.54, 0.7, 0.06)], Vector3(0, 1, -0.3), -6.0, legs, shoe, hoodie, -0.3)
+			_corn_head(b, top, false)
 			b.block(Transform3D.IDENTITY, Vector3(-0.45, 0.78, 0.0), Vector3(0.11, 0.19, 0.03), speaker)
 		_:
 			var hips := Vector3(0.55, 0.975, -0.1)
-			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(0.66, 0.105, -0.07), Vector3(0.44, 0.105, -0.1)], Vector3.FORWARD, legs, shoe)
-			q = RiderModels._torso(b, hips, Vector3.ZERO, 0.0, [Vector3(0.7, 1.52, -0.27), Vector3(0.27, 1.2, -0.42)], hoodie)
-			_hood(b, q, hoodie)
+			var top := _corn_adult(b, hips, [Vector3(0.66, 0.105, -0.07), Vector3(0.44, 0.105, -0.1)],
+					[Vector3(0.7, 1.52, -0.27), Vector3(0.27, 1.2, -0.42)], Vector3.FORWARD, 0.0, legs, shoe, hoodie)
+			_corn_head(b, top, false)
 			b.block(Transform3D.IDENTITY, Vector3(0.71, 1.64, -0.17), Vector3(0.035, 0.17, 0.09), speaker)
+	_corn_crash_body(b, shape, legs, shoe, hoodie)
 	return b.s
 
 
-## A hood up over the head and lying on the shoulders.
-static func _hood(b: Body, q: Array, f: Array) -> void:
-	var top: Transform3D = q[1]
-	RiderModels._hair(b, top, Models.fin(RiderModels.BROWN))
-	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(0, 0.18, 0.04)), [[-0.16, 0.0, 0.0], [-0.16, 0.09, 0.08, 0.01], [0.0, 0.112, 0.11], [0.1, 0.105, 0.115], [0.16, 0.055, 0.07], [0.16, 0.0, 0.0]], f, 0.3)
+## The same adult's cap, beard or haircut stays with them when the deck leaves.
+static func _corn_head(b: Body, top: Transform3D, crash: bool) -> void:
+	var saved := b.only
+	b.only = -1.0
+	var cap := RiderModels.Corn.CRASH_CAP if crash else RiderModels.Corn.CAP
+	RiderModels._cap(b, top, RiderModels._look(Color("#596d55"), cap))
+	b.block(top, Vector3(0, 0.075, -0.078), Vector3(0.137, 0.105, 0.064),
+			RiderModels._look(RiderModels.BROWN, cap + 1))
+	RiderModels._hair(b, top, RiderModels._look(RiderModels.BROWN, cap + 2))
+	b.only = saved
+
+
+## A planted seat, one running stride and a raised fist share the flying person's mesh.
+static func _corn_crash_body(b: Body, shape: int, legs: Array, shoe: Array, coat: Array) -> void:
+	b.only = Models.LOOK + RiderModels.Corn.CRASH
+	var hips := Vector3(0, 0.98, 0)
+	var feet := [Vector3(0.13, 0.11, 0.10), Vector3(-0.13, 0.11, 0.0)]
+	var hands := [Vector3(0.33, 1.21, -0.16), Vector3(-0.33, 1.19, -0.08)]
+	var knee := Vector3.FORWARD
+	var lean := 0.0
+	match shape:
+		0:
+			feet = [Vector3(0.41, 0.21, 0.04), Vector3(-0.40, 0.22, 0.01)]
+			hands = [Vector3(0.69, 1.46, -0.02), Vector3(-0.69, 1.43, -0.03)]
+		1:
+			hips = Vector3(0, 0.19, 0.10)
+			# The light figure's straight legs show their whole length, or he looks sunk to the waist.
+			var reach := 0.74 if b.lite else 0.65
+			feet = [Vector3(0.19, 0.112, -reach), Vector3(-0.17, 0.112, 0.03 - reach)]
+			hands = [Vector3(0.33, 0.28, -0.15), Vector3(-0.31, 0.30, -0.14)]
+			knee = Vector3.UP
+		2:
+			hips.y = 0.88
+			feet = [Vector3(0.13, 0.12, -0.31), Vector3(-0.13, 0.25, 0.45)]
+			hands = [Vector3(0.28, 1.29, 0.24), Vector3(-0.26, 1.34, -0.36)]
+			lean = -9.0
+		_:
+			hands[0] = Vector3(0.39, 1.63, -0.29)
+	_corn_head(b, _corn_adult(b, hips, feet, hands, knee, lean, legs, shoe, coat), true)
+
+
+## The lite surface carries three people through the vertex shader. Keep their large facets and
+## shoe silhouettes with tapered sleeves and trousers, and leave joints for the detailed tier.
+static func _corn_adult(b: Body, hips: Vector3, feet: Array, hands: Array, knees: Vector3, lean: float,
+		legs: Array, shoe: Array, coat: Array, pitch := 0.0) -> Transform3D:
+	if not b.lite:
+		RiderModels._legs(b, hips, Vector3.ZERO, feet, knees, legs, shoe, pitch)
+		return RiderModels._torso(b, hips, Vector3.ZERO, lean, hands, coat)[1]
+	var chest := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lean)), hips)
+	var skin := Models.fin(RiderModels.SKIN)
+	for j in 2:
+		var side := 1.0 if j == 0 else -1.0
+		var foot: Vector3 = feet[j]
+		b.tube(hips + Vector3(side * 0.095, -0.02, 0), foot, 0.104, legs, 3, 0.068)
+		RiderModels._shoe(b, foot, pitch, shoe)
+		var shoulder := chest * Vector3(side * 0.24, 0.42, 0)
+		var hand: Vector3 = hands[j]
+		b.tube(shoulder, hand, 0.087, coat, 3, 0.058)
+		var fist := Body.along(shoulder, hand)
+		fist.origin = hand
+		b.turned(fist, [[-0.01, 0.058, 0.060], [0.083, 0.0, 0.0]], 3, skin)
+	# Closed at both ends, and the collar meets the head: a tumbling or sitting man is seen from every side.
+	b.prism(chest, [[-0.074, 0.0, 0.0], [-0.074, 0.23, 0.158], [0.41, 0.23, 0.15], [0.56, 0.066, 0.07]], coat)
+	var neck := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lean * 0.25)), chest * Vector3(0.0, 0.52, 0.0))
+	RiderModels._head(b, neck, skin)
+	return RiderModels.skull(neck)
 
 
 static func _speaker(b: Body, at: Vector3, f: Array) -> void:
@@ -318,13 +392,19 @@ static func _fat_scooter(b: Body) -> void:
 	var metal := Models.fin(METAL)
 	var id := Transform3D.IDENTITY
 	for z: float in [-0.52, 0.56]:
-		RiderModels._drum(b, Vector3(0, 0.19, z), 0.19, 0.075, Models.fin(Models.TYRE))
-		RiderModels._drum(b, Vector3(0, 0.19, z), 0.09, 0.085, Models.fin(Color("#8c939c")))
+		RiderModels._drum(b, Vector3(0, 0.19, z), 0.19, 0.075, Models.fin(Models.TYRE), true)
+		if not b.lite:
+			RiderModels._drum(b, Vector3(0, 0.19, z), 0.09, 0.085, Models.fin(Color("#8c939c")))
 	b.block(id, Vector3(0, 0.27, 0.03), Vector3(0.26, 0.08, 0.74), Models.fin(Color("#2a2c30")))
 	b.block(id, Vector3(0, 0.2, 0.03), Vector3(0.28, 0.05, 0.7), Models.fin(Color("#3df0ff"), Models.LIT_SIGN))
 	b.tube(Vector3(0, 0.27, -0.3), Vector3(0, 0.46, -0.48), 0.045, metal)
 	b.tube(Vector3(0, 0.36, -0.5), Vector3(0, 1.2, -0.44), 0.036, metal)
 	b.tube(Vector3(-0.3, 1.21, -0.44), Vector3(0.3, 1.21, -0.44), 0.026, metal)
-	for x: float in [-0.09, 0.09]:
-		b.tube(Vector3(x, 0.19, -0.52), Vector3(x * 0.4, 0.46, -0.5), 0.026, metal)
+	if b.lite:
+		b.tube(Vector3(0, 0.19, -0.52), Vector3(0, 0.46, -0.5), 0.042, metal)
+	else:
+		for x: float in [-0.09, 0.09]:
+			b.tube(Vector3(x, 0.19, -0.52), Vector3(x * 0.4, 0.46, -0.5), 0.026, metal)
 	b.block(id, Vector3(0, 1.02, -0.5), Vector3(0.1, 0.1, 0.06), Models.fin(Color("#fff4d6"), Models.LIT_SIGN))
+	# Red at the back: in the dark it is what the driver sees of them first.
+	b.block(id, Vector3(0, 0.43, 0.62), Vector3(0.18, 0.09, 0.05), Models.fin(Color("#ff2a1f"), Models.LIT_SIGN))

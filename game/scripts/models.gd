@@ -3838,8 +3838,7 @@ static func _person_shapes(poses: Array[Dictionary]) -> Array[Shape]:
 	return light.shapes(poses)
 
 
-## Names a light figure's mesh for figure_detail.gd, which draws the detailed one of that name in its
-## place from High up.
+## Names the figure so figure_detail.gd can swap its mesh when the quality changes.
 static func figure(mesh: ArrayMesh, what: String) -> ArrayMesh:
 	mesh.set_meta("figure", what)
 	return mesh
