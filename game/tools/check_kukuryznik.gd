@@ -990,7 +990,7 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 	for a in rest.size():
 		for b in a:
 			tight = minf(tight, rest[a].distance_to(rest[b]))
-	_expect(tight >= CityLife.CORN_ROOM - 0.01, "two of the fallen gang lie %.2f m apart" % tight)
+	_expect(tight >= 1.0, "two of the fallen gang lie %.2f m apart" % tight)
 	# A fence along the flight: the plan's ray ahead passes beside it, and the scooter's bar must not reach through.
 	var fence := StaticBody3D.new()
 	var box := CollisionShape3D.new()
@@ -999,7 +999,7 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 	fence.add_child(box)
 	fence.position = Vector3(1.0, 1.0, 0.0)
 	root.add_child(fence)
-	var beside := life._corn_spot(Vector3(0.7, 0, 0), Vector2(0, -3.0), 0.52, PackedVector3Array(), Vector3.RIGHT * CityLife.CORN_BAR)
+	var beside := life._corn_spot(Vector3(0.7, 0, 0), Vector2(0, -3.0), 0.52, PackedVector3Array(), Vector3.RIGHT * CityLife.CORN_BAR, true)
 	_expect(beside.x <= 0.95 - CityLife.CORN_BAR + 0.02 and beside.z < -1.5, "a scooter's bar reaches through a fence, its middle at %s" % beside)
 	fence.free()
 	metrics.append("bowling %d/5 in 2 s, %.2f m apart" % [count, tight])

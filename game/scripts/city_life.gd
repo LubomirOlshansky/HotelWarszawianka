@@ -137,15 +137,16 @@ const CORN_BOWL_DELAY := 0.26
 const CORN_BOWL_R2 := 16.0
 ## On the ground they keep this far from the side of a car that stands or creeps (m), and step aside this fast (m/s).
 const CORN_CLEAR := 0.5
-## The gang's people and scooters come to rest this far from each other, and a scooter on its side
+## The gang's people and scooters come to rest this far from each other where the pavement lets them, and a scooter on its side
 ## reaches CORN_BAR m from its middle to its wheels and to its bar.
-const CORN_ROOM := 1.05
+const CORN_ROOM := 1.6
 const CORN_BAR := 0.78
 const CORN_BAR_LESS := 0.4
+const CORN_LEGS := 0.6
 const CORN_TWIST := 0.8
 ## Turns of the flight (radians) and shares of its length tried until the place is free.
 const CORN_TRIES := [Vector2(0.0, 1.0), Vector2(0.4, 1.0), Vector2(-0.4, 1.0), Vector2(0.0, 0.7), Vector2(0.5, 0.7), Vector2(-0.5, 0.7), Vector2(0.8, 1.0), Vector2(-0.8, 1.0),
-		Vector2(0.0, 0.45), Vector2(0.7, 0.45), Vector2(-0.7, 0.45), Vector2(1.1, 0.8), Vector2(-1.1, 0.8)]
+		Vector2(0.0, 0.45), Vector2(0.7, 0.45), Vector2(-0.7, 0.45), Vector2(1.1, 0.8), Vector2(-1.1, 0.8), Vector2(1.1, 1.3), Vector2(-1.1, 1.3)]
 const CORN_ASIDE_V := 6.0
 ## A circle needs this much empty lane behind it (m).
 const GANG_CIRCLE_ROAD := 50.0
@@ -5832,11 +5833,16 @@ func _corn_taken(m: Mover) -> PackedVector3Array:
 		var c := other.corn_crash
 		if other == m or c == null:
 			continue
-		taken.append(Vector3(c.slide.x, 0.0, c.slide.z))
+		_corn_lies(taken, c.slide, _corn_legs(c, c.twist.y))
 		_corn_lies(taken, c.bike, c.bar)
 		if other.base == SC_DUO:
-			taken.append(Vector3(c.slide2.x, 0.0, c.slide2.z))
+			_corn_lies(taken, c.slide2, _corn_legs(c, c.twist.z))
 	return taken
+
+
+## From a sitter's feet to his middle.
+static func _corn_legs(c: CornCrash, twist: float) -> Vector3:
+	return Vector3(sin(c.face + twist), 0.0, cos(c.face + twist)) * CORN_LEGS
 
 
 static func _corn_lies(taken: PackedVector3Array, at: Vector3, bar: Vector3) -> void:
@@ -5846,9 +5852,9 @@ static func _corn_lies(taken: PackedVector3Array, at: Vector3, bar: Vector3) -> 
 
 
 ## The end of a flight where nobody lies yet, else the roomiest one tried; it joins `taken`. A scooter
-## (`bar`: from its middle to its wheels' end) also keeps both its ends out of a wall or a fence beside it:
+## (`bar`: from its middle to its wheels' end; for a sitter from his feet to his middle) also keeps both its ends out of a wall or a fence beside it:
 ## the flight's own wall test looks only ahead.
-func _corn_spot(from: Vector3, delta: Vector2, reach: float, taken: PackedVector3Array, bar := Vector3.ZERO) -> Vector3:
+func _corn_spot(from: Vector3, delta: Vector2, reach: float, taken: PackedVector3Array, bar: Vector3, walls := false) -> Vector3:
 	var best := from
 	var room := -1.0
 	# The side of the car's lane they fly to: nobody comes to rest in the lane or right beside it.
@@ -5859,11 +5865,11 @@ func _corn_spot(from: Vector3, delta: Vector2, reach: float, taken: PackedVector
 		side = -side
 	for how: Vector2 in CORN_TRIES:
 		var at := _corn_end(from, delta.rotated(how.x) * how.y, reach)
-		if bar != Vector3.ZERO and map != null and is_inside_tree():
-			for out: Vector3 in [bar, -bar]:
+		if walls and map != null and is_inside_tree():
+			for out: Vector3 in [bar * 1.3, bar * -1.3]:  # the grips and the wheels' width too
 				var hit := BikeRiders.wall_hit(get_world_3d().direct_space_state, at + Vector3.UP * 0.45, at + out + Vector3.UP * 0.45, 0.0)
 				if not hit.is_empty():
-					at -= out * (1.0 - Vector2(hit.position.x - at.x, hit.position.z - at.z).length() / CORN_BAR)
+					at -= out * (1.0 - Vector2(hit.position.x - at.x, hit.position.z - at.z).length() / out.length())
 		var near := INF if car == Vector2.INF else (Vector2(at.x, at.z) - car).dot(side) - _car_half.x + CORN_ROOM - CORN_BAR
 		for other in taken:
 			near = minf(near, Vector2(other.x - at.x, other.z - at.z).length() + other.y)
@@ -5940,10 +5946,10 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 	c.fallen = Basis(Vector3.UP, c.yaw + c.twist.x) * Basis(Vector3.BACK, 1.42)
 	c.fallen_shift = _corn_deck_shift(c.fallen, 0.0)
 	var taken := _corn_taken(m)
-	c.slide = _corn_spot(c.from, way * dist, 0.64, taken)
+	c.slide = _corn_spot(c.from, way * dist, 0.64, taken, _corn_legs(c, c.twist.y))
 	c.rider = c.from.lerp(c.slide, 0.91)
 	var bike_way := (right - forward * 0.40).normalized()
-	c.bike = _corn_spot(c.bike_from, bike_way * maxf(2.02, 0.92 * dist), 0.52, taken, c.bar)
+	c.bike = _corn_spot(c.bike_from, bike_way * maxf(2.02, 0.92 * dist), 0.52, taken, c.bar, true)
 	c.rider_goal = c.bike - c.side
 	if not _corn_route_clear(c.bike, c.rider_goal, 0.28):
 		c.rider_goal = c.bike
@@ -5958,7 +5964,7 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 			other = _corn_ground(Vector3(before.passenger_at.x, before.from.y, before.passenger_at.z))
 		c.from2 = other
 		c.corner2 = other
-		c.slide2 = _corn_spot(other, (right + forward * 0.73).normalized() * dist, 0.64, taken)
+		c.slide2 = _corn_spot(other, (right + forward * 0.73).normalized() * dist, 0.64, taken, _corn_legs(c, c.twist.z))
 		c.pillion = other.lerp(c.slide2, 0.91)
 		c.passenger_goal = c.bike + c.side
 		if not _corn_route_clear(c.bike, c.passenger_goal, 0.28):

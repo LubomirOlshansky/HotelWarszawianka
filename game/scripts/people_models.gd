@@ -342,7 +342,7 @@ static func _corn_crash_body(b: Body, shape: int, legs: Array, shoe: Array, coat
 		1:
 			hips = Vector3(0, 0.19, 0.10)
 			# The light figure's straight legs show their whole length, or he looks sunk to the waist.
-			var reach := 0.82 if b.lite else 0.65
+			var reach := 0.74 if b.lite else 0.65
 			feet = [Vector3(0.19, 0.112, -reach), Vector3(-0.17, 0.112, 0.03 - reach)]
 			hands = [Vector3(0.33, 0.28, -0.15), Vector3(-0.31, 0.30, -0.14)]
 			knee = Vector3.UP
@@ -376,7 +376,8 @@ static func _corn_adult(b: Body, hips: Vector3, feet: Array, hands: Array, knees
 		var fist := Body.along(shoulder, hand)
 		fist.origin = hand
 		b.turned(fist, [[-0.01, 0.058, 0.060], [0.083, 0.0, 0.0]], 3, skin)
-	b.block(chest, Vector3(0.0, 0.186, 0), Vector3(0.46, 0.52, 0.315), coat, true)
+	# Closed at both ends, and the collar meets the head: a tumbling or sitting man is seen from every side.
+	b.prism(chest, [[-0.074, 0.0, 0.0], [-0.074, 0.23, 0.158], [0.41, 0.23, 0.15], [0.56, 0.066, 0.07]], coat)
 	var neck := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lean * 0.25)), chest * Vector3(0.0, 0.52, 0.0))
 	RiderModels._head(b, neck, skin)
 	return RiderModels.skull(neck)
