@@ -155,6 +155,9 @@ var _close_low := false
 ## Set while a ground floor is drawn: an upright face given no wall coordinates still gets its height over
 ## the street, so the lamps light it. Without it a carved stone or a mannequin is black against a lit wall at night.
 var _lamp_uv := false
+## Lowest height over the street that stone walls report to the lamps. On a pale house the full light at
+## the pavement burns the shops and signs out to white, so the wall below this line is lit as if at it.
+var _lamp_floor := 0.0
 var _low_walls := PackedVector3Array()
 
 
@@ -180,6 +183,10 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector
 		ub = Vector2(0.0, b.y - _g)
 		uc = Vector2(0.0, c.y - _g)
 		top = maxf(a.y, maxf(b.y, c.y)) - _g
+	if _lamp_floor > 0.0 and ua.x >= 0.0 and floorf(_mode) == M_STONE:
+		ua.y = maxf(ua.y, _lamp_floor)
+		ub.y = maxf(ub.y, _lamp_floor)
+		uc.y = maxf(uc.y, _lamp_floor)
 	var uv2 := Vector2(_flooded(_mode), top)
 	st.set_color(col)
 	st.set_normal(n)

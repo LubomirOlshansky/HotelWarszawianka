@@ -4,7 +4,7 @@ extends "res://scripts/shop_dress.gd"
 ## `GroundKit.on(self).kit_ground_row(...)`, and the row goes into the same mesh, picking grid and wall list.
 
 ## What a ground kit takes over from the building part it draws for.
-const GF_SHARED: Array[StringName] = [&"_lamp_uv", &"map", &"st", &"_pick", &"_id", &"_g", &"_walls", &"_caps", &"_holes", &"site_lights",
+const GF_SHARED: Array[StringName] = [&"_lamp_uv", &"_lamp_floor", &"map", &"st", &"_pick", &"_id", &"_g", &"_walls", &"_caps", &"_holes", &"site_lights",
 	&"_light_count", &"_o", &"_a", &"_b", &"_squeeze", &"_front_w", &"_face", &"_no_roof", &"_night", &"_night_top", &"_night_use",
 	&"_legacy_night_panes", &"_night_site", &"_flood", &"_flood_frac", &"_flood_top", &"_reel", &"_reel_tag"]
 const GF_CANVAS := ["#993e32", "#276055", "#bc8030", "#395579", "#873849"]
