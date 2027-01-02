@@ -164,7 +164,7 @@ func _poz_front() -> void:
 		elif i == 3:
 			# Between two columns, so that neither cuts the word from straight ahead.
 			kit_ledge(w * 0.5 - 1.25, w * 0.5 + 1.25, _g + 3.35, 0.65, Color("#33383a"), 0.2)
-			_poz_sign("OBIADY", w * 0.5, _g + 3.48, Color("#f4e8c8"), M_NIGHT_LAMP)
+			_poz_sign("OBIADY", w * 0.5, _g + 3.48, Color("#f4e8c8"), M_STONE)
 
 
 ## Letters on a board: kit_letters draws just off the wall, which is inside a board this deep.
