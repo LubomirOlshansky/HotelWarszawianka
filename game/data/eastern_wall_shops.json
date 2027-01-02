@@ -113,12 +113,13 @@
         {"m": [4.65, 10.5], "word": "LOTNY KOT", "look": "hanging", "goods": "toys", "colour": "#b2825a", "light": "#f2d7a7", "doors": [7.4]},
         {"m": [10.5, 16], "word": "POMARAŃCZ", "look": "hanging", "goods": "gifts", "colour": "#a45f43", "light": "#f6c396", "doors": [14.7]},
         {"m": [16, 24], "word": "ZAWIJAS", "look": "lightbox", "goods": "tobacco", "colour": "#ddddce", "light": "#f5f1e4", "band": "#eae9db", "ink": "#333830", "doors": [22]},
-        {"m": [24, 29], "word": "KROMKA", "look": "lightbox", "goods": "bread", "colour": "#677b4e", "light": "#f1d29b", "band": "#415936", "doors": [27.1], "sign_y": -0.35},
-        {"m": [29, 34], "word": "ROSOMAK", "look": "lightbox", "goods": "cosmetics", "colour": "#dfccc7", "light": "#f5e3e2", "band": "#eeeae4", "ink": "#aa263c", "doors": [32], "sign_y": -0.35},
-        {"m": [34, 62], "word": "PÓŁ CENY", "goods": "clothes", "colour": "#932c3e", "light": "#e9b2a6", "doors": [42.1, 52, 60.3], "portal": 52},
-        {"m": [62, 101.5], "word": "TRZY PASKI", "look": "sports", "goods": "sports", "colour": "#f8ebd9", "light": "#fff1df", "doors": [69.4, 78.4, 87.5, 96.5], "sign_m": 84.4, "mark": 90}
+        {"m": [24, 38], "goods": "clothes", "colour": "#932c3e", "light": "#e9b2a6", "doors": [32.5], "sale_display": true},
+        {"m": [38, 44.2], "word": "ROSOMAK", "look": "lightbox", "goods": "grocery", "colour": "#dfccc7", "light": "#f5e3e2", "band": "#eeeae4", "ink": "#aa263c", "doors": [43], "sign_y": -0.35},
+        {"m": [44.2, 48.3], "word": "KROMKA", "look": "lightbox", "goods": "bread", "colour": "#677b4e", "light": "#f1d29b", "band": "#415936", "doors": [47.1], "sign_y": -0.35},
+        {"m": [48.3, 62], "word": "PÓŁ CENY", "goods": "clothes", "colour": "#932c3e", "light": "#e9b2a6", "doors": [52, 60.3], "portal": 52},
+        {"m": [62, 101.5], "word": "TRZY PASKI", "look": "sports", "goods": "sports", "colour": "#f8ebd9", "light": "#fff1df", "doors": [69.4, 78.4, 87.5, 96.5], "sign_m": 84.4, "mark": 90, "screen": 93}
       ],
-      "west_link": {"word": "TAK MAKS", "goods": "clothes", "colour": "#726661", "light": "#f6ddbf", "deep": true},
+      "west_link": {"word": "TAK MAKS", "goods": "clothes", "colour": "#566974", "light": "#c9dbe7", "deep": true},
       "roof_green": [
         {
           "face": "west",

@@ -5438,9 +5438,11 @@ const SAWA_FRAME := Color("#414a51")
 const SAWA_FROST := Color("#9cb8b6")
 const SAWA_CLEAR := Color("#70848e")
 const SAWA_SOFFIT := Color("#35383a")
+const SAWA_SHADOW := Color("#24282c")
 const SAWA_WHITE := Color("#f7f8f6")
 const SAWA_RED := Color("#b61c36")
 const SAWA_LINK_RED := Color("#a9191d")
+const SAWA_RETURN_DISPLAY := {"goods": "showcase", "colour": "#946c56", "lit_back": true}
 
 
 ## West corner endpoints on the landmark, in the same left-to-right order as the photo.
@@ -5495,12 +5497,12 @@ func _sawa_build(outline: PackedVector2Array, shop: PackedVector2Array, g: float
 	_cap(outline, g + DTC_BODY, DTC_ROOF)
 	kit_front(corners[0], corners[1])
 	var west := _rect(span * 0.5, -3.1, span * 0.5 + 0.25, 5.2)
-	var north_end := _rect(1.6, -12.0, 2.1, 12.5)
+	var north_end := _rect(2.25, -15.0, 2.75, 15.5)
 	for poly: PackedVector2Array in Geometry2D.intersect_polygons(outline, west):
 		_soffit(poly, g + DTC_BASE, SAWA_SOFFIT)
 	for poly: PackedVector2Array in Geometry2D.clip_polygons(outline, west):
 		for return_band: PackedVector2Array in Geometry2D.intersect_polygons(poly, north_end):
-			_soffit(return_band, g + DTC_BASE, SAWA_SOFFIT)
+			_soffit(return_band, g + DTC_BASE, Color("#444c52"))
 		for east: PackedVector2Array in Geometry2D.clip_polygons(poly, north_end):
 			_soffit(east, g + DTC_BASE, DTC_SOFFIT)
 	_sawa_eaves(span, g)
@@ -5630,10 +5632,10 @@ func _sawa_grid(bay: Vector2, y0: float, y1: float, v: float, clear: bool) -> vo
 
 ## The two sales floors sit close to the glazing so the slab edges, columns and both
 ## rows of short ceiling lights read from the lane. Red comes through after dark.
-func _sawa_sales(bay: Vector2, y0: float, y1: float, v: float, red: bool, warm := false) -> void:
+func _sawa_sales(bay: Vector2, y0: float, y1: float, v: float, red: bool, link := false) -> void:
 	var depth := 1.56
 	var mid := (y0 + y1) * 0.5
-	var slab := Color("#b7a596") if warm else Color("#a4b0b2")
+	var slab := Color("#505f69") if link else Color("#a4b0b2")
 	_kbox(bay.x, bay.y, v - depth, v - 0.15, y0, y0 + 0.21, slab)
 	_kbox(bay.x, bay.y, v - depth, v - 0.15, mid - 0.22, mid + 0.21, slab)
 	_kbox(bay.x, bay.y, v - depth, v - 0.15, y1 - 0.24, y1, slab)
@@ -5646,15 +5648,18 @@ func _sawa_sales(bay: Vector2, y0: float, y1: float, v: float, red: bool, warm :
 			var left := bay.x + span * i / count
 			var right := bay.x + span * (i + 1) / count
 			var u := (left + right) * 0.5
-			var tint := (Color("#ccc0af") if warm else SAWA_CLEAR).lightened(0.022 * (i % 3))
-			_kquad(left, right, floor_y + 0.21, ceiling, v - depth, tint, M_MEMBRANE + 0.5 if warm else M_STONE)
+			var tint := (Color("#344651") if link else SAWA_CLEAR).lightened(0.022 * (i % 3))
+			_kquad(left, right, floor_y + 0.21, ceiling, v - depth, tint)
+			if link:
+				_sawa_night_fill(Vector2(left, right), floor_y + 0.21, ceiling, v - depth,
+						Color("#a9beca"), 0.29)
 			if red:
 				_kquad(left + 0.09, right - 0.09, floor_y + 0.29, ceiling - 0.08,
 						v - depth + 0.032, Color("#a92c30"), M_NIGHT_LAMP)
 			if i % 2 == 0:
 				_kbox(u - 0.095, u + 0.095, v - 0.91, v - 0.70, floor_y + 0.21,
 						ceiling, Color("#a3adb0"))
-			var lamp := Color("#f0d4b1") if warm else (Color("#ded8d1") if red else Color("#e2eceb"))
+			var lamp := Color("#c9dce7") if link else (Color("#ded8d1") if red else Color("#e2eceb"))
 			var half := minf(0.61, (right - left) * 0.32)
 			for row in 2:
 				var light_v := v - 0.43 - row * 0.72
@@ -5663,8 +5668,8 @@ func _sawa_sales(bay: Vector2, y0: float, y1: float, v: float, red: bool, warm :
 		for side: float in [bay.x + 0.07, bay.y - 0.07]:
 			_kbox(side - 0.07, side + 0.07, v - depth, v - 0.042, floor_y + 0.21,
 					ceiling, Color("#7d8e95"))
-		if warm:
-			var rail := Color("#80736a")
+		if link:
+			var rail := Color("#596971")
 			_kbox(bay.x, bay.y, v - 0.48, v - 0.39, floor_y + 1.22, floor_y + 1.29, rail)
 			for i in count:
 				var u := bay.x + span * (i + 0.5) / count
@@ -5832,9 +5837,12 @@ func _sawa_arcade(shop: PackedVector2Array, g: float, width: float, specs: Array
 		for door: float in spec["doors"]:
 			doors.append(door * scale)
 		var detail := spec.duplicate()
-		for field: String in ["portal", "mark", "sign_m"]:
+		for field: String in ["portal", "mark", "sign_m", "screen"]:
 			if detail.has(field):
 				detail[field] = float(detail[field]) * scale
+		detail["day_shadow_end"] = 72.0
+		if detail.has("screen"):
+			detail["night_lift_start"] = 80.0
 		_sawa_shop(Vector2(a, b), SAWA_RECESS, g, g + DTC_BASE, detail, doors)
 	for i in shop.size():
 		var a := shop[i]
@@ -5845,8 +5853,7 @@ func _sawa_arcade(shop: PackedVector2Array, g: float, width: float, specs: Array
 		if (a.lerp(b, 0.5) - origin).dot(along) < 8.0 and n.dot(DTC_SOUTH) < -0.45 and n.dot(DTC_EAST) > 0.45:
 			var run := kit_front_out(a, b, n)
 			var window := Vector2(0.05, run - 0.05)
-			_sawa_shop(window, -1.02, g, g + DTC_BASE,
-					{"goods": "showcase", "colour": "#946c56", "lit_back": true})
+			_sawa_shop(window, -1.02, g, g + DTC_BASE, SAWA_RETURN_DISPLAY)
 			continue
 		if absf(n.dot(DTC_SOUTH)) <= 0.72:
 			continue
@@ -5855,9 +5862,9 @@ func _sawa_arcade(shop: PackedVector2Array, g: float, width: float, specs: Array
 			var spec := {"colour": "#8e766a"}
 			if n.dot(DTC_SOUTH) < -0.72 and run > 9.0:
 				_sawa_shop(Vector2(0.0, run * 0.48), 0.0, g, g + DTC_BASE,
-						{"goods": "toys", "colour": "#a68764", "lit_back": true})
+						{"goods": "toys", "colour": "#a68764", "lit_back": true, "day_shadow_end": run})
 				_sawa_shop(Vector2(run * 0.48, run), 0.0, g, g + DTC_BASE,
-						{"goods": "gifts", "colour": "#946c56", "lit_back": true,
+						{"goods": "gifts", "colour": "#946c56", "lit_back": true, "day_shadow_end": run,
 						"word": "POMARAŃCZ", "look": "north"})
 			else:
 				_sawa_shop(Vector2(0.0, run), 0.0, g, g + DTC_BASE, spec)
@@ -5868,7 +5875,8 @@ func _sawa_arcade(shop: PackedVector2Array, g: float, width: float, specs: Array
 		var u := from if i == 0 else to
 		var at := origin + along * u - out * SAWA_RECESS
 		var run := kit_front_out(at, corners[i], -along if i == 0 else along)
-		_sawa_shop(Vector2(0.0, run), 0.0, g, g + DTC_BASE, {"colour": "#8e766a", "lit_back": i == 0})
+		var spec := SAWA_RETURN_DISPLAY if i == 0 else {"colour": "#8e766a"}
+		_sawa_shop(Vector2(0.0, run), 0.0, g, g + DTC_BASE, spec)
 	kit_front(origin, origin + along * width)
 	for i in floori(width / 4.6):
 		var u := 2.65 + 4.6 * i
@@ -5894,7 +5902,7 @@ func _sawa_fringe(width: float, top: float, edge: float, campaigns: SawaAds.Tile
 ## Shop fronts keep the arcade's recessed collision line. Wider clear sports panes and
 ## the door jambs break the repeated shop grid.
 func _sawa_shop(bay: Vector2, recess: float, g: float, top: float, spec: Dictionary,
-		door_centres := PackedFloat32Array()) -> void:
+		door_centres := PackedFloat32Array(), collide_front := true) -> void:
 	var depth := -recess
 	var center := (bay.x + bay.y) * 0.5
 	var p := _w(center, depth)
@@ -5906,7 +5914,8 @@ func _sawa_shop(bay: Vector2, recess: float, g: float, top: float, spec: Diction
 	var showcase: bool = spec.get("goods") == "showcase"
 	if w < 0.98 or sill + 2.68 > top:
 		_kquad(bay.x, bay.y, foot, top, depth, DTC_PIER)
-		_collide(PackedVector2Array([_w(bay.x, depth), _w(bay.y, depth)]), false)
+		if collide_front:
+			_collide(PackedVector2Array([_w(bay.x, depth), _w(bay.y, depth)]), false)
 		return
 	var doors := door_centres
 	if doors.is_empty() and w >= 4.0 and not showcase:
@@ -5928,7 +5937,8 @@ func _sawa_shop(bay: Vector2, recess: float, g: float, top: float, spec: Diction
 			_kbox(u - 0.105, u + 0.105, depth - 0.36, depth + 0.085, foot, top, Color("#adaeaa"))
 			_collide_low(_rect(u, depth - 0.10, 0.106, 0.185), 3.0)
 	_kquad(bay.x, bay.y, transom - 0.037, transom + 0.037, depth - 0.016, SAWA_FRAME)
-	_collide(PackedVector2Array([_w(bay.x, depth - 0.14), _w(bay.y, depth - 0.14)]), false)
+	if collide_front:
+		_collide(PackedVector2Array([_w(bay.x, depth - 0.14), _w(bay.y, depth - 0.14)]), false)
 	_sawa_room(bay, sill, top, depth, spec, doors)
 	for door: float in doors:
 		var half := minf(0.94, minf(door - bay.x, bay.y - door) - 0.13)
@@ -5947,6 +5957,8 @@ func _sawa_shop(bay: Vector2, recess: float, g: float, top: float, spec: Diction
 				Color("#29292c"))
 		_sawa_bars(Vector2(mark - 0.80, mark + 0.80), transom + 0.43, transom + 1.48,
 				depth + 0.36, M_MEMBRANE + 0.5)
+	if spec.has("screen"):
+		_sawa_sports_screen(float(spec["screen"]), sill + 1.05, depth - 1.12)
 	_sawa_shop_sign(bay, sill, top, depth, spec)
 
 
@@ -5957,8 +5969,16 @@ func _sawa_near_door(u: float, doors: PackedFloat32Array, radius: float) -> bool
 	return false
 
 
-## Each room has its own paint, light and trade. Cases, clothes and shoes sit behind
-## the joinery and leave a straight view through every bright doorway.
+## The night-only lamp writes linear emission at 2.4 times its swatch. Scale in linear
+## space to reuse the old membrane glow on a separate face over the charcoal backing.
+func _sawa_night_fill(bay: Vector2, low: float, high: float, v: float, colour: Color, share: float) -> void:
+	var ink := (colour.srgb_to_linear() * share).linear_to_srgb()
+	ink.a = 1.0
+	_kquad(bay.x, bay.y, low, high, v + 0.028, ink, M_NIGHT_LAMP)
+
+
+## The charcoal day backing and the lit lining share the building batch. Goods, doors
+## and fixtures sit in front of both, with the same daylight colours and night modes.
 func _sawa_room(bay: Vector2, sill: float, top: float, depth: float, spec: Dictionary,
 		doors: PackedFloat32Array) -> void:
 	var goods := str(spec.get("goods", ""))
@@ -5976,21 +5996,38 @@ func _sawa_room(bay: Vector2, sill: float, top: float, depth: float, spec: Dicti
 	var wall := tone if sports else tone.darkened(0.61 if deep else 0.16)
 	var lit := M_MEMBRANE + 0.5
 	var wall_mode := lit if spec.get("lit_back", false) else (M_STONE if deep else M_MEMBRANE)
-	_kquad(bay.x, bay.y, sill - 0.11, sill + 2.68, back, wall, wall_mode)
-	_kquad(bay.x, bay.y, sill + 2.68, top - 0.17, back, wall.darkened(0.06 if sports else 0.32), wall_mode)
+	var day_end := clampf(float(spec.get("day_shadow_end", bay.y if showcase else bay.x)), bay.x, bay.y)
+	var lift_start := clampf(float(spec.get("night_lift_start", bay.y)), day_end, bay.y)
+	var shadow := SAWA_SHADOW.lerp(tone, 0.10)
+	var share := 0.29 if wall_mode == lit else 0.10
+	for row in 2:
+		var low := sill - 0.11 if row == 0 else sill + 2.68
+		var high := sill + 2.68 if row == 0 else top - 0.17
+		var ink := wall if row == 0 else wall.darkened(0.06 if sports else 0.32)
+		_kquad(bay.x, day_end, low, high, back, shadow)
+		_sawa_night_fill(Vector2(bay.x, day_end), low, high, back, ink, share)
+		_kquad(day_end, bay.y, low, high, back, ink, wall_mode)
+		_sawa_night_fill(Vector2(lift_start, bay.y), low, high, back, ink, 0.18)
 	if not deep and not sports:
 		for door: float in doors:
 			var clear := minf(0.83, minf(door - bay.x, bay.y - door) - 0.14)
-			_kquad(door - clear, door + clear, sill + 0.03, sill + 2.36, back + 0.037,
-					wall.lerp(lamp, 0.43), lit)
+			var reveal := wall.lerp(lamp, 0.43)
+			var opening := Vector2(door - clear, door + clear)
+			var darkened := door < day_end
+			var reveal_v := back + (0.060 if darkened else 0.037)
+			_kquad(opening.x, opening.y, sill + 0.03, sill + 2.36, reveal_v,
+					shadow.lightened(0.04) if darkened else reveal, M_STONE if darkened else lit)
+			if darkened:
+				_sawa_night_fill(opening, sill + 0.03, sill + 2.36, reveal_v, reveal, 0.29)
+	var slab := shadow if day_end == bay.y else tone
 	_kbox(bay.x + 0.013, bay.y - 0.013, back + 0.045, depth - 0.22, sill - 0.18, sill - 0.085,
-			tone.darkened(0.26 if sports else 0.55))
+			slab.darkened(0.26 if sports else 0.55))
 	_kbox(bay.x + 0.013, bay.y - 0.013, back + 0.045, depth - 0.43, top - 0.36, top - 0.22,
-			tone.darkened(0.12 if sports else 0.36))
+			slab.darkened(0.12 if sports else 0.36))
 	if sports or showcase:
 		for edge: float in [bay.x, bay.y]:
 			_kbox(edge - 0.025, edge + 0.025, back + 0.035, depth - 0.24, sill - 0.085,
-					top - 0.36, tone.darkened(0.25), M_MEMBRANE)
+					top - 0.36, slab.darkened(0.25), M_MEMBRANE)
 	var w := bay.y - bay.x
 	var fixtures := maxi(1, roundi(w / (3.8 if goods in ["clothes", "sports"] else 2.45)))
 	for i in fixtures:
@@ -6004,7 +6041,7 @@ func _sawa_room(bay: Vector2, sill: float, top: float, depth: float, spec: Dicti
 	for edge: float in Array(doors) + [bay.y + 0.98]:
 		var end := edge - 1.10
 		var span := end - start
-		if span >= 1.28:
+		if span >= (0.72 if showcase else 1.28):
 			var count := maxi(1, roundi(span / (3.25 if goods in ["clothes", "sports"] else 2.2)))
 			for i in count:
 				displays.append(Vector2(start + span * (i + 0.5) / count, minf(1.16, span * 0.5 / count - 0.04)))
@@ -6027,9 +6064,9 @@ func _sawa_room(bay: Vector2, sill: float, top: float, depth: float, spec: Dicti
 				_sawa_gifts(u, half, sill, depth - 0.67, goods == "toys", i)
 			"showcase":
 				_sawa_gifts(u, half, sill, depth - 0.24, false, i)
-			"tobacco", "cosmetics":
-				var drugstore := goods == "cosmetics"
-				var counter := Color("#bf3b4e") if drugstore else Color("#d6cfb4")
+			"tobacco", "grocery":
+				var grocery := goods == "grocery"
+				var counter := Color("#bf3b4e") if grocery else Color("#d6cfb4")
 				_kbox(u - half, u + half, depth - 1.36, depth - 0.64, sill, sill + 0.78, counter, lit)
 				for row in 2:
 					var y := sill + 1.0 + row * 0.43
@@ -6037,9 +6074,9 @@ func _sawa_room(bay: Vector2, sill: float, top: float, depth: float, spec: Dicti
 					for j in 3:
 						var x := u + half * lerpf(-0.63, 0.63, j / 2.0)
 						var ink: Color = [Color("#f3ded3"), counter, Color("#bec6b4")][(i + row + j) % 3]
-						_kquad(x - 0.15, x + 0.15, y + 0.075, y + (0.38 if drugstore else 0.28),
+						_kquad(x - 0.15, x + 0.15, y + 0.075, y + (0.38 if grocery else 0.28),
 								depth - 1.70, ink, lit)
-	if goods == "clothes" and not deep:
+	if spec.get("sale_display", false):
 		# The panels in the first panes read as sales boards from the north approach.
 		for offset: float in [1.45, 3.18]:
 			var u := bay.x + offset
@@ -6138,12 +6175,48 @@ func _sawa_red_portal(door: float, sill: float, top: float, depth: float) -> voi
 		_kbox(u - 0.42, u + 0.42, depth + 0.271, depth + 0.37, sill + 2.20, sill + 2.26, SAWA_WHITE, M_LAMP)
 
 
+## A 2.4 × 1.4 m sports screen. The crossing and boot are flat ink in the same lit mesh.
+func _sawa_sports_screen(u: float, y: float, v: float) -> void:
+	var left := u - 1.20
+	var lit := M_MEMBRANE + 0.5
+	_kbox(u - 0.13, u + 0.13, v - 1.02, v - 0.05, y + 0.56, y + 0.84, SAWA_FRAME)
+	_kbox(left, u + 1.20, v - 0.06, v, y, y + 1.40, Color("#323b43"), lit)
+	_sawa_bars(Vector2(left + 0.07, left + 1.06), y + 0.27, y + 1.14, v + 0.028, lit)
+	var keep := _mode
+	_mode = lit
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	var point := func(x: float, h: float, layer: int) -> Vector3:
+		var p := _w(left + x, v + 0.028 * layer)
+		return Vector3(p.x, y + h, p.y)
+	var uppers := Color("#e7a759")
+	var heel: Vector3 = point.call(1.12, 0.47, 1)
+	var ankle: Vector3 = point.call(1.65, 0.72, 1)
+	_quad(heel, point.call(2.22, 0.39, 1), point.call(2.15, 0.60, 1), ankle, normal, uppers)
+	_quad(heel, ankle,
+			point.call(1.53, 1.10, 1), point.call(1.16, 1.02, 1), normal, uppers)
+	_quad(point.call(1.10, 0.33, 2), point.call(2.23, 0.25, 2),
+			point.call(2.22, 0.41, 2), point.call(1.11, 0.50, 2), normal, SAWA_WHITE)
+	for i in 3:
+		var x := 1.38 + i * 0.16
+		var h := 0.78 - 0.06 * i
+		_quad(point.call(x, h - 0.10, 2), point.call(x + 0.07, h - 0.12, 2),
+				point.call(x + 0.15, h, 2), point.call(x + 0.08, h + 0.02, 2), normal, Color("#374452"))
+	_mode = keep
+
+
 ## Sign faces stand proud of the glass and piers. A short hanging sign is used for each corner shop.
 func _sawa_shop_sign(bay: Vector2, sill: float, top: float, depth: float, spec: Dictionary) -> void:
 	var word := str(spec.get("word", ""))
 	if word.is_empty():
 		return
-	var u := float(spec.get("sign_m", lerpf(bay.x, bay.y, 0.37 if spec.has("portal") else 0.50)))
+	if spec.has("portal"):
+		var portal := float(spec["portal"])
+		_kquad(portal - 1.80, portal + 1.80, top - 0.73, top - 0.025, depth + 0.62, SAWA_SHADOW)
+		kit_face(depth + 0.62)
+		kit_letters(word, portal, top - 0.76, 0.55, SAWA_WHITE, M_LAMP, true)
+		kit_face(0.0)
+		return
+	var u := float(spec.get("sign_m", (bay.x + bay.y) * 0.5))
 	var y := minf(sill + 3.24, top - 1.08) + float(spec.get("sign_y", 0.0))
 	var width := minf(bay.y - bay.x - 0.48, 7.1)
 	var band := Color(str(spec.get("band", "#41413b")))
@@ -6211,7 +6284,7 @@ func _sawa_link(width: float, g: float, h: float, spec: Dictionary, campaigns: S
 	for y: float in [edge_low, edge_high - strip]:
 		_kquad(edge_left, edge_right, y, y + strip, 0.079, red, M_NIGHT_LAMP)
 	_sawa_fringe(width, low - 0.14, 0.25, campaigns)
-	_sawa_word(str(spec.get("word", "")), (bay.x + bay.y) * 0.5, g + 10.38,
+	_sawa_word(str(spec.get("word", "")), (bay.x + bay.y) * 0.5 + 0.90, g + 10.38,
 			2.24, (glass.y - glass.x) * 0.98, 0.089)
 
 
@@ -6224,7 +6297,8 @@ func _sawa_forecourt(width: float, g: float) -> void:
 	var tree_metres := [51.0, 57.1, 63.5, 80.0, 94.1, 100.4]
 	for i in tree_metres.size():
 		var m: float = tree_metres[i]
-		_sawa_tree(m * width / SAWA_PHOTO_RUN, 6.55 if i == 3 else 7.15, i)
+		var shift := 1.40 if i in [2, 5] else 0.0
+		_sawa_tree(m * width / SAWA_PHOTO_RUN + shift, 6.55 if i == 3 else 7.15, i)
 	_sawa_column(23.7 * width / SAWA_PHOTO_RUN, 4.71, true)
 	_sawa_column(60.0 * width / SAWA_PHOTO_RUN + 1.5, 5.75)
 	for m: float in [18.5, 21.4, 24.5]:
@@ -6272,14 +6346,19 @@ func _sawa_tree(u: float, v: float, index: int) -> void:
 	_frustum(rings[1], high - 0.40, rings[0], high, ink.lightened(0.06), ink.lightened(0.09))
 	_soffit(rings[0], low, ink.darkened(0.17))
 	var wood := Color("#92704e")
-	var foot := _rect(u, v, 1.23, 0.75)
+	# Turn the last seat across the kerb and centre it just north of the trunk to clear the planter.
+	var across := index == 5
+	var seat_u := u - 0.12 if across else u
+	var foot := _rect(seat_u, v, 0.75 if across else 1.23, 1.23 if across else 0.75)
 	var base := _ground_under(foot) - 0.20
 	_prism(foot, base, y + 0.31, wood.darkened(0.34), Color("#625446"), M_STONE, M_STONE)
 	_collide_span(foot, base, y + 0.47)
 	for side: float in [-0.59, 0.59]:
-		_lbox(u, v + side, 1.23, 0.16, y + 0.31, y + 0.47, wood)
+		_lbox(seat_u + side if across else seat_u, v if across else v + side,
+				0.16 if across else 1.23, 1.23 if across else 0.16, y + 0.31, y + 0.47, wood)
 	for end: float in [-1.065, 1.065]:
-		_lbox(u + end, v, 0.165, 0.43, y + 0.31, y + 0.47, wood.lightened(0.04))
+		_lbox(seat_u if across else seat_u + end, v + end if across else v,
+				0.43 if across else 0.165, 0.165 if across else 0.43, y + 0.31, y + 0.47, wood.lightened(0.04))
 
 
 ## A street-facing orange print in the north stair's grey drum; the other column keeps its panels.
@@ -6303,6 +6382,7 @@ func _sawa_column(u: float, v: float, north := false) -> void:
 				_wall(a, b, y + 3.34, y + 4.01, normal, glass)
 				_mode = M_MEMBRANE + 0.5
 				_wall(a, b, y + 1.02, y + 3.34, normal, Color("#d17a37"))
+				_sawa_column_print(a, b, normal, p, y)
 			else:
 				_wall(a, b, y + 0.27, y + 4.01, normal, glass)
 			continue
@@ -6313,6 +6393,37 @@ func _sawa_column(u: float, v: float, north := false) -> void:
 	_mode = M_STONE
 	_prism(_circle(p, 0.70, 12), y + 4.00, y + 4.30, Color("#c3c0b6"), Color("#e2e0d2"), M_STONE, M_STONE)
 	_collide_low(foot, 4.3)
+
+
+## Clip the boar, star and text blocks to each of the drum's existing orange facets.
+func _sawa_column_print(a: Vector2, b: Vector2, normal: Vector2, centre: Vector2, y: float) -> void:
+	var x0 := (a - centre).dot(_a)
+	var x1 := (b - centre).dot(_a)
+	var edge := PackedVector2Array([Vector2(x0, 1.02), Vector2(x1, 1.02),
+			Vector2(x1, 3.34), Vector2(x0, 3.34)])
+	var boar := PackedVector2Array([Vector2(-0.39, 2.07), Vector2(-0.37, 2.55), Vector2(-0.40, 3.02),
+			Vector2(-0.20, 2.82), Vector2(-0.06, 3.07), Vector2(0.03, 2.76), Vector2(0.14, 2.50),
+			Vector2(0.37, 2.43), Vector2(0.36, 2.21), Vector2(0.08, 2.09), Vector2(-0.07, 1.98)])
+	var star := PackedVector2Array()
+	for i in 10:
+		var tip := Vector2.from_angle(PI * 0.5 + i * TAU / 10.0)
+		star.append(Vector2(0.28, 2.88) + tip * (0.15 if i % 2 == 0 else 0.060))
+	var artwork: Array[PackedVector2Array] = [boar, star]
+	for bar: Vector2 in [Vector2(-0.33, -0.17), Vector2(-0.13, 0.08), Vector2(0.12, 0.35)]:
+		artwork.append(PackedVector2Array([Vector2(bar.x, 1.53), Vector2(bar.y, 1.53),
+				Vector2(bar.y, 1.70), Vector2(bar.x, 1.70)]))
+	var n := Vector3(normal.x, 0.0, normal.y)
+	for i in artwork.size():
+		var ink := Color("#4b2d28") if i == 0 else Color("#ffe1a3")
+		for strip: PackedVector2Array in Geometry2D.intersect_polygons(artwork[i], edge):
+			var indices := Geometry2D.triangulate_polygon(strip)
+			var points := PackedVector3Array()
+			for point in strip:
+				var world := a.lerp(b, inverse_lerp(x0, x1, point.x)) + _b * 0.036
+				points.append(Vector3(world.x, y + point.y, world.y))
+			for j in range(0, indices.size(), 3):
+				_tri(points[indices[j]], points[indices[j + 1]], points[indices[j + 2]], n, ink,
+						-Vector2.ONE, -Vector2.ONE, -Vector2.ONE, -1.0, false)
 
 
 ## Shallow concrete bowls and loose shrubs. The car hits the concrete oval and never the leaves.
@@ -7167,6 +7278,7 @@ func _dtc_east_span(s: Array, width: float, end_clearance: float) -> Vector2:
 ## The passage has its own shallow arcade in front of the mapped shop backing. The painted
 ## upper wall follows the slab, and the five stair faces interrupt the cantilever at its lip.
 func _dtc_rear(outline: PackedVector2Array, shop: PackedVector2Array, g: float, store: Dictionary, wars: bool) -> void:
+	var sawa := store.has("west_shops")
 	var first := INF
 	var last := -INF
 	var east := -INF
@@ -7238,7 +7350,13 @@ func _dtc_rear(outline: PackedVector2Array, shop: PackedVector2Array, g: float, 
 			if depth > 0.0:
 				path.append(_w(span.y, 0.0))
 		u = span.y
-	_dtc_shop_gap(u, width, g, false, path)
+	if sawa and width - u >= 0.98:
+		# The passage's north pier is the short leg of Sawa's glazed north-east corner.
+		_sawa_shop(Vector2(u, width), 0.0, g, g + DTC_BASE, SAWA_RETURN_DISPLAY,
+				PackedFloat32Array(), false)
+		path.append(_w(width, 0.0))
+	else:
+		_dtc_shop_gap(u, width, g, false, path)
 	_collide(path, false)
 	for side: float in [0.0, width]:
 		var a := _w(side, 0.0)
@@ -7255,7 +7373,13 @@ func _dtc_rear(outline: PackedVector2Array, shop: PackedVector2Array, g: float, 
 		var out := Vector2(-(b - a).y, (b - a).x).normalized()
 		if out.dot(_a * (-1.0 if side == 0.0 else 1.0)) < 0.0:
 			out = -out
-		_wall(a, b, grade.x - 0.35, g + DTC_BASE, out, DTC_JOINERY)
+		if sawa and side == width:
+			# Follow the existing angled closure back to the north shop line.
+			var run := kit_front_out(a, b, out)
+			_sawa_shop(Vector2(0.0, run), 0.0, g, g + DTC_BASE, SAWA_RETURN_DISPLAY,
+					PackedFloat32Array(), false)
+		else:
+			_wall(a, b, grade.x - 0.35, g + DTC_BASE, out, DTC_JOINERY)
 		_collide(PackedVector2Array([a, b]), false)
 
 

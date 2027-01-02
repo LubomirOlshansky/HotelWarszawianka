@@ -3888,8 +3888,8 @@ const SUNKEN := [
 		"a": Vector2(-963.2, 176.3), "b": Vector2(-960.3, 184.1),
 		"ring": [Vector2(-961.3, 175.4), Vector2(-957.9, 184.5), Vector2(-961.9, 186.0), Vector2(-965.3, 177.0)],
 		"walk": [Vector2(-963.2, 176.3), Vector2(-960.3, 184.1), Vector2(-959.4, 186.7)]},
-	# By Sawa: the long street-side parapet is this exit's own.
-	{"key": "mw_cen_3", "site": "mw_cen", "style": "parapet", "sub": 32, "hb": NAN, "drop": 3.35, "tile": Color("#c2a294"),
+	# By Sawa: the long street-side parapet is this exit's own; OSM draws its wall up to 0.9 m off the ring.
+	{"key": "mw_cen_3", "site": "mw_cen", "style": "parapet", "sub": 32, "hb": NAN, "drop": 3.35, "wall_reach": 1.3, "tile": Color("#c2a294"),
 		"a": Vector2(-914.627, 195.680), "b": Vector2(-918.153, 186.216), "ring": SAWA_STAIR_RING,
 		"walk": [Vector2(-914.627, 195.680), Vector2(-918.153, 186.216), Vector2(-919.06, 183.78)]},
 	{"key": "mw_cen_4", "site": "mw_cen", "style": "parapet", "sub": 20, "hb": NAN, "drop": 3.8, "tile": Color("#c2a294"),
@@ -4696,7 +4696,8 @@ const GRID_HOLD_RINGS: Array = [
 
 ## How far past a ring's grown outline the drawn ground's cells go fine (a sub-cell touching it).
 const SINK_MARGIN := 0.5
-## A wall line's segment with both ends this close to a sunken ring's edge is the site's.
+## A wall line's segment with both ends this close to a sunken ring's edge is the site's (a ring may ask for
+## more, `wall_reach`).
 const SINK_WALL_REACH := 0.6
 ## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk", "coping"
 ## (a seat band's coping and lamps on its top edge, `_schodki_top`; false for a band whose top is another's walkway),
@@ -4759,7 +4760,7 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 		var wl := Geometry2D.offset_polygon(ring, 1.4, Geometry2D.JOIN_MITER)
 		wide = wl[0] if not wl.is_empty() else ring
 	return {"key": e["key"], "ring": ring, "grown": grown, "wide": wide, "box": box, "a": e["a"], "b": e["b"], "ha": ha, "hb": hb, "sub": sub,
-			"site": e.get("site", "sunken"), "style": e.get("style", "rail"), "walk": PackedVector2Array(e.get("walk", [])),
+			"site": e.get("site", "sunken"), "style": e.get("style", "rail"), "wall_reach": float(e.get("wall_reach", SINK_WALL_REACH)), "walk": PackedVector2Array(e.get("walk", [])),
 			"rows": int(e.get("rows", 0)), "rim": float(e.get("rim", -INF)), "tile": e.get("tile", Color(0, 0, 0, 0)),
 			"floor": e.get("floor", Color(0, 0, 0, 0)), "rise": float(e.get("rise", -1.0)),
 			"bare": bool(e.get("bare", false)), "roof": e.get("roof", Color(0, 0, 0, 0)),
