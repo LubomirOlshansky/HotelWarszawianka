@@ -318,6 +318,8 @@ class Player:
                 return touch(go["at"])
             return {"do": "wait", "s": 1.0}
         if self.stage == "free_drive":
+            if driving and len(g["answers"]) > 1:  # the next friend may ring at once: not now, this player wants to drive
+                return {"do": "tap", "what": g["answers"][-1].split(" / ")[0]}
             if driving and not g["activity"] and not g["card"] and not g.get("horn") and g["camera_owner"] == "player":
                 if self.free_from is None:
                     self.free_from = self.metres
@@ -609,6 +611,11 @@ def selftest() -> int:
                        "off": True, "rect": [636, 500, 135, 492]}]
     if (got := Player("story").counter(tall)) != touch([703, 530]):
         bad.append(f"a tall counter label: {got}")
+    caller = Player("story")
+    caller.stage = "free_drive"
+    ring = _answer(1, activity="", card="Bartek", answers=["ANSWER", "NOT NOW"])
+    if (got := caller.quest(ring, True, 1.0, 0.0)) != {"do": "tap", "what": "NOT NOW"}:
+        bad.append(f"a call in the free drive: {got}")
     run = _good("boars")
     run[-1]["game"]["x"] = run[-2]["game"]["x"]
     if (got := _verdict("boars", run)) != "not finished":
