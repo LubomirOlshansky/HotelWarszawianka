@@ -712,6 +712,7 @@ func _ready() -> void:
 	_pause.city_drawn_changed.connect(_draw_city)
 	flags.m = self
 	flags.parse()
+	Models.box_people = flags.box_people
 	barrier_cull = CityBarriers.from_flags(flags) as BarrierCull
 	_trap_start()  # the error trap (TD-14): before anything else can fail
 	Gamepad.install()  # the gamepad loop: the pad's stick and trigger actions
@@ -2260,6 +2261,7 @@ func _apply_extras() -> void:
 	var cast: bool = bool(Tiers.value(quality, "small_shadows")) and Governor.SMALL_SHADOWS[governor.gpu] and not _wide
 	if int(cast) != _small_cast:
 		_small_cast = int(cast)
+		Tiers.small_cast = _small_cast
 		get_tree().call_group(MapBuilder.SMALL_CASTERS, "set_cast_shadows_setting",
 				GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_apply_traffic()
@@ -3049,12 +3051,12 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 ## The crash scenes (crash_scenes.gd) on the traffic's lane graph, with the police's cars and the
 ## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
 ## Whether the driver's camera shows `at` as seen from `from` (the street scenes keep their changes out of sight).
-func _driver_sees(at: Vector3, from: Vector3) -> bool:
-	return fcam.shows(map, cam, from, at, settings.ghost_scale)
+func _driver_sees(at: Vector3, from: Vector3, leaves := true) -> bool:
+	return fcam.shows(map, cam, from, at, settings.ghost_scale, leaves)
 
 
 func _build_crash_scenes() -> void:
-	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, _driver_sees) as PlaceScenes
+	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, _driver_sees, crowds) as PlaceScenes
 	if traffic == null or flags.crash_flag == "0":
 		return
 	crash_scenes = load("res://scripts/crash_scenes.gd").new()  # the same

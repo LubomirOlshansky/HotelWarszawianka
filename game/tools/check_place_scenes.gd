@@ -9,15 +9,23 @@ extends SceneTree
 ##      back in their part afterwards;
 ##   4. the owner: a scene wakes only out of sight, its surprise comes once, close to a driver who sees it, never
 ##      while the street is hushed, another small moment is fresh or it is out of view, and it sleeps unseen;
-##   5. the pavement it takes (pedestrians.gd `reserve`) holds no walker, and they walk there again after it.
+##   5. the queues (queue_cast.gd, data/place_scenes/queues.json): the same for each, a car once for each kind
+##      and gag; the line stays on its pavement, nobody stands in anybody else, whoever is served comes back to
+##      its end, and its hours run over midnight and go on in the rain;
+##   6. the pavement it takes (pedestrians.gd `reserve`) holds no walker, and they walk there again after it.
 ## Prints "check_place_scenes: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_place_scenes.gd
 
 const PlaceScenes := preload("res://scripts/place_scenes.gd")
 const Cast := preload("res://scripts/scene_cast.gd")
+const QueueCast := preload("res://scripts/queue_cast.gd")
 const Props := preload("res://scripts/scene_props.gd")
+const ScenePeople := preload("res://scripts/scene_people.gd")
+const Models := preload("res://scripts/models.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Rules := preload("res://scripts/road_rules.gd")
+const Chatter := preload("res://scripts/chatter.gd")
+const Crowds := preload("res://scripts/crowds.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
 const BUBBLE := 70
@@ -48,6 +56,9 @@ class View extends Node3D:
 	var cam: Camera3D
 	var shown := false
 
+	func birth_visible(p: Vector3, h: float, _half := 0.0) -> bool:
+		return on_screen(p, h)
+
 	func on_screen(_p: Vector3, _h: float) -> bool:
 		return shown
 
@@ -62,6 +73,14 @@ class Walkers extends Node3D:
 		kept.erase(id)
 
 
+## crowds.gd's part: who stands aside.
+class Groups extends Node:
+	var aside := {}
+
+	func stand_aside(id: String, on: bool) -> void:
+		aside[id] = on
+
+
 func _initialize() -> void:
 	_go.call_deferred()
 
@@ -70,6 +89,12 @@ func _go() -> void:
 	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
 	var city: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var scenes := 0
+	# A pose names parts of the figure. When the arms were split in two, "arms up" kept the old names and every
+	# cheering guest stood with the arms down.
+	var parts := Models.PERSON.map(func(row: Array) -> String: return row[0]) + ["upper", "drop"]
+	for pose: Dictionary in [Props.ARMS_UP, Models.PERSON_LEAP, Models.PERSON_CATCH, Models.PERSON_SIT]:
+		for part: String in pose:
+			_expect(part in parts, "a pose turns %s, which the figure does not have" % part)
 	for place: String in PlaceScenes.PLACES:
 		var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(PlaceScenes.DIR + place + ".json"))
 		if not file is Dictionary:
@@ -82,6 +107,37 @@ func _go() -> void:
 				_clips(entry, city)
 				_car(entry)
 				await _owner(entry)
+	var gags := {}
+	for entry: Dictionary in QueueCast.entries():
+		scenes += 1
+		_file(entry, lines)
+		# From behind the car a parked driver gets lines up to STREET_CHARS, a passing one only up to PASS_CHARS: what
+		# is called out at the surprise's start has to have a cut for him.
+		for gag: String in entry["gags"]:
+			var first: Array = entry["gags"][gag]["cues"].filter(func(c: Array) -> bool: return c[1] == "say")[0]
+			_expect(lines.get(entry["lines"], []).any(func(l: Array) -> bool:
+				var cut: Array = l[2].get("short", [l[0], l[1]])
+				return l[2].get("only") == first[3] and maxi(cut[0].length(), cut[1].length()) <= Chatter.PASS_CHARS),
+					"%s: nobody driving past can read %s" % [entry["id"], first[3]])
+		_expect(float(entry["look"][1]) + float(entry["wall"]) >= (load("res://scripts/map_builder.gd") as GDScript).get_script_constant_map()["ROOF_CELL"], "%s: its sight point lies under the house's own roof square" % entry["id"])
+		for l: Array in lines.get(entry["lines"], []):
+			_expect(maxi(l[0].length(), l[1].length()) <= Chatter.STREET_CHARS, "%s: too long for the street view: %s" % [entry["id"], l[0]])
+		for gag: String in entry["gags"]:
+			var one := entry.duplicate()
+			one.merge(entry["gags"][gag], true)
+			_file(one, lines)
+		if not problems.is_empty():
+			break
+		# The look's bits mean other clothes to each figure: a queue once dressed by the walkers' bits wore berets.
+		for row: Dictionary in entry["cast"]:
+			_expect(row.has("thing") or ScenePeople.ROLES.has(row.get("role", row["id"])) or ScenePeople.TAG_ROLES.has(row["id"]), "%s: %s has no clothes" % [entry["id"], row["id"]])
+		_queue(entry, city)
+		for gag: String in entry["gags"]:
+			if not gags.has(gag + entry["things"]):
+				gags[gag + entry["things"]] = true
+				_car(entry, [7.0], gag)
+		await _owner(entry)
+	_figures()
 	await _pavement()
 	if problems.is_empty():
 		print("check_place_scenes: OK (%d scenes)" % scenes)
@@ -89,6 +145,19 @@ func _go() -> void:
 		for p in problems:
 			print("check_place_scenes: ", p)
 	quit(0 if problems.is_empty() else 1)
+
+
+## The cast's own figures: who sits down after a fall touches the ground, and who walks keeps his arms down.
+func _figures() -> void:
+	var people := preload("res://scripts/scene_people.gd")
+	var place: Array = people.POSES[people.Family.PLACE]
+	_expect(absf(people.low(place[Props.POSES["down"]], Basis.IDENTITY)) < 0.03, "a figure sitting on the ground hovers or sinks")
+	for look: Array in [[Pedestrians.POSE_CATCH, 0.0, 0.0], [Pedestrians.POSE_LEAP, 0.0, 0.0]]:
+		var x := Pedestrians.dive_place(look, 0.0, true)
+		_expect(absf(x.origin.y - maxf(0.0, people.low(place[look[0]], x.basis))) < 0.001, "a diving figure is lifted by another figure's feet")
+	# Light trousers (0.625 and up) round to the next pose in the shader, arms up, unless it holds a walker at 0.
+	var code := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	_expect("if (walk > 0.0 && mod(INSTANCE_CUSTOM.a, 16.0) < 2.0) {\n\t\t\tshape = 0;" in code, "actor.gdshader: a walker in light trousers takes the next pose")
 
 
 func _expect(ok: bool, text: String) -> void:
@@ -137,12 +206,68 @@ func _known_sound(id: String) -> bool:
 	return preload("res://scripts/sfx.gd").SHOTS.has(id)
 
 
-func _cast(e: Dictionary) -> Cast:
-	var c := Cast.new()
+func _cast(e: Dictionary, gag := "") -> Cast:
+	var c: Cast = QueueCast.new() if e.has("queue") else Cast.new()
 	root.add_child(c)
 	c.setup(e, func(_x: float, _z: float) -> float: return 0.0)
 	c.wake()
+	if gag != "":
+		(c as QueueCast)._choose(gag)
 	return c
+
+
+## The line through two turns of everybody, and each gag in it.
+func _queue(e: Dictionary, city: Dictionary) -> void:
+	var id: String = e["id"]
+	var n := int(e["queue"])
+	var out := Vector2(-e["along"][1], e["along"][0])
+	var roads := _roads_near(city, Vector2(e["at"][0], e["at"][1]), float(e["radius"]) + 12.0)
+	# People pass each other in the doorway.
+	var along := Vector2(e["along"][0], e["along"][1]).normalized()
+	var door := Vector2(e["at"][0], e["at"][1]) - along * float(e["side"]) * float(e["half"]) + out.normalized() * 0.3
+	for gag: String in e["gags"]:
+		var c := _cast(e, gag) as QueueCast
+		c.line_clock = 0.0
+		c._posed = false
+		var served := {}
+		var turn := QueueCast.TURN
+		for k in int((turn * n + float(e["act"])) / DT):
+			if k == int(turn * 1.3 / DT):
+				c.play(Cast.Clip.ACT)
+			elif c.clip == Cast.Clip.ACT and c.clock >= c.length():
+				c.play(Cast.Clip.AFTER)
+			var last := c._pos.duplicate()
+			var gone := c._pose.duplicate()
+			c.pose(DT)
+			for i in e["cast"].size():
+				if c._pose[i] == Cast.GONE:
+					served[i] = true
+					continue
+				var name_: String = e["cast"][i]["id"]
+				if k > 0 and c._held[i] < 0 and gone[i] != Cast.GONE and last[i].distance_to(c._pos[i]) / DT > FAST:
+					problems.append("%s, %s: %s jumps at %.1f s" % [id, gag, name_, k * DT])
+				if c._phone[i] == 1:
+					var arms_up: bool = c._pose[c._held[i]] == Props.POSES["up"]
+					_expect((c._up[i] - c._up[c._held[i]] > 1.5) == arms_up, "%s: %s is not in its owner's hand" % [id, name_])
+				var at := Vector2(c._pos[i].x, c._pos[i].z)
+				for r: Array in roads:
+					if Geometry2D.get_closest_point_to_segment(at, r[0], r[1]).distance_to(at) < r[2]:
+						problems.append("%s, %s: %s stands on the road at %.1f, %.1f" % [id, gag, name_, at.x, at.y])
+				_expect(at.distance_to(Vector2(c.middle.x, c.middle.z)) <= float(e["radius"]), "%s: %s leaves the scene's room" % [id, name_])
+				for j in (i if k % 3 == 0 and at.distance_to(door) > 0.7 else 0):
+					if c._is_person[i] == 1 and c._is_person[j] == 1 and c._pose[j] != Cast.GONE and c._pos[i].distance_to(c._pos[j]) < 0.3:
+						problems.append("%s, %s: %s stands in %s at %.1f s" % [id, gag, name_, e["cast"][j]["id"], k * DT])
+				if problems.size() > 4:
+					c.free()
+					return
+		# In the rain they hold umbrellas and keep their clothes: the walkers' raised forearm is a beret here.
+		c.visible = true
+		c.wet = true
+		c.pose(DT)
+		_expect(c._umbrellas.visible and c._people.get_instance_shader_parameter("umbrella_up") != true, "%s: rain changes what its people wear" % id)
+		for i in n:
+			_expect(served.has(i) and (c._pos[i] - c.middle).dot(Vector3(out.x, 0, out.y)) < 3.5, "%s: %s never gets to the door" % [id, e["cast"][i]["id"]])
+		c.free()
 
 
 func _clips(e: Dictionary, city: Dictionary) -> void:
@@ -199,12 +324,14 @@ func _roads_near(city: Dictionary, at: Vector2, reach: float) -> Array:
 
 
 ## A car on lines through the scene every 1.5 m and 30 degrees, at a town's pace and at a fast one.
-func _car(e: Dictionary) -> void:
-	for speed: float in [6.0, 14.0]:
+func _car(e: Dictionary, speeds := [6.0, 14.0], gag := "") -> void:
+	for speed: float in speeds:
 		for turn in 12:
 			var fwd := Vector2.RIGHT.rotated(turn * PI / 6.0)
 			for off: float in [-3.0, -1.5, 0.0, 1.5, 3.0]:
-				var c := _cast(e)
+				var c := _cast(e, gag)
+				if gag != "":
+					c.play(Cast.Clip.ACT)
 				var side := Vector2(-fwd.y, fwd.x)
 				var start := Vector2(c.middle.x, c.middle.z) - fwd * 25.0 + side * off
 				var t := 0.0
@@ -218,7 +345,7 @@ func _car(e: Dictionary) -> void:
 						c.dodge(Vector3(car.x, 0, car.y), fwd * speed)
 					c.pose(DT)
 					for i in e["cast"].size():
-						if c._escape[i].is_empty():
+						if c._escape[i].is_empty() or c._pose[i] == Cast.GONE:
 							continue
 						var d := Vector2(c._pos[i].x, c._pos[i].z) - car
 						if absf(d.dot(fwd)) < HALF_CAR.y and absf(d.dot(side)) < HALF_CAR.x:
@@ -252,6 +379,11 @@ func _owner(e: Dictionary) -> void:
 	own.map = InlandMap.new()
 	own.traffic = view
 	own.walkers = walkers
+	var groups := Groups.new()
+	own.crowds = groups
+	var group: String = e.get("instead", "")
+	_expect(group == "" or [Crowds.MAZOWIECKA, Crowds.NOWOGRODZKA, Crowds.CHILL].any(func(d: Dictionary) -> bool: return d.has(group)),
+			"%s: crowds.gd has no group %s" % [id, group])
 	root.add_child(own)
 	own.set_process(false)
 	own._recency.vary(0.0)
@@ -262,8 +394,8 @@ func _owner(e: Dictionary) -> void:
 	var peer := Rules.Recency.new()
 	own.peers = [func() -> Dictionary: return peer.status(false, bool(state["peer"]), {})] as Array[Callable]
 	own.hushed = func() -> bool: return state["hush"]
-	own.sees = func(_a: Vector3, _b: Vector3) -> bool: return state["sees"]
-	state["hour"] = float(e["hours"][0]) + 1.0
+	own.sees = func(_a: Vector3, _b: Vector3, _leaves: bool) -> bool: return state["sees"]
+	state["hour"] = fposmod(float(e["hours"][1]) - 0.5, 24.0)
 	own.hour = func() -> float: return state["hour"]
 	var sky := WetOrDry.new()
 	own.weather = sky
@@ -285,13 +417,14 @@ func _owner(e: Dictionary) -> void:
 	_expect(show.stage == PlaceScenes.Stage.ASLEEP, "%s wakes in the driver's sight" % id)
 	view.shown = false
 	var day: float = state["hour"]
-	for shut: Array in [[23.0, false, "at night"], [day, true, "in the rain"]]:
+	var closed := fposmod(float(e["hours"][1]) + 0.5, 24.0)
+	for shut: Array in [[closed, false, "after its hours"]] + ([] if e.get("rain", false) else [[day, true, "in the rain"]]):
 		state["hour"] = shut[0]
 		sky.wet = shut[1]
 		drive.call(-140.0, -120.0)
 		_expect(show.stage == PlaceScenes.Stage.ASLEEP, "%s wakes %s" % [id, shut[2]])
 	state["hour"] = day
-	sky.wet = false
+	sky.wet = bool(e.get("rain", false))
 	# A quest plays at its place (wedding.gd holds Karowa's wedding).
 	own.hold(show.id, true)
 	drive.call(-140.0, -120.0)
@@ -299,6 +432,7 @@ func _owner(e: Dictionary) -> void:
 	own.hold(show.id, false)
 	drive.call(-140.0, -120.0)
 	_expect(show.stage == PlaceScenes.Stage.LOOP and walkers.kept.has(StringName(id)), "%s does not wake out of sight" % id)
+	_expect(group == "" or groups.aside.get(group, false), "%s: %s stand in the queue" % [id, group])
 	view.shown = true
 	for why: String in ["hush", "sees", "peer"]:
 		state[why] = why != "sees"
@@ -309,7 +443,22 @@ func _owner(e: Dictionary) -> void:
 		state[why] = why == "sees"
 	drive.call(-120.0, -PlaceScenes.NEAR - 8.0)
 	_expect(own.acts == 0, "%s: its surprise comes %.0f m away" % [id, absf(state["d"])])
+	# The radio's news is on the screen: the surprise waits beside a standing car for its end, or nobody is heard.
+	var talk := Fakes.Dialogue.new()
+	talk.street_open = false
+	own.dialogue = talk
+	drive.call(state["d"], -18.0)
+	for i in 30:
+		own.step(PlaceScenes.TICK)
+	_expect(own.acts == 0, "%s: its surprise comes while the radio's news holds the speaking place" % id)
+	talk.street_open = true
 	drive.call(state["d"], 60.0)
+	# Everything is refused here, as just after another shout: the surprise's words are then tried as small talk.
+	for i in talk.tags.size():
+		_expect(talk.kinds[i] != Chatter.REACTION or i + 1 < talk.tags.size() and talk.kinds[i + 1] == Chatter.AMBIENT and talk.tags[i + 1] == talk.tags[i],
+				"%s: %s is given up when the street has just reacted" % [id, talk.tags[i]])
+	own.dialogue = null
+	talk.free()
 	_expect(own.acts == 1, "%s: no surprise on a drive past" % id)
 	_expect(not own._recency.needs_observation(), "%s: the driver did not see the surprise" % id)
 	_expect(show.stage == PlaceScenes.Stage.AFTER or show.stage == PlaceScenes.Stage.ACT, "%s: the surprise did not go on" % id)
@@ -320,6 +469,8 @@ func _owner(e: Dictionary) -> void:
 	view.shown = false
 	drive.call(280.0, 290.0)
 	_expect(show.stage == PlaceScenes.Stage.ASLEEP and walkers.kept.is_empty() and not show.cast.visible, "%s does not sleep behind the driver" % id)
+	_expect(group == "" or not groups.aside[group], "%s: %s do not come back" % [id, group])
+	groups.free()
 	own.map.free()
 	own.free()
 	sky.free()

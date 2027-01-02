@@ -176,12 +176,14 @@ var _beacon_access := Vector2(-1.0, -1.0)
 
 static var _material: ShaderMaterial
 static var _glow_material: ShaderMaterial
-static var _umbrella: ArrayMesh
+static var _umbrellas: Dictionary[Vector3, ArrayMesh] = {}
 static var _car_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _taxi_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _van_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _bus_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _police_bodies: Dictionary[bool, ArrayMesh] = {}
+## Set at debug launch, before the city makes its people.
+static var box_people := false
 
 
 ## Loop 2c: the triangles of a model before they become a mesh, flat-shaded, with each
@@ -3568,14 +3570,16 @@ static func _tram_strut(s: Shape, a: Vector3, b: Vector3, width: float, f: Array
 ## an eight-panel canopy in the instance's shirt colour (PAINT, alternate panels a shade darker,
 ## a darker underside) on a dark shaft in the right hand, in person_mesh's space. Drawn by
 ## umbrella_twin's MultiMesh from the people's own instance buffer, only while it rains.
-static func umbrella_mesh() -> ArrayMesh:
-	if _umbrella != null:
-		return _umbrella
+## `hand`: where the figure holds it (INF: umbrella_hand).
+static func umbrella_mesh(hand := Vector3.INF) -> ArrayMesh:
+	if hand == Vector3.INF:
+		hand = umbrella_hand()
+	if _umbrellas.has(hand):
+		return _umbrellas[hand]
 	var st := _begin()
 	# The stick stands in the raised hand (PERSON "phone_fore", which actor.gdshader's umbrella_up
 	# lifts in the rain), and the rim clears a cap.
-	var hand := umbrella_hand()
-	var top := Vector3(0.14, 2.32, hand.z + 0.02)
+	var top := Vector3(hand.x - 0.08, 2.32, hand.z + 0.02)
 	const R := 0.6
 	const RIM := 2.1
 	box(st, Vector3(hand.x, (hand.y - 0.1 + top.y) * 0.5, hand.z), Vector3(0.035, top.y - hand.y + 0.1, 0.035), Color("#1c1c22"), FIXED)
@@ -3600,8 +3604,8 @@ static func umbrella_mesh() -> ArrayMesh:
 				st.set_uv(Vector2(PAINT, 0.0))
 				st.add_vertex(v)
 	box(st, top + Vector3(0, 0.05, 0), Vector3(0.04, 0.1, 0.04), Color("#1c1c22"), FIXED)
-	_umbrella = st.commit()
-	return _umbrella
+	_umbrellas[hand] = st.commit()
+	return _umbrellas[hand]
 
 
 ## Where the raised forearm holds the umbrella's stick: the phone forearm's upper end, in the
@@ -3618,12 +3622,12 @@ static func umbrella_hand() -> Vector3:
 ## A hidden twin of a people MultiMeshInstance3D (already in the tree) that draws umbrella_mesh
 ## from the same instance buffer: send it the buffer the people get and call `rain_sync`. +1 draw
 ## call while it rains and people are shown, none otherwise.
-static func umbrella_twin(src: MultiMeshInstance3D) -> MultiMeshInstance3D:
+static func umbrella_twin(src: MultiMeshInstance3D, hand := Vector3.INF) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	InstanceBuffers.prepare(mm)
-	mm.mesh = umbrella_mesh()
+	mm.mesh = umbrella_mesh(hand)
 	mm.instance_count = src.multimesh.instance_count
 	mm.custom_aabb = src.multimesh.custom_aabb
 	var mmi := MultiMeshInstance3D.new()
@@ -3639,8 +3643,9 @@ static func umbrella_twin(src: MultiMeshInstance3D) -> MultiMeshInstance3D:
 
 ## Keeps an umbrella twin in step with its people: shown when they are and it rains, the same
 ## visible count and box. Sends `buf` too when given (whenever the people's buffer is sent, rain or
-## not, so the umbrellas are in place the moment the rain starts).
-static func rain_sync(twin: MultiMeshInstance3D, src: MultiMeshInstance3D, raining: bool, buf := PackedFloat32Array()) -> void:
+## not, so the umbrellas are in place the moment the rain starts). `lift`: the people are PERSON's figures, whose
+## forearm comes up to the stick; on others that look's bit is another piece of clothing.
+static func rain_sync(twin: MultiMeshInstance3D, src: MultiMeshInstance3D, raining: bool, buf := PackedFloat32Array(), lift := true) -> void:
 	if twin == null:
 		return
 	var on := raining and src.visible and src.is_visible_in_tree()
@@ -3650,7 +3655,7 @@ static func rain_sync(twin: MultiMeshInstance3D, src: MultiMeshInstance3D, raini
 	twin.multimesh.custom_aabb = src.multimesh.custom_aabb
 	if twin.visible != on:
 		twin.visible = on
-		src.set_instance_shader_parameter("umbrella_up", on)
+		src.set_instance_shader_parameter("umbrella_up", on and lift)
 
 
 ## The pedestrian figure (F 2026-12-22, livelier-places A2; the A1 pilot sheet in PR #1895) as one
@@ -3672,7 +3677,7 @@ const LOOK_PACK := 1
 const LOOK_LONG_HAIR := 2
 const LOOK_COAT := 3
 const LOOK_PHONE := 4
-## These only people_models.gd's figure has (Ultra up); the box one passes them by.
+## These looks are for people_models.gd's detailed walkers.
 const LOOK_CAP := 5
 const LOOK_BEANIE := 6
 const LOOK_FAIR := 7
@@ -3809,13 +3814,31 @@ static func person_look(key: int, winter := false) -> int:
 ## own alpha 0..1 rounds to either), leaping and catching his fall (shapes 2, 3; pedestrians.gd
 ## pose_alpha picks them during a dive). The same look as person_mesh by construction.
 static func walker_family() -> ArrayMesh:
-	return figure(family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)]), "walker")
+	return figure(family(walker_shapes()), "walker")
+
+
+## The same poses feed the mesh and the dive's ground contact.
+static func walker_shapes() -> Array[Shape]:
+	var poses: Array[Dictionary] = [{}, {}, PERSON_LEAP, PERSON_CATCH]
+	return _person_shapes(poses)
 
 
 ## Everyone else's figure (crowds, stops, trains, clubs...): the same figure standing; its looks
 ## follow the instance's alpha like the walkers' (none below 16).
 static func person_mesh() -> ArrayMesh:
-	return figure(person_shape().mesh(), "person")
+	var poses: Array[Dictionary] = [{}]
+	return figure(_person_shapes(poses)[0].mesh(), "person")
+
+
+## The light builder uses Shape and the box rig, so load it after Models has compiled.
+static func _person_shapes(poses: Array[Dictionary]) -> Array[Shape]:
+	if box_people:
+		var boxes: Array[Shape] = []
+		for pose: Dictionary in poses:
+			boxes.append(person_shape(pose))
+		return boxes
+	var light := load("res://scripts/light_people.gd") as GDScript
+	return light.shapes(poses)
 
 
 ## Names a light figure's mesh for figure_detail.gd, which draws the detailed one of that name in its

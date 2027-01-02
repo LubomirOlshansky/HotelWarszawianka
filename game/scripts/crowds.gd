@@ -2930,11 +2930,19 @@ func _figures(s: Dictionary) -> Array:
 	return out
 
 
+## Site `id`'s people make room while a place scene plays on their pavement (`on`), and come back after it
+## (place_scenes.gd asks out of the driver's sight).
+func stand_aside(id: String, on: bool) -> void:
+	if by_id.has(id):
+		sites[by_id[id]]["aside"] = on
+		sites[by_id[id]]["dirty"] = true
+
+
 ## Keep the slot open while a racer is committed to it. Retry it at the next site tick.
 func _place_site_figures(s: Dictionary, near: bool) -> void:
 	if not near and (s["inst"] as Array).is_empty() and not _held_sites.has(s["id"]):
 		return
-	var figures := _figures(s) if near else []
+	var figures := _figures(s) if near and not s.get("aside", false) else []
 	s["cut_held"] = false
 	_held_sites.erase(s["id"])
 	if not (_cut_corridor.is_valid() and _walker_index != null and _walker_index.wanted):
