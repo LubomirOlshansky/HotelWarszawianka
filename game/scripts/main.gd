@@ -829,7 +829,7 @@ func _ready() -> void:
 	await LoadYield.draw_kinds(sv, flags)
 	await _view_graphics.warm(view)
 	LoadYield.settle()
-	LoadYield.finish()
+	LoadYield.finish(not flags.no_room)
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
 		_pause.release(PauseReasons.LOAD)
