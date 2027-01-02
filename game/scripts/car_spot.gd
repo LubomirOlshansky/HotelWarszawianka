@@ -6,8 +6,6 @@ extends RefCounted
 ## nearest dry ground; INF when nothing is free (every caller keeps the car where it is or retries).
 ## Moved out of main.gd with collision plan PR 1 (C04: soft parked cars were missed).
 
-const Car := preload("res://scripts/car.gd")
-
 const PLACEMENT_MARGIN := 0.4
 const PLACEMENT_Y := 0.9
 const PLACEMENT_REACH := 24.0
@@ -15,9 +13,15 @@ const PLACEMENT_STEP := 4.0
 const PLACEMENT_SAMPLES := 12
 
 
+## The room `car` needs: its own footprint (`car.half`) and PLACEMENT_MARGIN.
+static func box_size(car: PhysicsBody3D) -> Vector3:
+	var half: Vector2 = car.get("half")
+	return Vector3(half.x * 2.0 + PLACEMENT_MARGIN, 1.0, half.y * 2.0 + PLACEMENT_MARGIN)
+
+
 ## `blockers` are nodes with `overlaps_car_box(pose, size)` whose bodies may be off (traffic,
 ## soft things, trams); null entries are skipped.
-static func find(car: Car, map: Node, blockers: Array, p: Vector3, yaw: float) -> Vector3:
+static func find(car: PhysicsBody3D, map: Node, blockers: Array, p: Vector3, yaw: float) -> Vector3:
 	var spot := _rings(car, map, blockers, p, yaw)
 	if spot != Vector3.INF:
 		return spot
@@ -27,11 +31,11 @@ static func find(car: Car, map: Node, blockers: Array, p: Vector3, yaw: float) -
 	return Vector3.INF
 
 
-static func _rings(car: Car, map: Node, blockers: Array, p: Vector3, yaw: float) -> Vector3:
+static func _rings(car: PhysicsBody3D, map: Node, blockers: Array, p: Vector3, yaw: float) -> Vector3:
 	var space := car.get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(car.half.x * 2.0 + PLACEMENT_MARGIN, 1.0, car.half.y * 2.0 + PLACEMENT_MARGIN)
+	box.size = box_size(car)
 	query.shape = box
 	query.exclude = [car.get_rid()]
 	var r := 0.0
