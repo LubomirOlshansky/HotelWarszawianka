@@ -382,7 +382,10 @@ const TOTAL := 43589
 ## (the same parked cars), and the street ads' cases (#2309) add 8 faces each.
 ## 2027-01-01 (the cubes, second pass): 42922 (-63): garages, substations and judged sheds stand as one box on their
 ## own outline instead of LoD2's many-sided one; the garage ramps' hoods add a few faces. Measured on the join with main.
-const TOTAL_TYPED := 42922
+## 2027-01-01 (map batch 5's join): 46300 (+3378), `check_solids` on a fresh full bake of the join, both paths equal. By class against
+## batch 4's bake: parked +2938, the kerbside cars that come back (street_cars.json); landmark +440 in (-2, 0), Wars', Sawa's and
+## Junior's fronts and Pasaż Wiecha's stair towers stand out and are solid; the rest is the cubes' boxes for LoD2 walls.
+const TOTAL_TYPED := 46300
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

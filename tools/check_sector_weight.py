@@ -20,6 +20,11 @@ them with tools/sector_weight.json:
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2027-01-02, map batch 5 (PR 2378, a cloud bake of the joined branch): 17 sectors, nodes and pieces only, recorded only where they
+passed the limit. The kerbside cars are back (one batch and one collider each), the modelled ground floors need the glass and
+sign materials in sectors that had none, and the cubes stand as models. All 120 sectors: 8919 -> 9000 nodes, 7052 -> 7135 pieces,
+264.1 of 285.8 MB.
+
 2027-01-01, street shops (PR 2371, a cloud bake of the branch on batch 4): two sectors at the edge, bytes mostly. The walls of
 ordinary houses carry their shops' boards, signs and own windows: s_3_-5 2044157 -> 2299679, s_3_-6 945948 -> 1041915. No new
 pieces: all 120 sectors 7052 -> 7036.
