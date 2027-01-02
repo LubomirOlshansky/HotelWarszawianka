@@ -13,12 +13,12 @@ const KR_BLOCK_GABLE := Vector2(-405.7, 819.0)
 const KR_BLOCK_RETURN := Vector2(-451.4, 791.2)
 const KR_BLACK := Color("#232225")
 const KR_IRON := Color("#5a5d5e")
-const KR_STONE := Color("#aa9f83")
-const KR_CONCRETE := Color("#beb7a2")
-const KR_CREAM := Color("#cfc4a4")
-const KR_SOFFIT := Color("#595349")
+const KR_STONE := Color("#e5ded1")
+const KR_CONCRETE := Color("#ded9cf")
+const KR_CREAM := Color("#ebe7df")
+const KR_SOFFIT := Color("#4e4a47")
 const KR_PANEL := Color("#aeb8ba")
-const KR_GREEN := Color("#2f7d4f")
+const KR_GREEN := Color("#438959")
 const KR_WHITE := Color("#e5e3d8")
 const KR_BLUE := Color("#275488")
 
@@ -49,40 +49,88 @@ func _kru_openings(site: Dictionary) -> Array[Dictionary]:
 	return rows
 
 
-## One pane with a smooth warm night field. Keep the shared glass UV outside the stock
-## transom and mullion bands so the display behind it supplies the visible silhouette.
-func _kru_display_glass(span: Vector2, sill: float, head: float, depth: float) -> void:
-	var keep := _mode
-	_mode = M_PAVILION + 0.875
-	var low := Vector2(0.64, (sill - _g) * 0.53)
-	var high := Vector2(0.64, (head - _g) * 0.53)
-	_quad(_fp_point(span.x, depth, sill), _fp_point(span.y, depth, sill),
-			_fp_point(span.y, depth, head), _fp_point(span.x, depth, head),
-			Vector3(_b.x, 0.0, _b.y), Color("#1b1c1e"), low, low, high, high, head - _g)
-	_mode = keep
-
-
-## The pale sofa is large enough to read through an oblique view of the showroom.
-func _kru_showroom(record: Dictionary) -> void:
+## Each showroom has its own arrangement. The golden backing gives the room a readable
+## daylight value and a subdued warm wash, behind the brighter lamp shades and dark sash.
+func _kru_showroom(unit: Dictionary, record: Dictionary) -> void:
 	var span: Vector2 = record["u"]
 	var g: float = record["threshold"]
 	var head: float = record["head"]
 	var u := (span.x + span.y) * 0.5
-	_kru_display_glass(span, g + 0.065, head, -0.222)
-	_kru_display_glass(span, head, _g + 4.10, 0.047)
-	var sofa := Color("#d2c5aa").lerp(Color("#bdc7b3"), fposmod(u, 3.0) / 3.0)
-	var half := minf(1.04, (span.y - span.x) * 0.42)
+	var width := span.y - span.x
+	var display: String = unit["display"]
+	var gold := Color("#9b7951") if display == "sofa" else Color("#ac8858")
+	_kquad(span.x, span.y, g + 0.065, g + 1.20, -0.221, gold.darkened(0.24), M_STONE_LIT)
+	_kquad(span.x, span.y, g + 1.20, head, -0.221, gold, M_STONE_LIT)
+	_kquad(span.x, span.y, head, _g + 4.10, 0.047, Color("#55514a"))
+	if display == "sofa":
+		_kru_display_sofa(u, g, minf(1.04, width * 0.42))
+	else:
+		_kru_display_lamp(u - width * 0.27, head - 0.82, head, true)
+		match display:
+			"mirror":
+				_kru_display_mirror(u + width * 0.08, g + 1.85)
+			"painting":
+				_kru_display_painting(u + width * 0.08, g + 1.34)
+			"chair":
+				_kru_display_chair(u + width * 0.13, g)
+		if width > 3.8:
+			_kru_display_lamp(u + width * 0.34, g + 1.76, g + 0.09, false)
+	# One or two slim uprights catch the street light in front of the furnishings.
+	var divisions := 3 if width >= 4.40 else 2
+	for j in range(1, divisions):
+		var x := lerpf(span.x, span.y, float(j) / divisions)
+		_kbox(x - 0.032, x + 0.032, -0.064, 0.021, g + 0.063, head, Color("#60574a"))
+	_kquad(span.x + 0.16, span.x + 0.225, g + 1.03, head - 0.11, -0.009, Color("#8d8675"))
+
+
+## Only every third bay gets the broad pale upholstery from the reference.
+func _kru_display_sofa(u: float, g: float, half: float) -> void:
+	var sofa := Color("#d3c8b5")
 	_kbox(u - half, u + half, -0.19, -0.039, g + 0.19, g + 0.56, sofa, M_STONE_LIT)
 	_kquad(u - half + 0.08, u + half - 0.08, g + 0.56, g + 1.00, -0.106, sofa.lightened(0.10), M_STONE_LIT)
 	for side: float in [-1.0, 1.0]:
 		var x := u + side * (half - 0.11)
 		_kquad(x - 0.043, x + 0.043, g + 0.06, g + 0.19, -0.058, KR_BLACK)
 		_kbox(x - 0.11, x + 0.11, -0.18, -0.024, g + 0.55, g + 0.77, sofa.darkened(0.12), M_STONE_LIT)
-	if span.y - span.x > 3.8:
-		var lamp := span.y - 0.49
-		_kquad(lamp - 0.025, lamp + 0.025, g + 0.28, g + 1.71, -0.14, Color("#a89a77"))
-		_ktri(lamp - 0.29, g + 1.69, lamp + 0.29, g + 1.69, lamp, g + 2.02,
-				-0.115, Color("#f2dfae"), M_NIGHT_LAMP)
+
+
+## The showroom's lamps glow in the building material. The silhouette is lit from within.
+func _kru_display_lamp(u: float, y: float, stem_end: float, pendant: bool) -> void:
+	var metal := Color("#5b4b37")
+	_kquad(u - 0.026, u + 0.026, minf(y, stem_end), maxf(y, stem_end), -0.125, metal)
+	var half := 0.29 if pendant else 0.23
+	_ktri(u - half, y, u + half, y, u, y + 0.32, -0.092, Color("#d7ac72"), M_STONE_LIT)
+	_kquad(u - half * 0.91, u + half * 0.91, y - 0.04, y, -0.064, Color("#f0c992"), M_LAMP)
+
+
+## An octagonal gold frame and a muted silver reflection.
+func _kru_display_mirror(u: float, y: float) -> void:
+	for i in 8:
+		var t := TAU * i / 8.0
+		var next := TAU * (i + 1) / 8.0
+		var a := Vector2(cos(t), sin(t))
+		var b := Vector2(cos(next), sin(next))
+		_ktri(u, y, u + a.x * 0.60, y + a.y * 0.60, u + b.x * 0.60, y + b.y * 0.60,
+				-0.168, Color("#c2a16d"), M_STONE_LIT)
+		_ktri(u, y, u + a.x * 0.51, y + a.y * 0.51, u + b.x * 0.51, y + b.y * 0.51,
+				-0.140, Color("#b9bfbb").darkened(0.040 * (i % 4)), M_STONE_LIT)
+
+
+## The large abstract print stays legible as three colour fields from the lane.
+func _kru_display_painting(u: float, y: float) -> void:
+	_kquad(u - 0.74, u + 0.74, y, y + 1.02, -0.176, Color("#594932"))
+	_kquad(u - 0.66, u + 0.66, y + 0.08, y + 0.94, -0.144, Color("#d2b080"), M_STONE_LIT)
+	_ktri(u - 0.66, y + 0.08, u + 0.39, y + 0.08, u - 0.21, y + 0.85, -0.116, Color("#8c5752"), M_STONE_LIT)
+	_ktri(u - 0.02, y + 0.08, u + 0.66, y + 0.08, u + 0.45, y + 0.59, -0.088, Color("#617365"), M_STONE_LIT)
+
+
+## A tall reading chair, with the seat and dark legs separated from the backing.
+func _kru_display_chair(u: float, y: float) -> void:
+	var cloth := Color("#9c9a7f")
+	_kquad(u - 0.35, u + 0.35, y + 0.50, y + 1.30, -0.127, cloth, M_STONE_LIT)
+	_kbox(u - 0.43, u + 0.43, -0.17, -0.035, y + 0.39, y + 0.53, cloth.lightened(0.16), M_STONE_LIT)
+	for x: float in [u - 0.34, u + 0.34]:
+		_kquad(x - 0.045, x + 0.045, y + 0.067, y + 0.39, -0.057, Color("#4d4134"))
 
 
 ## A continuous canopy with a sloping top and soffit. Letter baselines share the fascia.
@@ -138,7 +186,7 @@ func _build_krucza_showrooms(site: Dictionary) -> void:
 			if unit["k"] == "gate":
 				_kru_office_entry(unit, record)
 				continue
-			_kru_showroom(record)
+			_kru_showroom(unit, record)
 			if i == 1 or j == 0:
 				_kru_canopy((record["u"] as Vector2) + Vector2(-0.15, 0.15), [unit], _g + 4.30, 0.98)
 		if i == 0:
@@ -150,10 +198,7 @@ func _build_krucza_showrooms(site: Dictionary) -> void:
 				float(piers["width"]), float(piers["depth"]), Color(piers["color"]), false)
 		var cornice := first + 5.0 * float(profile["floor"]) - 0.16
 		kit_ledge(0.05, width - 0.05, cornice, 0.28, Color("#d8c6a0"), 0.47)
-		for j in range(2, profile["axes"].size(), 5):
-			var x: float = width * float(profile["axes"][j])
-			var floor_y := first + (j % 5) * float(profile["floor"])
-			_kquad(x - 0.47, x + 0.47, floor_y + 1.97, floor_y + 2.67, 0.093, Color("#bdb8a7"))
+		_kru_office_lights(axes, first, float(profile["floor"]), profile["office_lights"])
 		if i == 0:
 			for x: float in [0.96, width - 0.89]:
 				_kru_board(x, _kru_ground(x, 0.5) + 2.05, 0.41, 0.36, 0.014, 0.079,
@@ -170,6 +215,45 @@ func _build_krucza_showrooms(site: Dictionary) -> void:
 			_kru_moped(59.38, Color("#733f34"))
 			_kru_street_sign(44.0, 1.33, false)
 			_kru_sett_apron(width)
+
+
+## Build tall individual lights between the pilaster axes. The smaller sandstone posts
+## project past the window frames, and the deep cornice crosses their upper line.
+func _kru_office_lights(axes: Array, first: float, floor_h: float, spec: Dictionary) -> void:
+	var counts: Array = spec["counts"]
+	var frame: Color = Color(spec["frame"])
+	var glass: Color = Color(spec["glass"])
+	var border: float = spec["frame_width"]
+	var post_width: float = spec["post_width"]
+	var posts: Array[float] = []
+	for i in counts.size():
+		var count := int(counts[i])
+		var inset: float = spec["group_inset"]
+		var left := float(axes[i]) + inset
+		var right := float(axes[i + 1]) - inset
+		var pitch := (right - left) / count
+		var half := (pitch - post_width) * 0.5 - 0.016
+		for j in count:
+			var u := left + (j + 0.5) * pitch
+			for level in 6:
+				var y := first + level * floor_h
+				var sill := y + 0.72
+				var head := y + (2.60 if level < 5 else 2.36)
+				_kquad(u - half, u + half, sill, head, 0.048, frame)
+				var tint := glass.lightened(0.024 * ((i + j * 2 + level) % 4))
+				var mode := M_STONE_LIT if (i * 5 + level * 3) % 7 < 2 else M_STONE
+				_kquad(u - half + border, u + half - border, sill + border, head - border, 0.076, tint, mode)
+				if (j + 3 * i + level * 5) % 17 == 3:
+					_kquad(u - half + border + 0.035, u + half - border - 0.035,
+							head - 0.69, head - border - 0.035, 0.108, Color("#aca79b"))
+		for j in range(1, count):
+			posts.append(left + j * pitch)
+	var depth: float = spec["post_depth"]
+	var stone := Color(spec["post"])
+	for level: int in [0, 2, 4]:
+		var y := first + level * floor_h
+		kit_pier_slots(posts, y + 0.72, y + floor_h + (2.60 if level < 4 else 2.36),
+				post_width, depth, stone, false)
 
 
 ## Two offset rows of pavers mark the threshold strip in the pavement. Each corner
@@ -268,12 +352,13 @@ func _kru_gallery_slab(y: float, depth: float, nose_a: Vector2, nose_b: Vector2,
 	var right := _front_w - 0.06 if cap_right else _front_w
 	var start := _w(left, 0.0)
 	var finish := _w(right, 0.0)
-	var bottom := y - 0.23
+	var bottom := y - 0.37
 	_cap(PackedVector2Array([start, finish, nose_b, nose_a]), y, KR_CONCRETE)
 	_quad(Vector3(start.x, bottom, start.y), Vector3(finish.x, bottom, finish.y),
 			Vector3(nose_b.x, bottom, nose_b.y), Vector3(nose_a.x, bottom, nose_a.y),
 			Vector3.DOWN, KR_SOFFIT)
-	_wall(nose_a, nose_b, bottom, y, _b, KR_CREAM)
+	_wall(nose_a, nose_b, bottom, y - 0.19, _b, KR_SOFFIT)
+	_wall(nose_a, nose_b, y - 0.19, y, _b, KR_CREAM)
 	if cap_left:
 		_wall(start, nose_a, bottom, y, -_a, KR_CREAM)
 	if cap_right:
@@ -298,7 +383,7 @@ func _kru_loggias(first: float, floor_h: float, spec: Dictionary) -> void:
 	var margin: float = spec["margin"]
 	var count: int = spec["bays"]
 	var depth: float = spec["depth"]
-	var greens: Array = spec["green"]
+	var green_runs: Array = spec["green_runs"]
 	var end := _front_w - margin
 	var pitch := (end - margin) / count
 	var ceiling := first + 6.0 * floor_h
@@ -310,10 +395,17 @@ func _kru_loggias(first: float, floor_h: float, spec: Dictionary) -> void:
 		_fp_deck(margin, end, -0.04, depth, y - 0.18, KR_SOFFIT, Vector3.DOWN)
 		if level == 6:
 			break
+		var screen := Vector2i.ZERO
+		for run: Array in green_runs:
+			if int(run[0]) == level:
+				screen = Vector2i(int(run[1]), int(run[2]))
 		for j in count:
+			if j >= screen.x and j < screen.y:
+				continue
 			var x := margin + j * pitch
-			var green := greens.any(func(cell: Array) -> bool: return int(cell[0]) == level and int(cell[1]) == j)
-			_kru_loggia_panel(x + 0.07, x + pitch - 0.07, depth - 0.041, y, KR_GREEN if green else KR_PANEL)
+			_kru_loggia_panel(x + 0.07, x + pitch - 0.07, depth - 0.041, y, KR_PANEL)
+		if screen.y > screen.x:
+			_kru_loggia_panel(margin + screen.x * pitch, margin + screen.y * pitch, depth + 0.074, y, KR_GREEN)
 		for j in [posmod(level * 3, 9), posmod(level * 3 + 3, 9)]:
 			var x: float = margin + (j + 0.55) * pitch
 			_kru_planter(x, 0.68, y, Color("#99685a"))
@@ -329,17 +421,18 @@ func _kru_loggias(first: float, floor_h: float, spec: Dictionary) -> void:
 	for j in range(1, count):
 		var x := margin + j * pitch
 		var head := ceiling - 0.182
-		_kbox(x - 0.075, x + 0.075, depth - 0.17, depth + 0.038, first, head, Color("#ece9df"))
+		_kbox(x - 0.075, x + 0.075, depth - 0.17, depth + 0.038, first, head, Color("#f1eee8"))
 		for side: float in [-1.0, 1.0]:
 			var edge := x + side * 0.075
-			_wall(_w(edge, -0.02), _w(edge, depth - 0.17), first, head, _a * side, Color("#a09783"))
+			_wall(_w(edge, -0.02), _w(edge, depth - 0.17), first, head, _a * side, Color("#c5bdb1"))
 
 
 ## The outside intersection of two offset faces at a surveyed corner.
-func _kru_mitre(corner: Vector2, before: Vector2, after: Vector2, depth: float) -> Vector2:
+func _kru_mitre(corner: Vector2, before: Vector2, after: Vector2, depths: Vector2) -> Vector2:
 	var a := Vector2(-before.y, before.x)
 	var b := Vector2(-after.y, after.x)
-	return corner + (a + b) * (depth / (1.0 + a.dot(b)))
+	var dot := a.dot(b)
+	return corner + (a * (depths.x - dot * depths.y) + b * (depths.y - dot * depths.x)) / (1.0 - dot * dot)
 
 
 ## The roof, courtyard loggias and service flues are still drawn by the profiled shell.
@@ -348,25 +441,33 @@ func _build_krucza_gallery(site: Dictionary) -> void:
 	var facades: Array = look["facades"]
 	var profile: Dictionary = facades[1]
 	var first := _g + float(profile["ground"]) + 0.06
-	var d := 0.99
+	var side_depth := 1.02
+	var street_depth := 1.18
 	var gable := (KR_BLOCK_END - KR_BLOCK_GABLE).normalized()
 	var lane := (KR_BLOCK_CORNER - KR_BLOCK_END).normalized()
 	var hoza := (KR_BLOCK_RETURN - KR_BLOCK_CORNER).normalized()
-	var south := _kru_mitre(KR_BLOCK_END, gable, lane, d)
-	var north := _kru_mitre(KR_BLOCK_CORNER, lane, hoza, d)
+	var south := _kru_mitre(KR_BLOCK_END, gable, lane, Vector2(side_depth, street_depth))
+	var north := _kru_mitre(KR_BLOCK_CORNER, lane, hoza, Vector2(street_depth, side_depth))
 	kit_front(KR_BLOCK_GABLE, KR_BLOCK_END)
-	_kru_gallery_slab(first, d, _w(0.06, d), south, true, false)
+	_kru_gallery_slab(first, side_depth, _w(0.06, side_depth), south, true, false)
 	kit_front(KR_BLOCK_END, KR_BLOCK_CORNER)
-	_kru_gallery_slab(first, d, south, north, false, false)
+	_kru_gallery_slab(first, street_depth, south, north, false, false)
 	_kru_loggias(first, float(profile["floor"]), profile["loggia_front"])
 	for x: float in [0.36, 7.04, 14.5, 19.36, 23.65, 28.39, 33.03, 38.18, 41.03]:
-		_kbox(x - 0.30, x + 0.30, -0.025, 0.41, _kru_ground(x, 0.36) - 0.13, first - 0.23, KR_STONE)
+		_kru_ground_pier(x, first)
 	_kru_block_ground(site, first)
 	kit_front(KR_BLOCK_CORNER, KR_BLOCK_RETURN)
-	_kru_gallery_slab(first, d, north, _w(_front_w - 0.06, d), false, true)
+	_kru_gallery_slab(first, side_depth, north, _w(_front_w - 0.06, side_depth), false, true)
 	for x: float in [0.31, 5.18, 9.12, 14.26, 20.72, 27.90, 32.68, 39.82, 47.94]:
-		_kbox(x - 0.30, x + 0.30, -0.025, 0.39, _kru_ground(x, 0.36) - 0.13, first - 0.23, KR_STONE)
+		_kru_ground_pier(x, first)
 	_kru_downpipe(46.88, first + float(facades[0]["floor"]))
+
+
+## Cream piers stand ahead of the recessed shopfronts and carry the gallery edge.
+func _kru_ground_pier(x: float, first: float) -> void:
+	var foot := _kru_ground(x, 0.46) - 0.13
+	_kbox(x - 0.30, x + 0.30, -0.025, 0.54, foot, first - 0.37, KR_STONE)
+	_collide_proud(x - 0.30, x + 0.30, 0.54, foot, first - 0.37)
 
 
 ## Low-contrast tags on the stone and large painted shapes in black and chalk on the blank bay.
@@ -421,8 +522,8 @@ func _kru_block_ground(site: Dictionary, first: float) -> void:
 		_kru_cafe_table(x)
 	_kru_planter(23.83, 0.95, _kru_ground(23.83, 0.95), Color("#71785e"))
 	_collide_proud(23.54, 24.12, 1.16, _kru_ground(23.83, 0.95), _kru_ground(23.83, 0.95) + 0.69)
-	_kru_cafe_guest(20.25, 1.03, Color("#5a706e"))
-	_kru_cafe_guest(24.7, 0.79, Color("#935344"))
+	_kru_cafe_guest(20.17, 1.32, Color("#638b91"))
+	_kru_cafe_guest(24.8, 1.32, Color("#bc816a"))
 	_kru_scooter(39.36, 0.79)
 	_kru_street_sign(36.93, 1.35, true)
 	_kru_downpipe(40.79, first + 2.85)
@@ -457,30 +558,40 @@ func _kru_ramp(threshold: float) -> void:
 	_collide_proud(start, end, depth, low - 0.03, high + 0.87)
 
 
-## Each A-board foot touches its own part of the pavement.
+## Keep the pavement menu out from the red poster. The pale side cheeks make the
+## A-frame legible from a car looking nearly parallel to the window.
 func _kru_a_board(u: float) -> void:
-	var a := _kru_ground(u, 0.53)
-	var b := _kru_ground(u, 1.05)
+	var near := 0.90
+	var far := 1.42
+	var ridge := 1.13
+	var a := _kru_ground(u, near)
+	var b := _kru_ground(u, far)
 	var top := maxf(a, b) + 0.91
 	var left := u - 0.24
 	var right := u + 0.24
-	for v: float in [0.53, 1.05]:
-		var low := a if v < 0.7 else b
-		var p := _w(left, v)
-		var q := _w(right, v)
-		var t := _w(right, 0.75)
-		var s := _w(left, 0.75)
-		_quad(Vector3(p.x, low, p.y), Vector3(q.x, low, q.y), Vector3(t.x, top, t.y),
-				Vector3(s.x, top, s.y), Vector3(_b.x, 0.0, _b.y) * (-1.0 if v < 0.7 else 1.0), KR_BLACK)
+	var wood := Color("#b59973")
+	for v: float in [near, far]:
+		var low := a if v == near else b
+		_quad(_fp_point(left, v, low), _fp_point(right, v, low), _fp_point(right, ridge, top),
+				_fp_point(left, ridge, top), Vector3(_b.x, 0.0, _b.y) * (-1.0 if v == near else 1.0), Color("#51423a"))
+	for side: float in [-1.0, 1.0]:
+		var edge := u + side * 0.24
+		var n := Vector3(_a.x, 0.0, _a.y) * side
+		_tri(_fp_point(edge, near, a), _fp_point(edge, far, b), _fp_point(edge, ridge, top),
+				n, wood, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+	# Put the lettering on the sloping face instead of across the end of the frame.
 	for j in 3:
 		var h := 0.32 + j * 0.15
-		var y := lerpf(b, top, h)
-		var v := lerpf(1.05, 0.75, h)
-		var p := _w(left + 0.07, v + 0.006)
-		var q := _w(right - 0.07 - j * 0.048, v + 0.006)
-		_quad(Vector3(p.x, y, p.y), Vector3(q.x, y, q.y), Vector3(q.x - _b.x * 0.012, y + 0.035, q.y - _b.y * 0.012),
-				Vector3(p.x - _b.x * 0.012, y + 0.035, p.y - _b.y * 0.012), Vector3(_b.x, 0, _b.y), KR_WHITE)
-	_collide_proud(left, right, 1.05, minf(a, b), top)
+		var t := h + 0.043
+		var x0 := left + 0.07
+		var x1 := right - 0.07 - j * 0.048
+		var y0 := lerpf(b, top, h)
+		var y1 := lerpf(b, top, t)
+		var v0 := lerpf(far, ridge, h) + 0.012
+		var v1 := lerpf(far, ridge, t) + 0.012
+		_quad(_fp_point(x0, v0, y0), _fp_point(x1, v0, y0), _fp_point(x1, v1, y1),
+				_fp_point(x0, v1, y1), Vector3(_b.x, 0, _b.y), KR_WHITE)
+	_collide_proud(left, right, far, minf(a, b), top)
 
 
 ## Tables and cups can be read across the parked cars. The chairs sit along the wall so the
@@ -529,7 +640,7 @@ func _kru_scooter(u: float, v: float) -> void:
 ## to building stone while appending to the caller's surface, including in the headless probe.
 func _kru_cafe_guest(u: float, v: float, coat: Color) -> void:
 	var p := _w(u, v)
-	var basis := Basis(Vector3.UP, _b.angle_to(Vector2.UP))
+	var basis := Basis(Vector3.UP, _b.angle_to(Vector2.UP) + 0.18)
 	var transform := Transform3D(basis, Vector3(p.x, _kru_ground(u, v) - 0.013, p.y))
 	var scratch := SurfaceTool.new()
 	scratch.begin(Mesh.PRIMITIVE_TRIANGLES)
