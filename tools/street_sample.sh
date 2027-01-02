@@ -10,6 +10,7 @@
 # --traffic=busy overrides the Low-traffic street preset.
 # --view=behind (the player's default), classic or inside: the camera of the drive (until 2026-12-31
 #   none was passed, so every sample measured the Classic view).
+# --roof=on adds the roof cargo of road_life.gd, which test runs leave out like the other automatic scenes.
 # --seconds=300 runs a longer census on Marszałkowska or Aleje Jerozolimskie.
 # NW_STREET_SAMPLE_LIMIT is the wall-clock limit per run, including city startup.
 set -eu
@@ -31,6 +32,7 @@ view=behind
 sample_limit=${NW_STREET_SAMPLE_LIMIT:-600}
 seconds=120
 club_args=()
+roof_args=()
 hours=(11:00)
 hours_set=0
 for arg in "$@"; do
@@ -43,6 +45,7 @@ for arg in "$@"; do
 		--traffic-census) census_args=(--traffic-census) ;;
 		--clubs) club_args=(--street-clubs) ;;
 		--hours=*) hour_list=${arg#--hours=}; hours=(${(s:,:)hour_list}); hours_set=1 ;;
+		--roof=*) roof_args=("$arg") ;;
 		--quality=high|--quality=low) quality=${arg#--quality=} ;;
 		--traffic=low|--traffic=normal|--traffic=busy) density=${arg#--traffic=} ;;
 		--view=behind|--view=classic|--view=inside) view=${arg#--view=} ;;
@@ -114,7 +117,7 @@ for hour in $hours; do
 					"${display_args[@]}" --path "$GAME" --audio-driver Dummy --resolution 960x540 \
 					--disable-vsync --fixed-fps 30 --quit-after $(( (seconds + 900) * 30 )) -- \
 					--nosave --free --notitle --no-input --street-sample "${map_args[@]}" "${census_args[@]}" "${geometry_args[@]}" \
-					"${club_args[@]}" "--camview=${view_numbers[$view]}" "--quality=$quality" "--clock=$hour" "--traffic=$density" \
+					"${club_args[@]}" "${roof_args[@]}" "--camview=${view_numbers[$view]}" "--quality=$quality" "--clock=$hour" "--traffic=$density" \
 					"--street-route=$route" "--street-seed=$route_seed" "--street-seconds=$seconds" "--street-report=$stem.json" \
 					> "$stem.log" 2>&1; then
 				tail -30 "$stem.log" >&2
