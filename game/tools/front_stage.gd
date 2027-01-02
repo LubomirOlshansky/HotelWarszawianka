@@ -44,6 +44,7 @@ func _run() -> void:
 	var b: Array = data["bounds"]
 	map._roof_x0 = b[0]; map._roof_z0 = b[1]
 	map._roof_nx = ceili((b[2] - b[0]) / map.ROOF_CELL); map._roof_nz = ceili((b[3] - b[1]) / map.ROOF_CELL)
+	Landmarks.only_keys = _arg("sites").split(",")
 	var marks = Landmarks.new(map, data)
 	print("read ", Time.get_ticks_msec() - t, " ms"); t = Time.get_ticks_msec()
 	var mat := ShaderMaterial.new()

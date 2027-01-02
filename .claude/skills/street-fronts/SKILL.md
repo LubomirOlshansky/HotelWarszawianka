@@ -14,6 +14,9 @@ to right from a dated photo. On a house marked **type** nothing is modelled abov
 
 Why whole houses are drawn this way: `docs/design/street-fronts.md`. Before the photos and again before the PR: `docs/design/street-level-checklist.md`.
 
+**Hand or ordinary**: which shops and cafés earn handwork is the table "By hand or ordinary" in skill `real-fronts`. **Look before the bake** with
+`game/tools/front_stage.gd` (the same skill, step 4).
+
 ## Rules
 
 - A house is drawn **whole** by `_mf_site` (common.gd) from its `look`; never a slab over the map's

@@ -938,6 +938,8 @@ func parse_with(args: PackedStringArray) -> void:
 			MapBuilder.solo_site = solo_site
 			if solo_site.begins_with("furniture:"):
 				monolithic = true  # The specimen has no streamed sectors or proxy meshes.
+			else:
+				preload("res://scripts/landmarks.gd").only_keys = [solo_site]
 			no_traffic = true
 			crowd_flag = 0  # nothing but the site in the picture (the turntable): no crowds, packs, fans, circles
 			life_flag = 0
