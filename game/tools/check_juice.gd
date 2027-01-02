@@ -16,6 +16,11 @@ extends SceneTree
 ##      0 or less shows nothing; calm mode keeps it still;
 ##   J7 every district bed in sfx.gd names a real district and a loop that sfx.gd plays.
 ##   J8 tier sweeps, one burst per episode, Calm camera, and no global time-scale writes.
+##   J9 tram rails (rail_feel.gd): a double track crossed square is four knocks (each axle, each
+##      track) and four buzzes, on a slant too; beside the rails, over or under them on another
+##      level, at a crawl, after a tow and with the car parked there is none; along a rail a few
+##      soft touches; a stay on a track's own bed buzzes for BED_HAND_S and then only rocks the
+##      body; the car's speed never changes.
 ##   godot --headless --path game --fixed-fps 60 --quit-after 2000 --script res://tools/check_juice.gd -- --nosave
 
 const Haptics := preload("res://scripts/haptics.gd")
@@ -29,6 +34,145 @@ const CollideRules := Car.CollideRules
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Feedback := CollideRules.Feedback
 const DT := 1.0 / 60.0
+const RailFeel := preload("res://scripts/rail_feel.gd")
+const Fakes := preload("res://tools/fakes.gd")
+
+
+## J9's car: what rail_feel.gd reads of car.gd, and the rocks it was given.
+class RailCar extends CharacterBody3D:
+	signal relocated
+	var model := "hatch"
+	var parked := false
+	var in_water := false
+	var rocks := 0
+	func rail_knock(_pitch: float, _roll: float) -> void:
+		rocks += 1
+
+
+## J9: drives a car from `from` to `to` at `v` m/s over `tracks`, -> [knocks, touches, trembles, rocks, buzzes].
+## The haptics' clock goes with the car, a frame of `frame` steps at a time as on a phone at 60 or 30.
+func _over_rails(tracks: Array, from: Vector2, to: Vector2, v: float, y := 0.0, parked := false, frame := 1, xings := []) -> Array:
+	var car := RailCar.new()
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	root.add_child(car)
+	car.parked = parked
+	var feel: Node = RailFeel.build(root, car, map, null, {"trams": tracks, "tram_xings": xings})
+	feel.set_physics_process(false)
+	_forget_buzzes()
+	var way := (to - from).normalized()
+	car.basis = Basis(Vector3.UP, atan2(-way.x, -way.y))
+	var buzzes := Haptics.count
+	for i in ceili(from.distance_to(to) / (v * DT)):
+		car.position = Vector3(from.x, y, from.y) + Vector3(way.x, 0.0, way.y) * v * DT * i
+		Haptics.test_usec = int((i - i % frame) * DT * 1e6)
+		feel.step(DT)
+	for i in 30:  # the last pulse may still wait its turn
+		Haptics.test_usec += int(DT * 1e6)
+		feel._play_pulses(DT)
+	Haptics.test_usec = -1
+	_forget_buzzes()
+	var out := [feel.knocks, feel.touches, feel.trembles, car.rocks, Haptics.count - buzzes]
+	for n: Node in [feel, car, map]:
+		n.free()
+	return out
+
+
+func _forget_buzzes() -> void:
+	Haptics._last_end_usec = 0
+	Haptics._last_usec = -Haptics.GAP_USEC
+	Haptics.last_amp = 0.0
+
+
+## J9: drives to each of `stops` along x (metres) in turn at 4 m/s without turning round, `tow` a move between
+## two of them by the game itself -> the knocks of each leg, and the distances from the car's middle at which they came.
+func _rail_legs(tracks: Array, stops: Array, model := "hatch", tow := -1) -> Array:
+	var car := RailCar.new()
+	car.model = model
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	root.add_child(car)
+	car.basis = Basis(Vector3.UP, -PI / 2.0)  # looks along +x
+	var feel: Node = RailFeel.build(root, car, map, null, {"trams": tracks})
+	feel.set_physics_process(false)
+	var legs := []
+	var places := []
+	car.position.x = stops[0]
+	for i in range(1, stops.size()):
+		var before: int = feel.knocks
+		if tow == i:
+			car.position.x = stops[i]
+			car.relocated.emit()
+		while not is_equal_approx(car.position.x, stops[i]):
+			car.position.x = move_toward(car.position.x, stops[i], 4.0 * DT)
+			var had: int = feel.knocks
+			feel.step(DT)
+			if feel.knocks > had:
+				places.append(car.position.x)
+		for k in 3:
+			feel.step(DT)
+		legs.append(feel.knocks - before)
+	for n: Node in [feel, car, map]:
+		n.free()
+	return [legs, places]
+
+
+func _check_rails(fails: Array[String]) -> void:
+	# Two tracks 3.4 m apart, running north, in the street.
+	var pair := [{"p": [0.0, -60.0, 0.0, 0.0, 0.0, 60.0]}, {"p": [3.4, -60.0, 3.4, 60.0]}]
+	var bed := [{"p": [0.0, -60.0, 0.0, 60.0], "bed": [[20.0, 120.0]]}]
+	for v: float in [4.0, 14.0, 30.0, 37.5]:
+		for slant: float in [0.0, 12.0]:
+			for frame: int in [1, 2]:
+				for off: float in [0.0, 0.2, 0.4]:
+					var got := _over_rails(pair, Vector2(-12.0 + off, -slant), Vector2(15.4, slant), v, 0.0, false, frame)
+					if got[0] != 4 or got[4] != 4 or got[2] != 0:
+						fails.append("J9 a double track at %.1f m/s, slant %.0f, %d steps a frame: %d knocks, %d buzzes, %d trembles" % [v, slant, frame, got[0], got[4], got[2]])
+	# Back over the second track, stopped 2.5 m past it: both tracks knock again.
+	var back := _rail_legs(pair, [-12.0, 5.9, -12.0])
+	if back[0] != [4, 4]:
+		fails.append("J9 over a double track and back in reverse: %s knocks" % [back[0]])
+	# A tow of 2.3 m puts the front wheels over the rail: nothing is felt.
+	var towed := _rail_legs(pair, [-6.0, -2.5, -0.2], "hatch", 2)
+	if towed[0][1] != 0:
+		fails.append("J9 a short tow over a rail knocked %d times" % towed[0][1])
+	# The sightseeing bus's back axle comes its own 4.45 m after the front one.
+	var bus: Array = _rail_legs([pair[0]], [-12.0, 12.0], "ogorek")[1]
+	if bus.size() != 2 or absf(bus[1] - bus[0] - 4.45) > 0.15:
+		fails.append("J9 the bus's axles knocked at %s" % [bus])
+	for quiet: Array in [["beside the rails", _over_rails(pair, Vector2(-4.0, -50.0), Vector2(-4.0, 50.0), 14.0)],
+			["on a bridge over them", _over_rails(pair, Vector2(-12.0, 0.0), Vector2(15.4, 0.0), 14.0, 5.0)],
+			["at a crawl", _over_rails(pair, Vector2(-3.0, 0.0), Vector2(3.0, 0.0), 1.0)],
+			["towed over them", _over_rails(pair, Vector2(-12.0, 0.0), Vector2(15.4, 0.0), 6.0 / DT)],
+			["parked", _over_rails(pair, Vector2(-12.0, 0.0), Vector2(15.4, 0.0), 14.0, 0.0, true)]]:
+		if quiet[1] != [0, 0, 0, 0, 0]:
+			fails.append("J9 the car %s felt rails: %s" % quiet)
+	var along := _over_rails(pair, Vector2(-0.6, -50.0), Vector2(0.6, 50.0), 14.0)
+	if along[0] != 0 or along[1] < 1 or along[1] > 6:
+		fails.append("J9 along a rail: %s" % [along])
+	# A road paved over the bed has rails and no sleepers.
+	for xing: Dictionary in [{"p": [-20.0, 0.0, 20.0, 0.0], "w": 30.0, "k": "road"}, {"p": [0.0, 0.0], "w": 1.0, "foot": [-20.0, -15.0, 20.0, -15.0, 20.0, 15.0, -20.0, 15.0]}]:
+		var flush := _over_rails(bed, Vector2(-6.0, -8.0), Vector2(6.0, 8.0), 6.0, 0.0, false, 1, [xing])
+		if flush[0] != 2 or flush[2] != 0:
+			fails.append("J9 a paved crossing over a bed: %s" % [flush])
+	# The phone's city has only the game's index: the crossings must be in it, and smooth, as on the whole map.
+	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var phone := Fakes.phone_map(whole)
+	var feel: Node = RailFeel.new()
+	feel.pave(phone.data.get("tram_xings", []))
+	var rough := 0
+	for x: Dictionary in whole["tram_xings"]:
+		var line: Array = x["p"]
+		var at := (Vector2(line[0], line[1]) + Vector2(line[line.size() - 2], line[line.size() - 1])) * 0.5
+		if line.size() == 4 and not x.has("foot") and not feel._on_paving(at):
+			rough += 1
+	if rough > 0 or whole["tram_xings"].is_empty():
+		fails.append("J9 on the phone's map %d crossings over the tracks feel like sleepers" % rough)
+	feel.free()
+	phone.free()
+	var stay := _over_rails(bed, Vector2(0.0, -30.0), Vector2(0.0, 58.0), 10.0)
+	if stay[2] < 3 or stay[2] > ceili(RailFeel.BED_HAND_S / RailFeel.BED_GAP) or stay[3] < 2 * stay[2]:
+		fails.append("J9 a stay on a track's bed: %s" % [stay])
 
 
 func _initialize() -> void:
@@ -117,6 +261,7 @@ func _initialize() -> void:
 	var fx := CrashFx.new()
 	root.add_child.call_deferred(fx)
 	await process_frame
+	_check_rails(fails)
 	var at := Vector3(10.0, 0.6, -5.0)
 	var normal := Vector3(1.0, 0.0, 0.0)
 	fx.crash(at, normal, Vector3(-8.0, 0.0, -11.0), Feedback.CRASH, 0.0, true)

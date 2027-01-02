@@ -1,5 +1,5 @@
 extends RefCounted
-## Shared street lamp geometry. All factories build a single fixture-shader surface.
+## Shared street furniture geometry. All factories build a single fixture-shader surface.
 ## City placement and its light records are owned by MapBuilder.
 
 const PlaceModels := preload("res://scripts/models.gd")
@@ -264,12 +264,16 @@ static func double_pendant() -> ArrayMesh:
 	return _pendant(true)
 
 
-static func _box(st: SurfaceTool, centre: Vector3, size: Vector3, col: Color) -> void:
+## `hidden`: the faces nobody sees, by normal, left out (a pile of one prop over 5,000 triangles a tile is
+## drawn in four, map_builder.gd INSTANCE_SPLIT).
+static func _box(st: SurfaceTool, centre: Vector3, size: Vector3, col: Color, hidden: Array[Vector3] = []) -> void:
 	var h := size * 0.5
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
 			var n := Vector3.ZERO
 			n[axis] = sgn
+			if n in hidden:
+				continue
 			var u := Vector3.ZERO
 			u[(axis + 1) % 3] = h[(axis + 1) % 3]
 			var v := Vector3.ZERO
@@ -457,6 +461,215 @@ static func _drum(st: SurfaceTool, r: float, y0: float, y1: float, n: int, glass
 			var rq := q * 1.06
 			_quad(st, rp + Vector3(0, y - 0.03, 0), rq + Vector3(0, y - 0.03, 0), rq + Vector3(0, y + 0.03, 0),
 					rp + Vector3(0, y + 0.03, 0), out, rim)
+
+
+
+## Three seat slats, told apart by their shade, and two back slats with a 4 cm gap. The raked steel legs cradle both
+## the seat and the back within the original 1.7 by 0.5 m footprint.
+static func street_bench() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wood := Color("#9a6a3c")
+	var black := Color("#2b2f33")
+	var gap: Array[Vector3] = [Vector3.DOWN, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
+	_box(st, Vector3(0, 0.45, -0.166), Vector3(1.7, 0.07, 0.168), wood, [Vector3.DOWN, Vector3.BACK])
+	_box(st, Vector3(0, 0.45, 0.0), Vector3(1.7, 0.07, 0.168), wood.darkened(0.12), gap)
+	_box(st, Vector3(0, 0.45, 0.166), Vector3(1.7, 0.07, 0.168), wood, [Vector3.DOWN, Vector3.FORWARD])
+	_box(st, Vector3(0, 0.71, 0.215), Vector3(1.7, 0.14, 0.07), wood.darkened(0.04), [Vector3.DOWN, Vector3.UP])
+	_box(st, Vector3(0, 0.89, 0.215), Vector3(1.7, 0.14, 0.07), wood.darkened(0.04), [Vector3.DOWN])
+	for x: float in [-0.74, 0.66]:
+		_furniture_prism(st, [Vector3(x, 0, -0.09), Vector3(x, 0, 0.015),
+				Vector3(x, 0.94, 0.246), Vector3(x, 0.94, 0.161), Vector3(x, 0.43, -0.065)],
+				Vector3.RIGHT * 0.08, black, true)
+	return st.commit()
+
+
+## The poster band retains its white vertex colour for the column instance tint.
+## The graphite foot, dividing straps and low cap are part of the same 10-sided mesh.
+static func ad_column() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("#2b2f33")
+	_fixture_course(st, Vector3.ZERO, 0.0, 0.42, 0.66, 0.64, 10, iron)
+	_fixture_course(st, Vector3.ZERO, 0.42, 0.50, 0.64, 0.67, 10, iron.lightened(0.08))
+	_fixture_course(st, Vector3.ZERO, 0.50, 0.50, 0.67, 0.60, 10, iron)
+	_fixture_course(st, Vector3.ZERO, 0.50, 2.90, 0.60, 0.60, 10, Color.WHITE)
+	_fixture_course(st, Vector3.ZERO, 2.90, 2.90, 0.60, 0.70, 10, iron)
+	_fixture_course(st, Vector3.ZERO, 2.90, 3.08, 0.70, 0.70, 10, iron)
+	_fixture_course(st, Vector3.ZERO, 3.08, 3.25, 0.70, 0.33, 10, iron.lightened(0.06))
+	_fixture_cap(st, Vector3.ZERO, 0.0, 0.66, 10, Vector3.DOWN, iron)
+	_fixture_cap(st, Vector3.ZERO, 3.25, 0.33, 10, Vector3.UP, iron.lightened(0.06))
+	for i in [0, 3, 7]:
+		var angle: float = (i + 1) * TAU / 10.0
+		var n := Vector3(cos(angle), 0, sin(angle))
+		var u := n.cross(Vector3.UP) * 0.033
+		var base := n * 0.554 + Vector3.UP * 0.525
+		var top := base + Vector3.UP * 2.35
+		# The outer face clears the joke-poster wrap at radius 0.615 m.
+		_furniture_prism(st, [base - u, base + u, top + u, top - u], n * 0.089, iron)
+	return st.commit()
+
+
+## Warsaw's silver stop shelter. Keep the road at -z and the +x poster socket at its original
+## dimensions so street placement, the collider and the overlaid art keep their anchors. `flag`: with the stop's pole.
+static func shelter(poster: Array, flag := true) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var silver := Color("#b9bdbf")
+	var red := Color("#b5202b")
+	var frosted := Color("#cad8d8")
+	var dark := Color("#2b2f33")
+	var white := Color("#edede9")
+	_box(st, Vector3(0, 2.49, 0.205), Vector3(4.28, 0.05, 1.69), Color("#b7c3c4"))
+	var low := Vector3(0, 2.49, -0.61)
+	var high := Vector3(0, 2.90, -0.85)
+	var left := Vector3.LEFT * 2.125
+	var right := Vector3.RIGHT * 2.125
+	_furniture_prism(st, [low + left, low + right, high + right, high + left],
+			Vector3(0, -0.025, -0.043), frosted)
+	_box(st, Vector3(0, 2.905, -0.874), Vector3(4.25, 0.05, 0.052), red)
+	for side: float in [-1.0, 1.0]:
+		_shelter_portal(st, side * 2.085, silver)
+		var dx := Vector3(side * 2.15, 0, 0)
+		var lip := Vector3(0, 0.012, -0.018)
+		var edge := Vector3(0, -0.037, -0.026)
+		_furniture_prism(st, [low + dx + lip, high + dx + lip, high + dx + lip + edge, low + dx + lip + edge],
+				Vector3(-side * 0.047, 0, 0), red)
+
+	# The back glazing is suggested by its frame and bands, leaving a clear view through the stop.
+	for y: float in [0.17, 2.30]:
+		_box(st, Vector3(0, y, 0.935), Vector3(4.16, 0.075, 0.068), silver)
+	_box(st, Vector3(0.57, 1.28, 0.935), Vector3(0.065, 2.34, 0.088), silver)
+	for y: float in [0.74, 1.25]:
+		_box(st, Vector3(-1.84, y, 0.923), Vector3(0.46, 0.055, 0.04), frosted)
+		_box(st, Vector3(0.63, y, 0.923), Vector3(2.89, 0.055, 0.04), frosted)
+
+	# The network map's case, unlit: one lit case a stop, as in the street.
+	_box(st, Vector3(-1.23, 1.15, 0.925), Vector3(0.82, 1.90, 0.11), dark)
+	_box(st, Vector3(-1.23, 1.23, 0.925), Vector3(0.70, 1.62, 0.16), Color("#dfe2dc"))
+	_box(st, Vector3(-1.23, 1.90, 0.925), Vector3(0.70, 0.20, 0.21), Color("#2f5f8a"))
+	_box(st, Vector3(2.08, 0.16, 0.1), Vector3(0.09, 0.32, 1.14), silver)
+	_box(st, Vector3(2.08, 1.22, 0.1), Vector3(0.14, 1.9, 1.32), dark)
+	_box(st, Vector3(2.08, 1.3, 0.1), Vector3(0.21, 1.6, 1.14), poster[0])
+	_box(st, Vector3(2.08, 0.74, 0.1), Vector3(0.28, 0.44, 1.07), poster[2])
+	_box(st, Vector3(2.08, 1.56, 0.1), Vector3(0.28, 0.52, 0.52), poster[1])
+	_box(st, Vector3(2.08, 0.72, 0.1), Vector3(0.35, 0.1, 0.8), poster[1])
+
+	for z: float in [0.48, 0.62, 0.76]:
+		_box(st, Vector3(-0.30, 0.46, z), Vector3(2.4, 0.06, 0.10), Color("#9a6a3c"), [Vector3.DOWN])
+	for x: float in [-1.3, 0.7]:
+		_furniture_prism(st, [Vector3(x, 0.43, 0.46), Vector3(x, 0.43, 0.95), Vector3(x, 0.19, 0.95)],
+				Vector3.RIGHT * 0.07, silver)
+	_box(st, Vector3(-1.0, 2.41, -0.62), Vector3(1.36, 0.15, 0.05), white)
+	_box(st, Vector3(-1.03, 2.41, -0.62), Vector3(0.87, 0.043, 0.10), dark)
+	_box(st, Vector3(-1.56, 2.41, -0.62), Vector3(0.09, 0.08, 0.10), dark)
+	if flag:
+		_shelter_stop_flag(st, dark, white)
+	return mark_glow(st.commit(), poster)
+
+
+## Each end's slightly leaning post bends through three facets into the roof beam.
+## The rails share mitred cross sections at the bends to keep the silver outside continuous.
+static func _shelter_portal(st: SurfaceTool, x: float, colour: Color) -> void:
+	var points: Array[Vector3] = [Vector3(x, 0, -0.63), Vector3(x, 2.19, -0.725),
+			Vector3(x, 2.31, -0.695), Vector3(x, 2.40, -0.604), Vector3(x, 2.43, -0.48),
+			Vector3(x, 2.43, 0.91), Vector3(x, 0, 0.95)]
+	var rings: Array[PackedVector3Array] = []
+	var width := Vector3.RIGHT * 0.055
+	for i in points.size():
+		var end := points.size() - 1
+		var a := (points[maxi(i, 1)] - points[maxi(0, i - 1)]).normalized()
+		var b := (points[mini(i + 1, end)] - points[mini(i, end - 1)]).normalized()
+		var na := a.cross(Vector3.RIGHT).normalized()
+		var nb := b.cross(Vector3.RIGHT).normalized()
+		var mitre := (na + nb).normalized()
+		var offset := mitre * (0.055 / mitre.dot(na))
+		if i == 0 or i == end:
+			offset = Vector3.BACK * signf(offset.z) * 0.055
+		var p := points[i]
+		rings.append(PackedVector3Array([p + width + offset, p + width - offset,
+				p - width - offset, p - width + offset]))
+	for i in rings.size() - 1:
+		for k in 4:
+			var j := (k + 1) % 4
+			var a := rings[i][k]
+			var b := rings[i][j]
+			var c := rings[i + 1][j]
+			var d := rings[i + 1][k]
+			_quad(st, a, b, c, d, (c - a).cross(b - a).normalized(), colour)
+
+
+## The street flag reads in both directions along the road. Its timetable is below it,
+## on the same graphite pole at the existing kerbside anchor.
+static func _shelter_stop_flag(st: SurfaceTool, dark: Color, white: Color) -> void:
+	var pole := Vector3(-2.55, 0, -0.72)
+	var blue := Color("#213b60")
+	_fixture_course(st, pole, 0, 3.20, 0.053, 0.047, 8, dark)
+	_fixture_cap(st, pole, 3.20, 0.047, 8, Vector3.UP, dark)
+	_box(st, Vector3(-2.55, 2.90, -0.56), Vector3(0.05, 0.66, 0.90), blue)
+	_box(st, Vector3(-2.55, 2.90, -0.56), Vector3(0.096, 0.55, 0.79), white)
+	_box(st, Vector3(-2.55, 2.94, -0.56), Vector3(0.14, 0.22, 0.54), blue)
+	for z: float in [-0.73, -0.39]:
+		_box(st, Vector3(-2.55, 2.81, z), Vector3(0.188, 0.10, 0.11), blue)
+	_box(st, Vector3(-2.55, 1.55, -0.62), Vector3(0.12, 0.62, 0.43), Color("#b9bdbf"))
+	_box(st, Vector3(-2.55, 1.55, -0.62), Vector3(0.17, 0.51, 0.34), white)
+
+
+## Cap a profile with the same perimeter as its fixture courses.
+static func _fixture_cap(st: SurfaceTool, at: Vector3, y: float, radius: float, sides: int, normal: Vector3, colour: Color) -> void:
+	var first := at + fixture_rim(0, sides, radius, y)
+	for i in range(1, sides - 1):
+		_tri(st, first, at + fixture_rim(i, sides, radius, y),
+				at + fixture_rim(i + 1, sides, radius, y), normal, colour)
+
+
+## A solid convex extrusion closes sloping plates and brackets without adding another surface.
+## `on_ground`: its first edge stands on the ground, so that side is left out.
+static func _furniture_prism(st: SurfaceTool, face: Array[Vector3], depth: Vector3, colour: Color, on_ground := false) -> void:
+	var normal := (face[1] - face[0]).cross(face[2] - face[0]).normalized()
+	var hand := 1.0 if normal.dot(depth) < 0.0 else -1.0
+	normal *= hand
+	for i in range(1, face.size() - 1):
+		_tri(st, face[0], face[i], face[i + 1], normal, colour)
+		_tri(st, face[0] + depth, face[i] + depth, face[i + 1] + depth, -normal, colour)
+	for i in range(1 if on_ground else 0, face.size()):
+		var a := face[i]
+		var b := face[(i + 1) % face.size()]
+		_quad(st, a, b, b + depth, a + depth, depth.cross(b - a).normalized() * hand, colour)
+
+## Warsaw's street bin (F 2026-12-31: the old plain dark box did not read as a bin; the city's own steel type,
+## from ZTM's order and street photos of Śródmieście): a pale steel box hung between two dark legs, a dark roof
+## over it and an open slot under the roof, the same from both sides. x along its width.
+static func litter_bin() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steel := Color("#a3a9ab")
+	var iron := Color("#484c52")  # RAL 7024
+	var hole := Color("#17191b")
+	for side: float in [-1.0, 1.0]:
+		_box(st, Vector3(0.255 * side, 0.5, 0), Vector3(0.05, 1.0, 0.12), iron)
+	_box(st, Vector3(0, 0.46, 0), Vector3(0.46, 0.62, 0.34), steel)
+	_box(st, Vector3(0, 0.79, 0), Vector3(0.46, 0.04, 0.36), iron)  # the rim the bag hangs from
+	_box(st, Vector3(0, 0.9, 0), Vector3(0.46, 0.18, 0.2), hole)
+	# The roof: two slopes and their ends.
+	var low := 0.98
+	var high := 1.08
+	for z: float in [-1.0, 1.0]:
+		var a := Vector3(-0.3 * z, low, 0.23 * z)
+		var b := Vector3(0.3 * z, low, 0.23 * z)
+		var c := Vector3(0.3 * z, high, 0)
+		var d := Vector3(-0.3 * z, high, 0)
+		_quad(st, a, b, c, d, Vector3(0, 0.23, 0.1 * z).normalized(), iron)
+		var e := Vector3(0.3 * z, low, -0.23 * z)
+		_quad(st, b, e, c, c, Vector3(z, 0, 0), iron)
+	_quad(st, Vector3(-0.3, low, -0.23), Vector3(0.3, low, -0.23), Vector3(0.3, low, 0.23), Vector3(-0.3, low, 0.23), Vector3.DOWN, iron)
+	# The white pictogram plate, on both sides.
+	for z: float in [-1.0, 1.0]:
+		var p := Vector3(0, 0.6, 0.173 * z)
+		var u := Vector3(0.065 * z, 0, 0)
+		var v := Vector3(0, 0.065, 0)
+		_quad(st, p - u - v, p + u - v, p + u + v, p - u + v, Vector3(0, 0, z), Color("#eef0ec"))
+	return st.commit()
 
 
 ## Marks the lamp head's vertices (its colour) with UV.x = 1, so fixture.gdshader

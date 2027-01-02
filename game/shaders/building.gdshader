@@ -108,7 +108,6 @@ const vec3 TV = vec3(0.22, 0.36, 1.0);
 // as a lit shop front (a street lamp alone stays under it: its pool is about 0.3-0.8 at a facade, two overlapping rarely 1.3;
 // bake_lights.py SHOP_PEAK puts the spill over it), and how much brighter its windows glow.
 const vec2 SHOP_FRONT_ON = vec2(1.3, 1.6);
-const float SHOP_FRONT_GAIN = 0.7;
 const vec3 WHITE_FRAME = vec3(0.72, 0.71, 0.67);  // linear: a low house's painted window frames
 const vec3 NEON[3] = vec3[3](vec3(1.0, 0.08, 0.5), vec3(0.05, 0.85, 1.0), vec3(0.55, 0.16, 1.0));
 // The inner faces of a building the ghost cuts (sRGB, unlit): a step darker than the
@@ -125,7 +124,7 @@ const vec2 THIN_NEAR = vec2(12.0, 18.0);
 const vec2 THIN_FAR = vec2(70.0, 100.0);
 const float THIN_PIXELS = 1.3;
 vec3 thin_wire(vec3 at, vec2 uv, float away, float pixel, float lens, float gone) {
-	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01 * float(uv.y < -8000.0);
+	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01;
 	float wide = clamp((away - THIN_NEAR.x) / (THIN_NEAR.y - THIN_NEAR.x), 0.0, 1.0) * clamp((THIN_FAR.y - away) / (THIN_FAR.y - THIN_FAR.x), 0.0, 1.0);
 	wide *= max(1.0, THIN_PIXELS * pixel / max(length(off), 0.001));
 	at.xz -= off * max((1.0 - wide) * lens, gone);
@@ -134,8 +133,10 @@ vec3 thin_wire(vec3 at, vec2 uv, float away, float pixel, float lens, float gone
 }
 
 void vertex() {
-	float away = distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD);
-	VERTEX = thin_wire(VERTEX, UV, away, 2.0 * away / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1].y)), 1.0 - PROJECTION_MATRIX[3].w, float(IN_SHADOW_PASS));
+	if (UV.y < -8000.0) {
+		float away = distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD);
+		VERTEX = thin_wire(VERTEX, UV, away, 2.0 * away / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1].y)), 1.0 - PROJECTION_MATRIX[3].w, float(IN_SHADOW_PASS));
+	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	style = UV2;
@@ -147,7 +148,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + min(0.18 * bias, 0.14 * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;  // ground.gdshader LENS_LIFT
+	POSITION.z *= 1.0 + min(0.18 * bias, 0.14 * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;  // over the footway's own lift (ground.gdshader LENS_LIFT)
 }
 
 // Stable floor and run ranks. Taking the lower threshold gives the union
@@ -239,6 +240,42 @@ const vec4 HOUSE_C[16] = vec4[16](vec4(0, 0, 0, 0), vec4(0.75, 0, 0, 0), vec4(0.
 const vec4 HOUSE_D[16] = vec4[16](vec4(0.6, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.32, 0), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.34, 1), vec4(0, 0.1, 0.34, 1), vec4(0, 0.35, 0.34, 1), vec4(0, 0, 0.34, 1), vec4(0, 0.2, 0.34, 1), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.34, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.2, 1));
 const vec4 HOUSE_N[16] = vec4[16](vec4(0, 1, 1, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.8, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.9, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 0.5, 0, 0));
 // HOUSE_TYPES_END
+
+// The shade a lintel throws on the top of a modelled pane (`top` is the pane's own top edge; a home's window, below -99,
+// keeps its place up the pane in the fraction of `y`).
+float lintel_shade(float top, float y) {
+	float under = mix(top - y, 1.5 * (1.5 - fract(y) * 2.0), step(top, -99.0));
+	return mix(0.45, 1.0, smoothstep(0.03, 0.42, under));
+}
+
+// A ground floor's glass as the street sees it, for the modelled houses: the dark of the room at the bottom with goods in
+// the window, the sky at the top, steel posts and a transom. `dye` tells one shop from the
+// next: a painted board over the transom, a door, its own depth of glass (one row of flat blue cards by day and white ones by night, 2026-12-31).
+// `m` is metres along the wall and up it, `px` metres a pixel. Panes above the shops keep their look.
+void shop_glass(inout vec3 pane, inout vec3 glow, vec2 m, float dye, float px, float top) {
+	float item = floor(m.x / 0.45);
+	float leaf = step(abs(fract(m.x / 5.1) - 0.5 / 3.0), 0.5 / 3.0) * step(0.3, dye);
+	float goods = step(m.y, 0.55 + 0.95 * hash12(vec2(item, 3.7 + dye * 91.0))) * step(0.42, hash12(vec2(item, 9.1 + dye * 53.0))) * (1.0 - leaf);
+	float bay = abs(fract(m.x / 1.7) - 0.5) - 0.5;
+	float bar = max(max(step(abs(m.y - 2.55), 0.04), step(-0.02 - 0.05 * leaf, bay)), leaf * max(step(m.y, 0.75), step(abs(m.y - 1.15), 0.03)));
+	bar *= clamp(0.08 / max(px, 0.004) - 0.4, 0.0, 1.0);
+	float up = smoothstep(0.5, 2.9, m.y);
+	float board = step(2.59, m.y) * step(0.35, fract(dye * 7.7)) * step(top, 3.7);
+	float hue = fract(dye * 23.1);
+	vec3 paint = mix(mix(vec3(0.03, 0.07, 0.06), vec3(0.15, 0.045, 0.035), step(0.3, hue)), mix(vec3(0.05, 0.07, 0.12), vec3(0.36, 0.33, 0.27), step(0.78, hue)), step(0.5, hue));
+	paint *= 1.6;
+	// A shop's own pane is dressed whole; a taller one fades into plain glass, so no edge cuts a window in two.
+	float street = step(m.y, 8.0) * mix(1.0 - smoothstep(2.6, 3.6, m.y), 1.0, step(top, 4.2));
+	pane *= mix(1.0, mix(0.42, 1.12, up) * (0.75 + 0.5 * fract(dye * 3.3)) * (1.0 - 0.45 * goods) * (1.0 - 0.6 * bar), street);
+	pane = mix(pane, paint, board * street);
+	glow *= mix(1.0, mix(0.22, 0.72, up) * (1.0 - 0.75 * goods) * (1.0 - 0.8 * bar) * (1.0 - 0.85 * board), street);
+}
+
+// Where on a shop's glass a point of a tall display window lies: the goods and the bright ceiling stretch with
+// the pane up to 7 m, so a two-storey shop isn't a white sheet at night. A hall's taller glass is dressed at its foot only.
+vec2 show_window(vec2 m, float top) {
+	return vec2(m.x, m.y * mix(1.0, 3.5 / max(top, 3.5), step(top, 7.0)));
+}
 
 // A pane's colour by day, and a lit room at night (night build plan B1). The M_PANE fraction `p`
 // packs the pane's night (facade_kit.gd pack_pane): a home/work bit, 5 rank bits and 6
@@ -403,7 +440,93 @@ float axis_pick(float axis, float k) {
 	return fract(x * (x + 3.0) * 5.0);
 }
 
-vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, vec2 slant, out vec3 glow) {
+// The ground floor's own material: two fifths of it go into the wall's colour, and the whole storey is darker than the
+// floors over it, its base darker still (`weight`). By era: warm stone on a tenement, granite or sandstone on the later
+// pre-war and MDM houses, concrete on a block, graphite on an office. One colour from pavement to roof read as plastic
+// from behind the car (2026-12-31, docs/design/street-rounds.md).
+vec3 ground_stone(vec4 pa, vec4 pd, float office, float s, out vec2 weight) {
+	float old = step(0.05, pa.w) * (1.0 - step(0.5, pd.w));
+	float block = step(0.5, pd.w) * (1.0 - office);
+	weight = mix(mix(vec2(0.80, 0.52), vec2(0.76, 0.46), old), vec2(0.80, 0.50), block);
+	weight = mix(weight, vec2(0.70, 0.44), office);
+	vec3 stone = mix(vec3(0.30, 0.28, 0.25), mix(vec3(0.319, 0.262, 0.191), vec3(0.462, 0.356, 0.231), pd.x * step(1.2, pa.w)), old);
+	stone = mix(stone, vec3(0.262, 0.254, 0.231), block);
+	return mix(stone, vec3(0.084, 0.102, 0.109), office) * (0.8 + 0.4 * fract(s * 11.7));
+}
+
+// Pair repeats the same back wall, display and hours on both panes of a shop. On a street
+// where two fitted fronts meet, the wall mesh can carry a different look in its colour alpha.
+void ordinary_shop(vec2 m, float g, float sp, float px, float bay, float seed, float shop_kind,
+		float sf, float on, vec3 paint, out vec3 pane, out vec3 light) {
+	float pair = floor(bay * 0.5);
+	float look = mix(mod(pair + floor(seed * 29.0), 7.0), mod(max(shop_kind, 0.0), 7.0), step(0.0, shop_kind));
+	float dye = fract(pair * 0.618034 + seed * 19.17);
+	float x = clamp(m.x / (0.84 * sp) + 0.5, 0.0, 1.0);
+	float y = clamp((m.y - 0.45) / max(g - 1.17, 0.1), 0.0, 1.0);
+	float curtain = float(look == 1.0);
+	float posters = float(look == 2.0);
+	float plants = float(look == 3.0) * (1.0 - mod(bay, 2.0));
+	float cafe = float(look == 4.0);
+	float frosted = float(look == 5.0);
+	float hours = clamp(HOUR_SHARE.z, 0.0, 1.0);
+	float closed = step(14.0, shop_kind);
+	float shutter = closed;
+	float depth = smoothstep(0.04, 0.72, y);
+	float shade = mix(0.72, 1.0, depth) * mix(0.78, 1.0, smoothstep(0.02, 0.23, x));
+	vec3 cream = vec3(0.61, 0.48, 0.32) * shade;
+	float shelf = step(y, 0.23) * step(0.18, fract(x * 3.0)) * step(fract(x * 3.0), 0.86);
+	pane = mix(cream, vec3(0.31, 0.15, 0.07), 0.67 * shelf);
+	float cloth = curtain * step(x, 0.54 + 0.16 * depth);
+	pane = mix(pane, vec3(0.68, 0.61, 0.51) * (0.82 + 0.18 * step(0.25, fract(x * 5.3))), cloth);
+	float poster = posters * max(step(y, 0.37), step(abs(x - 0.67), 0.16) * step(y, 0.84));
+	pane = mix(pane, mix(vec3(0.11, 0.32, 0.32), vec3(0.62, 0.23, 0.12), step(0.45, x)), poster);
+	float leaf = step(abs(x - 0.40) * 1.65 + abs(y - 0.41), 0.36);
+	float leaf_tip = step(abs(x - 0.65) * 1.65 + abs(y - 0.49), 0.27);
+	float pot = step(abs(x - 0.48), mix(0.16, 0.24, depth)) * step(y, 0.21);
+	float foliage = plants * max(leaf, leaf_tip);
+	pane = mix(pane, vec3(0.10, 0.28, 0.13), foliage);
+	pane = mix(pane, vec3(0.49, 0.18, 0.08), plants * pot);
+	// The counter and furniture are silhouettes in front of a darker back wall.
+	float counter = step(y, 0.32) * step(0.41, x);
+	float counter_top = step(abs(y - 0.32), 0.024) * step(0.41, x);
+	float table = step(abs(x - 0.25), 0.15) * step(abs(y - 0.23), 0.021);
+	table = max(table, step(abs(x - 0.25), 0.027) * step(y, 0.23));
+	vec2 lamp_at = vec2((fract(x * 3.0) - 0.5) * 0.72, y - 0.72);
+	float pendants = 1.0 - smoothstep(0.035, 0.058, length(lamp_at));
+	float wire = step(abs(lamp_at.x), 0.012) * step(0.72, y);
+	vec3 back = mix(vec3(0.10, 0.069, 0.052), vec3(0.24, 0.16, 0.105), depth);
+	back = mix(back, vec3(0.20, 0.105, 0.053), counter);
+	back = mix(back, vec3(0.46, 0.27, 0.13), counter_top);
+	back = mix(back, vec3(0.066, 0.045, 0.034), max(table, wire));
+	back = mix(back, vec3(0.78, 0.47, 0.17), pendants);
+	pane = mix(pane, back, cafe);
+	float frosting = frosted * step(y, 0.55);
+	float stripe = max(step(abs(y - 0.524), 0.009), step(abs(y - 0.484), 0.012));
+	pane = mix(pane, mix(vec3(0.31, 0.35, 0.35) * shade, vec3(0.46, 0.50, 0.49), stripe), frosting);
+	float lap = step(fract(m.y / 0.20), 0.24) * (1.0 - smoothstep(0.08, 0.18, px));
+	vec3 steel = mix(vec3(0.19, 0.23, 0.25), paint * 0.84, 0.45);
+	// Closed shops keep the same painted shutter through the day and night.
+	steel = mix(steel, mix(vec3(0.13, 0.31, 0.32), vec3(0.48, 0.21, 0.12), step(0.45, x)),
+			closed * posters * step(y, 0.47)) * (1.0 - 0.35 * lap);
+	float timber = cafe * max(step(min(x, 1.0 - x), 0.09), step(abs(y - 0.77), 0.035));
+	pane = mix(pane, vec3(0.24, 0.087, 0.028), timber);
+	pane = mix(pane, steel, shutter) * mix(1.0, 0.18, lights_on);
+	// The build assigns the same shop schedule to all its panes.
+	float lit = 1.0 - step(7.0, shop_kind);
+	float hue = fract(dye * 7.13);
+	float mixed_lamps = 1.0 - max(cafe, max(float(look == 3.0), frosted));
+	vec3 tint = mix(vec3(1.0, 0.69, 0.38), vec3(0.90, 0.89, 0.78), mixed_lamps * step(0.63, hue));
+	tint = mix(tint, vec3(0.57, 0.78, 0.79), mixed_lamps * step(0.93, hue));
+	float silhouettes = max(max(foliage, plants * pot), max(poster * 0.55, cafe * max(table, counter * 0.65)));
+	float details = max(silhouettes, max(0.42 * cloth, 0.46 * shelf));
+	float ceiling = smoothstep(0.13, 0.92, y);
+	float power = mix(0.49, 0.84, ceiling) * (0.94 + 0.03 * sf + 0.03 * hours);
+	power *= 1.0 - 0.52 * details - frosting * mix(0.19, 0.04, stripe);
+	power = min(0.88, power + cafe * (0.08 * (1.0 - details) + pendants * 0.22));
+	light = tint * (on * lit * power);
+}
+
+vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, float shop_kind, vec2 slant, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
 	vec4 pc = HOUSE_C[t];
@@ -496,7 +619,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 		float opening = win;
 		win *= step(abs(in_wall.x), hw) * step(wb, in_wall.y) * step(in_wall.y, wt);
 		reveal = opening - win;
-		reveal_col = col * mix(mix(0.74, 0.46, step(wt, in_wall.y)), 1.12, step(in_wall.y, wb));
+		reveal_col = col * mix(mix(0.55, 0.33, step(wt, in_wall.y)), 1.04, step(in_wall.y, wb));
 #ifndef NO_FRAMES
 		// The casement: a frame round the pane, a bar down the middle, a transom in the tall old ones.
 		float edge = min(hw - abs(in_wall.x), min(in_wall.y - wb, wt - in_wall.y));
@@ -509,12 +632,27 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float joint = max(step(wy, 0.05), step(sp * 0.5 - 0.04, ax));
 	upper = mix(upper, col * 0.72, joint * pc.z);                                              // panel joints
 	float frame = step(0.01, pb.w) * step(ax, hw + pb.w) * step(wb - pb.w, wy) * step(wy, wt + pb.w);
-	upper = mix(upper, mix(col * 1.14, WHITE_FRAME, white), frame);                                                     // the surround
-	upper = mix(upper, col * 0.78, step(ax, hw + 0.15) * step(wb - 0.14, wy) * step(wy, wb - 0.04));   // the sill's shadow
+	upper = mix(upper, mix(col * 1.07, WHITE_FRAME, white), frame);                                                     // the surround
+	// The sill's shadow, and under one window in three the streak that rain leaves below it.
+	float below = wb - 0.03 - wy;
+	upper = mix(upper, col * 0.62, step(ax, hw + 0.15) * step(0.0, below) * step(below, 0.15));
+	float tell = hash12(cell + 9.1);
+	float streak = step(tell, 0.34 * (1.0 - office)) * step(0.15, below) * step(abs(ax - hw * 0.86), 0.09);
+	upper *= 1.0 - 0.13 * streak * (1.0 - smoothstep(0.2, 0.75, below));
+	// Old plaster: darker in the damp of the first floor's foot and under the eaves, a paler patch here and there.
+	float old_wall = step(0.05, pa.w) + 0.5 * postwar;
+	upper *= 1.0 + old_wall * (0.13 * sin(u * 0.37 + 2.2 * sin(y * 0.23 + s * 40.0)) + 0.04 * sin(u * 1.9 + 3.0 * sin(y * 0.9 + s * 17.0)) - 0.05 + 0.10 * step(hash12(floor(vec2(u / (sp * 2.0) + 0.5, y / fh)) + s * 91.0), 0.16)
+			- 0.10 * (1.0 - smoothstep(0.0, 2.2, y)) - 0.20 * smoothstep(top - 2.8, top - pa.w, h) * tall);
 	float recess = loggia * step(ax, sp * 0.47) * step(0.95, wy);                              // a loggia over its parapet
 	upper = mix(upper, col * 0.5, recess);
 	upper = mix(upper, reveal_col, reveal);
-	upper = mix(upper, glass * mix(1.0, 0.8, loggia), win);
+	// The lintel and one jamb shade the pane.
+	float shade = mix(0.38, 1.0, smoothstep(0.02, 0.42, wt - wy)) * mix(0.72, 1.0, smoothstep(0.02, 0.16, hw - ax));
+	// Somebody lives there: net curtains at the sides, or a blind part of the way down, each house its own mix.
+	float cloth_on = max(step(fract(tell * 7.1), 0.30) * step(hw * (0.35 + 0.3 * tell), ax), step(0.74, fract(tell * 7.1)) * step(wt - wy, pb.y * (0.25 + 0.5 * tell))) * (1.0 - office);
+	vec3 pane_col = mix(glass, mix(vec3(0.46, 0.43, 0.37), vec3(0.30, 0.29, 0.27), step(0.5, fract(tell * 31.0))) * dim, 0.75 * cloth_on * (1.0 - room_on));
+	pane_glow *= mix(0.62, 1.12, clamp((wy - wb) / max(pb.y, 0.1), 0.0, 1.0)) * (1.0 - 0.35 * cloth_on);
+	upper = mix(upper, pane_col * mix(1.0, 0.8, loggia) * mix(shade, 1.0, room_on), win);
 	upper = mix(upper, bar_col * mix(1.0, 0.7, room_on), bars);
 	upper = mix(upper, col * 0.6, mullion);
 	upper = mix(upper, mix(glass, WARM_PALE * 0.9, step(0.5, stair_lit)), stair_win);
@@ -522,13 +660,17 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	// laundry and a dish on a loggia.
 	if (clutter * step(px, 0.3) > 0.0) {
 	float ac = clutter * step(hash12(cell + 4.4), 0.07) * step(hw + 0.12, dx) * step(dx, hw + 0.72) * step(abs(wy - wb - 0.3), 0.24);
-	upper = mix(upper, srgb_to_linear(vec3(0.8, 0.8, 0.78)), ac);
+	upper = mix(upper, srgb_to_linear(vec3(0.8, 0.8, 0.78)) * mix(1.0, 0.68, step(length(vec2(dx - hw - 0.36, wy - wb - 0.3)), 0.17)), ac);
 	float flowers = clutter * step(0.5, pa.w) * step(hash12(cell + 8.8), 0.18) * win * step(wy, wb + 0.26);
 	vec3 bloom = mix(srgb_to_linear(vec3(0.25, 0.42, 0.18)), srgb_to_linear(vec3(0.78, 0.16, 0.14)), step(0.55, fract(dx * 3.1)));
 	upper = mix(upper, mix(srgb_to_linear(vec3(0.35, 0.22, 0.15)), bloom, step(wb + 0.11, wy)), flowers);
-	float wash = clutter * recess * step(hash12(cell + 6.6), 0.4) * step(abs(wy - 1.45), 0.2) * step(fract(dx * 2.2), 0.72);
-	vec3 cloth = mix(mix(vec3(0.85), srgb_to_linear(vec3(0.3, 0.45, 0.75)), step(0.33, fract(dx * 0.7 + s))), srgb_to_linear(vec3(0.8, 0.35, 0.4)), step(0.7, fract(dx * 0.7 + s)));
-	upper = mix(upper, cloth * dim, wash);
+	// Washing on a line: pieces of their own length, in washed-out colours, each pinned to the cord over it.
+	float piece = floor(dx * 2.6);
+	float bit = fract(piece * 0.37 + s * 7.0 + cell.y * 0.23);
+	float hung = clutter * recess * step(hash12(cell + 6.6), 0.2);
+	float wash = hung * step(1.62 - 0.2 - 0.45 * bit, wy) * step(wy, 1.62) * step(0.12, fract(dx * 2.6)) * step(0.25, fract(bit * 5.3));
+	vec3 cloth = mix(mix(vec3(0.56, 0.54, 0.48), vec3(0.16, 0.21, 0.30), step(0.5, bit)), vec3(0.34, 0.17, 0.13), step(0.82, bit));
+	upper = mix(upper, mix(vec3(0.10), cloth, wash) * dim, max(wash, hung * step(abs(wy - 1.63), 0.014)));
 	float dish = clutter * postwar * recess * step(hash12(cell + 2.9), 0.1) * step(length(vec2(dx - sp * 0.25, wy - 1.7)), 0.3);
 	upper = mix(upper, srgb_to_linear(vec3(0.85, 0.85, 0.83)), dish);
 	}
@@ -544,10 +686,20 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	} else {
 	// The ground floor: shop windows under a fascia on some axes, a stairwell's door or a window on the rest.
 	// No carriage gates here: the shader can't tell where a wall ends, and half an arch at a corner shows.
-	vec2 unit = vec2(room_x, s * 77.0);
+	vec2 weight;
+	vec3 stone = ground_stone(pa, pd, office, s, weight);
+	vec3 wall = col;
+	weight = mix(vec2(1.0, 0.8), weight, step(0.5, float(t)));                                // a low house keeps its one wall
+	col = mix(col, stone, 0.4 * step(0.5, float(t))) * weight.x;
+	// Houses with shops carry one band for the names over the whole front.
+	float trade = step(0.3, pc.x);
+	vec3 band_col = mix(stone * 0.72, col * 0.82, step(0.6, fract(s * 23.3)));
 	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
 	vec3 ground = mix(col, col * 0.84, pd.x * step(fract(h / 0.42), 0.12));                    // rustication
-	ground = mix(ground, ground * 0.8, step(h, 0.45));                                        // the plinth
+	ground = mix(ground, col * weight.y / weight.x, step(h, 0.45));                           // the plinth
+	ground = mix(ground, band_col, trade * step(g - 0.65, h) * step(h, g - 0.18));            // the band for the names
+	ground *= mix(0.62, 1.0, smoothstep(0.0, 0.3, g - h));                                    // the string course's shadow
+	float close_pane = mix(0.65, 1.0, smoothstep(0.03, 0.2, px));
 	float door_bay = home * door_axis;
 	if (door_bay > 0.5) {
 #ifndef NO_DOORS
@@ -572,44 +724,43 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 		ground = mix(ground, col * 0.42, step(ax, 0.45) * step(h, 2.2));
 #endif
 	} else if (axis_pick(bay, axis_s * 77.0) <= pc.x) {
-		// On a lit high street (sf, the shop fronts' spill in the lamp-light map) every shop is lit; what is a shop
-		// never changes with the hour.
-		vec3 shop_glow = mix(vec3(0.9, 0.92, 1.0), WARM_PALE, max(step(hash12(unit + 5.1), 0.65), step(0.5, sf) * step(hash12(unit + 2.3), 0.8))) * 1.35 * (1.0 + SHOP_FRONT_GAIN * sf);
-		float lit = on * max(step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on), step(0.5, sf));
+		close_pane = 1.0; // Shops already cap their lights and use the common distance fade below.
 #ifndef NO_SHOPS
 		// A shop's own door fills one side of every other bay, down to the pavement.
 		float leaf_side = step(1.0, mod(bay, 2.0));
-		float leaf = leaf_side * step(-0.42 * sp, dx) * step(dx, -0.42 * sp + 0.95) * step(0.08, h) * step(h, g - 0.72);
+		float leaf = leaf_side * step(-0.42 * sp, dx) * step(dx, -0.42 * sp + 0.95) * step(-0.6, h) * step(h, g - 0.72);
 		float shop_open = max(step(ax, 0.42 * sp) * step(0.45, h) * step(h, g - 0.72), leaf);
 		float dye = hash12(vec2(floor(bay * 0.5), s * 77.0) + 11.3);  // two bays are one shop
 		vec3 paint = mix(mix(srgb_to_linear(vec3(0.17, 0.27, 0.25)), srgb_to_linear(vec3(0.52, 0.20, 0.17)), step(0.36, dye)),
 				mix(srgb_to_linear(vec3(0.44, 0.32, 0.21)), srgb_to_linear(vec3(0.22, 0.28, 0.37)), step(0.66, dye)), step(0.5, dye));
 		paint = mix(paint, srgb_to_linear(vec3(0.84, 0.80, 0.71)), step(0.8, dye));
+		paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.6, 0.1))), 0.08);
 		float front = step(ax, 0.46 * sp);
-		ground = mix(ground, paint * mix(1.0, 1.25, step(g - 0.66, h)), front * step(h, g - 0.16));
-		float board = front * step(g - 0.62, h) * step(h, g - 0.2);
-		glow = paint * (1.8 * on * board * step(hash12(vec2(floor(bay * 0.5), s * 41.0)), 0.6));
+		ground = mix(ground, paint, front * step(0.45, h) * step(h, g - 0.65));
 		if (shop_open > 0.5) {
 			vec2 in_shop = vec2(dx, h) - clamp(slant * (mix(0.22, 0.5, leaf) * near), vec2(-0.6), vec2(0.6));
 			float shop_l = mix(-0.42 * sp + 0.95 * leaf_side, -0.42 * sp, leaf);
 			float shop_r = mix(0.42 * sp, -0.42 * sp + 0.95, leaf);
-			float shop_b = mix(0.45, 0.08, leaf);
+			float shop_b = mix(0.45, -0.6, leaf);
 			float shop_pane = step(shop_l, in_shop.x) * step(in_shop.x, shop_r) * step(shop_b, in_shop.y) * step(in_shop.y, g - 0.72);
 			float shop_edge = min(min(in_shop.x - shop_l, shop_r - in_shop.x), min(in_shop.y - shop_b, g - 0.72 - in_shop.y));
 			shop_edge = min(shop_edge, mix(abs(in_shop.y - (g - 1.3)), abs(in_shop.y - 2.15), leaf));
 			float shop_bars = shop_pane * clamp((0.05 - shop_edge) / max(px, 0.004) + 0.5, 0.0, 1.0) * clamp(0.1 / max(px, 0.004), 0.0, 1.0);
-			// Goods in the window: dark blocks of uneven height on the sill, a step behind the glass.
-			float item = floor(in_shop.x / 0.42);
-			float goods = shop_pane * (1.0 - leaf) * step(in_shop.y, 0.5 + 0.95 * hash12(vec2(item, bay + s * 31.0))) * step(0.35, hash12(vec2(item + 3.0, bay + s * 17.0)));
-			ground = mix(paint * 0.5, window_col * mix(1.0, 0.6, lit) * mix(1.0, 0.45, goods), shop_pane);
-			ground = mix(ground, mix(paint * 1.6, WHITE_FRAME * 0.8, 0.3), shop_bars);
-			glow = shop_glow * (lit * shop_pane * (1.0 - 0.8 * goods) * (1.0 - 0.8 * shop_bars));
+			vec3 shop_day;
+			vec3 shop_light;
+			ordinary_shop(in_shop, g, sp, px, bay, axis_s, shop_kind, sf, on, paint, shop_day, shop_light);
+			ground = mix(paint * 0.4, shop_day, shop_pane);
+			vec3 timber = mix(paint * 1.6, WHITE_FRAME * 0.8, 0.3);
+			ground = mix(ground, timber, shop_bars);
+			glow = shop_light * shop_pane * (1.0 - 0.8 * shop_bars);
 		}
 #else
 		float shop_win = step(ax, 0.38 * sp) * step(0.4, h) * step(h, g - 0.7);
-		ground = mix(ground, col * 0.8, step(g - 0.62, h) * step(h, g - 0.32));
-		ground = mix(ground, window_col * mix(1.0, 0.6, lit), shop_win);
-		glow = shop_glow * (lit * shop_win);
+		vec3 shop_day;
+		vec3 shop_light;
+		ordinary_shop(vec2(dx, h), g, sp, px, bay, axis_s, shop_kind, sf, on, band_col, shop_day, shop_light);
+		ground = mix(ground, shop_day, shop_win);
+		glow = shop_light * shop_win;
 #endif
 	} else {
 		float gb = max(wb, 0.9);
@@ -623,21 +774,21 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 		gbar = gwin * clamp((bar_w - gedge) / max(px, 0.004) + 0.5, 0.0, 1.0) * clamp(1.6 * bar_w / max(px, 0.004), 0.0, 1.0);
 #endif
 		float gframe = step(0.01, pb.w + white) * step(ax, hw + 0.12) * step(gb - 0.12, h) * step(h, gt + 0.12);
-		ground = mix(ground, mix(col * 1.14, WHITE_FRAME, white), gframe);
-		ground = mix(ground, col * mix(mix(0.74, 0.46, step(gt, in_g.y)), 1.12, step(in_g.y, gb)) * 0.9, gopen);
-		ground = mix(ground, glass, gwin);
+		ground = mix(ground, mix(col * 1.07, WHITE_FRAME, white), gframe);
+		ground = mix(ground, col * mix(mix(0.55, 0.33, step(gt, in_g.y)), 1.04, step(in_g.y, gb)), gopen);
+		ground = mix(ground, glass * mix(mix(0.5, 1.0, smoothstep(0.02, 0.3, gt - h)), 1.0, room_on), gwin);
 		ground = mix(ground, bar_col, gbar);
 		glow = pane_glow * (gwin * (1.0 - gbar));
 	}
 	c = ground;
-	// Close by a lit pane stays under the tone map's white, so its bars and goods still show.
-	glow *= mix(0.65, 1.0, smoothstep(0.03, 0.2, px));
+	col = wall;
+	glow *= close_pane;
 	}
 	// The cornice and its shadow, or a flat attic band; nothing glows under them.
-	c = mix(c, col * 0.66, tall * has_cornice * step(top - pa.w - 0.25, h));
-	c = mix(c, col * 1.15, tall * has_cornice * step(top - pa.w, h));
+	c = mix(c, col * 0.52, tall * has_cornice * step(top - pa.w - 0.3, h));
+	c = mix(c, col * 1.08, tall * has_cornice * step(top - pa.w, h));
 	c = mix(c, col * 0.93, tall * (1.0 - has_cornice) * step(top - 0.5, h));
-	glow *= (1.0 - tall * step(top - mix(0.5, pa.w + 0.25, has_cornice), h)) * mix(0.6, 1.0, smoothstep(0.03, 0.12, px));
+	glow *= (1.0 - tall * step(top - mix(0.5, pa.w + 0.3, has_cornice), h)) * mix(0.6, 1.0, smoothstep(0.03, 0.12, px));
 	return c;
 }
 
@@ -657,6 +808,11 @@ const int M_SKIN = 13;
 const int M_GOTHIC = 14;
 const int M_PANE = 15;
 const int M_ICE = 16;
+// One number of a row by compares: reading a vector at an index worked out per pixel (SPIR-V's
+// OpVectorExtractDynamic) is what some phone drivers don't link.
+#define PICK4(row, at) ((row).x * int((at) == 0) + (row).y * int((at) == 1) + (row).z * int((at) == 2) + (row).w * int((at) == 3))
+const int M_SHOP_SIGN = 17;
+
 // Reserved bridge profiles. check_deck_surface syncs them with landmarks/river.gd.
 const float SWIETO_PYLON_PARAM = 0.375;
 const float SWIETO_STAY_PARAM = 0.75;
@@ -2056,7 +2212,10 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		if (all(bvec3(wall, top > 2.0, uv.y > top - 0.5))) {
 			return col * 1.12;
 		}
-		return col * grain;
+		// A plastered wall is never one clean colour: broad stains, and a darker foot where the street splashes it.
+		float stain = 0.5 + 0.5 * sin(uv.x * 0.37 + 2.2 * sin(uv.y * 0.23 + uv.x * 0.11));
+		float worn = mix(0.90, 1.03, stain) * mix(0.80, 1.0, smoothstep(0.1, 1.7, uv.y));
+		return col * grain * mix(1.0, worn, float(wall) * step(4.0, top));
 	} else if (mode == M_ATTIC) {
 		// A parapet: the top part cut into merlons (param = its height / 10 m).
 		float height = max(param * 10.0, 0.6);
@@ -2117,9 +2276,12 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			if (all(bvec2(lights_on > 0.001, param < 0.96))) {
 				vec3 tone = param < 0.89 ? vec3(1.0, 0.50, 0.18)
 					: (param < 0.92 ? vec3(1.0, 0.82, 0.62) : vec3(0.69, 0.88, 1.0));
-				glow = tone * glass * 2.05;
+				glow = tone * glass * 1.25;
 			}
-			return mix(col, srgb_to_linear(sky_colour), 0.16) * mix(0.42, 1.0, glass);
+			vec3 g = mix(col, srgb_to_linear(sky_colour), 0.16) * mix(0.42, 1.0, glass);
+			glow *= mix(1.0, 0.72, step(top, 7.0));
+			shop_glass(g, glow, show_window(uv, top), 0.02, fwidth(uv.y), max(top, 7.0) * step(7.0, top));
+			return g;
 		}
 		if (all(bvec2(pavilion, param > 0.6))) {
 			// param 0.75: the Rotunda (the Mac photo check, 2026-11-01): green-grey panes floor
@@ -2135,6 +2297,8 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 				glow = vec3(1.0, 0.76, 0.4) * (0.95 + 0.3 * hash12(vec2(floor(uv.x / 2.69), floor(uv.y / 3.5))));
 				g *= 0.35;
 			}
+			glow *= mix(1.0, 0.72, step(top, 7.0));
+			shop_glass(g, glow, show_window(uv, top), 0.02, fwidth(uv.y), max(top, 7.0) * step(7.0, top));
 			return g;
 		}
 		float is_pavilion = float(pavilion);
@@ -2166,6 +2330,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			glow = tone * (0.9 + 0.35 * hash12(vec2(floor(uv.x / 1.6), floor(uv.y / 4.2))));
 			c *= 0.4;
 		}
+		shop_glass(c, glow, uv + vec2(0.0, 9.0 * (1.0 - is_pavilion)), hash12(vec2(floor(uv.x / 5.1), 5.3)), fwidth(uv.y), top);
 		return c;
 	} else if (mode == M_PANE) {
 		// One pane of a modelled block: param packs its night (class, rank, colour), so it is lit whole.
@@ -2181,6 +2346,13 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		glow = mix(bare, glow, home);
 		pane = mix(pane, room, home);
 #endif
+		// Over the shops: a blind part of the way down in two windows of five, and a lit room brighter under its ceiling.
+		float tell = fract(param * 1873.3);
+		float blind = step(tell, 0.4) * step(4.2, top) * step(top - uv.y, 0.25 + 2.6 * tell);
+		pane = mix(pane, mix(vec3(0.42, 0.38, 0.31), vec3(0.24, 0.26, 0.27), step(0.5, fract(tell * 23.0))) * daylight, blind);
+		glow *= mix(1.0, mix(0.5, 1.1, clamp(1.0 - (top - uv.y) / 1.8, 0.0, 1.0)) * (1.0 - 0.45 * blind), step(4.2, top));
+		pane *= lintel_shade(top, uv.y);
+		shop_glass(pane, glow, uv + vec2(0.0, 9.0 * step(top, -99.0)), hash12(vec2(floor(param * 4096.0), 5.3)), fwidth(uv.y), top);
 		return pane;
 	} else if (mode == M_ICE) {
 		// A rink's ice (boar reel, F 12 Dec "the ice must shine where people skate"): the sky
@@ -2282,6 +2454,102 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			glow = mix(glow, col * vec3(0.92, 0.98, 1.04) * gain, float(abs(param - SWIETO_STAY_PARAM) < 0.01));
 		}
 		return col * (0.96 + 0.06 * value_noise(wp.xz * 0.5));
+	} else if (mode == M_SHOP_SIGN) {
+		// Matches the trade order in ordinary_shop_dress.gd. Packed masks avoid indexed
+		// const tables on the old Adrenos. UV2.y carries the trade and the width in metres / 16.
+		int trade = clamp(int(floor(top)), 0, 127);
+		float width = max(0.1, fract(top) * 16.0);
+		vec2 p = vec2(uv.x, -uv.y - 1.0);
+		float ink;
+		if (param > 0.25) {
+			// A blade's icon is a 7 by 7 mask split after the fourth row.
+			ivec2 dot_at = ivec2(floor((p - vec2(0.15, 0.08)) * vec2(10.0, 8.333333)));
+			int bit = clamp(dot_at.x, 0, 6) + 7 * clamp(dot_at.y, 0, 6);
+			int icon = (trade & 15) - 4 * int(trade == 56); // HERBATY uses the cup
+			ivec4 icon_lo_row = ivec4(183143936, 114073344, 25363968, 59607580) * int((icon >> 2) == 0) +
+					ivec4(164593664, 251654528, 17109248, 59416320) * int((icon >> 2) == 1) +
+					ivec4(266800640, 89104128, 236466224, 72327361) * int((icon >> 2) == 2) +
+					ivec4(266017808, 266798088, 59744028, 196055576) * int((icon >> 2) == 3);
+			int icon_lo = PICK4(icon_lo_row, icon & 3);
+			ivec4 icon_hi_row = ivec4(8063, 7742, 7708, 132904) * int((icon >> 2) == 0) +
+					ivec4(495166, 900087, 891668, 1044) * int((icon >> 2) == 1) +
+					ivec4(3612, 42, 200505, 3626) * int((icon >> 2) == 2) +
+					ivec4(16347, 132124, 132124, 4437) * int((icon >> 2) == 3);
+			int icon_hi = PICK4(icon_hi_row, icon & 3);
+			int mask = int(bit < 28) * icon_lo + int(bit >= 28) * icon_hi;
+			float inside = float(all(bvec4(dot_at.x >= 0, dot_at.x < 7, dot_at.y >= 0, dot_at.y < 7)));
+			ink = inside * float((mask >> (bit % 28)) & 1);
+		} else {
+			// Six 5-bit letters and a seventh if needed, with a 3 by 5 mask per glyph.
+			int group = trade >> 2;
+			int slot = trade & 3;
+			ivec4 word_row = ivec4(2236579, 308577517, 538050, 550541799) * int(group == 0) +
+					ivec4(48167, 1443178, 141002087, 1623242) * int(group == 1) +
+					ivec4(41039169, 154714482, 17075945, 204524) * int(group == 2) +
+					ivec4(535692, 24400406, 545512, 548552427) * int(group == 3) +
+					ivec4(102602, 546347304, 549489751, 149227) * int(group == 4) +
+					ivec4(1293351, 252746119, 199881, 729125066) * int(group == 5) +
+					ivec4(203912, 10199084, 1347305, 417707523) * int(group == 6) +
+					ivec4(269682729, 17502567, 785424533, 409447564) * int(group == 7) +
+					ivec4(6529474, 1351823, 217204077, 1432850) * int(group == 8) +
+					ivec4(149543, 47334453, 140624428, 21010519) * int(group == 9) +
+					ivec4(217820817, 204520, 35572, 154904617) * int(group == 10) +
+					ivec4(24350998, 438000993, 548548756, 24387075) * int(group == 11) +
+					ivec4(440620066, 781638922, 3641900, 440606146) * int(group == 12) +
+					ivec4(1150710, 373499946, 10203186, 210931143) * int(group == 13) +
+					ivec4(437333125, 517490018, 41244712, 460675815) * int(group == 14) +
+					ivec4(729122285, 17158602, 440479468, 545312906) * int(group == 15) +
+					ivec4(209226794, 12001423, 140617767, 409958) * int(group == 16) +
+					ivec4(4633640, 7756999, 140775841, 557881431) * int(group == 17) +
+					ivec4(243750090, 1727842, 224431849, 41158707) * int(group == 18) +
+					ivec4(46226, 209293591, 373497288, 762599) * int(group == 19) +
+					ivec4(209770219, 449328162, 208995591, 140772897) * int(group == 20) +
+					ivec4(24157223, 246559944, 4840807, 43473) * int(group == 21) +
+					ivec4(383124746, 449555505, 8105681, 548122124) * int(group == 22) +
+					ivec4(11749511, 326317800, 4474927, 546859) * int(group == 23) +
+					ivec4(550669762, 43529260, 270148652, 154702194) * int(group == 24) +
+					ivec4(241239393, 546520809, 243407526, 209074439) * int(group == 25) +
+					ivec4(1334481, 278956, 709103337, 546512950) * int(group == 26) +
+					ivec4(51691874, 4400879, 248906947, 245087796) * int(group == 27) +
+					ivec4(591977844, 546352338, 236608675, 680672296) * int(group == 28) +
+					ivec4(306545873, 211206691, 319336502, 143373035) * int(group == 29) +
+					ivec4(289621046, 204519, 43031249, 53996) * int(group == 30) +
+					ivec4(6532236, 272836647, 211333642, 209017578) * int(group == 31);
+			int word = PICK4(word_row, slot);
+			ivec4 last_group_row = ivec4(512, 3072, 352, 0) * int((group >> 2) == 0) +
+					ivec4(0, 196800, 0, 0) * int((group >> 2) == 1) +
+					ivec4(7168, 0, 4, 0) * int((group >> 2) == 2) +
+					ivec4(1, 32768, 48, 0) * int((group >> 2) == 3) +
+					ivec4(0, 11264, 6, 0) * int((group >> 2) == 4) +
+					ivec4(7, 192, 16, 0) * int((group >> 2) == 5) +
+					ivec4(16384, 1025, 0, 197632) * int((group >> 2) == 6) +
+					ivec4(38916, 230624, 23, 4224) * int((group >> 2) == 7);
+			int last_group = PICK4(last_group_row, group & 3);
+			int last = (last_group >> (slot * 5)) & 31;
+			float letters = 4.0 + float(word >= 1048576) + float(word >= 33554432) + float(last > 0);
+			float cells = 4.0 * letters - 1.0;
+			float pitch = min(0.112, width * 0.82 / cells);
+			vec2 dot_at = vec2((p.x - 0.5) * width / pitch + cells * 0.5, (p.y - 0.17) / 0.132);
+			ivec2 cell = ivec2(floor(dot_at));
+			int place = clamp(cell.x / 4, 0, 6);
+			int letter = (word >> (min(place, 5) * 5)) & 31;
+			letter = int(place < 6) * letter + int(place == 6) * last;
+			ivec4 glyph_row = ivec4(0, 23530, 15083, 25166) * int((letter >> 2) == 0) +
+					ivec4(29391, 23533, 29847, 23277) * int((letter >> 2) == 1) +
+					ivec4(29257, 24573, 4843, 23275) * int((letter >> 2) == 2) +
+					ivec4(14478, 9367, 31597, 24557) * int((letter >> 2) == 3) +
+					ivec4(9389, 29351, 4815, 11046) * int((letter >> 2) == 4) +
+					ivec4(15211, 27470, 23549, 31599) * int((letter >> 2) == 5);
+			int glyph = PICK4(glyph_row, letter & 3);
+			int column = cell.x & 3;
+			int shift = clamp(cell.y, 0, 4) * 3 + column;
+			float inside = float(all(bvec4(cell.x >= 0, float(cell.x) < cells, column < 3, uint(cell.y) < 5u)));
+			ink = inside * float((glyph >> shift) & 1);
+		}
+		float edge = min(min(p.x, 1.0 - p.x) * width, min(p.y, 1.0 - p.y) * 0.48);
+		ink *= 1.0 - step(0.625, param); // the neon is the only lettering on a plain fascia
+		col = mix(col * mix(0.58, 1.1, step(0.026, edge)), vec3(0.72, 0.58, 0.39), ink);
+		glow = col * (0.23 + 0.08 * smoothstep(0.1, 0.9, p.y)) + vec3(0.15, 0.11, 0.06) * ink;
 	}
 	return col;
 }
@@ -2482,7 +2750,7 @@ void fragment() {
 	// Metres per pixel along the wall, taken here in uniform control flow (house_facade's fade).
 	vec2 pixel = vec2(fwidth(UV.x), fwidth(UV.y));
 	float px = max(pixel.x, pixel.y);
-	int mode = style_x >= 2.0 ? int(style_x) : 0;
+	int mode = int(style_x) * int(style_x >= 2.0);
 	// How far the sight line slides along the wall and up it for a metre into it (house_facade's holes).
 	// UV.x runs either way along a wall, so its direction comes from the derivatives.
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
@@ -2554,7 +2822,10 @@ void fragment() {
 		if (t == T_OLDTOWN) {
 			col = old_town_facade(col, UV.x, UV.y, sd, style.y, glow);
 		} else {
-			col = house_facade(t, col, UV.x, UV.y, sd, style.y, px, sf, slant, glow);
+			float overlay = step(style.y, -5.0);
+			float shop_schedule = step(style.y, -512.0);
+			float shop_kind = round((1.0 - COLOR.a) * mix(64.0, 128.0, shop_schedule)) * overlay - 1.0;
+			col = house_facade(t, col, UV.x, UV.y, sd, mix(style.y, -style.y - 512.0 * shop_schedule, overlay), px, sf, shop_kind, slant, glow);
 		}
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, glow);
@@ -2597,7 +2868,7 @@ void fragment() {
 	}
 
 	if (all(bvec2(lights_on > 0.001, (any(bvec2(walls, mode > 0)))))) {
-		if (walls) {
+		if (all(bvec2(walls, mode != M_SHOP_SIGN))) {
 			// Street lamps light the lower floors facing them: sample the pools a step
 			// out from the wall, so a wall only catches the lamps on its own side.
 			// On a lit shop front (sf) the spill lights the ground floor, not the floors above it (a dim lamp's wash there).

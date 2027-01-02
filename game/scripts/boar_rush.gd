@@ -480,9 +480,10 @@ func _set_up() -> void:
 		left = 1.5
 
 
-func _put_car() -> void:
-	var at := _start_at()
-	var d := Vector2(_place["toward"][0], _place["toward"][1]) - at
+## The car at the round's place `from`, facing `toward`.
+func _put_car(from := "start", toward := "toward") -> void:
+	var at := Vector2(_place[from][0], _place[from][1])
+	var d := Vector2(_place[toward][0], _place[toward][1]) - at
 	_place_car.call(Vector3(at.x, _ground(at), at.y), atan2(-d.x, -d.y))
 	car.reset_motion()
 	if _trailer != null:
@@ -956,7 +957,8 @@ func _auto_button() -> int:
 	return 2 if _asks else 1
 
 
-## However it ends: the player's car without the trailer, where it was hooked on, no horn, no dots, the city as it was.
+## However it ends: the player's car without the trailer, in a lane of Świętokrzyska (the round's start stands among the
+## Palace's wings, 155 m from a street), no horn, no dots, the city as it was.
 func _ended() -> void:
 	if stage == Stage.NONE:
 		return
@@ -978,7 +980,7 @@ func _ended() -> void:
 	_was.clear()
 	car.tow_top = 0.0
 	_trailer.visible = false
-	_put_car()
+	_put_car("exit", "exit_toward")
 
 
 # --- what the director and main.gd ask ---------------------------------------------------------
@@ -1063,6 +1065,11 @@ func _free_side() -> float:
 func target_arrow() -> bool:
 	return has_target() and (_target.distance_to(car.global_position) > ARROW_M
 			or _street_view() and _seen.is_valid() and not bool(_seen.call(_target)))
+
+
+## A group can already be behind the driver when the car is only a few metres away.
+func target_arrow_min_distance() -> int:
+	return 0
 
 
 func target_by_road() -> bool:

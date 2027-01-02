@@ -487,6 +487,11 @@ func target_arrow() -> bool:
 	return true
 
 
+## Beyond this distance, the HUD can show the directional arrow for an activity's target.
+func target_arrow_min_distance() -> int:
+	return 12
+
+
 ## Whether the navigation guide should find a road to this destination.
 func target_by_road() -> bool:
 	return true

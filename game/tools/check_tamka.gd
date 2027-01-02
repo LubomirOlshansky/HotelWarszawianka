@@ -272,6 +272,9 @@ func _plates(data: Dictionary) -> int:
 				problems.append("the plate %s has letters the font lacks: %s" % [name, lost])
 	if _plate_vertices("Tamka") != _plate_vertices("TAMKA"):
 		problems.append("a plate written in mixed case is not drawn whole")
+	# Low once built them without a name: empty navy boards on every phone Auto puts at Low.
+	if _plate_vertices("Tamka", true) < _plate_vertices("Tamka"):
+		problems.append("a plate at the Low level lacks letters")
 	for a in spots.size():
 		var sp: Dictionary = spots[a]
 		if str(sp["along"]) == "" or str(sp["across"]) == "" or sp["along"] == sp["across"]:
@@ -297,10 +300,10 @@ func _plates(data: Dictionary) -> int:
 	return spots.size()
 
 
-func _plate_vertices(name: String) -> int:
+func _plate_vertices(name: String, coarse := false) -> int:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Props.add_street_plates(st, Transform3D.IDENTITY, name, "")
+	Props.add_street_plates(st, Transform3D.IDENTITY, name, "", coarse)
 	return (st.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 
 

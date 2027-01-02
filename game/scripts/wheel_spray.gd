@@ -199,7 +199,8 @@ func _advance(i: int, pose: Transform3D, speed: float, half: Vector2, wet: float
 		var t := clampf((when - last) / (_clock - last), 0.0, 1.0)
 		var at := e.pose.interpolate_with(pose, t)
 		var pace := smoothstep(SLOW, FULL, lerpf(e.speed, speed, t))
-		var side := -1.0 if tick % 2 == 0 else 1.0
+		var side_tick := tick if i == 0 else tick >> 1
+		var side := -1.0 if side_tick % 2 == 0 else 1.0
 		_puff(i, at, half, when, pace, wet, red, side, tick)
 		if i == 0 and _cap >= 48:
 			_puff(i, at, half, when, pace, wet, red, -side, tick)

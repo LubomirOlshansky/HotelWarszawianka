@@ -28,7 +28,7 @@ class TestMap extends Fakes.FlatMap:
 	func in_tunnel(_x: float, _z: float, _y: float) -> bool:
 		return tunnel
 
-	func raise_at(_x: float, _z: float) -> float:
+	func raise_at(_x: float, _z: float, _include_trams := true) -> float:
 		return median
 
 
@@ -245,6 +245,17 @@ func _traffic_checks() -> void:
 	var selected := _spray._nearest
 	_expect(selected[0] == _traffic._active[1] and selected[1] == _traffic._active[2]
 			and selected[2] == _traffic._active[3], "only the three nearest moving cars within 35 m are selected")
+	_spray.births.clear()
+	for i in 12:
+		_frame()
+	var driver: Traffic.Driver = selected[1]
+	var left := false
+	var right := false
+	for p: Vector4 in _spray.births:
+		if absf(p.z - driver.pos.z) < 3.0:
+			left = left or p.x < driver.pos.x
+			right = right or p.x > driver.pos.x
+	_expect(left and right, "a moving traffic car sprays from both wheels on its half-rate ticks")
 	var tail := _spray.reflection
 	_car.brakes_on = true
 	_frame()

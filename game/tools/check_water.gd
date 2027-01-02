@@ -110,7 +110,7 @@ func _initialize() -> void:
 	_t0 = Time.get_ticks_msec()
 	# Loop 3c: the streamed city, every sector: the prebuilt sector scenes (--prebuilt) or the
 	# sectors built from their files (the runtime path).
-	map = SectorStreamer.open_whole(root, prebuilt)
+	map = SectorStreamer.open_whole(root, prebuilt, true)
 	graph = LaneGraph.new(map.data["graph"], map)
 	_query = PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()

@@ -45,6 +45,7 @@ extends Node3D
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
 ## Karowa's night rally: still_reel_rally.gd IDS; Hotel Warszawa's star and its roof snow: still_reel_hotel.gd IDS.
 ## Towarowa in a few years, its flying cars: still_reel_future.gd IDS.
+## Dworzec Wileński's lads, regulars and boar riders: still_reel_praga.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## "marks": [[x, z, x, z, ...], ...]: dark tyre marks on what one walks on there (a bridge's deck), each one brush of rubber.
 ## "door": true lets one walk into a house: its way ends inside a real doorway.
@@ -83,6 +84,7 @@ const Knit := preload("res://scripts/still_reel_knit.gd")
 const Rally := preload("res://scripts/still_reel_rally.gd")
 const Future := preload("res://scripts/still_reel_future.gd")
 const Hotel := preload("res://scripts/still_reel_hotel.gd")
+const Praga := preload("res://scripts/still_reel_praga.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -366,13 +368,13 @@ static func _tram_meshes(mesh: String) -> Array:
 static func _kind(mesh: String) -> String:
 	if mesh.begins_with("tram_"):
 		return "tram"
-	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon"]:
+	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon", "goer0", "goer1", "goer2", "goer3", "angel", "shepherd", "legion", "lung", "banner"]:
 		return "person"
 	if mesh in ["bus", "plough", "coach"]:
 		return "bus"
 	if mesh in ["bike", "roadie", "moto", "scooter", "sledge", "mounted"]:
 		return "bike"
-	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool", "camera_flash", "star_shades", "star_chain", "star_hat", "roof_slab", "roof_burst", "roof_heap", "snow_lump"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
+	if mesh in ["flake", "wurst", "puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool", "camera_flash", "star_shades", "star_chain", "star_hat", "roof_slab", "roof_burst", "roof_heap", "snow_lump"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
 	return "car" if mesh in ["car", "taxi", "van", "police", "teslo", "teslo_fly", "city_sedan", "city_suv", "city_hatch", "city_van", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
@@ -638,6 +640,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		return Rally.mesh(id)
 	if id in Future.IDS:
 		return Future.mesh(id)
+	if id in Praga.IDS:
+		return Praga.mesh(id)
 	if id in Hotel.IDS:
 		return Hotel.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)

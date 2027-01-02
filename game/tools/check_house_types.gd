@@ -11,10 +11,16 @@ extends SceneTree
 ## (no shop windows) and Jazdów's houses their dark timber, on both paths. Prints an estimate of the typed houses per zone by the OSM
 ## rule (the game's own count is the build's `house types:` line).
 ##   godot --headless --path game --script res://tools/check_house_types.gd
+## Pass -- --shops --nosave to exercise just the ordinary ground-floor fixtures.
 
+const FloorCheck := preload("res://tools/check_floor_level.gd")
+const FacadeSections := preload("res://scripts/facade_sections.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
+const HouseRelief := preload("res://scripts/house_relief.gd")
+const EyeView := preload("res://scripts/eye_view.gd")
+const Neon := preload("res://scripts/neon_signs.gd")
 
 ## Accuracy targets in basis points. The majority-host audit found 22/34 modern fronts
 ## (64.7059%) at the current baseline. Coverage is reported separately.
@@ -26,7 +32,24 @@ const MAX_SATURATION := 0.62
 var failed := 0
 
 
+class ClearFacadeSite:
+	var sites: Array[Dictionary] = []
+
+	func replaces(_at: Vector2) -> bool:
+		return false
+
+	func skin_at(_bounds: Rect2) -> Dictionary:
+		return {}
+
+
 func _initialize() -> void:
+	if "--shops" in OS.get_cmdline_user_args():
+		_awnings()
+		_ordinary_shops()
+		if failed == 0:
+			print("check_house_types: OK (shops)")
+		quit(1 if failed > 0 else 0)
+		return
 	var d := HouseTypes.data()
 	var types: Dictionary = d.get("types", {})
 	_expect(not types.is_empty(), "types listed")
@@ -149,8 +172,9 @@ func _initialize() -> void:
 		_wall_roles(map)
 		_pilot_facades(map)
 	_overlap_examples()
-	_whole_windows()
 	_district_examples()
+	_house_relief()
+	_sections()
 	if failed == 0:
 		print("check_house_types: OK")
 	quit(1 if failed > 0 else 0)
@@ -649,6 +673,7 @@ func _wall_roles(map: Dictionary) -> void:
 ## by the city; the MDM block keeps its shader row and a street frontage.
 func _pilot_facades(map: Dictionary) -> void:
 	var mb := MapBuilder.new()
+	mb._load_shop_dress()
 	var marks := MapBuilder.Landmarks.new(mb, map)
 	var rear_found := false
 	var mdm_found := false
@@ -725,12 +750,16 @@ func _district_examples() -> void:
 	_expect(HouseTypes.service_type({"kind": "yes"}, "3333", 4.3, false) == 0, "unknown stays unknown without yard evidence")
 	_expect(HouseTypes.service_type({"kind": "garage"}, "", 4.3, false) == 0, "garage classification stays in the district")
 	_closed_court()
+	_awnings()
+	_ordinary_shops()
+	_whole_windows()
 	_boundary_run()
 
 
 ## The survey normal points away from the centre of a closed ring, into the building.
 func _closed_court() -> void:
 	var mb := MapBuilder.new()
+	mb._load_shop_dress()
 	var plan := PackedVector2Array([Vector2(-8, -8), Vector2(24, -8), Vector2(24, 24), Vector2(-8, 24)])
 	var court := PackedVector2Array([Vector2.ZERO, Vector2(16, 0), Vector2(16, 16), Vector2(0, 16)])
 	var district := {"p": plan, "courts": [court]}
@@ -758,6 +787,7 @@ func _closed_court() -> void:
 ## The matched wall takes the pilot's stone finish. Other walls keep the ordinary city's style.
 func _boundary_run() -> void:
 	var mb := MapBuilder.new()
+	mb._load_shop_dress()
 	var outline := [-8, -8, 22, -8, 22, 8, -8, 8]
 	var plan := HouseTypes._ring(outline)
 	var boundary := PackedVector2Array([Vector2(-10, -20), Vector2(12, -20), Vector2(12, 20), Vector2(-10, 20)])
@@ -796,10 +826,408 @@ func _boundary_run() -> void:
 	mb.free()
 
 
+## No awning hangs lower than 2.10 m over the pavement (house_entrances.gd): a panel block's low ground floor gets none,
+## an old house's shops keep some. Flat ground, every type, 200 walls each.
+func _awnings() -> void:
+	var with_cloth := {}
+	for type in HouseTypes.ROWS:
+		for i in 200:
+			var style := HouseTypes.encode(type, (i + 0.5) / 200.0)
+			var parts := HouseEntrances.wall(Vector2.ZERO, Vector2.RIGHT, 60.0, Vector2.DOWN, 0.0, Vector2(0.0, 1.0), style, 20.0,
+					func(_x: float, _z: float) -> float: return 0.0)
+			for at: int in (parts["pos"] as Array).size():
+				if not HouseEntrances.CLOTHS.has(parts["col"][at]):
+					continue
+				with_cloth[type] = true
+				_expect((parts["pos"][at] as Vector3).y >= HouseEntrances.AWNING_CLEAR, "type %d: an awning hangs at %.2f m" % [
+						type, (parts["pos"][at] as Vector3).y])
+	_expect(not with_cloth.has(8), "a panel block's low shops have awnings")
+	_expect(not with_cloth.is_empty(), "no type has an awning at all")
+
+
+## The board covers exactly the true single/pair opening. Its writing and the two painted
+## sides of the blade follow world facing, and the strongest possible repeat of a look
+## (an entire row of shops offering the same kind) is broken across house and sector seams.
+func _ordinary_shops() -> void:
+	var sight: GDScript = (load("res://scripts/ordinary_shop_dress.gd") as GDScript).BoardSight
+	_expect(sight.LENSES == [Vector2(EyeView.BACK, EyeView.UP), Vector2(EyeView.HIGH_BACK, EyeView.HIGH_UP)],
+			"the boards are judged from the game's own Behind cameras")
+	var mb := MapBuilder.new()
+	mb._load_shop_dress()
+	var kit: GDScript = mb._shop_dress
+	var ground := func(x: float, z: float) -> float: return x * 0.01 - z * 0.035
+	var n := Vector2.DOWN
+	var count := 0
+	var wide := 0
+	var blades := 0
+	var neons := 0
+	var projections := 0
+	var lifted := 0
+	var dark := 0
+	for seed in 24:
+		var style := HouseTypes.encode(1, (seed + 0.5) / 24.0)
+		var grid := HouseTypes.facade_grid(style)
+		var f := MapBuilder.FacadeFront.new()
+		f.dir = Vector2.RIGHT
+		f.n = n
+		f.top = 18.0
+		f.length = grid.z * 6.0
+		f.paint = Color.BEIGE
+		var awnings: Array[Vector2] = []
+		var fit := Vector2(grid.z * 20.0, 1.0)
+		var section: FacadeSections.Section = null
+		if seed % 3 != 0:
+			section = FacadeSections.Section.new(Vector2(0, f.length), fit, style, f.paint)
+			section.fit_height(grid.x + 0.75, f.top, 0.6, seed % 3 == 1)
+		mb._note_sign_line(f, f.a, f.length, fit, style, f.paint, awnings, section)
+		var regular := mb._sign_lines.duplicate()
+		mb._sign_lines.clear()
+		fit = Vector2(fit.x + f.length, -1.0)
+		mb._note_sign_line(f, f.a, f.length, fit, style, f.paint, awnings, section)
+		var mirrored := mb._sign_lines.duplicate()
+		mb._sign_lines.clear()
+		_expect(regular.size() == mirrored.size(), "mirrored frontage has the same opening count")
+		for i in mini(regular.size(), mirrored.size()):
+			var shop: Dictionary = regular[i]
+			var reverse: Dictionary = mirrored[i]
+			_expect(is_equal_approx(float(reverse.mid.x) + float(shop.mid.x), f.length), "mirrored jambs keep their true centre")
+			for part: Dictionary in [shop, reverse]:
+				count += 1
+				wide += int(part.panes.size() == 2)
+				dark += int(part.look == kit.SHOP_LOOKS - 1)
+				for pane: Vector2 in part.panes:
+					var u: float = part.u + (pane.x + pane.y) * 0.5 * part.fit.y
+					var bay := floorf(u / grid.z)
+					_expect(not HouseEntrances.is_door(bay, HouseEntrances.axis_seed(style), HouseTypes.facade_row(style), 0.0),
+							"the sign's shop panes exclude stair axes")
+				var blade: Vector2 = kit.blade_foot(part, ground, i % 2 == 0)
+				blades += int(blade.is_finite())
+				part["kind"] = part.look
+				var mesh: Dictionary = kit.mesh(part, 0, blade)
+				if section != null:
+					section.fit_mesh(mesh, f.level)
+					lifted += int(blade.is_finite())
+				var board := PackedVector3Array()
+				var blade_vertices := PackedVector3Array()
+				var left := INF
+				var right := -INF
+				var painted_sides := {}
+				for j in (mesh.pos as Array).size():
+					var p: Vector3 = mesh.pos[j]
+					var uv: Vector2 = mesh.uv[j]
+					var style_at: Vector2 = mesh.uv2[j]
+					if style_at.x == kit.SIGN_MODE:
+						board.append(p)
+						left = minf(left, p.x)
+						right = maxf(right, p.x)
+						_expect(is_equal_approx(uv.x, float(p.x > part.mid.x)), "the board reads along world right on both UV directions")
+						var height: float = part.storey - (kit.BOARD_TOP if uv.y == -1.0 else kit.BOARD_BOTTOM)
+						var fitted_y: float = f.level + (section.wall_height(height) if section != null else height)
+						_expect(is_equal_approx(p.y, fitted_y), "the board follows its section's first-floor line")
+					else:
+						blade_vertices.append(p)
+						var reach := absf(p.x - float(part.mid.x))
+						var edge := float(part.half) + grid.z * 0.08
+						_expect(reach >= float(part.half) - 0.001 and reach <= edge and p.x > 0.0 and p.x < f.length
+								and p.y - ground.call(p.x, p.z) >= kit.BLADE_CLEAR - 0.001,
+								"every blade vertex stays on the shop's edge pier and over the pavement")
+						if style_at.x == kit.SIGN_MODE + 0.5:
+							var normal: Vector3 = mesh.nrm[j]
+							var tip: bool = p.z > kit.BLADE_DEPTH * 0.5
+							_expect(is_equal_approx(uv.x, float(tip if normal.x > 0.0 else not tip)),
+									"the blade's design reads from each approach")
+							painted_sides[int(signf(normal.x))] = int(style_at.y)
+				_expect(is_equal_approx(left, part.mid.x - part.half) and is_equal_approx(right, part.mid.x + part.half)
+						and left > 0.0 and right < f.length, "the board spans just its shop's jambs inside the house")
+				if blade.is_finite():
+					_expect(painted_sides == {-1: 0, 1: 0}, "both sides of the blade match its board trade")
+					projections += _project_shop(part.mid, ground, board, blade_vertices)
+				var sign := MapBuilder._sign_line(kit, part, "PIZZA")
+				if sign != Transform3D():
+					neons += 1
+					var height := MapBuilder.sign_foot(part.storey, HouseEntrances.cover_top(part.style))
+					var foot := f.level + (section.wall_height(height) if section != null else height)
+					_expect(is_equal_approx(sign.origin.x, float(part.mid.x))
+							and sign.basis.x.x > 0.0 and sign.basis.x.length() * 0.5 < float(part.half)
+							and is_equal_approx(sign.origin.y - sign.basis.y.length() * 0.5, foot),
+							"neon reads on both UV directions inside its shop at the fitted height")
+					var plain: Dictionary = kit.mesh(part, 7, Vector2.INF, true)
+					_expect(plain.uv2[0].x == kit.SIGN_MODE + 0.75, "a neon gets a plain fascia")
+	_expect(wide > 0 and wide < count and lifted > 0 and neons > 0, "cases cover lifted blades, neon, singles and pairs")
+	_expect(dark > 0 and dark * 3 <= count, "fixtures cover the open look with the former shutter style")
+	var blocked: Dictionary = {"mid": Vector2.ZERO, "normal": n, "dir": Vector2.RIGHT, "storey": 4.4, "level": 0.0,
+			"along": 0.0, "half": 1.5, "piers": Vector2(-1.6, 1.6), "awnings": [Vector2(-2, 2)]}
+	_expect(not (kit.blade_foot(blocked, ground, true) as Vector2).is_finite(), "a blade leaves an awning's span empty")
+	var venue := [[-180.68, 870.30, 0.3199, 0.9475, 5.4, 16.32]]
+	var facing := Vector2(0.3199, 0.9475)
+	var chmurka := Vector2(-180.68, 870.30)
+	_expect(MapBuilder._venue_owns_shop(venue, chmurka + facing * 2.9, facing.rotated(0.15), 1.45),
+			"CHMURKA keeps its span clear of PIZZA even on a stepped frontage")
+	_expect(not MapBuilder._venue_owns_shop(venue, chmurka + facing.orthogonal() * 6.0, facing, 1.45),
+			"the next shop beyond CHMURKA's sign can still take a neon")
+	_shop_neon_backing(kit)
+
+	var street: Array[Dictionary] = []
+	for i in 34:
+		street.append({"mid": Vector2(436.5 + 4.3 * i, -0.6), "normal": n, "half": 1.80, "look": 2})
+	var cropped: Array[Dictionary] = []
+	for shop in street:
+		if absf(float(shop.mid.x) - 512.0) <= 48.0:
+			cropped.push_front(shop.duplicate())
+	kit.colour_shops(street)
+	kit.colour_shops(cropped)
+	street.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.mid.x < b.mid.x)
+	for i in range(1, street.size()):
+		_expect(street[i].kind != street[i - 1].kind, "adjacent shops have different looks")
+	for shop in cropped:
+		var dx := absf(float(shop.mid.x) - 512.0)
+		if dx < 12.0:
+			for full in street:
+				if shop.mid == full.mid:
+					_expect(shop.kind == full.kind, "the sector boundary keeps the whole build's shop colour")
+	print("ordinary shop check: %d boards, %d blades (%d fitted), %d neon fits, %d neighbouring pairs, %d chase projections" % [
+			count, blades, lifted, neons, street.size() - 1, projections])
+	_shop_words_and_hours(kit)
+	_shop_word_visibility(kit)
+	_photo_shop_boards(mb, kit)
+	mb.free()
+	_section_wall_paths(13.4)
+
+
+## Streets run over both sector axes. The sector crop includes the same 48 m survey halo.
+func _shop_words_and_hours(kit: GDScript) -> void:
+	var shops: Array[Dictionary] = []
+	var crop: Array[Dictionary] = []
+	var neons := {}
+	var crop_neons := {}
+	var sector := Rect2(0.0, 0.0, 512.0, 512.0)
+	var halo := sector.grow(48.0)
+	for road in 6:
+		for side: float in [-1.0, 1.0]:
+			for i in 176:
+				var across := road * 96.0 + 32.0 + side * 7.0
+				var along := -94.2 + i * 4.13 + road * 0.47
+				var at := Vector2(along, across) if road % 2 == 0 else Vector2(across, along)
+				var normal := Vector2(0.0, -side) if road % 2 == 0 else Vector2(-side, 0.0)
+				var has_neon := (i + road * 7) % 11 == 0
+				var shop := {"mid": at, "normal": normal, "half": 1.75, "neon": has_neon}
+				if has_neon:
+					neons[shops.size()] = [Neon.WORDS[posmod(i + road, Neon.WORDS.size())]]
+				shops.append(shop)
+				if halo.has_point(at):
+					if has_neon:
+						crop_neons[crop.size()] = neons[shops.size() - 1]
+					var copy := shop.duplicate()
+					copy["full_index"] = shops.size() - 1
+					crop.append(copy)
+	kit.words_and_hours(shops, neons)
+	kit.words_and_hours(crop, crop_neons)
+	var repeats := 0
+	var closed_pairs := 0
+	var words := {}
+	var trades: Array[int] = []
+	trades.resize(kit.WORDS_PER_SECTOR)
+	trades.fill(0)
+	var night := Vector3i.ZERO
+	var always_lit := 0
+	for i in shops.size():
+		var shop := shops[i]
+		var trade: int = shop.trade
+		_expect(trade >= 0, "a street shop always gets a word")
+		var word: String = neons[i][0] if shop.neon else kit.WORDS[trade]
+		if not shop.neon:
+			words[word] = int(words.get(word, 0)) + 1
+			trades[trade % kit.WORDS_PER_SECTOR] += 1
+		if shop.neon or word in ["APTEKA", "NOCNY"]:
+			always_lit += 1
+			_expect(shop.night == kit.LIT, "neon, APTEKA and NOCNY stay lit")
+		night[int(shop.night)] += 1
+		for j in range(i + 1, shops.size()):
+			var other := shops[j]
+			var delta: Vector2 = other.mid - shop.mid
+			if delta.length_squared() >= 1600.0 or shop.normal != other.normal or absf(delta.dot(shop.normal)) > 6.0:
+				continue
+			var other_word: String = neons[j][0] if other.neon else kit.WORDS[other.trade]
+			repeats += int(word == other_word)
+			closed_pairs += int(shop.night == kit.CLOSED and other.night == kit.CLOSED and delta.length() <= 7.5)
+	var crop_matches := 0
+	for shop in crop:
+		if sector.has_point(shop.mid):
+			var full := shops[int(shop.full_index)]
+			_expect(shop.trade == full.trade and shop.night == full.night, "sector and city choose the same word and hours")
+			crop_matches += 1
+	var lit_share := 100.0 * night.x / shops.size()
+	_expect(lit_share >= 85.0 and lit_share <= 90.0 and 10 * night.z <= shops.size(), "85–90% of street shops are lit, with up to 10% closed")
+	_expect(repeats == 0 and closed_pairs == 0, "no same word within 40 m on one side and no adjacent closures")
+	_expect(words.size() >= 10 and trades.max() * 2 <= trades.min() * 3, "street trades have an even spread")
+	print("ordinary shop street check: %d lit (%.2f%%), %d dark, %d closed, %d protected lights, %d painted words, %d repeats, %d adjacent closures, %d sector matches" % [
+			night.x, lit_share, night.y, night.z, always_lit, words.size(), repeats, closed_pairs, crop_matches])
+	var dense: Array[Dictionary] = []
+	for i in 28:
+		dense.append({"mid": Vector2(510.1 + i * 1.29, -130.0), "normal": Vector2.UP, "half": 0.6})
+	kit.words_and_hours(dense, {})
+	var dense_words := {}
+	for shop in dense:
+		_expect(shop.trade >= 0 and not dense_words.has(shop.trade), "a dense street and its seam give every board its own word")
+		dense_words[shop.trade] = true
+	print("ordinary dense shop check: %d shops, %d distinct words" % [dense.size(), dense_words.size()])
+	var signs: Array[Dictionary] = [
+		{"mid": Vector2(501, 520), "normal": Vector2.UP},
+		{"mid": Vector2(522, 520), "normal": Vector2.UP},
+		{"mid": Vector2(537, 540), "normal": Vector2.DOWN},
+	]
+	var candidates := {0: ["NOCNY"], 1: ["NOCNY"], 2: ["NOCNY"]}
+	var unique: Dictionary = kit.unique_neons(signs, candidates)
+	_expect(unique.size() == 2 and unique.has(2), "same-side neons compete across a sector seam, the opposite side keeps its neon")
+	var fixed: Array[Dictionary] = [{"mid": Vector2(510, 520), "normal": Vector2.UP, "word": "NOCNY", "index": -1}]
+	unique = kit.unique_neons(signs, candidates, fixed)
+	_expect(unique.size() == 1 and unique.has(2), "the surveyed neon keeps its name on that side of the seam")
+
+
+func _shop_word_visibility(kit: GDScript) -> void:
+	var shop := {"mid": Vector2(100.0, 100.0), "normal": Vector2.DOWN, "half": 1.6, "level": 0.0,
+			"storey": 4.0, "dir": Vector2.RIGHT}
+	var street: Array[Dictionary] = [shop]
+	var wall := PackedVector3Array([Vector3(98.88, 3.34, 100.25), Vector3(98.98, 3.34, 100.25),
+			Vector3(98.98, 4.12, 100.25), Vector3(98.88, 3.34, 100.25),
+			Vector3(98.98, 4.12, 100.25), Vector3(98.88, 4.12, 100.25)])
+	var batches: Array[PackedVector3Array] = [wall]
+	var ground := func(_x: float, _z: float) -> float: return 0.0
+	var sight: RefCounted = kit.BoardSight.new(batches, street)
+	var heights: Vector2 = kit.board_heights(shop)
+	var street_axis := Vector4(100.0, 109.0, 1.0, 0.0)
+	var clear: float = sight.room(shop, street_axis, ground, heights)
+	_expect(clear < kit.word_half_width(7, shop.half), "a projecting pipe clips the long word in a chase view")
+	shop["word_room"] = clear
+	kit.words_and_hours(street, {})
+	_expect(shop.trade < 0 or kit.word_half_width(kit.WORDS[shop.trade].length(), shop.half) <= clear,
+			"word selection uses the unobstructed span or leaves the board plain")
+	shop["word_room"] = 0.9
+	kit.words_and_hours(street, {})
+	_expect(shop.trade >= 0 and kit.WORDS[shop.trade].length() == 4, "the same shop can choose a four-letter word in the remaining space")
+	var lifted := PackedVector3Array()
+	for p in wall:
+		lifted.append(p + Vector3.UP * 5.0)
+	var upper: Array[PackedVector3Array] = [lifted]
+	var upper_sight: RefCounted = kit.BoardSight.new(upper, street)
+	_expect(is_equal_approx(upper_sight.room(shop, street_axis, ground, heights), shop.half), "a projection above the view ray leaves the whole word visible")
+	shop.merge({"look": 0, "kind": 6, "fit": Vector2(0, 1), "u": 4.0, "plaster": Color.BEIGE,
+			"style": HouseTypes.encode(1, 0.2), "top": 16.0, "panes": [Vector2(-1.6, -0.1), Vector2(0.1, 1.6)]})
+	for night in [kit.LIT, kit.DARK, kit.CLOSED]:
+		shop["night"] = night
+		var mesh: Dictionary = kit.mesh(shop, 0, Vector2.INF)
+		for j in range(6, mesh.col.size()):
+			var alpha := roundf(float(mesh.col[j].a) * 255.0) / 255.0
+			var schedule := roundi((1.0 - alpha) * 128.0) - 1
+			_expect((schedule >= 14) == (night == kit.CLOSED) and (schedule < 7) == (night == kit.LIT),
+					"each pane of the former shutter look uses the shop's timetable even after colour quantisation")
+	var source := FileAccess.get_file_as_string("res://shaders/building.gdshader")
+	_expect(source.contains("float closed = step(14.0, shop_kind);") and source.contains("float shutter = closed;"),
+			"the packed closed state draws shutters at any hour")
+	_expect(source.contains("float lit = 1.0 - step(7.0, shop_kind);"), "the closed state also switches off the pane's light")
+	# The old Adreno copy draws plain panes and no timetable (its walls vanished on the phone with them,
+	# 2027-01-02), but it must still unpack the wall's height, or a shop's house loses its storeys.
+	var old := FileAccess.get_file_as_string("res://shaders/old_adreno/building.gdshader")
+	_expect(old.contains("mix(style.y, -style.y - 512.0 * step(style.y, -512.0), step(style.y, -5.0))"),
+			"the old Adreno copy reads a shop wall's height out of its timetable")
+	print("ordinary shop sight check: chase pipe and clear upper wall, one timetable")
+
+
+func _photo_shop_boards(mb: MapBuilder, kit: GDScript) -> void:
+	var photos := load("res://scripts/landmarks/fronts.gd").new() as FacadeKit
+	photos.map = mb
+	photos.st = Chunked.new()
+	var landmarks: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/photo_fronts.json"))
+	var boards := 0
+	for entry: Dictionary in landmarks:
+		if entry.id not in ["b9065", "b1891"]:
+			continue
+		var front: Dictionary = entry.fronts[0]
+		mb._sign_lines.clear()
+		photos.call("_pf_front", front, entry)
+		_expect(not mb._sign_lines.is_empty(), "%s contributes boards from its painted shop axes" % entry.name)
+		for shop: Dictionary in mb._sign_lines:
+			shop["kind"] = shop.look
+			var extra: Dictionary = kit.mesh(shop, 0, Vector2.INF)
+			shop.section.fit_mesh(extra, shop.level)
+			for v: Vector3 in extra.pos:
+				_expect(v.y > shop.level and v.y < shop.level + entry.gf - 0.25, "a photo frontage board fits below its first floor")
+			boards += 1
+	mb._sign_lines.clear()
+	print("ordinary photo shop check: %d boards on Wilcza 23 and 25" % boards)
+
+
+## Project the whole board and the convex blade box. Clearing the board also clears every
+## letter. Distances are from the car, and the eye has the same offset and pitch as Behind.
+func _project_shop(mid: Vector2, ground: Callable, board: PackedVector3Array,
+		blade: PackedVector3Array) -> int:
+	var tested := 0
+	for lens: Vector4 in [Vector4(EyeView.HIGH_BACK, EyeView.HIGH_UP, EyeView.HIGH_DOWN, EyeView.HIGH_FOV),
+			Vector4(EyeView.BACK, EyeView.UP, EyeView.DOWN, EyeView.CHASE_FOV.x)]:
+		var focal := 500.0 / tan(deg_to_rad(lens.w * 0.5))
+		for side: float in [-1.0, 1.0]:
+			for distance: float in [5.0, 6.0, 12.0, 20.0, 25.0]:
+				for offset: float in [3.0, 6.0, 11.0, 20.0]:
+					var approach := mid + Vector2(side * distance, offset)
+					var floor_y: float = ground.call(approach.x, approach.y)
+					var eye := Vector3(approach.x + side * lens.x, floor_y + lens.y, approach.y)
+					var facing := Basis.from_euler(Vector3(deg_to_rad(-lens.z), side * PI * 0.5, 0.0))
+					var view := Transform3D(facing, eye).inverse()
+					var word := _shop_silhouette(view, focal, board)
+					var box := _shop_silhouette(view, focal, blade)
+					_expect(Geometry2D.intersect_polygons(word, box).is_empty(),
+							"blade clears the board at %d m, approach %d, lane offset %d, eye %.1f m" % [distance, side, offset, lens.y])
+					tested += 1
+	return tested
+
+
+static func _shop_silhouette(view: Transform3D, focal: float, vertices: PackedVector3Array) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for p in vertices:
+		var q := view * p
+		points.append(Vector2(q.x, q.y) * (-focal / q.z))
+	var hull := Geometry2D.convex_hull(points)
+	hull.remove_at(hull.size() - 1)  # convex_hull closes its loop
+	return hull
+
+
+## A LoD2 podium with a high wall at one end and a 3 m setback at the other:
+## the maximum height and middle of the facade cannot establish the neon's footing.
+func _shop_neon_backing(kit: GDScript) -> void:
+	var shop := {"mid": Vector2.ZERO, "normal": Vector2.DOWN, "half": 2.6, "storey": 4.1,
+			"level": 0.0, "style": HouseTypes.encode(3, 0.2), "top": 12.0, "wall_at": 2.6}
+	var a := Vector2(0.0, 0.0)
+	var b := Vector2(5.2, 0.0)
+	var c := Vector2(5.2, 7.0)
+	var d := Vector2(0.0, 7.0)
+	shop["profile"] = PackedVector2Array([a, b, c, a, c, d])
+	var sign := MapBuilder._sign_line(kit, shop, "APTEKA")
+	_expect(sign != Transform3D() and is_equal_approx(sign.origin.z, Neon.WALL_OFFSET),
+			"two adjoining survey triangles back the entire neon")
+	var e := Vector2(4.0, 7.0)
+	shop["profile"] = PackedVector2Array([a, b, e, a, e, d])
+	_expect(MapBuilder._sign_line(kit, shop, "APTEKA") == Transform3D(),
+			"APTEKA is refused when the final word's end has no wall on its plane")
+	shop["kind"] = 0
+	var next_shop := shop.duplicate()
+	next_shop["mid"] = Vector2(7.0, -3.06)
+	next_shop["profile"] = PackedVector2Array([a, b, c, a, c, d])
+	var neighbour := next_shop.duplicate()
+	neighbour["mid"] = Vector2(-2.0, 0.0)
+	var candidates: Array[Dictionary] = [shop, next_shop, neighbour]
+	var footprint := PackedVector2Array([Vector2(-1.0, -6.0), Vector2(10.0, -6.0), Vector2(10.0, 0.0), Vector2(-1.0, 0.0)])
+	var anchors := [[Vector2.ZERO, Vector2.DOWN, "APTEKA", footprint]]
+	var slots: Dictionary = kit.neon_slots(anchors, candidates, func(candidate: Dictionary, word: String) -> Transform3D:
+		return MapBuilder._sign_line(kit, candidate, word))
+	_expect(slots.size() == 1 and slots.has(1) and is_equal_approx(slots[1][2].origin.z, -3.06 + Neon.WALL_OFFSET),
+			"an old APTEKA can move to a neighbouring shop on the recessed plane")
+
+
 ## A house wall that bends a little between its two triangles keeps one row of windows (with two, the slanted edge cut
-## them into wedges).
+## them into wedges), and a car parked through a fence moves off it or its bay stays empty.
 func _whole_windows() -> void:
 	var mb: Node3D = MapBuilder.new()
+	mb._load_shop_dress()
 	mb.data = {}
 	var q: Array[Vector3] = [Vector3(0, 0, 0), Vector3(10.7, 0, 0.2), Vector3(10.7, 18, 0.6), Vector3(0, 18, -0.5)]
 	var pos := PackedVector3Array([q[0], q[1], q[2], q[2], q[3], q[0]])
@@ -809,10 +1237,12 @@ func _whole_windows() -> void:
 		nrm.append_array([n, n, n])
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
+	var col := PackedColorArray()
 	for p in pos:
 		uv.append(Vector2(p.x, p.y))
 		uv2.append(Vector2(1.2026, 18.0))
-	uv = mb._fit_lod2_bays(null, pos, nrm, uv, uv2, PackedByteArray([0, 0]), Vector2i(0, 6), {})
+		col.append(Color.BEIGE)
+	uv = mb._fit_lod2_bays(null, pos, nrm, col, uv, uv2, PackedByteArray([0, 0]), Vector2i(0, 6), {}, Vector2.ZERO)
 	_expect(is_equal_approx(uv[0].x, uv[5].x) and is_equal_approx(uv[2].x, uv[3].x), "a bent wall keeps one row of windows across its slanted edge")
 	# A return too narrow for a window axis shows no slice of one (Wilcza: two shop fronts' edges on 1.7 m of wall).
 	var code := FileAccess.get_file_as_string("res://shaders/building.gdshader")
@@ -825,6 +1255,596 @@ func _whole_windows() -> void:
 			_expect(from > 0.04 and from + length * fit.y < bay * (0.5 - front) and fit.y > 0.0,
 					"a %.1f m return with %.1f m axes stays blank" % [length, bay])
 	mb.free()
+	for row: Array in [[3.0, 0.0], [1.9, -0.35], [-1.9, 0.35], [0.5, NAN]]:
+		var fence := {Vector2i.ZERO: [PackedVector2Array([Vector2(-3, row[0]), Vector2(3, row[0])])]}
+		var slide: float = MapBuilder._off_fence(fence, Vector2.ZERO, 0.0)
+		_expect(is_nan(slide) if is_nan(row[1]) else absf(slide - float(row[1])) < 0.01, "a car %.1f m from a fence slides %.2f m, not %.2f" % [row[0], row[1], slide])
+	var placed: Array = []
+	var cells := {}
+	for row: Array in [[0.0, false], [1.0, true], [2.4, false]]:
+		var inside: bool = MapBuilder._on_other_car(placed, cells, Vector2(row[0], 0.0), 0.0)
+		_expect(inside == bool(row[1]), "a car %.1f m beside another: inside it %s" % [row[0], inside])
+		if not inside:
+			placed.append(Transform3D(Basis.IDENTITY, Vector3(row[0], 0.0, 0.0)))
+	# A neon word hangs over the door covers of its house on every type of wall, and under the first floor's windows
+	# where the ground floor is high enough to leave a strip there.
+	for type in range(1, 17):
+		var style := HouseTypes.encode(type, 0.5)
+		var storey := HouseTypes.facade_grid(style).x
+		var foot: float = MapBuilder.sign_foot(storey, HouseEntrances.cover_top(style))
+		_expect(foot > HouseEntrances.cover_top(style) and (storey < 3.7 or foot < storey), "type %d: the neon's foot is at %.2f m, its ground floor %.2f m high" % [type, foot, storey])
+	# A bench across a car's side reaches into it with its end; the same bench along the side stays clear.
+	for row: Array in [[0.0, true], [PI / 2.0, false]]:
+		var posts := {Vector2i.ZERO: MapBuilder._bench_points(Vector2(1.5, 0.0), row[0])}
+		_expect(MapBuilder._post_in_car(posts, Vector2.ZERO, 0.0) == bool(row[1]), "a bench 1.5 m from a car's middle, turned %.1f: in the car %s" % row)
+
+
+## Exercise the window-carrying faces on both UV directions and the cheap budget on each
+## frontage. The eave fixture includes a gable tip and the drive-by clearance follows a slope.
+func _house_relief() -> void:
+	var eave := MapBuilder._relief_eave(PackedVector2Array([
+		Vector2(0, 0), Vector2(21, 0), Vector2(21, 16),
+		Vector2(0, 0), Vector2(21, 16), Vector2(0, 16),
+		Vector2(0, 16), Vector2(10, 23), Vector2(21, 16),
+	]))
+	_expect(is_equal_approx(eave, 16.0), "relief eave follows the whole wall below a gable tip")
+	var outwards := Vector3.BACK
+	var terrain := func(x: float, z: float) -> float: return 0.015 * x + 0.02 * z
+	var total := Vector4i.ZERO
+	var sb := 0
+	var old_balconies := 0
+	var hoods := 0
+	var pilasters := 0
+	for type in range(1, 17):
+		for site in range(16):
+			var style := HouseTypes.encode(type, (site + 0.5) / 16.0)
+			var window := HouseTypes.facade_grid(style)
+			var row := HouseTypes.facade_row(style)
+			var length := [6.1, 20.0, 37.6, 51.2][site % 4] as float
+			var start := Vector2(3.1 * site, 0.0)
+			var house_at := start + Vector2(length * 0.5, -3.0)
+			var fit := MapBuilder._bay_fit(3.1 * site, length, window.z)
+			var regular := HouseRelief.wall(start, Vector2.RIGHT, length, Vector2.DOWN, 0.0, fit, style,
+					eave, Color.BEIGE, house_at, terrain, [], 0.12)
+			var reversed := HouseRelief.wall(start + Vector2.RIGHT * length, Vector2.LEFT, length, Vector2.DOWN, 0.0,
+					Vector2(fit.x + length * fit.y, -fit.y), style, eave, Color.BEIGE, house_at, terrain, [], 0.12)
+			var mirrored := HouseRelief.wall(start + Vector2.RIGHT * length, Vector2.LEFT, length, Vector2.DOWN,
+					0.0, fit, style, eave, Color.BEIGE, house_at, terrain, [], 0.12)
+			var counts: Vector4i = regular["counts"]
+			total += counts
+			if type >= 6 and type <= 10:
+				sb += counts.z
+			else:
+				old_balconies += counts.z
+			_expect(counts == reversed["counts"], "opposite u directions keep the same layout")
+			for parts: Dictionary in [regular, reversed, mirrored]:
+				var pos: Array = parts["pos"]
+				var nrm: Array = parts["nrm"]
+				var uv: Array = parts["uv"]
+				var uv2: Array = parts["uv2"]
+				var built: Vector4i = parts["counts"]
+				_expect(built.w <= maxi(48, floori(length * HouseRelief.TRIS_PER_METRE) + 10), "relief fits the local frontage triangle allowance")
+				if type == 4 or type >= 11:
+					_expect(built == Vector4i.ZERO, "type %d gets no relief" % type)
+				_expect(built.w * 3 == pos.size() and pos.size() == nrm.size() and pos.size() == uv.size()
+						and pos.size() == uv2.size(), "relief has complete per-vertex channels")
+				for t in range(0, pos.size(), 3):
+					var a: Vector3 = pos[t]
+					var b: Vector3 = pos[t + 1]
+					var c: Vector3 = pos[t + 2]
+					var normal: Vector3 = nrm[t]
+					var front_z := maxf(a.z, maxf(b.z, c.z))
+					var is_hood := type <= 5 and is_equal_approx(front_z, 0.31)
+					var is_pilaster := type <= 5 and is_equal_approx(front_z, 0.24)
+					hoods += int(is_hood)
+					pilasters += int(is_pilaster)
+					if is_hood:
+						var lintel := window.x + float(row[6]) + float(row[5]) + float(row[7])
+						_expect(minf(a.y, minf(b.y, c.y)) > lintel, "hood is above the first-floor surround")
+					_expect((c - a).cross(b - a).normalized().dot(normal) > 0.999, "relief draws clockwise for either u direction")
+					var windowed := (uv2[t] as Vector2).x >= 1.0
+					if windowed:
+						_expect(normal.dot(outwards) > 0.999, "relief windows face the street for either u direction")
+						if type <= 5:
+							var new_width := absf((uv[t + 1] as Vector2).x - (uv[t + 2] as Vector2).x)
+							new_width = maxf(new_width, absf((uv[t] as Vector2).x - (uv[t + 1] as Vector2).x))
+							var width_axes := (maxf(a.x, maxf(b.x, c.x)) - minf(a.x, minf(b.x, c.x))) * fit.y / window.z
+							_expect(absf(width_axes - roundf(width_axes)) < 0.001 and width_axes >= 1.999 and width_axes <= 3.001,
+									"the projecting bay is two or three whole host axes wide")
+							_expect(new_width < (width_axes - 0.65) * window.z,
+									"the bay's windows have a different spacing from the wall's")
+					for k in range(t, t + 3):
+						var p: Vector3 = pos[k]
+						_expect(p.y >= float(terrain.call(p.x, p.z)) + 2.9 and p.y <= eave, "relief clears the pavement and eave")
+						if not windowed:
+							_expect(uv[k] == Vector2(-1.0, -1.0) and uv2[k] == Vector2(0.5, -1.0), "returns keep solid dress UVs")
+						if is_pilaster or windowed and type <= 5:
+							var distance := p.x - start.x
+							var u := fit.x + (length - distance if is_same(parts, mirrored) else distance) * fit.y
+							var half := minf(float(row[4]), window.z * 0.45)
+							_expect(absf(fposmod(u, window.z) - window.z * 0.5) > half + float(row[7]),
+									"bay edge or pilaster meets plaster between windows and their surrounds")
+							if windowed:
+								_expect(absf(u / window.z - roundf(u / window.z)) < 0.001,
+										"each bay edge is at the middle of a drawn pier")
+								_expect((window.z * 0.5 - half - maxf(float(row[7]), 0.15)) / fit.y >= 0.20 - 0.001
+										and window.z * 0.5 - half >= 0.72 + 0.01 - 0.001,
+										"the bay has a 20 cm plaster margin and clears the painted unit")
+	_expect(total.x > 0 and total.y > 0 and sb > 0 and old_balconies > 0, "fixtures cover bays, strips and both balcony styles")
+	_expect(hoods > 0 and pilasters > 0, "fixtures exercise both hoods and pilasters")
+	_relief_neon()
+	print("house relief fixtures: %d bays, %d strips, %d balconies, %d triangles" % [total.x, total.y, total.z, total.w])
+
+
+## One sign should only lift the pieces over its width. The belt and first-floor pieces
+## alongside it can remain below the top edge of the sign.
+func _relief_neon() -> void:
+	var style := HouseTypes.encode(3, 0.15)
+	var grid := HouseTypes.facade_grid(style)
+	var fit := MapBuilder._bay_fit(7.0, 26.0, grid.z)
+	var terrain := func(_x: float, _z: float) -> float: return 0.0
+	var sign := Vector3(0.0, 7.0, 4.9)
+	var parts := HouseRelief.wall(Vector2.ZERO, Vector2.RIGHT, 26.0, Vector2.DOWN, 0.0, fit, style, 17.0,
+			Color.BEIGE, Vector2(11.0, 0.0), terrain, [sign])
+	var pos: Array = parts["pos"]
+	var beside := false
+	for t in range(0, pos.size(), 3):
+		var a: Vector3 = pos[t]
+		var b: Vector3 = pos[t + 1]
+		var c: Vector3 = pos[t + 2]
+		var y := minf(a.y, minf(b.y, c.y))
+		var left := minf(a.x, minf(b.x, c.x))
+		var right := maxf(a.x, maxf(b.x, c.x))
+		if left < sign.y - 0.001 and right > sign.x + 0.001:
+			_expect(y >= sign.z + HouseRelief.NEON_GAP - 0.001, "relief over the sign clears its top")
+		elif y < sign.z:
+			beside = true
+	_expect(beside, "a sign leaves adjacent first-floor relief at its ordinary height")
+
+
+## A sloping, two-triangle survey wall keeps its area, floor coordinates and shared
+## edge positions when a new facade cuts across the diagonal.
+func _sections() -> void:
+	var mb := MapBuilder.new()
+	mb._load_shop_dress()
+	var f := MapBuilder.FacadeFront.new()
+	f.a = Vector2(11.0, 4.0)
+	f.dir = Vector2.RIGHT
+	f.n = Vector2.DOWN
+	f.length = 57.0
+	f.top = 19.0
+	f.eave = 16.0
+	f.street = true
+	f.style = 0.48  # the shader's ordinary untyped wall
+	f.paint = Color("#c0ae94")
+	f.fit = MapBuilder._bay_fit(12.0, f.length, HouseTypes.bay_width(f.style))
+	mb._plan_facade(f, PackedFloat32Array([16.0, 30.7]), Color.TRANSPARENT, false)
+	_expect(f.sections.size() >= 3, "a long untyped facade is sectioned")
+	var previous: FacadeSections.Section
+	for section in f.sections:
+		var width: float = section.span.y - section.span.x
+		_expect(width >= 10.99 and width <= 20.01, "section lengths fit the frontage")
+		_section_windows(section)
+		if previous != null:
+			_expect(FacadeSections.distinct(section.paint, previous.paint), "adjacent sections have visibly different plaster")
+			_expect(not is_equal_approx(section.style, previous.style), "neighbours have a different window seed")
+			var step := absf(section.first_floor() - previous.first_floor())
+			_expect(step >= 0.25 and step <= 0.6, "first-floor lines step 25 to 60 cm between houses")
+			_expect(absf(section.grid.z / section.fit.y - previous.grid.z / previous.fit.y) > 0.07,
+					"neighbours have a different physical window pitch")
+		previous = section
+	var a := _wall_corner(Vector3(0.0, -0.4, 0.0), f.paint.darkened(0.12))
+	var b := _wall_corner(Vector3(f.length, 0.0, 0.2), f.paint.darkened(0.12))
+	var c := _wall_corner(Vector3(f.length, 16.0, 0.02), f.paint)
+	var d := _wall_corner(Vector3(0.0, 19.0, 0.0), f.paint)
+	var area := (b.pos - a.pos).cross(c.pos - a.pos).length() + (c.pos - a.pos).cross(d.pos - a.pos).length()
+	var clipped := 0.0
+	var floor_length := 0.0
+	var diagonals: Array[Dictionary] = []
+	for pair: Array in [[a, c, b], [a, d, c]]:
+		var tris: Array[FacadeSections.WallVertex] = []
+		tris.assign(pair)
+		var pieces := FacadeSections.pieces(tris, f.sections, f.paint)
+		var seam := {}
+		for t in range(0, pieces.size(), 3):
+			var pa: Vector3 = pieces[t][0]
+			var pb: Vector3 = pieces[t + 1][0]
+			var pc: Vector3 = pieces[t + 2][0]
+			clipped += (pb - pa).cross(pc - pa).length()
+			var floor_segment := FloorCheck.floor_segment(PackedVector3Array([pa, pb, pc]),
+					PackedVector2Array([pieces[t][3], pieces[t + 1][3], pieces[t + 2][3]]), [0, 1, 2])
+			if floor_segment.size() == 2:
+				floor_length += floor_segment[0].distance_to(floor_segment[1])
+			for i in range(t, t + 3):
+				var p: Vector3 = pieces[i][0]
+				var uv: Vector2 = pieces[i][3]
+				_expect(signf(uv.y) == signf(p.y) or absf(uv.y) < 0.0001 and absf(p.y) < 0.0001,
+						"section clipping keeps the original ground line")
+				if p.x > 0.01 and p.x < f.length - 0.01 and p.distance_to(a.pos.lerp(c.pos, p.x / f.length)) < 0.001:
+					seam[p.snapped(Vector3.ONE * 0.0001)] = true
+		diagonals.append(seam)
+	_expect(absf(clipped - area) < 0.001 and diagonals[0] == diagonals[1] and not diagonals[0].is_empty(),
+			"the two source triangles cover the same area and have identical intersections on the diagonal")
+	_expect(absf(floor_length - f.length) < 0.01, "floor checker measures the continuous pavement line across the new pieces")
+
+	f.sections.clear()
+	mb._plan_facade(f, PackedFloat32Array(), Color.TRANSPARENT, true)
+	_expect(f.sections.is_empty(), "keep_look frontages stay single")
+	f.length = 91.0
+	f.style = HouseTypes.encode(9, 0.53)
+	f.house_at = Vector2(800, -350)
+	f.fit = MapBuilder._bay_fit(18.0, f.length, HouseTypes.bay_width(f.style))
+	mb._plan_facade(f, PackedFloat32Array(), Color.TRANSPARENT, false)
+	var palette := {}
+	var last := Color.TRANSPARENT
+	for section in f.sections:
+		palette[section.paint] = true
+		_section_windows(section)
+		_expect(FacadeSections.is_block(section.style), "post-war sections use post-war rows")
+		_expect(last.a == 0.0 or absf(section.paint.v - last.v) >= 0.14 * maxf(section.paint.v, last.v),
+				"adjacent panel paint fields differ in value by at least 14 percent")
+		last = section.paint
+	_expect(palette.size() >= 2 and palette.size() <= 3, "one muted panel palette serves the whole block")
+	f.sections.clear()
+	f.length = 17.0
+	f.fit = MapBuilder._bay_fit(18.0, f.length, HouseTypes.bay_width(f.style))
+	mb._plan_facade(f, PackedFloat32Array(), Color.TRANSPARENT, false)
+	_expect(f.sections.size() >= 2, "a shorter panel block can still have more than one stair section")
+	f.sections.clear()
+	f.style = HouseTypes.encode(3, 0.15)
+	mb._plan_facade(f, PackedFloat32Array(), Color.TRANSPARENT, false)
+	_expect(f.sections.is_empty(), "a short ordinary street wall remains single")
+	f.length = 33.0
+	f.top = 6.2
+	f.eave = f.top
+	f.fit = MapBuilder._bay_fit(18.0, f.length, HouseTypes.bay_width(f.style))
+	mb._plan_facade(f, PackedFloat32Array(), Color.TRANSPARENT, false)
+	_expect(f.sections.size() >= 2, "a long ordinary house under 8 m gets low sections")
+	for section in f.sections:
+		_expect(HouseTypes.decode(section.style) == HouseTypes.LOW_HOUSE, "a low section uses the low house row")
+		_section_windows(section)
+		var course := HouseRelief.wall(Vector2.ZERO, Vector2.RIGHT, section.span.y - section.span.x,
+				Vector2.DOWN, 0.0, section.fit, section.style, f.eave, f.paint, Vector2.ZERO,
+				func(_x: float, _z: float) -> float: return 0.0, [], 0.0, false, true, true, false, section)
+		_expect(not (course["pos"] as Array).is_empty(), "a low street house has a string course")
+		for point: Vector3 in course["pos"]:
+			_expect(point.y >= section.first_floor() - 0.001 and point.y <= section.first_floor() + 0.301,
+					"the string course starts at the low house's fitted first floor")
+	var zone := int(HouseTypes.zone_at(Vector2(-868.0, 1113.0)))
+	var old := HouseTypes.encode(1, 0.25)
+	var next := FacadeSections.house_style(old, zone, 19.0, 4.15, 0.44, old)
+	_expect(HouseTypes.decode(next) == 3, "a compatible neighbour in Śródmieście uses the modernist pre-war row")
+	_wide_balcony_fixture()
+	var original := Color("#a38571")
+	var style := HouseTypes.encode(3, 0.15)
+	var anchor := FacadeSections.paint_for(style, original, true, 0, 0.4, Color.TRANSPARENT)
+	var ink := FacadeSections.paint_for(style, original, true, 1, 0.4, anchor)
+	_expect(anchor == original and absf(ink.h - original.h) <= 0.056 and absf(ink.v - original.v) <= original.v * 0.12001,
+			"one section keeps the mapped plaster and the other stays within the hue and value allowance")
+	var grid := HouseTypes.facade_grid(style)
+	var length := 43.0
+	var fit := MapBuilder._bay_fit(7.0, length, grid.z)
+	var cuts := FacadeSections.boundaries(length, fit, style, Vector2.ZERO, PackedFloat32Array(), [Vector2(12.0, 19.0)])
+	_expect(cuts.size() > 2, "a shop can move the cut without preventing sections")
+	for j in range(1, cuts.size() - 1):
+		var axis := (fit.x + fit.y * cuts[j]) / grid.z
+		_expect((cuts[j] <= 12.0 or cuts[j] >= 19.0) and absf(axis - roundf(axis)) < 0.001,
+				"kept awnings lie inside one section and cut lines stay on their nearest clear piers")
+	_section_shop_band()
+	_section_cornices(original)
+	_bent_sections(mb, original)
+	_section_wall_paths()
+	var ground := func(_x: float, _z: float) -> float: return 0.0
+	var plain := HouseRelief.wall(Vector2.ZERO, Vector2.RIGHT, f.length, Vector2.DOWN, 0.0,
+			MapBuilder._bay_fit(7.0, f.length, HouseTypes.bay_width(0.48)), 0.48, 10.0, original, Vector2.ZERO, ground, [])
+	_expect(not (plain["pos"] as Array).is_empty(), "untyped ordinary walls receive first-floor relief")
+	var light := Color("#dad4c7")
+	var joint := HouseRelief.joint(Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, 2.9, 12.0, 0.0, original, light)
+	var pipe: Array = joint["pos"]
+	_expect(pipe.size() == 18 and is_equal_approx((pipe[0] as Vector3).z, 0.08)
+			and is_equal_approx(absf((pipe[1] as Vector3).x - (pipe[0] as Vector3).x), 0.10)
+			and is_equal_approx((joint["col"][0] as Color).v, light.v * 0.75),
+			"the pipe is 10 cm wide, 8 cm proud and shaded from the lighter plaster")
+	for pos: Vector3 in pipe:
+		_expect(pos.y >= 2.9 - 0.001 and pos.y <= 12.0, "boundary trim stays between pavement clearance and eave")
+
+	mb.free()
+
+
+## The same low survey wall crosses a tile boundary in both builders. Its two
+## triangulations must agree on the section edges, shader rows and fitted axis ranges.
+func _section_wall_paths(height := 6.2) -> void:
+	var mb := MapBuilder.new()
+	mb._load_shop_dress()
+	var a := Vector2(3085.0, 3000.0)
+	var b := a + Vector2.LEFT * 34.0
+	var n := Vector2.DOWN
+	var shops := height >= FacadeSections.LOW_HEIGHT
+	var style := HouseTypes.encode(1 if shops else 3, 0.25)
+	var marks := ClearFacadeSite.new()
+	mb.data = {"roads": [{"p": [a.x, a.y + 9.0, b.x, b.y + 9.0], "k": "residential"}]}
+	var mesh := _lod2_wall_arrays()
+	_append_lod2_wall(mesh, a, b, n, 0.0, height, style)
+	var dress := {}
+	mb._fit_lod2_bays(marks, mesh[0], mesh[1], mesh[2], mesh[3], mesh[4], PackedByteArray([0, 0]), Vector2i(0, 6), dress, a)
+	var measured := _section_ranges(mb._section_tiles)
+	var measured_shops := _shop_wall_signs(mb)
+	mb._sign_lines.clear()
+	_expect(measured.size() >= 2 and mb._section_tiles.size() == 2 and dress["draw_cut"].size() == 2,
+			"the LoD2 path fits a street wall and clips it in both source tiles")
+	mb._section_tiles.clear()
+	var f := MapBuilder.FacadeFront.new()
+	f.a = a
+	f.dir = Vector2.LEFT
+	f.n = n
+	f.length = 34.0
+	f.top = height
+	f.eave = height
+	f.paint = Color.BEIGE
+	f.style = style
+	f.street = true
+	f.fit = MapBuilder._bay_fit(a.x, f.length, HouseTypes.bay_width(style))
+	mb._prepare_facade(f, marks, Color.TRANSPARENT, false, true)
+	var wall := MapBuilder.OsmWall.new(a, b, Vector3.BACK, 0.0, height, Color.BEIGE, Color.BEIGE,
+			Vector2(f.fit.x, 0.0), Vector2(f.fit.x + f.length * f.fit.y, height), Vector2(style, height))
+	wall.front = f
+	mb._emit_osm_walls(Chunked.new(), [wall])
+	if shops:
+		var osm_shops := _shop_wall_signs(mb)
+		# Compare the shared fitted axes. The section planner can choose a different
+		# pitch for the second house when the surveyed profile changes its fit.
+		var common := 0
+		for at: Vector2 in measured_shops:
+			if osm_shops.has(at):
+				var sign: Array = measured_shops[at]
+				_expect(osm_shops[at] == sign, "OSM and LoD2 seat their signs the same way on a shared axis")
+				common += int(sign[1])
+		_expect(common > 0, "both wall paths have room for a neon on the same fitted shop")
+		print("ordinary wall paths: %d LoD2 boards, %d OSM boards, %d matching board and neon pairs" % [
+				measured_shops.size(), osm_shops.size(), common])
+		mb.free()
+		return
+	_expect(_section_ranges(mb._section_tiles) == measured, "the OSM path fits the same low section edges, axes and rows")
+	f.sections.clear()
+	f.street = false
+	f.protected = true
+	f.low = 9.0
+	f.top = 15.2
+	f.eave = f.top
+	mb._prepare_facade(f, marks)
+	_expect(f.sections.size() >= 2, "a long low frontage above a podium still divides into houses")
+	for section in f.sections:
+		_expect(is_equal_approx(float(section.uv_height(f.low)), float(section.grid.x)),
+				"a raised section starts above the shader's ground-floor doors")
+		_section_windows(section)
+	mb.free()
+
+
+static func _shop_wall_signs(mb: Node3D) -> Dictionary:
+	var signs := {}
+	var kit: GDScript = mb._shop_dress
+	for shop: Dictionary in mb._sign_lines:
+		shop["kind"] = shop.look
+		var board: Dictionary = kit.mesh(shop, 0, Vector2.INF)
+		if shop.section != null:
+			shop.section.fit_mesh(board, shop.level)
+		var sign := MapBuilder._sign_line(kit, shop, "KLUB")
+		signs[(shop.mid as Vector2).snappedf(0.002)] = [
+			(board.pos[0] as Vector3).snappedf(0.002), sign != Transform3D(), sign.origin.snappedf(0.002)]
+	return signs
+
+
+static func _section_ranges(tiles: Dictionary) -> Dictionary:
+	var bounds := {}
+	for tile: Array in tiles.values():
+		for i in tile[0].size():
+			var style: float = tile[4][i].x
+			var point := Vector2(tile[0][i].x, tile[3][i].x).snappedf(0.001)
+			var box: Rect2 = bounds.get(style, Rect2(point, Vector2.ZERO))
+			bounds[style] = box.expand(point)
+	return bounds
+
+
+func _section_windows(section: FacadeSections.Section) -> void:
+	var row := HouseTypes.facade_row(section.style)
+	var grid := section.grid
+	var first := section.fit.x / grid.z
+	var last := (section.fit.x + (section.span.y - section.span.x) * section.fit.y) / grid.z
+	_expect(absf(first - roundf(first)) < 0.001 and absf(last - roundf(last)) < 0.001 and last - first > 0.99,
+			"each edge of the house is between two whole window axes")
+	var surround := HouseRelief.opening_half(grid.z, row) + maxf(0.15, float(row[7]))
+	_expect(surround < grid.z * 0.5 and 0.46 * grid.z < grid.z * 0.5,
+			"windows with surrounds and shop fascia fit inside their axes")
+	var upper := section.uv_height(section.cap) - grid.x
+	var phase := fposmod(upper, grid.y)
+	var head := float(row[6]) + float(row[5]) + float(row[7])
+	var in_blank := phase <= 0.101 and phase < float(row[6]) - float(row[7])
+	if HouseTypes.decode(section.style) == HouseTypes.LOW_HOUSE:
+		in_blank = in_blank or phase >= head + 0.10 and phase < grid.y - 0.05
+	_expect(section.cap <= section.eave and in_blank and grid.y > head, "the roof edge is clear of complete window heads and surrounds")
+
+
+## Match the slab to window centers including the frame, and check the rail and
+## leaf mesh in the same real-metre coordinates as a surveyed wall.
+func _wide_balcony_fixture() -> void:
+	var f := HouseRelief.Front.new()
+	f.style = HouseTypes.encode(1, 0.35)
+	f.row = HouseTypes.facade_row(f.style)
+	f.grid = HouseTypes.facade_grid(f.style)
+	f.pitch = f.grid.z
+	f.window_half = HouseRelief.opening_half(f.pitch, f.row)
+	f.length = f.pitch * 7.0
+	f.fit = Vector2(0.0, 1.0)
+	f.foot = HouseRelief.CLEARANCE
+	var span := HouseRelief._historic_stack(f, Vector2i(0, 7))
+	var frame: float = f.row[7]
+	var center := (span.x + span.y) * 0.5
+	var left := center - f.pitch * 0.5
+	var right := center + f.pitch * 0.5
+	_expect(absf(center / f.pitch - roundf(center / f.pitch)) < 0.001 and
+			absf(left - f.window_half - frame - span.x - 0.35) < 0.001 and
+			absf(span.y - right - f.window_half - frame - 0.35) < 0.001,
+			"double slabs contain two whole windows with 35 cm of clearance on each side")
+	var single := HouseRelief.balcony_span(f.axis(3.5), f.pitch, f.window_half + frame, 1)
+	_expect(is_equal_approx(single.x + single.y, 2.0 * f.axis(3.5)) and single.y - single.x >= 1.7 and single.y - single.x <= 2.0,
+			"single slabs are centered on the window, within the requested width")
+	_expect(HouseRelief.balcony_span(2.8, 1.4, 0.65, 2) == Vector2.ZERO,
+			"a double slab is rejected when it would cut the next window")
+	var leaves := PackedFloat32Array([left, right])
+	var balcony := HouseRelief.measured_balcony(Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, span, 4.0, 2.9,
+			leaves, f.window_half, 4.55, Color.BEIGE, 0.8)
+	var solid := HouseRelief.measured_balcony(Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, span, 4.0, 2.9,
+			leaves, f.window_half, 4.55, Color.BEIGE, 0.2)
+	var bars := Vector2i.ZERO
+	var lower_rails := 0
+	var panes := 0
+	var pos: Array = balcony["pos"]
+	for t in range(0, pos.size(), 3):
+		var a: Vector3 = pos[t]
+		var b: Vector3 = pos[t + 1]
+		var c: Vector3 = pos[t + 2]
+		var n: Vector3 = balcony["nrm"][t]
+		var height := maxf(a.y, maxf(b.y, c.y)) - minf(a.y, minf(b.y, c.y))
+		var bottom := minf(a.y, minf(b.y, c.y))
+		if balcony["col"][t] == HouseRelief.RAIL:
+			if absf(n.x) > 0.99 and height > 0.6:
+				var side_width := maxf(a.z, maxf(b.z, c.z)) - minf(a.z, minf(b.z, c.z))
+				_expect(side_width >= 0.05, "side bars have physical width")
+				if n.x < 0.0:
+					bars.x += 1
+				else:
+					bars.y += 1
+			elif absf(height - 0.05) < 0.001 and absf(bottom - 4.02) < 0.001:
+				lower_rails += 1
+		if balcony["col"][t] == HouseRelief.LEAF_GLASS:
+			panes += 1
+			_expect(absf(a.z - 0.32) < 0.001 and absf(bottom - 4.0) < 0.001 and absf(height - 0.55) < 0.001,
+					"glazed door leaves sit just in front of the wall and end at the sill")
+	_expect(bars == Vector2i(4, 4) and lower_rails == 6, "each return has two bars and all three sides have a bottom rail")
+	_expect(panes == 4 and solid["pos"].size() < pos.size(), "each opening has a glazed leaf and parapets save triangles")
+	var capped := 0
+	for k in solid["pos"].size():
+		var p: Vector3 = solid["pos"][k]
+		var tint: Color = solid["col"][k]
+		if tint == HouseRelief.RAIL:
+			_expect(p.y < 4.55, "the glazed leaves extend above the parapet and its handrail")
+		if is_equal_approx(p.z, 1.32) and is_equal_approx(tint.v, minf(Color.BEIGE.v * 1.12, 1.0)) and p.y > 4.0:
+			capped += 1
+	_expect(capped > 0, "the parapet faces are lighter plaster")
+
+
+## Two measured planes can be a single long street front, while a short return
+## at a real corner keeps its own axes.
+func _bent_sections(mb: Node3D, paint: Color) -> void:
+	var fronts: Array[MapBuilder.FacadeFront] = []
+	var start := Vector2.ZERO
+	for dir: Vector2 in [Vector2.RIGHT, Vector2.RIGHT.rotated(0.12), Vector2.DOWN]:
+		var front := MapBuilder.FacadeFront.new()
+		front.a = start
+		front.dir = dir
+		front.n = Vector2(-dir.y, dir.x)
+		front.length = 13.0
+		front.style = 0.41
+		front.paint = paint
+		front.eave = 15.0
+		front.top = front.eave
+		front.fit = MapBuilder._bay_fit(7.0, front.length, HouseTypes.bay_width(front.style))
+		fronts.append(front)
+		start += dir * front.length
+	mb._bent_facade_sections(fronts)
+	_expect(fronts[0].sections.size() == 1 and fronts[1].sections.size() == 1 and fronts[2].sections.is_empty(),
+			"shallow bends split a 26 m frontage and leave a true corner to the short return")
+	if not fronts[0].sections.is_empty() and not fronts[1].sections.is_empty():
+		_expect(FacadeSections.distinct(fronts[0].sections[0].paint, fronts[1].sections[0].paint),
+				"two sections meeting at a shallow bend change plaster family")
+		for i in 2:
+			_section_windows(fronts[i].sections[0])
+
+
+## The retained ground-floor band uses its original paint and window coordinates.
+## The horizontal clip and the seams above still cover the original face exactly.
+func _section_shop_band() -> void:
+	var paint := Color("#c4aa93")
+	var first := FacadeSections.full(10.0, Vector2(13.0, 1.0), 1.2, Color.BEIGE)
+	var second := FacadeSections.Section.new(Vector2(10.0, 20.0), Vector2(20.0, 1.0), 1.4, Color.ROSY_BROWN)
+	var a := _wall_corner(Vector3.ZERO, paint.darkened(0.12))
+	var b := _wall_corner(Vector3(20.0, 0.0, 0.0), paint.darkened(0.12))
+	var c := _wall_corner(Vector3(20.0, 10.0, 0.0), paint)
+	var pieces := FacadeSections.pieces([a, c, b], [first, second], paint, 3.2)
+	var area := 0.0
+	var ground_seams := 0
+	for t in range(0, pieces.size(), 3):
+		var p: Vector3 = pieces[t][0]
+		var q: Vector3 = pieces[t + 1][0]
+		var r: Vector3 = pieces[t + 2][0]
+		area += (q - p).cross(r - p).length() * 0.5
+		for j in range(t, t + 3):
+			var at: Vector3 = pieces[j][0]
+			if at.is_equal_approx(Vector3(10.0, 3.2, 0.0)):
+				ground_seams += 1
+			if at.y < 3.199:
+				_expect(is_equal_approx((pieces[j][3] as Vector2).x, at.x) and is_equal_approx((pieces[j][4] as Vector2).x, 0.48),
+						"the kept shop vertices retain their original UVs")
+	_expect(absf(area - 100.0) < 0.001 and ground_seams >= 4, "the shop band covers the original wall and meets both seams")
+
+
+func _section_cornices(paint: Color) -> void:
+	var eave_wall := MapBuilder.FacadeFront.new()
+	eave_wall.a = Vector2.ZERO
+	eave_wall.dir = Vector2.RIGHT
+	eave_wall.n = Vector2.DOWN
+	eave_wall.eave = 15.0
+	eave_wall.length = 12.0
+	var edge := PackedVector3Array([Vector3(2.0, 15.0, 0.0), Vector3(9.0, 15.0, 0.0), Vector3(9.0, 15.5, 0.0)])
+	var inset := PackedVector3Array([Vector3(2.0, 15.0, -2.0), Vector3(9.0, 15.0, -2.0), Vector3(9.0, 15.5, -2.0)])
+	_expect(not MapBuilder._free_eave(eave_wall, edge) and MapBuilder._free_eave(eave_wall, inset),
+			"a roof parapet keeps its eave clear but roof detail set back from it allows a cornice")
+	var roof := PackedVector2Array([Vector2.ZERO, Vector2(12.0, 0.0), Vector2(12.0, 15.6),
+			Vector2.ZERO, Vector2(12.0, 15.6), Vector2(0.0, 15.0)])
+	eave_wall.profile = roof
+	var dipping := PackedVector3Array([Vector3(2.0, 15.13, 0.6), Vector3(9.0, 14.90, 0.45), Vector3(9.0, 15.6, -0.1)])
+	var high := PackedVector3Array([Vector3(2.0, 15.6, 0.6), Vector3(9.0, 15.55, 0.45), Vector3(9.0, 15.6, -0.1)])
+	_expect(not MapBuilder._clear_overhang(eave_wall, dipping) and MapBuilder._clear_overhang(eave_wall, high),
+			"a moulding stays clear of a surveyed roof dipping outside the wall")
+	var insets := Vector2(0.24, 0.24)
+	var rise := MapBuilder._cornice_slope(roof, Vector2(0.0, 12.0), 15.0, insets)
+	_expect(rise.is_equal_approx(Vector2(0.012, 0.588)), "a sloped roof seats the cornice at both ends")
+	for dir: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.RIGHT.rotated(0.18)]:
+		var n := Vector2(-dir.y, dir.x)
+		for variant in 5:
+			var block := variant == 4
+			var slope := Vector2.ZERO if block else rise
+			var trim := HouseRelief.section_cornice(Vector2.ZERO, dir, n, 12.0, 15.0, 0.0, paint, variant, block, 0.10, slope, insets)
+			var pos: Array = trim["pos"]
+			var bottom := INF
+			var top := -INF
+			var depth := 0.0
+			var closed := {}
+			for t in range(0, pos.size(), 3):
+				for j in 3:
+					var p: Vector3 = pos[t + j]
+					var flat := Vector2(p.x, p.z)
+					var y := p.y - lerpf(slope.x, slope.y, inverse_lerp(0.24, 11.76, flat.dot(dir)))
+					bottom = minf(bottom, y)
+					top = maxf(top, y)
+					depth = maxf(depth, flat.dot(n))
+					_expect(flat.dot(dir) > 0.0 and flat.dot(dir) < eave_wall.length, "cornice ends inside its own house")
+					var q: Vector3 = pos[t + (j + 1) % 3]
+					var edge_key := [p, q] if p < q else [q, p]
+					closed[edge_key] = int(closed.get(edge_key, 0)) + 1
+				var a: Vector3 = pos[t]
+				var b: Vector3 = pos[t + 1]
+				var c: Vector3 = pos[t + 2]
+				_expect((c - a).cross(b - a).dot(trim["nrm"][t]) > 0.0, "cornice winding matches the outward normals")
+			_expect(not closed.is_empty() and closed.values().all(func(count: int) -> bool: return count == 2),
+					"every edge belongs to two faces, including both end caps")
+			_expect(top <= 15.0 and top >= 14.98 and bottom >= 14.24, "the cap joins the roof edge from below")
+			_expect(depth < 0.20 and top - bottom < 0.20 if block else depth >= 0.249 and depth <= 0.55,
+					"post-war blocks have a thin slab and older houses have a projecting profile")
+
+
+func _wall_corner(p: Vector3, c: Color) -> FacadeSections.WallVertex:
+	return FacadeSections.WallVertex.new(p, Vector3.BACK, Vector2(p.x, p.y), Vector2(0.48, 19.0), c, p.x)
 
 
 func _lod2_wall_arrays() -> Array:

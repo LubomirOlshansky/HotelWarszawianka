@@ -20,6 +20,9 @@ const Buses := preload("res://scripts/buses.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const Landmarks := preload("res://scripts/landmarks.gd")
+const IndexPack := preload("res://scripts/index_pack.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const Wallet := preload("res://scripts/wallet.gd")
@@ -48,6 +51,7 @@ func _run() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var g := LaneGraph.new(data["graph"], null)
 	_check_places(g, data, digest)
+	_check_removed_shelter(g, data)
 	_check_people(digest)
 	await _check_passing_stop(digest)
 	_check_service(digest)
@@ -332,6 +336,46 @@ func _check_places(g: LaneGraph, data: Dictionary, digest: PackedStringArray) ->
 	whole.free()
 	parts.free()
 	digest.append("hub 8 bays, %d bus stops of %d shelters" % [n, sh.size() / 3])
+
+
+## The mapped shelter on the Andersa tram island is replaced by the landmark canopy.
+func _check_removed_shelter(g: LaneGraph, data: Dictionary) -> void:
+	var at := Vector2(-1576.7, -1183.8)
+	var city := MapBuilder.new()
+	city._marks = Landmarks.new(city, data)
+	var rows: Array = data["shelters"]
+	var open := MapBuilder._open_prop_rows(rows, city._marks.prop_free)
+	var stop := Buses.stop_from(g, at)
+	if rows.size() <= open.size() or stop.is_empty():
+		problems.append("Andersa fixture needs a removed shelter in range of a road lane")
+	# The prebuilt index stores packed platforms but no landmark builder object.
+	var saved_city := MapBuilder.new()
+	saved_city.index_data = {"platforms": data["platforms"].duplicate(true), "shelter_footprints": rows}
+	IndexPack.pack(saved_city.index_data)
+	var scene := PackedScene.new()
+	if scene.pack(saved_city) != OK:
+		problems.append("Andersa fixture could not pack its prebuilt index")
+		saved_city.free()
+		city.free()
+		return
+	saved_city.free()
+	var prebuilt := scene.instantiate() as MapBuilder
+	for path: String in ["whole", "runtime", "prebuilt"]:
+		var buses := Buses.new()
+		buses.map = prebuilt if path == "prebuilt" else city
+		buses.graph = g
+		buses.setup({"shelters": rows} if path == "whole" else prebuilt.index_data)
+		if path != "whole":
+			var sector := Node3D.new()
+			var key := Vector2i((at / Buses.SECTOR).floor())
+			sector.name = "s_%d_%d" % [key.x, key.y]
+			buses.on_sector_ready(sector)
+			sector.free()
+		if buses.stops.any(func(row: Dictionary) -> bool: return (row["at"] as Vector2).distance_to(at) < 0.1):
+			problems.append("traffic buses serve the removed Andersa shelter (%s)" % path)
+		buses.free()
+	prebuilt.free()
+	city.free()
 
 
 func _check_people(digest: PackedStringArray) -> void:

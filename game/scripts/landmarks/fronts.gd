@@ -353,6 +353,8 @@ func _build_block(site: Dictionary) -> void:
 				wall_col[col] = float(wall_col.get(col, 0.0)) + (q[1] - q[0]).cross(q[2] - q[0]).length()
 			if wins and absf(n.y) < 0.3:
 				piure_wins.append([q[0], q[1], q[2], n])
+			if role != "facade" and role != "glass" and plain.is_empty() and _foot_band(q, n, site["raw"]):
+				continue
 			if role == "roof":
 				_mode = seed
 				_tri(q[0], q[1], q[2], n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), 0.0)
@@ -387,6 +389,31 @@ func _build_block(site: Dictionary) -> void:
 		_collide_out(site, fit)
 	if not stood_out.is_empty():
 		map._solid(&"landmark", stood_out, _r2)
+
+
+## Whether a triangle belongs to the stone band a block's model runs along the foot of its walls. The facade walls
+## behind it draw doors and shops down to the pavement, and the band, over a metre high, hid their lower half
+## (Filtrowa, 2027-01-01); the walls draw a plinth of their own.
+func _foot_band(q: Array[Vector3], n: Vector3, ring: PackedVector2Array) -> bool:
+	var level := _g + _block_lift
+	var high := maxf(q[0].y, maxf(q[1].y, q[2].y)) - level
+	var low := minf(q[0].y, minf(q[1].y, q[2].y)) - level
+	if high < 0.5 or high > 2.2 or (low > 0.3 if absf(n.y) < 0.3 else absf(n.y) < 0.9):
+		return false
+	var flat: Array[Vector2] = []
+	var length := 0.0
+	for k in 3:
+		flat.append(Vector2(q[k].x, q[k].z))
+	for k in 3:
+		length = maxf(length, flat[k].distance_to(flat[(k + 1) % 3]))
+	var reach := 0.3 if length >= 3.0 else 0.15  # a step, a pier and a porch's cheek stand further out
+	for p in flat:
+		var away := INF
+		for i in ring.size():
+			away = minf(away, p.distance_to(Geometry2D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % ring.size()])))
+		if away > reach:
+			return false  # a terrace or a ramp in front of the house
+	return true
 
 
 ## Whether an upright triangle stands at a bumper's height outside the outline's own collider: a porch or a terrace
@@ -1864,6 +1891,9 @@ func _pf_painted(width: float, h: float, gf: float, fh: float, bays: int, wall: 
 	var y_top := h - 0.05
 	var floors_top := gf - 0.25 + floorf((h - gf) / fh) * fh
 	var rows: Array = [] if own_ground else [[0.0, gf - 0.25, 0.0, grid.x, base]]
+	if not own_ground and map.has_method("_note_photo_shop_line"):
+		map._note_photo_shop_line(st, pa, _a, _b, width, Vector2(u0, (u1 - u0) / width),
+				code, base, _g, gf - 0.25, h)
 	rows.append([gf - 0.25, minf(floors_top, y_top), grid.x, grid.x + (minf(floors_top, y_top) - gf + 0.25) / fh * grid.y, wall])
 	for r: Array in rows:
 		_quad(Vector3(pa.x, _g + r[0], pa.y), Vector3(pb.x, _g + r[0], pb.y), Vector3(pb.x, _g + r[1], pb.y), Vector3(pa.x, _g + r[1], pa.y),

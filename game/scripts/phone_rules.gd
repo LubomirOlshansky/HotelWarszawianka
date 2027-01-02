@@ -61,7 +61,7 @@ static func keys() -> Array:
 	var k: Array = ["b_close", "b_back", "b_take", "busy", "no_ride", "order_on", "race_on", "way_on", "none_luber", "none_glodno", "none_ogorek",
 			"job_luber", "job_luber_sub", "job_glodno", "job_glodno_sub", "job_ogorek", "job_ogorek_sub", "job_pay", "job_pay_range",
 			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_enter", "pickup_air", "pickup_cancel", "pickup_expire",
-			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
+			"chapter_blocked", "story_busy", "next_line", "next_call", "next_phone", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage_sub", "missed", "missed_expired", "people_waits", "people_empty", "people_again", "b_heli_quests",
 			"k_now", "k_pin", "k_garage", "k_trip", "b_guide", "b_end_route", "route_ended", "messages_missed", "story_complete", "story_land",
@@ -198,11 +198,15 @@ static func next_step(facts: Dictionary) -> Dictionary:
 		var call := words("next_call")
 		var sub: Array = [str(call[0]) % friend[0], str(call[1]) % friend[1]]
 		var line := sub
-		if bool(facts.story.get("resumes", false)):
+		var resumes := bool(facts.story.get("resumes", false))
+		if not ready and not (story.reason as Array).is_empty():
+			sub = words("story_land_resume") if resumes and facts.story.get("reason_key", "") == "story_land" else story.reason
+		elif resumes:
 			sub = words("story_underway")  # it goes on by itself: nobody has to be called
-		elif not ready:
-			sub = story.reason
-		if sub != line:
+		if sub == line:  # on the road the line says where to do it: it is words, not a button
+			var phone := words("next_phone")
+			line = [str(phone[0]) % friend[0], str(phone[1]) % friend[1]]
+		else:
 			var why := words("next_blocked")
 			line = [str(why[0]) % [friend[0], sub[0]], str(why[1]) % [friend[1], sub[1]]]
 		return {"kind": "story", "id": story.id, "title": story.title, "face": str(friend[1]), "sub": sub, "line": line,

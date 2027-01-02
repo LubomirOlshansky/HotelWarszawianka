@@ -24,6 +24,8 @@ Kinds: car, taxi, van, truck, bus (a city line), coach (a hired one: no line nee
 People on foot: whoever walks or runs may be on a carriageway only on a pedestrian crossing (F, 2026-12-24: a running club
 ran over the road beside one). Those who stay within 3 m of one spot are not looked at: a closed lane has its tables.
 A card's "on_foot" names walkers that may stay, each with the reason.
+Its "rocking" names cast vehicles that go to and fro where they are (one stuck in the snow), each with the reason: their
+way is not looked at.
 Prints `reel_traffic: OK` or the faults, exit 1.
 """
 import json
@@ -53,7 +55,7 @@ def flying(d):
 
 def kind(d):
     """What a vehicle is, or None for people, animals and things."""
-    mesh = d["mesh"]
+    mesh = d.get("mesh", "")  # a shovelful of snow ("throw") has none
     if d.get("on") or flying(d):
         return None
     if mesh == "bus":
@@ -129,7 +131,7 @@ def faults(reel, card, roads):
             ways.append((m, k, way(pts, m.get("from", 0), m.get("to", 1e9), m.get("side", 0.0))))
     for c in reel.get("cast", []):
         k = kind(c)
-        if k and len(c.get("keys", [])) > 1:
+        if k and len(c.get("keys", [])) > 1 and c["id"] not in card.get("rocking", {}):
             ways.append((c, k, way([(q[1], q[2], 0.0) for q in c["keys"]], 0, 1e9, 0.0)))
     for m, k, steps in ways:
         its_own = closed and (m["id"] in closed.get("allow", []) or k in closed.get("kinds", []))

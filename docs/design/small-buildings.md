@@ -33,7 +33,36 @@ Photo pass (F, 2026-11-08): the 98 still unknown were checked again on the Mac w
 | Metro entrance roof | 1 | roof on posts |
 | Chapel / shrine | 1 | walls and a pyramid roof |
 
+## The street boxes (F, 2026-12-31)
+
+**On a slope** the floor lies on the pavement before the front (`uf`), a stone footing closes the
+downhill side, and the roof stays 1.2 m above the highest ground at the walls, so no door is buried and
+no car drives onto the roof (`SmallBuildings.stand`). Historic walls, piers and canopies keep the
+lowest corner.
+
+F, about a cream cube beside the road works on aleja Jana Pawła II: rebuild such cubes as what really stands there, or take them out. The first passes had only covered buildings without a height tag, so some 380 more small houses near a street, alone or in a little row, were still drawn as a plain block with a guessed 4.3 m.
+
+- Every one now has a row in `game/data/small_buildings.json`: about 80 were judged from street photos (Mapillary, Street View; `src`), the rest from their OpenStreetMap kind (`conf` low). Nine that are gone or drawn elsewhere are `none`.
+- A row may carry `c` (wall colour), `t` (sign colour), `s` (the word on the sign: a trade, never a firm's name; empty for a kiosk whose front its site draws) and `f` (the wall that is the front). Without `f`, `tools/building_heights.py` turns the front to the nearest street, or takes the longest wall when no street is near.
+- An unresearched building whose `building=` kind already says what it is (kiosk, toilets, booth, guardhouse) gets that use by itself (`KIND_USES`), and the check `heights` fails when one is left as a block. A row wins over the kind.
+- Kiosks have a counter, lit goods, an awning and a word; pavilions a glass front with a door; garages their doors; substations steel doors and grilles; sheds a door and a window. All in the city's one buildings mesh: no new draw calls, materials or textures.
+
+## Every cube on the map (F, 2027-01-01)
+
+F, about two cubes on Targowa: find the cubes on the whole map and make real objects of them. The passes above had looked at houses with no height; a cube can also come from LoD2 or from a site's own script.
+
+- **Found by shape, not by tag.** Every drawn building that is small (up to 160 m²), low (up to 5 m) and stands free counts as a cube until it has a use. `tools/building_heights.py --check` (step `heights`) fails when one is left. `FREE_USES` tells the use from the OpenStreetMap kind (carport, outbuilding, service, retail...), but only for a house that stands free: in a row it is a part of its neighbour.
+- **Lifts** of the metro and the stations use the one street lift, `Props.add_metro_lift`, turned to the pavement, with the station's glass as the row's `c` (Wileński blue, Daszyńskiego red, Stadion green, ONZ sea green). Rondo ONZ and Rondo Daszyńskiego draw theirs in `landmarks/centre.gd` through `SmallBuildings.lift_faces`.
+- **LoD2 cubes** whose use says what they are (`SMALL_OVER_USES` in map_builder.gd) are drawn from the outline instead; of several outlines within 2 m the run belongs to the one it stands on.
+- **Blind walls** of a garage row, which the street often sees, carry a pier between the boxes and an air grille in each, in grey, sandy, brick or lime-brick colour; doors stand on every wall that looks the same way as the front.
+- **A judged row wins over LoD2**: a shed or annex with a wall colour of its own (`c`) was seen on a photo, so it replaces LoD2's plain box too (`SMALL_OVER_JUDGED`).
+- **Garage ramps** end in a door with a lit strip and a P board, under a hood with walls where the road into it leaves room.
+- **Heights checked a second time.** LoD2 (GUGiK) knows the height of 238 of these buildings. Where it says 4 to 5 m, the row carries that height; 17 garages and substations that turned out to be houses of two floors have the use `house`: no small-building look, LoD2's own house stays. A garage stays low where LoD2 measured a tree or a tower beside it.
+- **Photos first where the car passes:** about 100 spots were judged from Mapillary; the rest follow their tag (`conf` low).
+
 ## Every building
+
+The rows of the first two passes; later ones are only in the data file.
 
 x z are map metres (outline centre); OSM is the way id.
 

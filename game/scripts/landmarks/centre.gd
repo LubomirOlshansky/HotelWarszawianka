@@ -3394,7 +3394,9 @@ func _sq_paving_detail(pieces: Array) -> void:
 			v += 1.5
 
 
-## Builds the road-side raised kerb, flush pavement border and bollards; F 2026-12-01, the plaza should not look like a sticker.
+## Builds the road-side raised kerb and flush pavement border; F 2026-12-01, the plaza should not look like a sticker.
+## The kerb stays under drive_through.gd's LOW over the ground, so a car takes it. No bollards along it: the game
+## never had them (the sectors drew no road here until 2027-01-01), and posts a car drives through are worse than none.
 ## Only the north/east road edge stands proud of its neighbours.
 func _sq_edges(ring: PackedVector2Array) -> void:
 	for i in ring.size():
@@ -3412,23 +3414,11 @@ func _sq_edges(ring: PackedVector2Array) -> void:
 			if Geometry2D.is_polygon_clockwise(clipped):
 				clipped.reverse()
 			if road_side:
-				_drape_prism(clipped, SQ_LIFT + 0.12 + 0.03 * float(i % 2), SQ_EDGE.darkened(0.08), SQ_EDGE.lightened(0.1))
+				_drape_prism(clipped, SQ_LIFT + 0.07 + 0.03 * float(i % 2), SQ_EDGE.darkened(0.08), SQ_EDGE.lightened(0.1))
 			else:
 				_drape_prism(clipped, SQ_LIFT + 0.02 + 0.03 * float(i % 2), SQ_EDGE.darkened(0.12), SQ_EDGE.darkened(0.06))  # 2 cm over the paving cap: coplanar tops flickered
-		if not road_side:
-			continue
-		var length := a.distance_to(b)
-		var count := floori(length / 1.5)
-		var along := (b - a) / length
-		for k in count:
-			var p := a + along * (0.75 + 1.5 * float(k)) + inward * 0.42
-			if _sq_by_well(p, 1.2):
-				continue  # F 2026-12-01: posts fell into the underpass stairs
-			var g: float = map.terrain_height(p.x, p.y) + SQ_LIFT
-			_prism(_square(p, 0.075), g, g + 0.9, Color("#292d31"), Color("#3a3e42"), M_STONE, M_STONE)
 
 
-## Whether `p` is within `margin` m of one of the square's two stairwells (RONDO_WELLS 1 and 11).
 ## The whole paved floor's outline (world x, z): from the Metropol front east past the pavilion to
 ## Marszałkowska and from the rondo's carriageway south to the street behind the pavilion. The
 ## carriageways and the buildings cut it.
@@ -3448,13 +3438,13 @@ func _sq_whole_area(seed_ring: PackedVector2Array) -> PackedVector2Array:
 			pieces.append(m)
 	var box := _box_of(pieces).grow(2.0)
 	_sq_road.clear()
-	for c in data.get("carriage", []):
+	for c in _mapped("carriage"):
 		var q := _pts(c["p"])
 		if q.size() >= 3 and box.intersects(_box_of([q])):
 			_sq_road.append(q)
 	# The roads themselves (the rondo draws its carriageway from them, not from `carriage`): each
 	# drivable way's band, half its width either side.
-	for rd in data.get("roads", []):
+	for rd in _mapped("roads"):
 		if str(rd.get("k", "")) in ["foot", "footway", "path", "steps", "pedestrian", "cycleway", "service"]:
 			continue
 		var rp := _pts(rd["p"])
@@ -3465,7 +3455,8 @@ func _sq_whole_area(seed_ring: PackedVector2Array) -> PackedVector2Array:
 				_sq_road.append(band)
 	var cuts: Array = _sq_road.duplicate()
 	var cep := _landmark(CEP_OSM)
-	for bd in data.get("buildings", []):
+	# All of them: in a sector `data` has only the sites' own. (A check's stand-in map has none.)
+	for bd in map.data.get("buildings", data.get("buildings", [])):
 		if float(bd.get("h", 0.0)) < 3.0:
 			continue
 		var q := _pts(bd["p"])
@@ -3491,7 +3482,7 @@ func _sq_whole_area(seed_ring: PackedVector2Array) -> PackedVector2Array:
 	return keep
 
 
-## The roads beside the floor (carriageways and road bands): an edge along one is a kerb with bollards.
+## The roads beside the floor (carriageways and road bands): an edge along one is a raised kerb.
 var _sq_road: Array = []
 func _sq_by_road(a: Vector2, b: Vector2) -> bool:
 	var m := (a + b) * 0.5
@@ -3500,18 +3491,6 @@ func _sq_by_road(a: Vector2, b: Vector2) -> bool:
 		for i in n:
 			if Geometry2D.get_closest_point_to_segment(m, q[i], q[(i + 1) % n]).distance_to(m) < 0.8:
 				return true
-	return false
-
-
-func _sq_by_well(p: Vector2, margin: float) -> bool:
-	for i in RONDO_WELLS.size():
-		var w: Array = RONDO_WELLS[i]
-		var c := Vector2(float(w[0]), float(w[1]))
-		var up := Vector2(float(w[2]), float(w[3]))
-		var sd := Vector2(-up.y, up.x)
-		var d := p - c
-		if absf(d.dot(up)) <= float(w[4]) * 0.5 + margin and absf(d.dot(sd)) <= float(w[5]) * 0.5 + margin:
-			return true
 	return false
 
 
@@ -3670,7 +3649,7 @@ var _rondo_roads: Array = []
 func _rondo_carriage() -> Array:
 	var out: Array = []
 	_rondo_roads.clear()
-	for rd in data.get("roads", []):
+	for rd in _mapped("roads"):
 		if str(rd.get("k", "")) in ["foot", "footway", "path", "steps", "pedestrian", "cycleway"]:
 			continue
 		var rp := _pts(rd["p"])
@@ -3680,7 +3659,7 @@ func _rondo_carriage() -> Array:
 			if q.distance_to(RONDO_C) < 140.0:
 				_rondo_roads.append([rp, float(rd.get("w", 6.0))])
 				break
-	for cw in data.get("carriage", []):
+	for cw in _mapped("carriage"):
 		var q := _pts(cw["p"])
 		if q.size() < 3:
 			continue
@@ -3725,6 +3704,7 @@ const POWSTANCOW_RAMP_BOX := [Vector2(-729.0, -189.0), Vector2(-711.0, -155.0)]
 const TARASY_PLAZA_BOX := [Vector2(-1436.0, 456.0), Vector2(-1352.0, 499.0)]
 ## Rondo Dmowskiego's twelve stairwells (SUNKEN `rondo_w0`..`rondo_w11`, site `rondo_wells`).
 const RONDO_WELLS_BOX := [Vector2(-890.0, 400.0), Vector2(-772.0, 521.0)]
+const SmallBuildings := preload("res://scripts/small_buildings.gd")
 ## The lifts beside the M2 stairs (OSM's little boxes 3.1-5 m across; street photos 2025-26, 3D Tiles):
 ## a glass box in its station's own colour, steel at every corner, as tall as the shelters' flanks.
 const M2_LIFTS := {
@@ -3911,8 +3891,11 @@ func _build_sunken(site: Dictionary) -> void:
 			_sunk_glass_canopy(sk)
 		elif str(sk.get("style", "")).begins_with("canopy"):
 			_sunk_canopy(sk)
+	var hub := Vector2.ZERO
 	for b: Array in M2_LIFTS.get(key, []):
-		_m2_lift(PackedVector2Array(b), M2_LIFT_GLASS[key])
+		hub += (b[0] as Vector2) / M2_LIFTS[key].size()
+	for b: Array in M2_LIFTS.get(key, []):
+		_m2_lift(PackedVector2Array(b), M2_LIFT_GLASS[key], hub)
 	if key == "mw_onz":
 		_onz_island()
 	if key == "tarasy_plaza":
@@ -4182,9 +4165,22 @@ func _onz_island() -> void:
 	_onz_paving(lawns, Geometry2D.convex_hull(all))
 	_onz_adverts()
 	_onz_chevrons(lawns)
-	# the vent: white panels, a dark grille let into the top
+	# the vent: white panels in courses, a band of louvres under the cap on every side, a steel door, a
+	# dark grille let into the top
 	var vent := PackedVector2Array(ONZ_VENT)
 	var g: float = map.terrain_height(ONZ_VENT[0].x, ONZ_VENT[0].y)
+	for y: float in [1.45, 2.55]:
+		for p in Geometry2D.offset_polygon(vent, 0.02, Geometry2D.JOIN_MITER):
+			_prism(p, g + y, g + y + 0.07, Color("#aeb0ad"), Color("#aeb0ad"), M_STONE, M_STONE)
+	for k in 6:
+		for p in Geometry2D.offset_polygon(vent, 0.05, Geometry2D.JOIN_MITER):
+			_prism(p, g + 2.8 + k * 0.18, g + 2.9 + k * 0.18, ONZ_LEAF.lightened(0.12), ONZ_LEAF, M_STONE, M_STONE)
+	var side0 := (vent[1] - vent[0]).normalized()
+	var out0 := _out(vent, vent[0], vent[1])
+	var d0 := (vent[0] + vent[1]) * 0.5 + out0 * 0.03
+	_quad(Vector3(d0.x - side0.x * 0.5, g + 0.35, d0.y - side0.y * 0.5), Vector3(d0.x + side0.x * 0.5, g + 0.35, d0.y + side0.y * 0.5),
+			Vector3(d0.x + side0.x * 0.5, g + 2.4, d0.y + side0.y * 0.5), Vector3(d0.x - side0.x * 0.5, g + 2.4, d0.y - side0.y * 0.5),
+			Vector3(out0.x, 0.0, out0.y), Color("#80868a"))
 	_prism(vent, g - 0.4, g + 4.2, Color("#dcdcd6"), Color("#e6e6e0"), M_STONE, M_STONE)
 	for p in Geometry2D.offset_polygon(vent, -0.55, Geometry2D.JOIN_MITER):
 		_prism(p, g + 4.2, g + 4.24, ONZ_LEAF, ONZ_LEAF, M_STONE, M_STONE)
@@ -4236,7 +4232,7 @@ func _onz_border(lawn: PackedVector2Array, by: Array) -> void:
 ## The mapped tracks. The landmarks' own `data` carries them in a whole-map build only; in the streamed
 ## city they are the sector's (map.data).
 func _tram_lines() -> Array:
-	return data["trams"] if data.has("trams") else map.data.get("trams", [])
+	return _mapped("trams")
 
 
 ## The mapped tram track that passes nearest to `at`, its points within the island's reach.
@@ -4409,18 +4405,35 @@ func _ad_text(text: String, u: float, y: float, h: float, col: Color, lift: floa
 	_face = face
 
 
-## A lift's glass box on its mapped plan (M2_LIFTS), 3.6 m high.
-func _m2_lift(ring: PackedVector2Array, col: Color) -> void:
-	const TOP := 3.6
-	var g := _ground_under(ring)
-	_prism(ring, g - 0.3, g + 0.35, M2_GRANITE, M2_GRANITE, M_STONE, M_STONE)
-	# the coloured glass stands between steel rails, with the car's dark back seen through it
-	_prism(ring, g + 0.35, g + TOP, col.lerp(Color("#9fb0b6"), 0.35), Color("#9ca3a5"), M_GLASS, M_STONE)
+## A lift on its mapped plan (M2_LIFTS): the street lift every stop and station shares (props.gd), in
+## its station's glass, its door on the end that looks away from the junction's middle `hub`.
+func _m2_lift(ring: PackedVector2Array, col: Color, hub: Vector2) -> void:
+	const TOP := 4.0
+	var long := 0.0
 	for i in ring.size():
-		var p := ring[i]
-		var q := ring[(i + 1) % ring.size()]
-		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + TOP + 0.05, p.y), 0.14, M2_STEEL, false)
-		_beam(Vector3(p.x, g + TOP, p.y), Vector3(q.x, g + TOP, q.y), 0.14, M2_STEEL, false)
+		long = maxf(long, ring[i].distance_to(ring[(i + 1) % ring.size()]))
+	var mid := Vector2.ZERO
+	for p in ring:
+		mid += p / ring.size()
+	var front := 0
+	var best := -INF
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var side := (b - a).normalized()
+		if absf(side.dot((hub - mid).normalized())) > 0.95 or a.distance_to(b) < 0.9:
+			continue
+		var score := ((a + b) * 0.5 - mid).normalized().dot((mid - hub).normalized()) - a.distance_to(b) / long
+		if score > best:
+			best = score
+			front = i
+	var faces: Array = SmallBuildings.lift_faces(ring, front, _ground_under(ring), TOP, col)
+	var at: PackedVector3Array = faces[0]
+	var keep := _mode
+	_mode = M_STONE
+	for i in range(0, at.size(), 3):
+		_tri(at[i], at[i + 1], at[i + 2], faces[1][i], faces[2][i], Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	_mode = keep
 	_collide(ring)
 
 

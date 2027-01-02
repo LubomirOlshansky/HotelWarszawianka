@@ -66,10 +66,11 @@ uniform float limbs = 1.0;
 
 uniform vec3 car_view = vec3(0.0, 0.0, -100000.0);
 uniform float fade_radius = 6.0;
-// 1 while a lens stands behind the car (eye_view.gd): the trees in its way shrink into their feet, crown and
+// 1 while a lens stands behind the car (eye_view.gd): a tree between it and the car fades, crown and
 // trunk together (lens_clear.gdshaderinc). A hole of a radius cut every crown beside a street into a ring
 // from down there.
 uniform float lens_fade = 0.0;
+varying float cleared;  // how far this tree has faded (0 whole, 1 gone)
 
 // The broadleaf crown's middle in its model space (map_builder.gd _broadleaf_mesh) and how
 // far the lumps push it out and in (share of the radius).
@@ -261,8 +262,10 @@ void vertex() {
 	float w = sway * wash.z * smoothstep(26.0, 6.0, distance(world_pos.xz, wash.xy)) * lift;
 	VERTEX.x += w * 0.45 * sin(TIME * 17.0 + world_pos.x * 1.7);
 	VERTEX.z += w * 0.45 * cos(TIME * 15.0 + world_pos.z * 1.3);
+	cleared = 0.0;
 	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {  // the picture alone: its shadow stays
-		VERTEX *= lens_keep((VIEW_MATRIX * MODEL_MATRIX[3]).xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+		cleared = 1.0 - lens_keep((VIEW_MATRIX * MODEL_MATRIX[3]).xyz, mat3(VIEW_MATRIX) * MODEL_MATRIX[1].xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+		VERTEX *= step(cleared, 0.999);  // gone: no pixel of it is worked out
 	}
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a tree standing over the opened ground goes.
 	VERTEX = tunnel_hide(VERTEX, MODEL_MATRIX[3].xyz);
@@ -327,11 +330,11 @@ void fragment() {
 	float d = length(VERTEX.xy - car_view.xy);
 	// The view from above only: a lens in the car has no car before it, and the hole dotted the trunks ahead.
 	bool hole = PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
-	if (hole) {
-		float fade = smoothstep(fade_radius, fade_radius * 0.5, d);
+	if (hole || cleared > 0.0) {
+		float fade = hole ? smoothstep(fade_radius, fade_radius * 0.5, d) * 0.92 : cleared;
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 		float threshold = (BAYER[p.y * 4 + p.x] + 0.5) / 16.0;
-		if (threshold < fade * 0.92) {
+		if (threshold < fade) {
 			discard;
 		}
 	}

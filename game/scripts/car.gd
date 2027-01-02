@@ -449,6 +449,9 @@ const DROWN := 2.0
 ## second (map_builder.kerb_feel says where; drive_height lifts the car onto them).
 const KERB_JOLT := 0.97
 const KERB_BOUNCE := 0.07
+## A tram rail at full strength: the body's rock (radians) and its hop (m, under tyres_down's limit).
+const RAIL_ROCK := 0.016
+const RAIL_HOP := 0.018
 const KERB_DRAG := 0.25
 ## The driving-feel loop: kerbs crossed within this long of the last jolt (s) are felt as one.
 const KERB_GAP := 0.5
@@ -792,7 +795,7 @@ func _fit_reverse_strength() -> void:
 ## Separate on and off thresholds stop the draw from blinking as the car settles.
 func _sync_reversing() -> void:
 	var was := _reversing.visible
-	var on := not parked and _reversing.mesh != null and (forward_speed <= -0.1 if was else forward_speed < -0.3)
+	var on := not parked and not _sprung and _reversing.mesh != null and (forward_speed <= -0.1 if was else forward_speed < -0.3)
 	if on != was:
 		if on:
 			_fit_reverse_strength()
@@ -1792,6 +1795,20 @@ func _body_spring(speed: float, dt: float) -> void:
 ## Something heavy lands in the back: it goes down by `by` (radians) and the springs bring it up. Only the look.
 func squat(by: float) -> void:
 	_body.rotation.x += by
+
+
+## A tram rail under a wheel (rail_feel.gd): the body rocks by `pitch` (nose up over 0) and `roll`, -1 to 1,
+## and its springs settle it. Only the look, and nothing in the calm view.
+func rail_knock(pitch: float, roll: float) -> void:
+	if Access.calm:
+		return
+	if weighty:
+		_pitch_v += pitch * RAIL_ROCK * TAU * BODY_HZ
+		_roll_v += roll * RAIL_ROCK * TAU * BODY_HZ
+	else:
+		_body.rotation.x += pitch * RAIL_ROCK
+		_body.rotation.z += roll * RAIL_ROCK
+	_bounce = maxf(_bounce, RAIL_HOP * absf(pitch))
 
 
 ## The floating body has no floor collision. Use the driving step's contact and its kerb hop.

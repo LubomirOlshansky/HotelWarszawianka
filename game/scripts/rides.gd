@@ -79,6 +79,8 @@ static var OFFER_GAP: Vector2 = Pacer.span("rides", "offer_gap")
 const OFFER_LIFE := 10.0
 ## A held request (`guide_hold`) comes at least this long after the hold lets go.
 static var HOLD_GAP: float = Pacer.num("rides", "hold_gap")
+## A request that found no passenger near the car asks again after this many seconds.
+static var TRY_AGAIN: float = Pacer.num("rides", "try_again")
 const CHAT_GAP := Vector2(25.0, 40.0)
 ## A crash the passenger comments on: its closing speed (m/s), and the gap between two comments (ride seconds).
 const CRASH_SPEED := 2.5
@@ -637,6 +639,9 @@ func _idle_tick(dt: float) -> void:
 	if _offer_in <= 0.0 and not quiet and not guide_hold and not _hushed() and not bool(outranked.call(-1)):
 		_offer_in = _rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
 		_offer_here()
+		if idle():  # nobody near this spot: the road asks again a little further on, not after a whole wait
+			_offer_in = TRY_AGAIN
+			_log("no passenger near %.0f, %.0f: again in %.0f s" % [car.global_position.x, car.global_position.z, TRY_AGAIN])
 
 
 ## G10: the context button reads START KURS while the passenger waits within START_REACH.
@@ -724,10 +729,15 @@ func _deal(hit: Array, p: Vector2, preview: bool) -> Dictionary:
 			best = r
 		if float(best["away"]) <= JobPlaces.PICKUP_NEAR or attempt >= NEAR_TRIES:
 			break
-	if not best.is_empty():
-		var long_story := not (best["story"] as Dictionary).is_empty() and float(best["road"]) > JobPlaces.RIDE_MAX
-		_deals_since_long_story = 0 if long_story else mini(_deals_since_long_story + 1, Stories.LONG_EVERY - 1)
+	if not preview and not best.is_empty():
+		_note_deal(best)
 	return best
+
+
+## A real request or an accepted receipt handoff moves the spacing for long stories.
+func _note_deal(ride: Dictionary) -> void:
+	var long_story := not (ride["story"] as Dictionary).is_empty() and float(ride["road"]) > JobPlaces.RIDE_MAX
+	_deals_since_long_story = 0 if long_story else mini(_deals_since_long_story + 1, Stories.LONG_EVERY - 1)
 
 
 ## Passenger retries often leave from the same junction. Reuse searches by junction and
@@ -771,6 +781,7 @@ func _take_ride(r: Dictionary, source: String) -> bool:
 		return false
 	if preview:
 		_offers += 1
+		_note_deal(r)
 	_ride = r
 	peeked = {}
 	hud.ticker_out()
@@ -802,6 +813,11 @@ func offer_stranded(at: Vector2) -> bool:
 	var r := _make_ride(_base + _offers, -1, 0.0, at, 0.0, 0.0, at)
 	if r.is_empty():
 		return false
+	var lane := _car_lane()
+	var road := INF
+	if not lane.is_empty():
+		road = graph.trip(graph.distances_from(graph.e_b[lane[0]], false), lane[0], lane[2], r["p_e"], r["p_s"])
+	r["away"] = road if is_finite(road) else _flat(car.global_position, r["board"])
 	_show_offer(r)
 	return not idle()
 
@@ -1178,7 +1194,7 @@ func _ended() -> void:
 	_offer_in = _rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
 
 
-## Astra bug hunt 2026-12-07 C10: the line ends where the pickup arrow points.
+## Keep the boarding route fixed as the arrow switches from the approximate pin to the passenger.
 func _show_pickup_route(at: Vector3) -> void:
 	if at == _pickup_route_at:
 		return
@@ -1186,7 +1202,8 @@ func _show_pickup_route(at: Vector3) -> void:
 	var line := _route.duplicate()
 	var ids := _route_ids.duplicate()
 	if _pickup_route_complete:
-		line.append(Vector2(at.x, at.z))
+		var board: Vector3 = _ride["board"]
+		line.append(Vector2(board.x, board.z))
 		ids.append(-1)
 	publish_route(line, COLOUR, "ride", ids, at, true)
 
