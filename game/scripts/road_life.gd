@@ -475,7 +475,7 @@ func waits() -> bool:
 	return (roof != null and roof.waiting()) or (kamikaze != null and kamikaze.waiting())
 
 
-## A roof load was seen or a taxi acted. Publish it for peers and restart the roof's quiet time.
+## A taxi acted. Publish it for peers and restart the roof's quiet time.
 func met_small(kind: StringName, at: Vector3) -> void:
 	_recency.credit(kind, Vector2(at.x, at.z), false)
 	if roof != null:

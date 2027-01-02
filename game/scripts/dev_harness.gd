@@ -49,6 +49,14 @@ const STREET_ROUTES := {
 	"powisle": [Vector2(37, -1119), Vector2(595, -432), 138.0, 141.0, 24.0],
 	"aleje": [Vector2(816, -108), Vector2(-3005, 1279), 250.0, 248.0, 40.0],
 }
+## `--street-route=district:ID` (data/districts.json) drives from one random street of the district to the next by the
+## way the road arrow would show, at this pace (km/h). Legs are at least LEG metres as the crow flies, or as far
+## as a small district allows. Every TRAIL s the report notes where the car was, so a moment belongs to the
+## district it was seen in.
+const DISTRICT := "district:"
+const DISTRICT_PACE := 36.0
+const DISTRICT_LEG := 450.0
+const TRAIL := 1.0
 const STREET_LONG_MARSZALKOWSKA := [Vector2(-358, 1707), Vector2(-1720, -1652), 342.0, 352.0, 40.0]
 ## Continue each rig across another neighbourhood at the end of its original leg.
 const CLUB_ROUTE_END := {
@@ -143,6 +151,7 @@ var _place_sources: Array[Node] = []
 var _street: Exposure
 var _street_track: RouteTrack
 var _street_distance := 0.0
+var _street_trail: Array = []
 var _street_started := false
 var _street_written := false
 var _street_people_t := 0.0
@@ -198,6 +207,8 @@ var m: Main:
 			if _street.run_seed >= 0:
 				seed(_street.run_seed)
 			if _street.place_mode and DisplayServer.get_name() == "headless":
+				m.get_window().size = STREET_HEADLESS_SIZE
+			if _street_district() != "" and DisplayServer.get_name() == "headless":
 				m.get_window().size = STREET_HEADLESS_SIZE
 			if not _street.place_mode and STREET_ROUTES.has(m.flags.street_route):
 				if DisplayServer.get_name() == "headless":
@@ -1185,7 +1196,12 @@ func _street_frame(dt: float) -> void:
 		var shrink := float(m.view.stretch_shrink)
 		rect = Rect2(rect.position / shrink, rect.size / shrink).intersection(m.cam.get_viewport().get_visible_rect())
 		if sample:
-			_street.sample(func(at: Vector3) -> bool: return Exposure.projected(at, m.cam, rect, player.y))
+			var eye := m.cam.global_position
+			var houses := _street_district() != ""  # the older routes keep their measure, which sees through houses
+			_street.sample(func(at: Vector3) -> bool: return Exposure.projected(at, m.cam, rect, player.y) \
+					and not (houses and FollowCamera.screened(m.map, at + Vector3.UP, eye)))
+			if houses and _street.elapsed >= _street_trail.size() * TRAIL:
+				_street_trail.append([snappedf(_street.elapsed, 0.1), roundi(player.x), roundi(player.z)])
 			_street_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		if _street_people_t + 0.000001 >= 0.5:
 			_street_people_t = 0.0
@@ -1201,7 +1217,75 @@ func _street_frame(dt: float) -> void:
 func _street_route_spec() -> Array:
 	if m.flags.street_route == "marszalkowska" and m.flags.street_seconds > 120 and not m.flags.street_clubs:
 		return STREET_LONG_MARSZALKOWSKA
+	if _street_district() != "":
+		return _street_district_spec()
 	return STREET_ROUTES.get(m.flags.street_route, [])
+
+
+func _street_district() -> String:
+	return m.flags.street_route.trim_prefix(DISTRICT) if m.flags.street_route.begins_with(DISTRICT) else ""
+
+
+## A district's row has the place of its name on the map as start; its route is made by _street_district_legs.
+func _street_district_spec() -> Array:
+	for d: Dictionary in m.districts.districts:
+		if d["id"] == _street_district():
+			return [d["label"], d["label"], 0.0, 0.0, DISTRICT_PACE]
+	return []
+
+
+## Random lane points of the district joined by the shortest way, until the drive is long enough.
+func _street_district_legs(needed: float, points: PackedVector2Array, edges: PackedInt32Array) -> bool:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = m.flags.street_seed
+	var inside: Array[Array] = []
+	for e in m.graph.e_a.size():
+		if m.graph.node_scc[m.graph.e_a[e]] == 0 or m.graph.node_scc[m.graph.e_b[e]] == 0 or m.graph.e_access[e] == 1 \
+				or m.graph.e_tn[e] >= 0 or m.graph.e_class[e] > 2 or m.graph.e_len[e] < 30.0:
+			continue
+		var s := m.graph.e_len[e] * 0.5
+		var at := m.graph.point_at(e, s)
+		if m.graph.in_play(at) and not m.graph.closed_at(e, s) and m.districts.district_at(at) == _street_district():
+			inside.append([e, 0, s])
+	if inside.size() < 2:
+		return false
+	var from: Array = inside[dice.randi() % inside.size()]
+	var length := 0.0
+	var legs: Array[Array] = []  # where each leg began: [place, points before it, metres before it]
+	var stuck := 0
+	for turn in 400:
+		if length >= needed + 100.0:
+			return true
+		var here := m.graph.point_at(from[0], from[2])
+		var goal: Array = []
+		for pick in 12:  # the first one far enough, or the farthest of them
+			var other: Array = inside[dice.randi() % inside.size()]
+			var far := here.distance_to(m.graph.point_at(other[0], other[2]))
+			if goal.is_empty() or far > here.distance_to(m.graph.point_at(goal[0], goal[2])):
+				goal = other
+			if far >= DISTRICT_LEG:
+				break
+		var old := points.size()
+		if goal[0] == from[0] or not _street_leg(from, goal, points, edges):
+			stuck += 1
+			if stuck < 12:
+				continue
+			stuck = 0  # no road leads out of here: take the last leg back, or start elsewhere
+			if legs.is_empty():
+				from = inside[dice.randi() % inside.size()]
+				continue
+			var last: Array = legs.pop_back()
+			from = last[0]
+			points.resize(last[1])
+			edges.resize(last[1])
+			length = last[2]
+			continue
+		stuck = 0
+		legs.append([from, old, length])
+		for i in range(maxi(old, 1), points.size()):
+			length += points[i - 1].distance_to(points[i])
+		from = goal
+	return false
 
 
 ## Existing owner frame counters, sampled only during a street report.
@@ -1216,25 +1300,14 @@ func _street_build_route() -> bool:
 	if row.is_empty() or m.graph == null:
 		push_error("street report: unknown or unavailable route '%s'" % m.flags.street_route)
 		return false
-	var headings := Vector2(deg_to_rad(float(row[2])), deg_to_rad(float(row[3])))
-	var start := m.graph.snap(row[0], 30.0, Vector2(sin(headings.x), -cos(headings.x)), false, m.flags.street_route != "aleje", true)
-	var first_end: Vector2 = CLUB_HOZA_TURN if m.flags.street_clubs and m.flags.street_route == "hoza" else row[1]
-	var goal := m.graph.snap(first_end, 30.0, Vector2(sin(headings.y), -cos(headings.y)), true, true, true)
-	if start.is_empty() or goal.is_empty():
-		push_error("street report: could not snap the route endpoints")
-		return false
 	var points := PackedVector2Array()
 	var edges := PackedInt32Array()
-	if not _street_leg(start, goal, points, edges):
-		push_error("street report: could not build the road route")
+	if _street_district() != "":
+		if not _street_district_legs(m.flags.street_seconds * float(row[4]) / 3.6, points, edges):
+			push_error("street report: no way round the district '%s'" % _street_district())
+			return false
+	elif not _street_fixed_legs(row, points, edges):
 		return false
-	if m.flags.street_clubs:
-		for at: Vector2 in CLUB_ROUTE_END.get(m.flags.street_route, []):
-			var end := m.graph.snap(at, 70.0, Vector2.ZERO, true, true, true)
-			if end.is_empty() or not _street_leg(goal, end, points, edges):
-				push_error("street report: could not build the mixed-route continuation")
-				return false
-			goal = end
 	for i in points.size():
 		var e := edges[i]
 		var s := m.graph.project(e, points[i])
@@ -1246,6 +1319,27 @@ func _street_build_route() -> bool:
 		push_error("street report: %s is %.0f m, needs %.0f m" % [m.flags.street_route, track.total(), needed])
 		return false
 	_street_track = track
+	return true
+
+
+func _street_fixed_legs(row: Array, points: PackedVector2Array, edges: PackedInt32Array) -> bool:
+	var headings := Vector2(deg_to_rad(float(row[2])), deg_to_rad(float(row[3])))
+	var start := m.graph.snap(row[0], 30.0, Vector2(sin(headings.x), -cos(headings.x)), false, m.flags.street_route != "aleje", true)
+	var first_end: Vector2 = CLUB_HOZA_TURN if m.flags.street_clubs and m.flags.street_route == "hoza" else row[1]
+	var goal := m.graph.snap(first_end, 30.0, Vector2(sin(headings.y), -cos(headings.y)), true, true, true)
+	if start.is_empty() or goal.is_empty():
+		push_error("street report: could not snap the route endpoints")
+		return false
+	if not _street_leg(start, goal, points, edges):
+		push_error("street report: could not build the road route")
+		return false
+	if m.flags.street_clubs:
+		for at: Vector2 in CLUB_ROUTE_END.get(m.flags.street_route, []):
+			var end := m.graph.snap(at, 70.0, Vector2.ZERO, true, true, true)
+			if end.is_empty() or not _street_leg(goal, end, points, edges):
+				push_error("street report: could not build the mixed-route continuation")
+				return false
+			goal = end
 	return true
 
 
@@ -1493,6 +1587,8 @@ func _street_finish() -> void:
 				"p10": _street_walker_neighbours[ceili(samples * 0.10) - 1],
 				"p50": _street_walker_neighbours[ceili(samples * 0.50) - 1],
 				"under_1_2_share": float(_street_walker_neighbours.bsearch(1.2)) / samples}
+	if not _street_trail.is_empty():
+		out["trail"] = _street_trail
 	if not _street_walker_usec.is_empty():
 		out["pedestrians_usec"] = _street_timing(_street_walker_usec)
 	# A stdout-only report still carries both snapshots.

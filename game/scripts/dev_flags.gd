@@ -856,7 +856,7 @@ func parse_with(args: PackedStringArray) -> void:
 			street_report = true
 			street_seconds = 300
 		elif arg.begins_with("--street-seconds="):
-			street_seconds = clampi(int(arg.trim_prefix("--street-seconds=")), 1, 300)
+			street_seconds = clampi(int(arg.trim_prefix("--street-seconds=")), 1, 900)
 		elif arg.begins_with("--place-pass="):
 			place_pass = arg.trim_prefix("--place-pass=")
 			if place_pass.is_empty():
@@ -1947,7 +1947,8 @@ func parse_with(args: PackedStringArray) -> void:
 			or street_route != "" or place_pass != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
 	_governor_on = _flag_governor == 1 if _flag_governor >= 0 else not test_run
 	# The crash scenes' timer: a normal launch only (a test run with --crash=on or =now too).
-	_crash_auto = not test_run
+	# A drive through a district counts what a player meets, so it has the street of a normal launch.
+	_crash_auto = not test_run or street_route.begins_with("district:")
 	_rave_auto = not test_run
 	_shisha_auto = not test_run
 	_meet_auto = not test_run

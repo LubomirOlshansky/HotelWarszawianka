@@ -93,9 +93,10 @@ func active() -> bool:
 	return not out.is_empty()
 
 
-## On its way to the player and not seen yet, for a while, or just seen: no other small scene starts.
+## Just seen: no other small scene starts for APART. One still on its way holds nobody back. It takes some 22 s to
+## be met, and while it held the street that long the real scenes lost half their turns (tools/street_districts.sh).
 func waiting() -> bool:
-	return (active() and not bool(out["seen"]) and float(out["age"]) < Rules.WAITING_SECONDS) or life._recency.moving - _met_at < Rules.APART
+	return life._recency.moving - _met_at < Rules.APART
 
 
 ## Something else has just been met: the quiet time starts again.
@@ -310,7 +311,7 @@ func _follow(dt: float, v: Array) -> void:
 		_watch.observe(visible, dt, _family(out["kind"]), Vector2(d.pos.x, d.pos.z), false)
 		if not _watch.needs_observation():
 			out["seen"] = true
-			life.met_small(_family(out["kind"]), d.pos)
+			met()  # not in road_life's record: the next real scene owes a filler only APART
 			seen += 1
 			life._log("roof cargo: %s seen at %d m after %.0f s" % [out["kind"], roundi(away), out["age"]])
 		if not bool(out["coming"]):
