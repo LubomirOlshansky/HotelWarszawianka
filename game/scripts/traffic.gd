@@ -2377,6 +2377,11 @@ func lens_birth() -> float:
 	return _lens_birth if street_view else LENS_SEEN
 
 
+## Leave room beyond the clear road for several placement samples, even with the camera behind the car.
+func scene_reach(above: float) -> float:
+	return maxf(above, lens_birth() + 40.0) if through_lens() else above
+
+
 ## Past the clear stretch of road, a scene may appear in the haze.
 func beyond_sight(p: Vector3) -> bool:
 	return _lens and (p - _cam_o).dot(_cam_forward) > lens_birth()
@@ -8363,6 +8368,16 @@ func _write(dt := 0.0) -> void:
 	for k in POOL.size():
 		if _drawn[k] > 0:
 			_send(_mm[k], k)
+
+
+## The submitted body pose for attachments. Read the finished row (d.row >= 0) so slope, lift and
+## braking match both the near and far meshes without a second calculation on every car.
+func drawn_transform(d: Driver) -> Transform3D:
+	var buf := _buf[d.kind]
+	var b := d.row * 16
+	return Transform3D(Vector3(buf[b], buf[b + 4], buf[b + 8]),
+			Vector3(buf[b + 1], buf[b + 5], buf[b + 9]), Vector3(buf[b + 2], buf[b + 6], buf[b + 10]),
+			Vector3(buf[b + 3], buf[b + 7], buf[b + 11]))
 
 
 ## Both the body and the flat beam send the full family allocation.
