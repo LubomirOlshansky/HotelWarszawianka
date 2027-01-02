@@ -9842,7 +9842,8 @@ func _messages_tick(dt: float, covered := false) -> void:
 			messages.complete(_toast_item)
 	if _challenge.visible:
 		_cta_t += dt
-		_challenge.pivot_offset = _challenge.size * 0.5
+		# Beside the right edge it grows inwards, or the pop would leave the screen.
+		_challenge.pivot_offset = _challenge.size * Vector2(1.0 if _challenge.position.x > _safe.get_center().x else 0.5, 0.5)
 		var pop := clampf(1.0 - _cta_t / 0.35, 0.0, 1.0)
 		_challenge.scale = Vector2.ONE * (1.0 + 0.18 * pop * pop + 0.03 * (0.5 + 0.5 * sin(_cta_t * 5.0)))
 
