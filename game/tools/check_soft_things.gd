@@ -1019,6 +1019,7 @@ func _parked_mesh() -> void:
 		_expect((uv[i].x >= -36.0 and uv[i].x <= -32.0 or uv[i].x == Models.FIXED) and colours[i].a == 1.0,
 				"parked mesh: parked paint roles and fixed, unlit details")
 	print("parked mesh: %d triangles per outline" % triangles)
+	_parked_far(mesh, arrays)
 	for outline in 4:
 		var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX].duplicate()
 		var packed: PackedFloat32Array
@@ -1053,6 +1054,34 @@ func _parked_mesh() -> void:
 			else:
 				normal_ok = normal_ok and n.normalized().dot(arrays[Mesh.ARRAY_NORMAL][a]) > 0.999
 		_expect(normal_ok, "parked mesh: preset %d has nondegenerate faces with matching normals" % outline)
+
+
+## The far forms of a batch the camera doesn't stand in: fewer triangles each step, the same ones facing the same
+## way, and the silhouette still whole (roof, both ends, tyres on the ground).
+func _parked_far(mesh: ArrayMesh, arrays: Array) -> void:
+	var saved: Array = RenderingServer.mesh_get_surface(mesh.get_rid(), 0).get("lods", [])
+	_expect(saved.size() == 2, "parked mesh: two far forms (%d)" % saved.size())
+	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var whole := AABB(pos[0], Vector3.ZERO)
+	for p in pos:
+		whole = whole.expand(p)
+	var limit := [96, 74]
+	for k in saved.size():
+		var raw: PackedByteArray = saved[k]["index_data"]
+		var count := raw.size() / 2
+		_expect(count / 3 <= limit[k], "parked mesh: far form %d within %d triangles (%d)" % [k, limit[k], count / 3])
+		var box := AABB(pos[raw.decode_u16(0)], Vector3.ZERO)
+		var facing := true
+		for i in range(0, count, 3):
+			var a := raw.decode_u16(i * 2)
+			var b := raw.decode_u16(i * 2 + 2)
+			var c := raw.decode_u16(i * 2 + 4)
+			facing = facing and (pos[c] - pos[a]).cross(pos[b] - pos[a]).normalized().dot(nrm[a]) > 0.999
+			box = box.expand(pos[a]).expand(pos[b]).expand(pos[c])
+		_expect(facing, "parked mesh: far form %d faces outwards" % k)
+		_expect((box.size - whole.size).length() < 0.06 and is_zero_approx(box.position.y),
+				"parked mesh: far form %d keeps the car's size %s of %s" % [k, box.size, whole.size])
 
 
 func _parked_normal(packed: float) -> Vector3:

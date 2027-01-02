@@ -2379,10 +2379,56 @@ static func parked_mesh() -> ArrayMesh:
 	var shapes: Array[Shape] = []
 	for profile: Array in PARKED_OUTLINES:
 		shapes.append(_parked_saloon(profile))
-	var mesh := family(shapes, 0.0)
+	var mesh := _parked_far(family(shapes, 0.0))
 	# The renderer culls using the base mesh, so cover the taller alternate outlines too.
 	mesh.custom_aabb = AABB(Vector3(-0.9, 0.0, -2.1), Vector3(1.8, 1.5, 4.2))
 	return blocky(mesh)
+
+
+## A whole batch of parked cars is drawn at one detail, by the distance to its box, so the batches the camera does
+## not stand in drop what nobody sees there: first the tyre treads, hubs, sills and lens corners (174 to 92
+## triangles), then the plates and the wheels' corners (72). Triangles go by their place in _parked_saloon().
+const PARKED_TRIS := 174
+const PARKED_WHEELS_AT := 86
+const PARKED_WHEEL_TRIS := 22
+## The longest edge each step gives up, in metres: the renderer compares it, on the screen, with Tiers' "lod".
+const PARKED_FAR_EDGES := [0.08, 0.16]
+
+
+static func _parked_far(mesh: ArrayMesh) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if index.size() != PARKED_TRIS * 3:
+		push_error("models: a parked car has %d triangles, its far forms know %d" % [index.size() / 3, PARKED_TRIS])
+		return mesh
+	var body: Array[int] = []
+	for t in PARKED_WHEELS_AT:
+		# 38-43 the sill's underside; 64 and 67 the front lens corners, 72 and 77 the rear ones, 73-74 and 78-79
+		# the red lower lamps, 82-83 the plate's blue strip
+		if not (t in range(38, 44) or t in [64, 67, 72, 73, 74, 77, 78, 79, 82, 83]):
+			body.append(t)
+	var near := PackedInt32Array()
+	var far := PackedInt32Array()
+	for t in body:
+		near.append_array(index.slice(t * 3, t * 3 + 3))
+		if not t in [68, 69, 80, 81, 84, 85]:  # the plates
+			far.append_array(index.slice(t * 3, t * 3 + 3))
+	for wheel in 4:
+		var fan := (PARKED_WHEELS_AT + wheel * PARKED_WHEEL_TRIS + 14) * 3
+		near.append_array(index.slice(fan, fan + 18))
+		# ring 0, 2, 4 and 6 of the octagon, in the fan's own winding
+		var turn := 2 if at[index[fan + 2]].distance_to(at[index[fan]]) > at[index[fan + 1]].distance_to(at[index[fan]]) else 1
+		var ring: Array[int] = [index[fan], index[fan + turn], index[fan + 6 + turn], index[fan + 12 + turn]]
+		for pair: Array in [[1, 2], [2, 3]]:
+			if turn == 1:
+				pair.reverse()
+			far.append_array([ring[0], ring[pair[0]], ring[pair[1]]])
+	var out := ArrayMesh.new()
+	var custom := mesh.surface_get_format(0) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+			| Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {PARKED_FAR_EDGES[0]: near, PARKED_FAR_EDGES[1]: far}, custom)
+	return out
 
 
 ## One parked outline (PARKED_OUTLINES) in its plain vertex colours, for a place that dresses a car up

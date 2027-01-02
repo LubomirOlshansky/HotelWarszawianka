@@ -380,7 +380,10 @@ static func ready_prebuilt(map: Node3D) -> void:
 ## The whole streamed city at once, for the checks that sweep the map (check_drive, check_water,
 ## check_landmarks): the index and every sector under `parent`, prebuilt (map/index.res and the
 ## sector scenes) or built from the files (the runtime path). `data` is set to the game's data.
-static func open_whole(parent: Node, use_prebuilt: bool) -> Node3D:
+## `solid_only` drops what each built sector draws as soon as it stands: a check that asks only the physics and the
+## grids would otherwise hold all 120 sectors' meshes (8 GB at 88 sectors, 2027-01-02: two such checks side by side
+## took CI's whole machine down).
+static func open_whole(parent: Node, use_prebuilt: bool, solid_only := false) -> Node3D:
 	var map: Node3D
 	var keys: Array[Vector2i] = []
 	if use_prebuilt:
@@ -400,12 +403,23 @@ static func open_whole(parent: Node, use_prebuilt: bool) -> Node3D:
 			root = (load("res://map/sectors/%s.scn" % MapBuilder.sector_name(key)) as PackedScene).instantiate()
 		else:
 			root = map.build_sector(key)
-		_load_tram_look(root)
+		if solid_only:
+			_drop_look(root)
+		else:
+			_load_tram_look(root)
 		map.add_child(root)
 	if not use_prebuilt:
 		map.measure_sectors()
 	IndexPack.pack(map.index_data)
 	return map
+
+
+## The nodes stay (a body can hang under one), only what they draw goes.
+static func _drop_look(at: Node) -> void:
+	for node in at.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).mesh = null
+	for node in at.find_children("*", "MultiMeshInstance3D", true, false):
+		(node as MultiMeshInstance3D).multimesh = null
 
 
 ## Quitting: the worker's load or build ends before the map it reads goes, and what is not in
