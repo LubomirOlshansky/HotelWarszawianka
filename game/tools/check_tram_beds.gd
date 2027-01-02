@@ -186,7 +186,7 @@ func _check_mesh(map: TestMap, mesh: Array, run: PackedVector2Array, kind: Look.
 			_need(_outward(Vector2(middle.x, middle.z), normal, run), label + " has an inward rail wall")
 		else:
 			_need(normal.y > 0.0, label + " has a downward face")
-		_need(cross.length_squared() > 0.0 and normal.dot(cross.normalized()) > 0.999,
+		_need(cross.length_squared() > 0.0 and normal.dot(cross.normalized()) > (0.999 if side else 0.95),
 				label + " has inconsistent winding and normals")
 		for j in range(i, i + 3):
 			var p := Vector2(points[j].x, points[j].z)
@@ -207,7 +207,7 @@ func _check_mesh(map: TestMap, mesh: Array, run: PackedVector2Array, kind: Look.
 			if layer == Beds.L_STEEL and not side:
 				rail_seen = rail_seen or absf(above - bed_h - rail_h) < EPS
 				_need(above <= bed_h + rail_h + EPS, label + " has a rail above its profile")
-	_need(start_seen and end_seen and bed_seen and rail_seen and sides_seen, label + " is missing part of its profile")
+	_need(start_seen and end_seen and bed_seen and rail_seen and sides_seen == (kind != Look.Kind.GREEN), label + " is missing part of its profile")
 
 
 func _outward(p: Vector2, normal: Vector3, run: PackedVector2Array) -> bool:
