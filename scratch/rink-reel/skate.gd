@@ -280,6 +280,10 @@ func _people(s: Dictionary, t: float, eye: Vector3) -> void:
 			tumble = Basis(axis, dt * (6.0 + i) if dt < air else PI * 0.5)
 			yaw += fly * (5.0 if i % 2 else -4.0)
 			if dt >= air: up = 0.22
+			var rise := clampf((dt - air - float(s.get("down_for", 1e9)) - 0.15 * (i % 4)) / 0.5, 0.0, 1.0)  # and back on their feet
+			if rise > 0.0:
+				tumble = Basis(axis, PI * 0.5 * (1.0 - rise))
+				up = 0.22 * (1.0 - rise)
 		mm.set_instance_transform(i, Transform3D((tumble * Basis(Vector3.UP, yaw)).scaled(Vector3.ONE * float(s.get("pin_size", 1.0))), Vector3(p.x, ice + up, p.y)))
 	if s.has("tow"):
 		var q: Array = s["tow"]
@@ -298,6 +302,14 @@ func _people(s: Dictionary, t: float, eye: Vector3) -> void:
 			var here := Vector2(node.global_position.x, node.global_position.z)
 			var at := here + Vector2(side.x, side.z) * (b3.x.length() * 0.35 + 0.55) * (1.0 if j % 2 else -1.0)
 			mm.set_instance_transform(used, Transform3D(Basis(Vector3.UP, atan2(-fwd.x, -fwd.z)), Vector3(at.x, ice, at.y)))
+			used += 1
+	if s.has("chain"):  # a long chain of skaters, hands on the one in front: [radius, head angle, m/s, how many, m apart]
+		var q: Array = s["chain"]
+		for c in int(q[3]):
+			if used >= n: break
+			var r := float(q[0]) + 0.35 * sin(t * 3.0 - c * 0.7)
+			var w := _ring(r, float(q[1]) - rad_to_deg(c * float(q[4]) / float(q[0])), q[2], t)
+			mm.set_instance_transform(used, Transform3D(Basis(Vector3.UP, atan2(-w[1].x, -w[1].y)).scaled(Vector3.ONE * float(s.get("chain_size", 1.2))), Vector3(w[0].x, ice, w[0].y)))
 			used += 1
 	var keep: Array = []  # [point, radius] nobody skates into
 	for boar: Dictionary in family + herd:
