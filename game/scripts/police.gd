@@ -2016,7 +2016,7 @@ func _trap_from(row: Dictionary) -> Dictionary:
 	var officer := Vector2(row["officer"][0], row["officer"][1])
 	var dir := Vector2(row["direction"][0], row["direction"][1]).normalized()
 	var hit: Array = graph.snap(officer, 14.0, dir)
-	if hit.is_empty() or graph.e_name[hit[0]] != String(row["road"]):
+	if hit.is_empty() or graph.e_name[hit[0]] != String(row["road"]) or graph.e_tn[hit[0]] >= 0:
 		return {}
 	var e: int = hit[0]
 	var at := Vector2(row["car"][0], row["car"][1])
@@ -2038,6 +2038,19 @@ static func trap_start(n: int) -> Array:
 	return []
 
 
+## Metres before the officer in the radar zone, or -1 if the driver is outside it.
+func _radar_distance(t: Dictionary, p: Vector3) -> float:
+	var officer: Vector2 = t["officer"]
+	var dir: Vector2 = t["dir"]
+	var rel := _xz(p) - officer
+	var ahead := -rel.dot(dir)
+	if ahead < 0.0 or ahead > RADAR or absf(rel.cross(dir)) > 14.0 or _xz(car.vel).dot(dir) <= 0.0:
+		return -1.0
+	if absf(map.ground_height(officer.x, officer.y) - p.y) >= PULL_LEVEL_GAP:
+		return -1.0
+	return ahead
+
+
 ## Each frame: the traps' cars and officers come and go with the player (out of sight), and a
 ## speeder in a radar's 40 m gets the lizak (or, before the police may chase, a warning).
 func _traps_frame() -> void:
@@ -2057,13 +2070,10 @@ func _traps_frame() -> void:
 			t["known"] = true
 		if flying or clock < t["rearm"] or t["unit"] == null or t["unit"].role() != "trap":
 			continue
-		var rel: Vector2 = p2 - t["officer"]
-		var dir: Vector2 = t["dir"]
-		var along := rel.dot(dir)
-		var lat := absf(rel.cross(dir))
-		if along < -RADAR or along > 0.0 or lat > 14.0 or _xz(car.vel).dot(dir) <= 0.0:
-			continue
 		if speed <= t["limit"] + TRAP_OVER:
+			continue
+		var ahead := _radar_distance(t, p)
+		if ahead < 0.0:
 			continue
 		t["rearm"] = clock + TRAP_REARM
 		trap_flashes += 1
@@ -2074,11 +2084,11 @@ func _traps_frame() -> void:
 			continue
 		if not _may_chase():
 			_log("trap %d: %d km/h in %d, %.1f m before the officer (%s)" % [t["id"], roundi(speed * 3.6),
-					roundi(t["limit"] * 3.6), -along, "cooldown" if cooldown > 0.0 else "grace"])
+					roundi(t["limit"] * 3.6), ahead, "cooldown" if cooldown > 0.0 else "grace"])
 			if clock >= WARN_FROM or grace_over or now:
 				_offence("speed", t["unit"])
 			continue
-		_lizak(t, speed, -along)
+		_lizak(t, speed, ahead)
 
 
 func _spawn_trap_car(t: Dictionary) -> void:
@@ -3084,7 +3094,8 @@ func _first_frame(dt: float) -> void:
 		_first_wait -= dt
 		if _first_wait <= 0.0:
 			if _first_tries >= FIRST_TRIES:
-				_first_wait = INF
+				_first_tries = 0
+				_first_wait = FIRST_RETRY
 				return
 			if phase != Phase.CALM or flying or _rescue_on() or (rivals != null and rivals.busy()) or not _place_first():
 				_first_wait = 2.0
@@ -3103,12 +3114,11 @@ func _first_frame(dt: float) -> void:
 		return
 	if phase != Phase.CALM or flying or _rescue_on() or clock < t["rearm"]:
 		return
-	var rel: Vector2 = p - t["officer"]
-	var along := rel.dot(t["dir"])
-	if along < -RADAR or along > 0.0 or absf(rel.cross(t["dir"])) > 14.0 or _xz(car.vel).dot(t["dir"]) <= 0.0:
+	var ahead := _radar_distance(t, car.global_position)
+	if ahead < 0.0:
 		return
 	t["rearm"] = clock + 10.0
-	_lizak(t, car.vel.length(), -along)
+	_lizak(t, car.vel.length(), ahead)
 
 
 ## The first contact's patrol car on the player's road FIRST_AHEAD m ahead (straight on at the
@@ -3136,6 +3146,8 @@ func _place_first() -> bool:
 			return false
 		s = graph.e_s0[next] + (s - graph.e_s1[e])
 		e = next
+	if graph.e_tn[e] >= 0:
+		return false
 	s = maxf(s, graph.e_s0[e] + 8.0)
 	var n := graph.e_lanes[e]
 	var kerb := graph.lane_offset(e, n - 1) + graph.e_lw[e] * 0.5
@@ -3151,6 +3163,7 @@ func _place_first() -> bool:
 	if t["unit"] == null:
 		return false
 	_first = t
+	_first_tries = 0
 	_first_t = 0.0
 	_log("first contact set up (unit %d parked on %s at %d,%d, %.0f m ahead)" % [t["unit"].number, t["road"],
 			roundi(car_at.x), roundi(car_at.y), FIRST_AHEAD])

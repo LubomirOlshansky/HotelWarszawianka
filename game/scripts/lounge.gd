@@ -2057,6 +2057,11 @@ func _input(event: InputEvent) -> void:
 	first.grab_focus()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and inside:
+		leave()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not inside:
 		return
@@ -2064,6 +2069,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if cam == null:
+		return
+	if event is InputEventKey and event.keycode == KEY_SPACE and not event.echo:
+		if event.pressed:
+			if step_now == Step.DRAW:
+				_holding = true
+			else:
+				_on_act()
+		elif step_now == Step.DRAW and _holding:
+			_holding = false
+			_end_draw()
+		get_viewport().set_input_as_handled()
 		return
 	var at := Vector2.INF
 	if event is InputEventScreenTouch and event.pressed:
@@ -2073,8 +2089,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			leave()
-		elif event.keycode == KEY_SPACE:
-			_on_act()
 		return
 	if at == Vector2.INF:
 		return

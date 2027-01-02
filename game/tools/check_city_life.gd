@@ -92,6 +92,8 @@ func _run() -> void:
 	_check_zajac()
 	_check_action_exposure()
 	_check_rider_census()
+	_check_cycle_deck()
+	_check_refused_dog_lines()
 	_check_distinctive_lines()
 	_check_fat_thursday()
 	_check_meshes()
@@ -188,6 +190,47 @@ func _check_rules() -> void:
 
 
 # 2. (in _check_city: a real walker) -----------------------------------------------------------
+
+class DogDialogue extends Fakes.Dialogue:
+	var refuse := 0
+
+	func say_reaction(anchor: Variant, who: String, group: String, tag := "", s := 4.0, c := Color("#ffd23f"), h := 2.6, p := false, key := "") -> Array:
+		say_words = [] if refuse > 0 else ["…", "…"]
+		refuse -= 1
+		return super.say_reaction(anchor, who, group, tag, s, c, h, p, key)
+
+
+## Silence leaves the budget for another walker, or for the next tick if everyone is refused.
+func _check_refused_dog_lines() -> void:
+	var life := CityLife.new()
+	var dlg := DogDialogue.new()
+	life.dialogue = dlg
+	life.t = 100.0
+	for i in 2:
+		var dog := CityLife.Mover.new()
+		dog.dog_cast = CityLife.TINY
+		life._dogs.append(dog)
+	var tiny_before := life._tiny_t
+	dlg.refuse = 2
+	life._tiny_tick(Vector2.ZERO, 0.0)
+	_expect(life._tiny_t == tiny_before and life.tiny_lines == 0 and dlg.said.size() == 2,
+			"refused walker chatter used the tiny-dog cooldown")
+	dlg.refuse = 1
+	life._tiny_tick(Vector2.ZERO, 0.0)
+	_expect(life.tiny_lines == 1 and life._tiny_t == life.t and dlg.said.size() == 4,
+			"the second tiny-dog walker could not speak in the same tick")
+	var horn_before := life._line_t
+	dlg.refuse = 2
+	life.horn(Vector3.ZERO)
+	_expect(life._line_t == horn_before and life.horn_lines == 0 and life.barks == 2,
+			"a horn with no accepted line used the cooldown or lost a bark")
+	dlg.refuse = 1
+	life.horn(Vector3.ZERO)
+	_expect(life.horn_lines == 1 and life._line_t == life.t and life.barks == 2,
+			"the second walker could not reply to the horn")
+	life.free()
+	dlg.free()
+
 
 func _check_horn(life: Node, dlg: Fakes.Dialogue) -> void:
 	var dogs: Array = life.get("_dogs")
@@ -1019,6 +1062,30 @@ func _check_armchair_rules() -> void:
 	var ctris := cm.surface_get_array_len(0) / 3
 	_expect(cm.get_surface_count() == 1 and ctris <= 150, "the armchair: %d triangles, %d surfaces" % [ctris, cm.get_surface_count()])
 	_summary["armchair"] = "%d of 600 days, %d tris" % [days, ctris]
+
+
+## A cycle path overhead only rings for a driver stopped on the path's own deck.
+func _check_cycle_deck() -> void:
+	var life := CityLife.new()
+	var map := WalkerMap.new()
+	life.map = map
+	var idx := CityLife.build_index([{"k": "cycle", "dk": 38, "w": 2.0, "p": [0.0, 5.0, 100.0, 5.0]}], [],
+			Vector2.INF, Vector2.INF)
+	life._cyc.assign(idx["cyc"])
+	life._cyc_grid = idx["cyc_grid"]
+	life._cyc_w = idx["cyc_w"]
+	life._cyc_dk = idx["cyc_dk"]
+	var at := Vector3(50.0, 0.0, 5.0)
+	life.t = 100.0
+	for i in 8:
+		life._bell_tick(at, 0.0, 0.5)
+	_expect(life.bells == 0, "cycle bell rang through a bridge deck")
+	at.y = 6.0
+	for i in 8:
+		life._bell_tick(at, 0.0, 0.5)
+	_expect(life.bells == 1, "cycle bell did not ring once for a car on the path")
+	life.free()
+	map.free()
 
 
 func _check_city(nb: Notebook, data: Dictionary) -> void:

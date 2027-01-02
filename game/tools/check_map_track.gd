@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_story_track()
 	_story_track(true)
 	_food_order()
+	_order_clock()
 	_latest_pin()
 	_quit_track()
 	_unknown()
@@ -174,7 +175,7 @@ func _food_order() -> void:
 	_expect(track.order_on(order), "a session-only food order still holds offers")
 	var main := Main.new()
 	main.quest_pin = order
-	main.tracking._order_ms = maxi(0, main.tracking._order_ms - 1000)
+	main.tracking.tick(1.0)
 	var since := main.tracking._order_ms
 	_expect(main._quest_entries()[0].at == order.at and not main._quest_quit_name().is_empty()
 			and main.tracking._order_ms == since, "reading NOW does not renew a pickup")
@@ -196,13 +197,30 @@ func _food_order() -> void:
 	counter.free()
 	said.free()
 	main.quest_pin = order
-	main.tracking._order_ms -= int(Lines.ORDER_HOLD * 1000)
+	main.tracking.tick(Lines.ORDER_HOLD)
 	_expect(main._quest_now().is_empty() and main._quest_quit_name().is_empty(), "expired orders have no QUIT")
 	main.free()
 	reopened.load_from(intro)
 	_expect(reopened.resolve([[stand]]).is_empty(), "a taken food order leaves no arrow on restart")
 	reopened.load_from({"track_kebab_573_-284": 1})
 	_expect(reopened.resolve([[stand]]).is_empty(), "an old stand track may be a food order with a lost hold")
+
+
+## Paused time is free, and 60 Hz driving still gets the full hold.
+func _order_clock() -> void:
+	var track := MapTrack.new()
+	var order := _place("kebab_clock").merged({"order": true})
+	track.pin(order)
+	# Main supplies no elapsed play time while the player spends time on a paused screen.
+	for second in 400:
+		track.tick(0.0)
+	_expect(track.order_on(order), "a food order survives 400 paused seconds")
+	var frames := roundi((Lines.ORDER_HOLD - 1.0) * 60.0)
+	for frame in frames:
+		track.tick(1.0 / 60.0)
+	_expect(track.order_on(order), "the pickup still holds a second before its gameplay deadline")
+	track.tick(1.01)
+	_expect(not track.holds_offers(order), "the pickup expires after five minutes of gameplay")
 
 
 ## Exercise the actual setter. Even a temporary pin that changes no save key wins.

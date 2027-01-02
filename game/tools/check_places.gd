@@ -21,6 +21,7 @@ extends SceneTree
 
 const Notebook := preload("res://scripts/notebook.gd")
 const NotebookPage := preload("res://scripts/notebook_page.gd")
+const Radio := preload("res://scripts/radio.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 ## The demo box (places.json `_about`): south, west, north, east.
@@ -284,19 +285,37 @@ func _check_rules(book: Notebook) -> int:
 	wallet.chapters_done.clear()
 	wallet.zl = 0
 	wallet.respect = 0
+	var radio := Radio.new()
+	radio.wallet = wallet
+	root.add_child(radio)
+	var on_chapter := func(_id: String) -> void: radio.sync_chapters()
+	book.chapter_done.connect(on_chapter)
 	var list := book.chapter_places(0)
 	for k in list.size():
+		var writes := wallet.write_count()
 		book.record(str(list[k]["id"]))
+		if k == list.size() - 1:
+			_expect("last entry, chapter reward and track write together", wallet.write_count() - writes, 1)
 		if k == list.size() - 2:
 			_expect("7/8: no chapter pay yet", wallet.zl, 0)
 	_expect("chapter complete: złoty", wallet.zl, Notebook.CHAPTER_ZL)
 	_expect("chapter complete: respect", wallet.respect, Notebook.CARD_RESPECT * list.size() + Notebook.CHAPTER_RESPECT)
 	_expect("chapter recorded", wallet.chapters_done.has(str(book.chapters[0]["id"])), true)
+	_expect("chapter's track recorded", wallet.tracks.has(3), true)
+	book.chapter_done.disconnect(on_chapter)
+	radio.free()
 	wallet.notes.clear()
 	for p: Dictionary in list:
 		book.record(str(p["id"]))
 	_expect("chapter pays once", wallet.zl, Notebook.CHAPTER_ZL)
 	_expect("found counts", book.found_in(0), list.size())
+	# A save with every card and no chapter reward is settled once.
+	wallet.chapters_done.clear()
+	wallet.zl = 0
+	book.settle_full_chapters()
+	book.settle_full_chapters()
+	_expect("a full chapter left unpaid is paid once at load", wallet.zl, Notebook.CHAPTER_ZL)
+	n += 1
 	# --found presets.
 	book.preset("none")
 	_expect("--found=none", book.found_total(), 0)

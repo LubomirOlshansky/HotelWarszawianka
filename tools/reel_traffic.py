@@ -23,6 +23,7 @@ Every street a vehicle drives along must be on the card, so a new place cannot s
 Kinds: car, taxi, van, truck, bus (a city line), coach (a hired one: no line needed), moto, bike, scooter, police, fire. Police and fire may go anywhere, the right way round.
 People on foot: whoever walks or runs may be on a carriageway only on a pedestrian crossing (F, 2026-12-24: a running club
 ran over the road beside one). Those who stay within 3 m of one spot are not looked at: a closed lane has its tables.
+A card's "show" names a vehicle that is the reel's own joke on ground kept free for it, with the reason: its way isn't judged.
 A card's "on_foot" names walkers that may stay, each with the reason.
 Its "rocking" names cast vehicles that go to and fro where they are (one stuck in the snow), each with the reason: their
 way is not looked at.
@@ -126,6 +127,8 @@ def faults(reel, card, roads):
         if k:
             v = reel["roads"][m["road"]]["pts"]
             pts = list(zip(v[::3], v[1::3], v[2::3]))
+            if m["id"] in card.get("show", {}):
+                continue
             if m.get("back"):  # reversing out of a bay: its nose points the other way, and it is short
                 continue
             ways.append((m, k, way(pts, m.get("from", 0), m.get("to", 1e9), m.get("side", 0.0))))
@@ -254,6 +257,7 @@ def selftest():
             ("off every", one("car", [0, 25, 0, 100, 25, 0])), ("not on the street card", one("car", right, {"streets": {}})),
             ("night lines", one("bus", right, {"streets": {"Two": {"bus": [], "night": ["N1"]}}})), ("against", one("car", [100, 0, 1.7, 0, 0, 1.7], {"streets": {"Two": {"oneway": True}}})),
             ("closed", one("car", right, {**card, "closed": {"why": "a rally", "allow": ["rally1"]}})),
+            (None, one("car", left, {**card, "show": {"it": "draws in the snow"}})),
             (None, one("bike", left, {**card, "closed": {"why": "a ride", "kinds": ["bike"], "whole": True}})),
             ("oncoming", one("bike", left, {**card, "closed": {"why": "a ride", "kinds": ["bike"]}})), (None, one("runner", left))]:
         if (want is None) != (not got) or (want and want not in got[0]):

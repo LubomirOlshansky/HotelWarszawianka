@@ -112,6 +112,7 @@ func _run() -> void:
 		await _runtime_stats()
 	if "oracle" in only:
 		_selection_oracle()
+		_car_sector_drops()
 	if "identity" in only:
 		_identity()
 	if "blocks" in only:
@@ -370,7 +371,6 @@ class SelectionFixture extends SectorStreamer:
 			if _state[key]["s"] != IN and (key == car_key or _in_reach(key, car, CAR_REACH)):
 				missing = true
 				forced += 1
-				_count_again(key)
 				_load_now(key)
 				_jump_left = JUMP_FRAMES
 		_clock += get_process_delta_time()
@@ -644,6 +644,48 @@ func _selection_oracle() -> void:
 	new.free()
 	viewport.free()
 	OS.remove_logger(errors)
+
+
+## Record deliberately injected drop errors separately from unexpected engine errors.
+class DropFixture extends SelectionFixture:
+	var required_drops: Array[Vector2i] = []
+
+	func _report_car_drop(key: Vector2i) -> void:
+		required_drops.append(key)
+
+
+## Jumps can release and reload a sector freely. A real release under a parked car (or just
+## across the border from it) must be reported, even with the view far away.
+func _car_sector_drops() -> void:
+	var s := DropFixture.new()
+	root.add_child(s)
+	var home := Vector3(256, 0, 256)
+	var far := Vector3(2250, 0, -1180)
+	var key := Vector2i.ZERO
+	s.seed(home)
+	var errors := ErrorTrap.new()
+	OS.add_logger(errors)
+	var released_and_loaded := true
+	for i in 6:
+		s.update(far, far, null)
+		released_and_loaded = released_and_loaded and s._state[key]["s"] == SectorStreamer.QUEUED
+		s.update(far, home, null)
+		released_and_loaded = released_and_loaded and s._state[key]["s"] == SectorStreamer.IN
+	if not released_and_loaded or errors.total > 0 or not s.required_drops.is_empty():
+		problems.append("car sector jumps: expected clean releases and reloads, got %d errors and %d required drops" % [
+				errors.total, s.required_drops.size()])
+	for car: Vector3 in [home, Vector3(SectorStreamer.SECTOR + SectorStreamer.CAR_REACH - 1.0, 0, home.z)]:
+		s.update(far, car, null)
+		if s._state[key]["s"] != SectorStreamer.IN:
+			problems.append("parked car: the remote view released the car's colliders")
+			continue
+		s.required_drops.clear()
+		s._unload(key)
+		if s.required_drops != [key] or s._state[key]["s"] != SectorStreamer.QUEUED:
+			problems.append("parked car at %s: a forced drop in reach must report one error" % car)
+	OS.remove_logger(errors)
+	s.free()
+	notes.append("car sector drops and returns")
 
 
 # --- (c) identity ---------------------------------------------------------------------------

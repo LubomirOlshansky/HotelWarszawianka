@@ -56,3 +56,9 @@ func at(x: float, z: float) -> String:
 		if Geometry2D.is_point_in_polygon(p, _rings[r]):
 			return _ids[r]
 	return ""
+
+
+## A tunnel under a pedestrian polygon belongs to the road below it.
+func at_road(pos: Vector3, map: Node3D) -> String:
+	var zone := at(pos.x, pos.z)
+	return "" if zone != "" and map.in_tunnel(pos.x, pos.z, pos.y) else zone
