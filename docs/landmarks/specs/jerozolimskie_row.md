@@ -55,7 +55,7 @@ The façade kit and local mesh parts follow axes counted from the street photos.
 | --- | --- | --- | --- | --- | --- |
 | north | Aleje Jerozolimskie, Nos. 47 to 53 | 180 | refs/r3/m192.jpg, refs/r3/m216.jpg, refs/r3/m240.jpg, refs/r3/m264.jpg, refs/r3/m288.jpg and refs/r3/m312.jpg | yes | cream corner, two bowed fan windows, hewn piers and ochre arch, black outdoor shop windows |
 | north | Aleje Jerozolimskie, Nos. 55 to 63 | 180 | refs/r3/m336.jpg, refs/r3/m360.jpg, refs/r3/m384.jpg, refs/r3/m408.jpg, refs/r3/m432.jpg, refs/r3/m456.jpg and refs/r3/m480.jpg | yes | gold oculi, red gate and bracket canopies, plain white shop wall, honey joinery, ivory café corner |
-| west | Emilii Plater return of No. 63 | 270 | refs/r3/m456.jpg and refs/r3/m480.jpg | no | the café blade at the corner, then the takeaway fascia and yellow device |
+| west | Emilii Plater return of No. 63 | 270 | refs/r3/m456.jpg and refs/r3/m480.jpg | no | the café blade at the corner, then the café's second fascia; ledges, dentils and pediments go on round the corner |
 | north | the car park before No. 83 | 180 | refs/jer/street/S_0300.jpg, refs/jer/street/S_0277.jpg | yes | grey front, two glazed stair bays, giant advert on the gable of 85 |
 | south | the yards | 0 | none (yards closed to the street; 3D view only) | no | plain rows of small panes |
 
@@ -71,11 +71,11 @@ bay above No. 47's entry and the chain sign at No. 53.
 | 51 | (-1054.3, 560.5) | m260–290 | 29.8 m | Outer glass m261–266, crowned inner glass m267.5–272, ochre arch m273.5–276.5 with crest and flag, crowned inner glass m278.5–283, outer glass m284.5–288.5. Four 4.24 m shop heads between rock-faced piers. |
 | 53 | (-1082.8, 570.0) | m290–322 | 29.6 m | FROGS glass and entry m290.5–297.5 with green panel m298.5–300.5, arched door m302–304.5, Szczyt i Spółka glass m305.5–307, 308.5–310, 310.5–312.5, 313.5–315 and 318.5–320. The central shop bay has a glazed double door. |
 
-| 55 | (-1132.7, 587.2) | m339–377 | 36.5 m | Tall openings m340.5–342.5, m345–347.5, m351–353; oculi centred at m349.5, m355, m361.5 and m366.5. Recessed arch m356.5–359 beneath the long iron balcony. Szyk z Alej m363.5–365.1, Książkoląd m368.5–370.5, Adres w Punkt m373.5–375. |
+| 55 | (-1132.7, 587.2) | m339–377 | 36.5 m | Tall openings m340.5–342.5, m345–347.5, m351–353; oculi centred at m349.5, m355, m361.5 and m366.5. Recessed arch m356.5–359 beneath the long iron balcony. Szyk z Alej m363.5–365.1, Książkoląd m368.5–370.5, W Punkt m373.5–375. |
 | 57 | (-1165.8, 598.7) | m377–410 | 33.1 m | Narrow barred lights from m378.5 to m390.6, red pointed crown and round gate m391.7–395.4, and separated bakery panes m396.7–409.3 under the dark Ekspres po Bułki awning. The two projecting bays stand on stepped brick corbels. |
 | 59 | (-1198.0, 610.0) | m410–445 | 34.7 m | Broad twin shop apertures m413–417.5 and m418.5–423.5, grille m425.5–427.5, arched passage m428–431.5, picture cases m433.5–436 and display m438–442. One iron balcony above the entry. |
 | 61 | (-1223.4, 619.1) | m445–464 | 19.1 m | Mostly obscured east end with narrow glazed bays. Copper Dymek w Alejach fascia over the dark door m456–458.5, next to the displays at m453–455 and m460–463. |
-| 63 | (-1244.1, 626.3) | m464–489 | 24.6 m | Dark printed panels m465–472, FROGS on the chain data's m472–479 span, café room behind panes m481.5–484 and m485–487.5, green star blade at the corner, Buła na Rogu on the Emilii Plater return. |
+| 63 | (-1244.1, 626.3) | m464–489 | 24.6 m | Dark printed panels m465–472, FROGS on the chain data's m472–479 span, café room behind panes m481.5–484 and m485–487.5, green star blade at the corner, the same Kawa z Gwiazdą with two openings on the Emilii Plater return. |
 
 The lower photo strips establish No. 57's open-state layout and the 24H stickers at No. 59.
 The green stair covers at the kerb obscure the eastern bays of No. 61 and the middle of No. 63.
@@ -142,7 +142,7 @@ the bright surfaces seen over the wet street.
 
 L2, with a triangle budget exception for the decorated north fronts at 47–53 and the yard wings.
 Each round has an added limit of 9,000 triangles. The measured totals for Nos. 55–63 are in
-`docs/changes/2027-01-02-jerozolimskie-55-63.md`. Nos. 61 and 63 build under one site key.
+`docs/changes/2027-01-02-jerozolimskie-real-fronts.md`. Nos. 61 and 63 build under one site key.
 
 ## 9. Parts table
 

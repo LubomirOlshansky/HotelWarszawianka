@@ -1017,8 +1017,7 @@ func _jz_55_ground(width: float, stone: Color) -> void:
 	_jz_word("KSIĄŻKOLĄD", 30.50, g + 3.31, 0.094, 2.78, 0.37, Color("#245a98"), M_STONE)
 	_kquad(31.96, 32.14, g + 3.31, g + 3.62, 0.081, Color("#dcb351"))
 	_kbox(33.73, 36.41, 0.052, 0.095, g + 3.18, g + 3.82, Color("#e5e2d9"), M_STONE_LIT)
-	_jz_word("ADRES", 34.33, g + 3.36, 0.106, 1.02, 0.31, Color("#a54442"), M_STONE)
-	_jz_word("W PUNKT", 35.61, g + 3.36, 0.106, 1.36, 0.31, Color("#304f80"), M_STONE)
+	_jz_word("W PUNKT", 35.07, g + 3.33, 0.106, 2.40, 0.37, Color("#304f80"), M_STONE)
 
 
 ## Each projecting bay stands on two stepped brick corbels, with a dark hollow between them.
@@ -1057,14 +1056,17 @@ func _jz_57_ground(width: float, red: Color) -> void:
 		levels.append(_jz_threshold(u - half, u + half))
 		unit.at = u - 0.13
 		unit.merge({"sill": 0.61, "paint": "#d8d0bb", "grille": true, "arch": false, "transom": false})
+	units.insert(2, {"at": 5.57, "w": 1.06, "k": "door"})  # the left stair's own door, under its hood
+	levels.insert(2, _jz_threshold(5.17, 6.23))
 	var spec := {"kit": "kamienica", "units": units, "stone": base.lightened(0.10), "base": base.lightened(0.10), "plinth": base, "seed": 57}
 	MeasuredGroundKit.on(self).kit_ground_row(0.13, 14.68, g - 0.8, g + 3.57, levels, spec)
 	_jz_57_pier(0.0, 0.13, top, red, base)
 	_kquad(0.0, 14.68, g + 2.72, top, 0.030, red)
-	for u: float in [0.85, 3.12, 5.70, 8.74, 11.8, 14.15]:  # cellar vents in the smooth cream stone
+	for u: float in [0.85, 3.12, 8.74, 11.8, 14.15]:  # cellar vents in the smooth cream stone
 		_kquad(u - 0.24, u + 0.24, _jz_threshold(u - 0.24, u + 0.24) + 0.22, _jz_threshold(u - 0.24, u + 0.24) + 0.48, 0.072, Color("#5b5349"))
 	for y: float in [1.18, 1.72, 2.26]:
-		_kquad(0.0, 14.68, g + y, g + y + 0.028, 0.030, base.darkened(0.16))
+		_kquad(0.0, 5.10, g + y, g + y + 0.028, 0.030, base.darkened(0.16))
+		_kquad(6.30, 14.68, g + y, g + y + 0.028, 0.030, base.darkened(0.16))
 	_jz_portal(14.68, 18.35, g + 2.21, 1.20, top, -0.94, red, red.lightened(0.18),
 			Color("#a37a66"), Color("#695044"), Color("#c59b6e"))
 	var crown := red.lightened(0.42)
@@ -1138,6 +1140,11 @@ func _jz_59_ground(width: float) -> void:
 		var b := lerpf(17.60, 21.90, float(i + 1) / count)
 		_ktrap(a, g + 4.87, g + 4.93, b, g + 5.28, g + 5.34, 0.822, iron)
 		_ktrap(a, g + 5.28, g + 5.34, b, g + 4.87, g + 4.93, 0.798, iron)
+	for end: float in [17.55, 21.95]:  # bars at both ends, or the handrail alone runs off into the air
+		var normal := -_a if end < 20.0 else _a
+		_wall(_w(end, 0.01), _w(end, 0.85), g + 4.72, g + 4.765, normal, iron)
+		for v: float in [0.22, 0.43, 0.64]:
+			_wall(_w(end, v - 0.019), _w(end, v + 0.019), g + 4.765, g + 5.52, normal, iron)
 	for u: float in [18.18, 21.32]:
 		_jz_console(u, g + 4.45, 0.29, 0.67, 0.48, JZ_TRIM, 2)
 
@@ -1187,7 +1194,7 @@ func _jz_61_ground(width: float) -> void:
 	kit_ledge(0.0, width, g + 4.30, 0.17, JZ_TRIM, 0.17)
 	kit_ledge(0.0, width, g + 8.20, 0.22, JZ_TRIM, 0.16)
 	# The rain pipe marks the joint between the cool plaster and the ivory corner house.
-	_kbox(width - 0.27, width - 0.13, 0.03, 0.18, _jz_threshold(width - 0.27, width - 0.13), g + 9.75, Color("#4d5253"))
+	_kbox(width - 0.27, width - 0.13, 0.20, 0.34, _jz_threshold(width - 0.27, width - 0.13), g + 19.3, Color("#4d5253"))
 
 
 ## Both sides of the projecting green café disc show the same original star, above head height.
@@ -1251,7 +1258,7 @@ func _jz_63_ground(width: float) -> void:
 				_kquad(span.x + 0.11, span.y - 0.11, g + y, g + y + 0.14, -0.018, Color("#c3d3dc"))
 		last = span.y
 	_jz_ashlar_pier(last, width, top, 0.46, wall, base)
-	_kquad(17.21, 23.74, g + 3.37, g + 3.95, 0.086, Color("#8d887c"))
+	_kquad(17.21, 23.74, g + 3.37, g + 3.95, 0.086, Color("#5b544a"))
 	_jz_word("KAWA Z GWIAZDĄ", 20.47, g + 3.50, 0.117, 6.0, 0.44, Color("#fff2d6"), M_STONE_LIT)
 	_jz_63_blade(width - 0.36, g + 3.23)
 	kit_ledge(0.0, width, g + 4.60, 0.21, JZ_TRIM, 0.21)
@@ -1262,24 +1269,20 @@ func _jz_63_ground(width: float) -> void:
 		_kbox(u - 0.15, u + 0.15, 0.0, 0.20, g + 7.00, g + 7.23, JZ_TRIM.darkened(0.08))
 
 
-## Continue only the corner's commercial strip on the owned Emilii Plater wall. Retain the
-## side-street elevation beyond this shop and the upper part of the original facade.
+## The corner café goes on round to Emilii Plater with its own two openings and the same name.
 func _jz_63_return(wall: Color) -> void:
 	var g := _g
 	var top := g + 4.60
 	var base := Color("#71736b")
 	_jz_ashlar_pier(0.0, 0.78, top, 0.46, wall, base)
 	_jz_display(0.78, 3.29, g + 3.14, top, wall, Color("#332f2c"), Color("#aa927a"),
-			Color("#d2b084"), 2, -1, "piekarnia", 63, base)
+			Color("#d2b084"), 2, -1, "kawa", 63, base)
 	_jz_ashlar_pier(3.29, 4.06, top, 0.46, wall, base)
 	_jz_display(4.06, 6.86, g + 3.14, top, wall, Color("#332f2c"), Color("#a6917e"),
-			Color("#ccb08a"), 2, 0, "piekarnia", 64, base)
+			Color("#ccb08a"), 2, 0, "kawa", 64, base)
 	_jz_ashlar_pier(6.86, 7.42, top, 0.46, wall, base)
-	_kbox(0.61, 7.01, 0.012, 0.094, g + 3.30, g + 3.93, Color("#48413b"))
-	_jz_word("BUŁA NA ROGU", 4.19, g + 3.45, 0.109, 4.98, 0.36, Color("#f5eee0"))
-	_kquad(1.11, 1.59, g + 3.47, g + 3.55, 0.116, Color("#e6b849"))
-	_kquad(1.10, 1.60, g + 3.61, g + 3.70, 0.116, Color("#e6b849"))
-	_ktri(1.10, g + 3.70, 1.60, g + 3.70, 1.35, g + 3.84, 0.116, Color("#e6b849"))
+	_kbox(0.61, 7.01, 0.012, 0.078, g + 3.30, g + 3.93, Color("#5b544a"))
+	_jz_word("KAWA Z GWIAZDĄ", 3.81, g + 3.43, 0.109, 5.9, 0.42, Color("#fff2d6"))  # one café, both sides of the corner
 
 
 func _build_jerozolimskie_61(_site: Dictionary) -> void:
@@ -1382,7 +1385,16 @@ func _build_jerozolimskie_61(_site: Dictionary) -> void:
 	var low_cols: Array = side_cols.filter(func(u: float) -> bool: return u > 8.10)
 	kit_panes(low_cols, [g + 1.6], 1.35, 1.75, JZ_TRIM, 0.03, false)
 	kit_panes(low_cols, [g + 1.6], 1.05, 1.5, JZ_GLASS, 0.06)
-	_jz_yard(width, [5.4, 9.2, 13.0, 16.6])
+	# The avenue's ledges, dentils and framed windows go on round the corner, as they do in the street.
+	kit_ledge(0.0, width, g + 4.60, 0.21, JZ_TRIM, 0.21)
+	kit_ledge(0.0, width, g + 7.43, 0.20, JZ_TRIM, 0.29)
+	_kquad(0.0, width, g + 6.96, g + 7.25, 0.085, Color("#8f8c80"))
+	for i in floori(width / 0.72):
+		_kquad(0.27 + i * 0.72, 0.57 + i * 0.72, g + 7.00, g + 7.23, 0.12, JZ_TRIM.darkened(0.08))
+	kit_casements(side_cols, [g + 4.90], 1.95, 0.56, Color("#d5cbb4"), Color("#526570"), Bars.TEE, true, JZ_TRIM)
+	for u: float in side_cols:
+		kit_tenement_window(u, g + 9.1, 2.2, 0.55, JZ_SASH, JZ_TRIM, Head.GABLE, JZ_GLASS, Bars.TEE, JZ_TRIM)
+	_jz_yard(width, [13.0, 16.6])
 	_jz_south(410.0, 453.0, 49.8, [5.4, 9.2, 13.0, 16.6])
 	_lamp_floor = 0.0
 

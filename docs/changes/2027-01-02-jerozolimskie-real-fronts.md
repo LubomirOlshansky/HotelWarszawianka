@@ -21,10 +21,10 @@ Triangles per site, before (the caps on main) and now (`check_mesh_quality.gd --
 | `jerozolimskie_49` | 3,000 | 4,707 |
 | `hoserow` (51) | 3,500 | 5,904 |
 | `jerozolimskie_53` | 4,400 | 5,554 |
-| `jerozolimskie_55` | 2,900 | 5,066 |
-| `jerozolimskie57` | 2,600 | 3,721 |
-| `jerozolimskie_59` | 1,400 | 2,524 |
-| `jerozolimskie_61` (61 and 63) | 3,700 | 6,269 |
+| `jerozolimskie_55` | 2,900 | 5,022 |
+| `jerozolimskie57` | 2,600 | 3,757 |
+| `jerozolimskie_59` | 1,400 | 2,540 |
+| `jerozolimskie_61` (61 and 63) | 3,700 | 6,721 |
 
 No new material, light, node or draw call, and no change of centrum.json. `_lamp_floor` in facade_kit.gd
 sets the lowest height that the stone walls of these houses report to the street lamps; both switches are off

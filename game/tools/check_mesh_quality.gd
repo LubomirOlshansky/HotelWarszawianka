@@ -183,7 +183,7 @@ const BUDGET := {
 	"smolna38": 2700,
 	# 2026-12-25: Al. Jerozolimskie 47-63 and 83, whole houses from the 3D view and photos (measured)
 	"jerozolimskie_83": 1700,
-	"jerozolimskie_61": 6280, "jerozolimskie_59": 2530, "jerozolimskie57": 3730, "jerozolimskie_55": 5070,
+	"jerozolimskie_61": 6730, "jerozolimskie_59": 2540, "jerozolimskie57": 3760, "jerozolimskie_55": 5070,
 	"jerozolimskie_53": 5560,  # Surveyed avenue fronts, 2027-01-02.
 	"jerozolimskie_49": 4710, "jerozolimskie_47": 5860,
 	"tides": 8000,
