@@ -284,6 +284,9 @@ var _near_gen := -1
 var _cars_gen := 0
 ## The solid of the hard cars that stay while `keep_clear` holds the others of their sector away.
 const KEPT_BODY := "KeptClear_parked"
+## A work site may keep its parked cars at their authored transforms while the player works around them.
+var _pinned_bays: Callable
+var _pinned_rest: Dictionary
 ## `keep_clear`: {} or {"hits": Callable, "slots": [[MultiMesh, slot, its own transform]], "cars": Array of Parked}.
 var _cleared := {}
 
@@ -433,6 +436,50 @@ func keep_clear(hits: Callable, gone := Callable()) -> void:
 	for root: Node3D in _roots.values():
 		if is_instance_valid(root):
 			_clear_root(root)
+
+
+## Lend the original bays to the snow job, then restore the displaced cars even across streaming.
+func pin_parked(hits: Callable) -> void:
+	for id: String in _pinned_rest:
+		var saved: Array = _pinned_rest[id]
+		var p: Parked = _car_of.get(id)
+		if p == null:
+			_car_rest[id] = [saved[0], saved[1] == TOWED, saved[2]]
+			continue
+		var same_car := p.get_instance_id() == int(saved[5])
+		p.xf = saved[0]
+		p.state = saved[1] if same_car or saved[1] != SLIDING else MOVED
+		p.hidden = saved[2]
+		p.speed = saved[3] if p.state == SLIDING else 0.0
+		p.touched = saved[4]
+		_off_bay.append(p)
+		if p.state == SLIDING:
+			_sliding.append(p)
+		if same_car and saved[6]:
+			_wall(p)
+		_show(p)
+	_pinned_rest.clear()
+	_pinned_bays = hits
+	if not hits.is_valid():
+		return
+	for p: Parked in _off_bay.duplicate():
+		if bool(hits.call(Vector2(p.bay.origin.x, p.bay.origin.z))):
+			_pinned_rest[p.id] = [p.xf, p.state, p.hidden, p.speed, p.touched, p.get_instance_id(), p.hard != null]
+			_drop_wall(p)
+			_off_bay.erase(p)
+			_sliding.erase(p)
+			p.xf = p.bay
+			p.state = BAY
+			p.hidden = _is_cleared(Vector2(p.bay.origin.x, p.bay.origin.z))
+			p.speed = 0.0
+			_show(p)
+	for id: String in _car_rest.keys():
+		var bay := id.split(":")
+		if bay.size() == 3 and bool(hits.call(Vector2(float(bay[1]), float(bay[2])))):
+			var rest: Array = _car_rest[id]
+			_pinned_rest[id] = [rest[0], TOWED if rest[1] else MOVED, rest[2] if rest.size() > 2 else rest[1],
+				0.0, -INF, 0, false]
+			_car_rest.erase(id)
 
 
 ## `keep_clear` on one sector.
@@ -1068,6 +1115,8 @@ func _repair_tick() -> void:
 	var me := _player_at()
 	for key: String in _broken.keys():
 		var e: Array = _broken[key]
+		if _pinned_rest.has(e[3]):
+			continue
 		var old := _clock - float(e[0]) >= REPAIR_AFTER or _dawns > int(e[1])
 		if not old:
 			continue
@@ -1185,7 +1234,7 @@ func _watch_cars(key: Vector2i, root: Node3D) -> void:
 			_car_rest.erase(p.id)
 			p.xf = rest[0]
 			p.state = TOWED if bool(rest[1]) else MOVED
-			p.hidden = p.state == TOWED
+			p.hidden = bool(rest[2]) if rest.size() > 2 else p.state == TOWED
 			_off_bay.append(p)
 			_show(p)
 	_car_sectors[key] = {"root": root, "cars": cars, "cells": cells}
@@ -1561,6 +1610,8 @@ func _car_in_way(p: Parked, xf: Transform3D, d: Vector2, upto: float) -> Array:
 ## face it was hit), toward a rest the lane rule allows. False (and `p` as it was) when the only rest
 ## out of the lanes is within PUSH_WEDGED m short of where friction would take it: it cannot move.
 func _start_slide(p: Parked, d: Vector2, speed: float, lever: float) -> bool:
+	if _pinned_bays.is_valid() and bool(_pinned_bays.call(Vector2(p.bay.origin.x, p.bay.origin.z))):
+		return false
 	var was := [p.dir, p.speed, p.speed0, p.gone, p.spin]
 	p.dir = d
 	p.speed = speed

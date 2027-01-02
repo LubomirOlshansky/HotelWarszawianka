@@ -63,7 +63,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river", "way"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river", "way", "snow_clear"]
 ## The way to a place taken with START on the map (taken_way.gd) holds the others back and never runs: check_quest_lines.gd has it.
 const NEVER_RUNS := ["way"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
@@ -536,6 +536,10 @@ func _places() -> Dictionary:
 		elif a is BoarRush:
 			out["boar trailer's circle"] = _circle(a.tag, a._start_at())
 	out["tour bus stop"] = _circle("bus_tour", g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"])
+	# The snow job waits in its circle in winter only; the date is pinned so the row does not depend on the calendar.
+	var snow: Activity = g.activities.list.filter(func(a: Activity) -> bool: return a.tag == "snow_clear")[0]
+	snow._date = 20270101
+	out["snow job circle"] = _circle(snow.tag, snow._start)
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
@@ -572,6 +576,8 @@ func _circles_apart() -> void:
 				spots["bus %s" % t["id"]] = t["at"]
 		elif a is BoarRush:
 			spots["boar round-up"] = a._start_at()
+		elif a.tag == "snow_clear":
+			spots["snow job"] = a._start
 	for a: String in spots:
 		for b: String in spots:
 			var d := (spots[a] as Vector2).distance_to(spots[b])

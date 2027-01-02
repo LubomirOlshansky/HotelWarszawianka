@@ -418,6 +418,7 @@
 # (tools/race_bench.sh --write; the full matrix, ~4 min: tools/race_bench.sh), one recorded as
 # unsteady (it turns with the draw of the traffic) is shown and not held (CI too). Step 3 of the rebuild:
 # `rally` runs game/tools/check_rally.gd (2026-12-25): the rally stage laid, driven, left in every way.
+# `snowclear` runs game/tools/check_snow_clear.gd without the city: admission, plowing, payout and loans.
 # `boarrush` runs game/tools/check_boar_rush.gd (2026-12-26): the boar round-up caught, called, timed, left in every way.
 # `toiletrun` runs game/tools/check_toilet_run.gd (2026-12-26): the portable toilets' load, their run back, the end, every way out.
 # `nighttour` runs game/tools/check_night_tour.gd (2026-12-26): Latarnik's rainy night drive, its three tasks, and the player's own
@@ -2297,6 +2298,8 @@ for s in $want; do
 		# real lane graph, the pay twists and Szlak Szpili.
 		zaglebie) check zaglebie '^check_zaglebie:' --script res://tools/check_zaglebie.gd ;;
 		workskit) check workskit '^check_works_kit:' --script res://tools/check_works_kit.gd ;;
+		# Snow clearing's city-free sweep, mass accounting and surface update budget.
+		snowfield) check snowfield '^check_snow_field:' --quit-after 600 --script res://tools/check_snow_field.gd -- --nosave ;;
 		crashes) check crashes '^check_crash_scenes:' --script res://tools/check_crash_scenes.gd ;;
 		# The place scenes: their files, clips, the car through them, when a surprise may come, the pavement they take.
 		placescenes) check placescenes '^check_place_scenes:' --script res://tools/check_place_scenes.gd ;;
@@ -2360,6 +2363,8 @@ for s in $want; do
 		cabin) check cabin '^check_cabin:' --script res://tools/check_cabin.gd --quit-after 3600 -- --nosave ;;
 		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
 		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
+		# Snow-clearing loaner: cached geometry, collision and blade footprint, driving and hand-back on flat ground.
+		tractor) check tractor '^check_tractor:' --quit-after 1200 --script res://tools/check_tractor.gd -- --nosave ;;
 		riverrace)
 			if python3 -I "$ROOT/tools/river_course.py" --check > "$logs/riverrace-course.log" 2>&1; then
 				check riverrace '^check_river_race:' --script res://tools/check_river_race.gd --quit-after 1200 -- --nosave
@@ -2544,6 +2549,7 @@ for s in $want; do
 		weddingquest) check weddingquest '^check_wedding_quest:' --script res://tools/check_wedding_quest.gd -- --nosave ;;
 		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
 		rally) check rally '^check_rally:' --script res://tools/check_rally.gd ;;
+		snowclear) check snowclear '^check_snow_clear:' --quit-after 1200 --script res://tools/check_snow_clear.gd -- --nosave ;;
 		boarrush) check boarrush '^check_boar_rush:' --script res://tools/check_boar_rush.gd ;;
 		nighttour) check nighttour '^check_night_tour:' --script res://tools/check_night_tour.gd ;;
 		toiletrun) check toiletrun '^check_toilet_run:' --script res://tools/check_toilet_run.gd ;;

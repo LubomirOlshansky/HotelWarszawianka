@@ -1097,10 +1097,11 @@ func _remember_frame(dt: float, now := false) -> void:
 	if not now and _remember_t < REMEMBER_EVERY:
 		return
 	_remember_t = 0.0
-	var p := car.global_position
+	var pose: Transform3D = car.resume_pose()
+	var p := pose.origin
 	if map.in_water(p.x, p.z, p.y) or absf(p.y - map.drive_height(p.x, p.z, p.y)) > 1.5:
 		return
-	wallet.remember_spot(p, car.rotation.y, map.in_tunnel(p.x, p.z, p.y), int(Time.get_unix_time_from_system()), 1.0 if now else 5.0)
+	wallet.remember_spot(p, pose.basis.get_euler().y, map.in_tunnel(p.x, p.z, p.y), int(Time.get_unix_time_from_system()), 1.0 if now else 5.0)
 
 
 func _notification(what: int) -> void:
@@ -1903,7 +1904,7 @@ func _build_world() -> void:
 	drift = venues.join("stadium", _join(load("res://scripts/drift_event.gd").new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as Activity  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(load("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
-	for v: Script in [load("res://scripts/vipkac_shop.gd"), load("res://scripts/vipkac_drop.gd"), load("res://scripts/closed_race.gd"), load("res://scripts/rally.gd"), load("res://scripts/wedding.gd"), load("res://scripts/bus_tour.gd"), load("res://scripts/boar_rush.gd"), load("res://scripts/toilet_run.gd"), load("res://scripts/taken_way.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
+	for v: Script in [load("res://scripts/vipkac_shop.gd"), load("res://scripts/vipkac_drop.gd"), load("res://scripts/closed_race.gd"), load("res://scripts/rally.gd"), load("res://scripts/wedding.gd"), load("res://scripts/bus_tour.gd"), load("res://scripts/boar_rush.gd"), load("res://scripts/toilet_run.gd"), load("res://scripts/taken_way.gd"), load("res://scripts/snow_clear.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -4721,7 +4722,7 @@ func _open_full_map() -> void:
 		hints.did["map"] = 1
 		hints.dirty = true
 	hud.full_map.hospitals = missions != null and missions.has_target()  # only a rescue needs them
-	hud.full_map.apply_season(weather != null and weather.season == weather.SEASON_WINTER)  # the snowflake follows the Settings row
+	hud.full_map.apply_season(settings.season == Weather.SEASON_WINTER)  # the snowflake follows the Settings row
 	hud.full_map.tod = tod  # the map's clock, its watch and its looks (F 2026-11-19, game_time.gd)
 	if fullmap_span > 0.0:
 		hud.full_map.show_span(fullmap_span)
@@ -4853,7 +4854,8 @@ func _wire_full_map() -> void:
 	hud.full_map.teleport.connect(_teleport_from_map)
 	hud.full_map.season_toggled.connect(func(winter: bool) -> void:  # F 2026-12-17: Lato / Zima from the map
 		weather.set_season(weather.SEASON_WINTER if winter else weather.SEASON_SUMMER)
-		settings.save())
+		settings.save()
+		_fill_map_list(_quest_entries()))
 	# Astra bug hunt 2026-12-07 C16: rebuild QUESTS from the clock after a watch or look change.
 	hud.full_map.time_changed.connect(func() -> void: _fill_map_list(_quest_entries()))
 	hud.full_map.quest_picked.connect(_on_quest_picked)
@@ -5161,7 +5163,7 @@ func _settings_state() -> Dictionary:
 			"grade": Grades.SETTING.find(tod.grade) if tod.grade in Grades.SETTING else settings.grade,
 			"night_look": maxi(0, Grades.DEV_NIGHT.find(tod.grade)),
 			"angle": FollowCamera.camera_row(settings.camera_view, settings.pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "street_cam": maxi(0, settings.camera_view - FollowCamera.VIEW_TOP_FOLLOW), "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny), "tasting2": int(settings.tasting2), "padel_3d": settings.padel_3d + 1,
-			"weather": weather.mode, "season": weather.season, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter, "rivals": settings.rivals,
+			"weather": weather.mode, "season": settings.season, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter, "rivals": settings.rivals,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
 			"text_large": int(settings.text_large), "calm": int(settings.calm), "color_safe": int(settings.color_safe),

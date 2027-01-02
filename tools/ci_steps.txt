@@ -343,6 +343,8 @@ siteground           smoke
 sites                quick
 sling                quick
 smooth               quick
+snowclear quick
+snowfield            quick
 softthings           smoke
 solids               smoke
 sounds               quick
@@ -396,6 +398,7 @@ tiers                quick
 toiletrun quick
 tour-run             local     slow
 tracker              quick
+tractor              quick
 trafficbodies        quick
 trafficlevels        smoke
 trafficsounds        quick

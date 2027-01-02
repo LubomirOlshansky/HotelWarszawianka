@@ -67,7 +67,7 @@ const PIN_REACH := 25.0
 ## Roadside jobs that present a request on arrival (trend_job.gd).
 const FARE_STARTS := ["trend", "mlask", "drop"]
 ## The groups whose place uses up its pin when the player reaches the circle, friend, stand or roadside request.
-const STARTS := ["closed_race", "rally", "bus_tour", "crawl", "chairs", "kebab", "sloik", "story", "boar_rush"] + FARE_STARTS
+const STARTS := ["closed_race", "rally", "bus_tour", "crawl", "chairs", "kebab", "sloik", "story", "boar_rush", "snow_clear"] + FARE_STARTS
 const COMPASS_PL := ["płn.", "płn.-wsch.", "wsch.", "płd.-wsch.", "płd.", "płd.-zach.", "zach.", "płn.-zach."]
 const COMPASS_EN := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 

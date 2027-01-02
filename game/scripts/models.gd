@@ -2604,6 +2604,8 @@ static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: boo
 		return player_bike_meshes(paint, stripes)
 	if kind == "player_ogorek":
 		return ogorek_meshes()
+	if kind == "player_tractor":
+		return tractor_meshes()
 	if lent_bodies.has(kind):
 		return lent_bodies[kind].call()
 	if SCULPT.has(kind):
@@ -2838,6 +2840,21 @@ static func ogorek_meshes() -> Array[ArrayMesh]:
 		for part in parts:
 			_ogorek.append(part.mesh(true))
 	return _ogorek
+
+
+static var _tractor: Array[ArrayMesh] = []
+
+
+## The plough's fixed livery fits the same body, headlamp and taillamp slots as the bus.
+static func tractor_meshes() -> Array[ArrayMesh]:
+	if _tractor.is_empty():
+		var tractor: Script = load("res://scripts/tractor.gd")
+		var livery: String = tractor.NAME
+		var parts: Array[Shape] = [Shape.new(), Shape.new(), Shape.new()]
+		tractor.build(parts[0], parts[1], parts[2], _text_rects(livery), PixelFont.width(livery))
+		for part: Shape in parts:
+			_tractor.append(part.mesh(true))
+	return _tractor
 
 
 static var _rival_meshes: Dictionary[int, ArrayMesh] = {}

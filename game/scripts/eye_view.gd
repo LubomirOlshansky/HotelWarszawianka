@@ -220,9 +220,15 @@ func lean_active() -> bool:
 	return on and _lean
 
 
-## The rally car can use a chase lens. The job vehicles and unsupported cabins use the view from above.
+## The rally car and tractor have exterior lenses. Only garage cars have fitted cabins.
 static func supports(mode: int, model: String) -> bool:
-	return Models.PLAYER_BODIES.has(model) or (model == "rajdowka" and mode != FollowCamera.VIEW_CABIN)
+	return Models.PLAYER_BODIES.has(model) or (model in ["rajdowka", "tractor"] and mode != FollowCamera.VIEW_CABIN)
+
+
+## A saved Inside or Behind view uses the high Behind lens during the tractor loan: the low one stood the cab
+## between the driver and the blade. The choice comes back with the player's car.
+static func _vehicle_mode(mode: int, model: String) -> int:
+	return FollowCamera.VIEW_HIGH if model == "tractor" and (mode == FollowCamera.VIEW_CABIN or mode == FollowCamera.VIEW_CHASE) else mode
 
 
 ## Enter on approach from either direction. Keep the cutaway until the car and both sides of it
@@ -1086,7 +1092,8 @@ func owner(m: Node, aim: Vector3, shot: Vector4, base: float, pitch: float, yaw:
 			or not is_equal_approx(pitch, base) or not is_zero_approx(wrapf(yaw - m.cam_yaw, -180.0, 180.0)):
 		return "mission"
 	var model: String = m.car.model
-	if (m.car.borrowed() and not (m._view_lent and model == "rajdowka")) or not supports(m.fcam.mode, model):
+	var mode := _vehicle_mode(m.fcam.mode, model)
+	if (m.car.borrowed() and model != "tractor" and not (m._view_lent and model == "rajdowka")) or not supports(mode, model):
 		return "vehicle"
 	if m.title != null and m.garage == null and m.fcam.mode == FollowCamera.VIEW_CABIN:
 		return "vehicle"
@@ -1107,7 +1114,10 @@ func cycle(m: Node) -> void:
 		return
 	if not may_cycle(m):
 		return
-	var mode := FollowCamera.cycle(m.fcam.mode, m.settings.camera_above)
+	var model: String = m.car.model
+	var mode := FollowCamera.cycle(_vehicle_mode(m.fcam.mode, model), m.settings.camera_above)
+	if model == "tractor" and mode == FollowCamera.VIEW_CABIN:
+		mode = FollowCamera.above(m.settings.camera_above)
 	m._set_view(mode, true, true, "hud")
 	m.hud.highlight_view(1 if mode == FollowCamera.VIEW_HIGH else 2 if mode == FollowCamera.VIEW_CABIN else 0)
 	if m.hints != null:
@@ -1115,7 +1125,7 @@ func cycle(m: Node) -> void:
 
 
 func may_cycle(m: Node) -> bool:
-	if m.car.in_water or m.hud.race_view or not supports(FollowCamera.VIEW_CABIN, m.car.model):
+	if m.car.in_water or m.hud.race_view or (m.car.model != "tractor" and not supports(FollowCamera.VIEW_CABIN, m.car.model)):
 		return false
 	var aim: Vector3 = m.car.get_global_transform_interpolated().origin + Vector3.UP * m.flags.cam_lift
 	var pitch: float = m._view_pitch(false)
@@ -1129,16 +1139,19 @@ var _street_turn := 0.0
 
 func drive(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 		quality: int, dt: float, map: Object, stream: Node) -> float:
-	if f.switching and car.model != f.origin_model:
+	var mode := _vehicle_mode(f.mode, car.model)
+	if f.switching and (car.model != f.origin_model or mode != f.mode or not supports(f.origin_view, car.model)):
 		f.cancel()
+		if not f.eyed():
+			return rad_to_deg(cam.global_basis.get_euler().y)
 	var heading := rad_to_deg(car.get_global_transform_interpolated().basis.get_euler().y)
 	var start := f.street_yaw == INF
 	if f.switching and not start:
-		_driver_mode = f.mode  # retargeting the same path keeps its picture state
-	_seed(car, f.mode, dt, start or f.cut and not f.switching)
+		_driver_mode = mode  # retargeting the same path keeps its picture state
+	_seed(car, mode, dt, start or f.cut and not f.switching)
 	if not f.switching:
 		f.cut = false
-	if _fresh or (not f.switching and f.mode == FollowCamera.VIEW_CABIN):
+	if _fresh or (not f.switching and mode == FollowCamera.VIEW_CABIN):
 		f.street_yaw = heading
 		_street_turn = 0.0
 	else:
@@ -1151,8 +1164,8 @@ func drive(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 	if f.switching:
 		switch_view(f, cam, sun, car, quality, dt, map, stream)
 	else:
-		f.street_yaw = yaw_now(f.mode, f.street_yaw, heading)
-		_place(cam, sun, car, f.mode, f.street_yaw, quality, dt, map)
-	if not f.switching and _mode == FollowCamera.VIEW_CABIN:
+		f.street_yaw = yaw_now(mode, f.street_yaw, heading)
+		_place(cam, sun, car, mode, f.street_yaw, quality, dt, map)
+	if not f.switching and mode == FollowCamera.VIEW_CABIN:
 		return heading
 	return rad_to_deg(cam.global_basis.get_euler().y)
