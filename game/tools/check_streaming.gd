@@ -889,7 +889,7 @@ func _check_parked_tiles(sector: Node, expected: Dictionary, allow_legacy := fal
 		if old and not allow_legacy:
 			problems.append("parked %s: tile %s is legacy and needs a refreshed bake" % [sector.name, key])
 		if mm.instance_count != rows.size() or not mm.use_colors or mm.use_custom_data \
-				or (not old and (not tagged or mesh.surface_get_array_index_len(0) != 96)):
+				or (not old and (not tagged or mesh.surface_get_array_index_len(0) != Models.parked_mesh().surface_get_array_index_len(0))):
 			problems.append("parked %s: tile %s changed its instance layout or surface budget" % [sector.name, key])
 			continue
 		# The dummy renderer can drop the buffer. Refreshed bakes require actual readback.
