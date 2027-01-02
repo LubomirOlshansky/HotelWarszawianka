@@ -72,7 +72,7 @@ const BUDGET := {
 		"marsz138": 6500,
 		"marsz140": 11399,  # Round 2 frontage: 10,857 measured, with up to 5% headroom.
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
-		"poznanska_office": 2100,
+		"poznanska_office": 2600,
 		"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 		"bulwar_kopernik": 7000, "statki_powisle": 7000,
 		"bulwar_stone_a": 9000, "bulwar_stone_b": 9000,

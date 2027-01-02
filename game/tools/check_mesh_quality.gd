@@ -709,7 +709,7 @@ const BUDGET := {
 	"marsz138": 6500,  # Two porticos, the theatre marquee and shops at the first left turn.
 	"marsz140": 11399,  # Round 2 frontage: 10,857 measured, with up to 5% headroom.
 	"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,  # Aleje offices, 2026-12-26
-	"poznanska_office": 2100,  # 2027-01-02: 1923 measured
+	"poznanska_office": 2600,  # 2027-01-02: measured with the roof storeys + 20%
 	"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 	"swieto30": 5600,  # Pavilion, totem and street frontage (first_route.gd)
 	"pko_branch": 4000,  # 2026-12-31, was 900: the street-level refit; 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)

@@ -18,6 +18,10 @@ const POZ_FRAME := Color("#55656a")
 const POZ_FELT := Color("#6c6f70")
 const POZ_WARM := Color("#a8885c")
 const POZ_COLUMN_R := 0.33
+## The copper-green storey set back on the roof and the smaller one on it (3D view).
+const POZ_COPPER := Color("#93b5a6")
+const POZ_PENTHOUSE := Rect2(-749.4, 1171.0, 11.4, 31.0)
+const POZ_CROWN := Rect2(-747.0, 1178.5, 8.5, 15.5)
 
 ## The floors above, their street line out over the pavement.
 const POZ_UPPER: Array[Vector2] = [
@@ -87,6 +91,7 @@ func _build_poznanska_office(_site: Dictionary) -> void:
 	_hang(upper, deck, head, POZ_WHITE, POZ_FELT, POZ_STONE)
 	_collide_span(upper, _g + 5.0, head)
 	_parapet(upper, head, 0.5, POZ_WHITE.darkened(0.06))
+	_poz_roof()
 	var bridge := PackedVector2Array(POZ_BRIDGE)
 	_hang(bridge, deck, head, POZ_WHITE, POZ_FELT, POZ_STONE)
 	_collide_span(bridge, _g + 5.0, head)
@@ -104,6 +109,24 @@ func _build_poznanska_office(_site: Dictionary) -> void:
 		_poz_column(at)
 	_poz_drum()
 	_poz_front()
+	_poz_yard(upper)
+
+
+## The set-back storeys on the roof, a row of small windows toward the street.
+func _poz_roof() -> void:
+	var head := _g + POZ_HEAD
+	var ring := _poz_box(POZ_PENTHOUSE)
+	_prism(ring, head, head + 3.2, POZ_COPPER, POZ_FELT, M_STONE, M_STONE)
+	_prism(_poz_box(POZ_CROWN), head + 3.2, head + 5.4, POZ_COPPER.darkened(0.06), POZ_FELT, M_STONE, M_STONE)
+	var w := kit_front_out(ring[0], ring[3], Vector2(-1.0, 0.0))
+	kit_night("office_late")
+	var n := floori(w / 2.4)
+	for k in n:
+		kit_casement(w / n * (k + 0.5), head + 1.1, 1.2, 0.4, POZ_FRAME, POZ_GLASS, Bars.NONE, false)
+
+
+func _poz_box(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 
 
 ## A plain round column, ground to the floors it holds.
@@ -192,6 +215,21 @@ func _poz_sign(word: String, u: float, y: float, ink: Color, mode: float) -> voi
 	_face = face + 0.2
 	kit_letters(word, u, y, 0.45, ink, mode, true)
 	_face = face
+
+
+## The yard side: five floors of plain windows, as the 3D view has them.
+func _poz_yard(ring: PackedVector2Array) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if a.distance_to(b) < 3.0 or _out(ring, a, b).x < 0.7:
+			continue
+		var w := _mh_front(ring, i, "office_late")
+		var n := maxi(1, floori(w / 3.0))
+		for floor_n: int in 5:
+			for k in n:
+				kit_casement(w / n * (k + 0.5), _g + 7.5 + 3.4 * floor_n, 1.6, 0.75, POZ_FRAME, POZ_GLASS,
+						Bars.NONE, false)
 
 
 ## The top floor's short paired windows.
