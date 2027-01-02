@@ -142,6 +142,7 @@ const CORN_CLEAR := 0.5
 const CORN_ROOM := 1.05
 const CORN_BAR := 0.78
 const CORN_BAR_LESS := 0.4
+const CORN_TWIST := 0.8
 ## Turns of the flight (radians) and shares of its length tried until the place is free.
 const CORN_TRIES := [Vector2(0.0, 1.0), Vector2(0.4, 1.0), Vector2(-0.4, 1.0), Vector2(0.0, 0.7), Vector2(0.5, 0.7), Vector2(-0.5, 0.7), Vector2(0.8, 1.0), Vector2(-0.8, 1.0),
 		Vector2(0.0, 0.45), Vector2(0.7, 0.45), Vector2(-0.7, 0.45), Vector2(1.1, 0.8), Vector2(-1.1, 0.8)]
@@ -564,6 +565,10 @@ class CornCrash:
 	var air_cork := 0.0
 	var deck := Basis.IDENTITY
 	var fallen := Basis.IDENTITY
+	## How far the scooter, the rider and the passenger have turned by the time they lie or sit.
+	var twist := Vector3.ZERO
+	## From the fallen scooter's middle to its wheels' end.
+	var bar := Vector3.ZERO
 	var fallen_shift := Vector3.ZERO
 	var lift := 0.0
 	var flight_share := 0.0
@@ -5828,7 +5833,7 @@ func _corn_taken(m: Mover) -> PackedVector3Array:
 		if other == m or c == null:
 			continue
 		taken.append(Vector3(c.slide.x, 0.0, c.slide.z))
-		_corn_lies(taken, c.bike, c.side.normalized() * CORN_BAR)
+		_corn_lies(taken, c.bike, c.bar)
 		if other.base == SC_DUO:
 			taken.append(Vector3(c.slide2.x, 0.0, c.slide2.z))
 	return taken
@@ -5929,13 +5934,16 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 	c.yaw = m.byaw
 	c.side = Vector3(cos(c.yaw), 0.0, -sin(c.yaw)) * 0.37
 	c.deck = Basis(Vector3.UP, c.yaw)
-	c.fallen = c.deck * Basis(Vector3.BACK, 1.42)
+	# No two lie or sit alike; the place itself decides, so no roll of the dice moves.
+	c.twist = Vector3(sin(c.from.x * 7.3 + c.from.z * 4.1), sin(c.from.x * 3.7 - c.from.z * 5.9), sin(c.from.x * 5.1 + c.from.z * 6.7)) * CORN_TWIST
+	c.bar = Vector3(cos(c.yaw + c.twist.x), 0.0, -sin(c.yaw + c.twist.x)) * CORN_BAR
+	c.fallen = Basis(Vector3.UP, c.yaw + c.twist.x) * Basis(Vector3.BACK, 1.42)
 	c.fallen_shift = _corn_deck_shift(c.fallen, 0.0)
 	var taken := _corn_taken(m)
 	c.slide = _corn_spot(c.from, way * dist, 0.64, taken)
 	c.rider = c.from.lerp(c.slide, 0.91)
 	var bike_way := (right - forward * 0.40).normalized()
-	c.bike = _corn_spot(c.bike_from, bike_way * maxf(2.02, 0.92 * dist), 0.52, taken, c.side.normalized() * CORN_BAR)
+	c.bike = _corn_spot(c.bike_from, bike_way * maxf(2.02, 0.92 * dist), 0.52, taken, c.bar)
 	c.rider_goal = c.bike - c.side
 	if not _corn_route_clear(c.bike, c.rider_goal, 0.28):
 		c.rider_goal = c.bike
@@ -6149,14 +6157,14 @@ func _corn_part(buf: PackedFloat32Array, i: int, m: Mover, part: int) -> Vector3
 		if e < c.air:
 			at = c.bike_from.lerp(c.bike, u)
 			var roll := -c.turn * u + 1.42 * (1.0 if c.bike_down else smoothstep(0.65, 1.0, u))
-			bas = Basis(Vector3.UP, c.yaw - sin(PI * u) * 1.4) * Basis(Vector3.BACK, roll)
+			bas = Basis(Vector3.UP, c.yaw + c.twist.x * u - sin(PI * u) * 1.4) * Basis(Vector3.BACK, roll)
 			at += _corn_deck_shift(bas, c.lift)
 		elif e >= c.back_at:
 			at = c.bike.lerp(c.home, clampf((e - c.back_at) / maxf(0.01, c.come), 0.0, 1.0))
 			bas = c.deck
 		elif e >= c.fist_at:
 			var share := BikeRiders.rise_share(e - c.fist_at, CORN_FIST_T)
-			bas = c.deck * Basis(Vector3.BACK, 1.42 * (1.0 - share))
+			bas = Basis(Vector3.UP, c.yaw + c.twist.x * (1.0 - share)) * Basis(Vector3.BACK, 1.42 * (1.0 - share))
 			at += _corn_deck_shift(bas, 0.0)
 		else:
 			at += c.fallen_shift
@@ -6181,7 +6189,7 @@ func _corn_part(buf: PackedFloat32Array, i: int, m: Mover, part: int) -> Vector3
 		else:
 			pose = CORN_SIT
 			at = slide if e >= c.air + CORN_SLIDE else land.lerp(slide, BikeRiders.slide_share(e - c.air, CORN_SLIDE))
-			bas = c.front
+			bas = c.front * Basis(Vector3.UP, (c.twist.z if passenger else c.twist.y) * minf(1.0, (e - c.air) / CORN_SLIDE))
 			var rise_at := c.stand_at - CORN_RISE
 			if e >= rise_at and e < c.stand_at:
 				var rise := BikeRiders.rise_share(e - rise_at, CORN_RISE)
