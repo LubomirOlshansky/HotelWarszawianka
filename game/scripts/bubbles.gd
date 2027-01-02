@@ -561,7 +561,8 @@ func _street_point(world: Vector3, anchor: Variant, key: String, admission: bool
 			return Vector2.INF
 		if chatter.passing():
 			var side := absf(delta.cross(heading))
-			if side < Chatter.PASS_SIDE[0] or side > Chatter.PASS_SIDE[1]:
+			# A car's driver talks from the next lane; `_street_stays` still asks whether the paper fits.
+			if (side < Chatter.PASS_SIDE[0] and not _in_a_car(anchor)) or side > Chatter.PASS_SIDE[1]:
 				return Vector2.INF
 			if admission:
 				var velocity := _street_velocity(anchor)
@@ -569,6 +570,13 @@ func _street_point(world: Vector3, anchor: Variant, key: String, admission: bool
 				if forward < Chatter.pass_lead(closing, Messages.SPEECH_IN + FADE):
 					return Vector2.INF
 	return street_hud.street_speaker_screen(world)
+
+
+static func _in_a_car(anchor: Variant) -> bool:
+	if not anchor is Callable:
+		return false
+	var actor := (anchor as Callable).get_object()
+	return is_instance_valid(actor) and actor.has_method("street_velocity")
 
 
 ## A bound traffic mouth still has its actual velocity. Most other

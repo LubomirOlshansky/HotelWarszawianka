@@ -199,6 +199,8 @@ const BED_RATE := 0.8
 ## One-shots: level (dB).
 const SHOTS := {
 	WIPER_RUB: -21.0, WIPER_KNOCK: -26.0,
+	"daring_note": -13.0, "daring_pass": -12.0, "daring_bank": -12.0, "daring_lost": -13.0,  # the streak (daring.gd)
+	"roof_piano": -9.0,  # the concert on a car's roof (roof_cargo.gd)
 	"rail_knock": -13.0,  # a tyre over a tram rail (rail_feel.gd)
 	"thump_soft": -8.0, "thump_hard": -6.0, "crash": -4.0, "clang": -9.0, "jar_clink": -12.0, "jar_break": -6.0,
 	"tram_bell": -8.0, "horn": -16.0, "horn_double": -16.0, "pigeons": -6.0,
@@ -294,7 +296,8 @@ const HIGH := 2
 const RULE_DEFAULT := [NORMAL, 2, 0.0]
 const SHOT_RULES := {
 	WIPER_RUB: [LOW, 1, 0.0], WIPER_KNOCK: [LOW, 1, 0.06],
-	"rail_knock": [LOW, 2, 0.05],
+	"rail_knock": [LOW, 2, 0.05], "roof_piano": [NORMAL, 1, 0.0],
+	"daring_note": [NORMAL, 2, 0.0], "daring_pass": [NORMAL, 1, 0.06], "daring_bank": [NORMAL, 1, 0.0], "daring_lost": [NORMAL, 1, 0.0],
 	"crash": [HIGH, 1, 0.05], "thump_hard": [HIGH, 2, 0.06], "thump_soft": [NORMAL, 2, 0.08], "clang": [HIGH, 1, 0.05],
 	"jar_break": [HIGH, 1, 0.05], "jar_clink": [LOW, 1, 0.08], "scooter_clatter": [NORMAL, 1, 0.06],
 	"police_whoop": [HIGH, 1, 0.0], "megaphone": [HIGH, 1, 0.0], "whistle": [NORMAL, 1, 0.03], "stamp": [NORMAL, 1, 0.0],
