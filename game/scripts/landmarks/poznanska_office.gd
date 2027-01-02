@@ -54,8 +54,13 @@ const POZ_COLUMNS: Array[Vector2] = [
 	Vector2(-749.4, 1199.8), Vector2(-749.1, 1203.5), Vector2(-734.2, 1202.2), Vector2(-748.3, 1213.5),
 	Vector2(-745.4, 1213.7), Vector2(-742.3, 1214.0), Vector2(-739.1, 1214.3), Vector2(-752.7, 1215.0),
 	Vector2(-760.0, 1217.6), Vector2(-760.3, 1221.6), Vector2(-760.5, 1225.1), Vector2(-760.8, 1228.7),
-	Vector2(-758.5, 1235.6), Vector2(-757.7, 1239.1), Vector2(-755.1, 1242.1), Vector2(-752.0, 1243.4),
 	Vector2(-744.5, 1248.2), Vector2(-741.0, 1248.5), Vector2(-737.7, 1248.7), Vector2(-734.9, 1248.9),
+]
+
+## Mapped round the neighbour's rounded corner, where the city draws its wall down to the pavement:
+## a column there holds nothing, so the thin ones are taken out and none is drawn.
+const POZ_BARE: Array[Vector2] = [
+	Vector2(-758.5, 1235.6), Vector2(-757.7, 1239.1), Vector2(-755.1, 1242.1), Vector2(-752.0, 1243.4),
 ]
 
 
@@ -64,7 +69,7 @@ func _find_poznanska_office() -> void:
 			PackedVector2Array(POZ_SOUTH), _square(POZ_DRUM, 1.6),
 			# The two low wings in the yard.
 			_square(Vector2(-731.5, 1197.6), 1.5), _square(Vector2(-734.4, 1183.2), 1.0)]
-	for at: Vector2 in POZ_COLUMNS:
+	for at: Vector2 in POZ_COLUMNS + POZ_BARE:
 		zone.append(_square(at, 0.3))
 	_add_site("poznanska_office", zone)
 	sites[-1]["quiet"] = true
@@ -157,7 +162,8 @@ func _poz_front() -> void:
 			kit_ledge(0.2, w - 0.2, _g + 3.35, 0.75, Color("#a92a22"), 0.22)
 			_poz_sign("POCZTA", w * 0.5, _g + 3.52, Color("#f1ece0"), M_STONE)
 		elif i == 3:
-			kit_ledge(w * 0.3, w * 0.7, _g + 3.35, 0.65, Color("#33383a"), 0.2)
+			# Between two columns, so that neither cuts the word from straight ahead.
+			kit_ledge(w * 0.5 - 1.25, w * 0.5 + 1.25, _g + 3.35, 0.65, Color("#33383a"), 0.2)
 			_poz_sign("OBIADY", w * 0.5, _g + 3.48, Color("#f4e8c8"), M_NIGHT_LAMP)
 
 
