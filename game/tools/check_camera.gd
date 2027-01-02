@@ -285,18 +285,14 @@ func _resume_cut() -> void:
 	game.fcam.set_mode(FollowCamera.VIEW_TOP_FOLLOW)
 	game._spawn = Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(10, 0, 20))
 	game._resume_yaw = -PI / 2.0
-	for mode: String in ["normal", "yaw", "shots", "bench", "probe"]:
-		game.flags._flag_yaw = mode == "yaw"
-		game.shots.assign([60] if mode == "shots" else [])
-		game.flags.bench = mode == "bench"
-		game.flags.probe = mode == "probe"
-		game.cam_yaw = 45.0
-		game.cam_yaw_target = 45.0
-		game._put_at_resume()
-		var yaw := rad_to_deg(game.car.rotation.y) if mode == "normal" else 45.0
-		_expect(game.cam_focus.is_equal_approx(game.car.global_position) and is_equal_approx(game.cam_yaw, yaw)
-				and is_equal_approx(game.cam_yaw_target, yaw), "resume aligns the overhead camera and preserves test views (%s)" % mode)
-	game.shots.clear()
+	game.cam_yaw = 45.0
+	game.cam_yaw_target = 45.0
+	game._put_at_resume()
+	var yaw := rad_to_deg(game.car.rotation.y)
+	_expect(game.cam_focus.is_equal_approx(game.car.global_position) and is_equal_approx(game.cam_yaw, yaw)
+			and is_equal_approx(game.cam_yaw_target, yaw), "resume aligns the overhead camera with the car")
+	# Test views keep theirs: only the command line may write a flag (check_dev_flags), so ask the rule.
+	_expect(not game.flags.free_view(true), "a shot run keeps its view")
 	game.free()
 
 
