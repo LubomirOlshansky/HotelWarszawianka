@@ -8,6 +8,7 @@ const Crashes := preload("res://scripts/crash_scenes.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Cast := preload("res://scripts/scene_cast.gd")
 const Props := preload("res://scripts/scene_props.gd")
+const ScenePeople := preload("res://scripts/scene_people.gd")
 const Models := preload("res://scripts/models.gd")
 const Pavement := preload("res://scripts/pavement_scenes.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -47,12 +48,16 @@ func _go() -> void:
 	root.size = Vector2i(960, 540)
 	await _fixture()
 	var catalogue: Dictionary = Skits.catalog()["kinds"]
+	for style: Array in ScenePeople.ROLES.values():
+		_expect(int(style[0]) >= 0 and int(style[0]) < (1 << ScenePeople.LOOK_COUNT), "person look exceeds its bits")
 	var expected := ["pizza_car", "kebab_car", "pierog_car", "three_couriers", "minute_van", "locker",
 			"melons", "sofa", "inspector", "tow_owner", "film_set", "scooter_spot"]
 	_expect(catalogue.size() == expected.size() and expected.all(func(id: String) -> bool: return catalogue.has(id)), "catalogue fixtures")
 	_check_words(catalogue)
 	var enabled := []
 	for kind: String in catalogue:
+		for row: Dictionary in catalogue[kind]["cast"]:
+			_expect(row.has("thing") or ScenePeople.ROLES.has(row.get("role", "")), "%s/%s has no person role" % [kind, row["id"]])
 		if Skits.weight(kind) > 0.0:
 			var room := Skits.room(kind)
 			_expect(room.x <= Pavement.ALONG * 2.0 + .001 and room.y <= Pavement.STRIP + .001, kind + " exceeds old kerb strip")
@@ -256,26 +261,25 @@ func _check_approach(cast: Cast, lay: Dictionary) -> void:
 	var people := []
 	for i in members.size():
 		if cast._is_person[i] != 0:
-			people.append([_bounds("person", cast._pose[i]), _draw_transform(cast, i).affine_inverse()])
+			var look := int(cast._outfit[i] / 16.0)
+			people.append([_bounds("person", cast._pose[i], look), _draw_transform(cast, i).affine_inverse()])
 	for name: String in names:
 		var i: int = cast._ids[name]
 		var pose := _draw_transform(cast, i)
 		var rear := kind == "three_couriers"
 		var normal := pose.basis.z.normalized() * (1.0 if rear else -1.0)
 		_expect(normal.dot(-driving) > .98, "%s/%s faces away from the approach" % [kind, name])
-		# Check points on the real panels and toppings. Empty corners of a round
-		# pizza's enclosing rectangle are allowed to have somebody behind them.
-		for part: Array in Props.boxes(members[i]["thing"]):
-			var centre: Vector3 = part[0]
-			var half: Vector3 = part[1] * .5
-			for u: float in [-.8, 0.0, .8]:
-				for v: float in [-.8, 0.0, .8]:
-					var p := pose * (centre + Vector3(u * half.x, v * half.y, half.z if rear else -half.z))
-					for person: Array in people:
-						var bounds: AABB = person[0]
-						var inverse: Transform3D = person[1]
-						_expect(bounds.intersects_segment(inverse * eye, inverse * p) == null,
-								"%s/%s is covered from 20 m on the driving approach" % [kind, name])
+		# Test the actual panels and toppings, including the curved outline.
+		var face := Vector3.BACK if rear else Vector3.FORWARD
+		var panels: PackedVector3Array = Props.skit_geometry(members[i]["thing"], face)[1]
+		_expect(not panels.is_empty(), "%s/%s has no panel facing the approach" % [kind, name])
+		for point: Vector3 in panels:
+			var p := pose * point
+			for person: Array in people:
+				var bounds: AABB = person[0]
+				var inverse: Transform3D = person[1]
+				_expect(bounds.intersects_segment(inverse * eye, inverse * p) == null,
+						"%s/%s is covered from 20 m on the driving approach" % [kind, name])
 
 
 func _draw_transform(cast: Cast, i: int) -> Transform3D:
@@ -294,9 +298,11 @@ func _swept(cast: Cast, lay: Dictionary, drivers: Array) -> void:
 		if from.basis.x.length_squared() < .001:
 			continue
 		var id: String = row.get("thing", "person")
-		var bounds := _bounds(id, int(cast._pose[i]))
+		var pose := int(cast._pose[i])
+		var look := int(cast._outfit[i] / 16.0) if person else 0
+		var bounds := _bounds(id, pose, look)
 		var roof_extra := float(cast.spec.get("roof_overhang", 0.0)) if row["id"] == "roof" else 0.0
-		var points: PackedVector3Array = _person_points[clampi(int(cast._pose[i]), 0, 3)] if person else _prop_points[id]
+		var points: PackedVector3Array = _person_points[Vector2i(pose, look)] if person else _prop_points[id]
 		_box(cast.spec["id"], row["id"], bounds, from, lay, points, roof_extra)
 	if cast._body != null:
 		var box: BoxShape3D = cast._body.get_child(0).shape
@@ -311,24 +317,27 @@ func _swept(cast: Cast, lay: Dictionary, drivers: Array) -> void:
 				"parked skit car is wide or points across the kerb")
 
 
-func _bounds(id: String, pose: int) -> AABB:
-	var key := "%s/%d" % [id, pose]
+func _bounds(id: String, pose: int, look := 0) -> AABB:
+	var key := "%s/%d/%d" % [id, pose, look]
 	if not _model_bounds.has(key):
 		var b := AABB()
 		if id == "person":
-			var poses := [{}, Props.SKIT_ARMS_UP, Props.SKIT_POINT, Models.PERSON_SIT]
-			var shape := Models.person_shape(poses[clampi(pose, 0, 3)])
-			_person_points[clampi(pose, 0, 3)] = shape.pos
-			b = AABB(shape.pos[0], Vector3.ZERO)
-			for v: Vector3 in shape.pos:
+			var shape := ScenePeople.shape(ScenePeople.POSES[ScenePeople.Family.SKIT][clampi(pose, 0, 3)])
+			var visible_points := PackedVector3Array()
+			for i in shape.pos.size():
+				if ScenePeople.shows(shape.uv[i], look):
+					visible_points.append(shape.pos[i])
+			_person_points[Vector2i(pose, look)] = visible_points
+			b = AABB(visible_points[0], Vector3.ZERO)
+			for v: Vector3 in visible_points:
 				b = b.expand(v)
 		else:
-			var points := PackedVector3Array()
-			for box: Array in Props.boxes(id):
-				var part := AABB(box[0] - box[1] * .5, box[1])
-				b = b.merge(part) if b.has_volume() else part
-				for corner in 8:
-					points.append(part.get_endpoint(corner))
+			var points: PackedVector3Array = Props.skit_geometry(id)[0]
+			_expect(not points.is_empty(), id + " has no prop geometry")
+			if not points.is_empty():
+				b = AABB(points[0], Vector3.ZERO)
+				for point: Vector3 in points:
+					b = b.expand(point)
 			_prop_points[id] = points
 		_model_bounds[key] = b
 	return _model_bounds[key]
