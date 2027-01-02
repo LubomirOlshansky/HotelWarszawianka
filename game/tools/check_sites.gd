@@ -2988,6 +2988,9 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				_check_wiecha_fascia(rec)
 			else:
 				_check_sawa(marks.signs, rec, map._wall_faces.slice(walls0))
+		"mw_cen":
+			marks.build(rec, Rect2(), key)
+			_check_sawa_stair(map._wall_faces.slice(walls0))
 		"scena_relax":
 			marks.build(rec, Rect2(), key)
 			_check_wiecha_lane(key, map._wall_faces, walls0)
@@ -3460,6 +3463,16 @@ func _check_wiecha_fascia(rec: Recorder) -> void:
 			problems.append("wiecha: a projecting slab interrupts the flush gallery fascia")
 			return
 
+## The metro stair by Sawa: its long parapet stops a car at the coping's height.
+func _check_sawa_stair(walls: PackedVector3Array) -> void:
+	var across := Vector3(0.94, 0.0, -0.35)
+	var coping := Vector3(-917.61, 1.10, 191.40)
+	var under := coping - Vector3.UP * 0.04
+	var over := coping + Vector3.UP * 0.04
+	if not _sawa_edge_hit(walls, under - across, under + across) \
+			or _sawa_edge_hit(walls, over - across, over + across):
+		problems.append("mw_cen: the stair by Sawa: the collider does not reach the coping height")
+
 
 ## Sample Sawa's visible edges and their car collision on the check's flat terrain.
 func _check_sawa(signs: Array, rec: Recorder, walls: PackedVector3Array) -> void:
@@ -3474,12 +3487,6 @@ func _check_sawa(signs: Array, rec: Recorder, walls: PackedVector3Array) -> void
 	var across := Vector3(0.94, 0.0, -0.35)
 	if not _sawa_edge_hit(rec.pos, riser - across, riser + across):
 		problems.append("dtc: the link roof step is open")
-	var coping := Vector3(-917.61, 1.10, 191.40)
-	var under := coping - Vector3.UP * 0.04
-	var over := coping + Vector3.UP * 0.04
-	if not _sawa_edge_hit(walls, under - across, under + across) \
-			or _sawa_edge_hit(walls, over - across, over + across):
-		problems.append("dtc: the stair collider does not reach the coping height")
 	_check_sawa_link_frame(rec)
 
 

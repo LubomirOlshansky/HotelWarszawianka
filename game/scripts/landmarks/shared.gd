@@ -328,6 +328,7 @@ const RAMP_COPING := Color("#d8cdc4")
 const PARAPET_FACE := Color("#8e8a83")
 const SAWA_STAIR_GRANITE := Color("#b6aaa6")
 const SAWA_NORTH_STAIR := "mw_cen_1"
+const SAWA_SOUTH_STAIR := "mw_cen_3"
 
 
 const PARAPET_TOP := Color("#a8a49c")
@@ -358,7 +359,7 @@ func _sunk_edges(sk: Dictionary) -> void:
 	var style := str(sk.get("style", "rail"))
 	var rise := 0.12
 	var north_stair: bool = sk["key"] == SAWA_NORTH_STAIR
-	var sawa: bool = sk["key"] == "sawa_stair" or north_stair
+	var sawa: bool = sk["key"] == SAWA_SOUTH_STAIR or north_stair
 	var face_col := SUNK_CONCRETE
 	var top_col := SUNK_COPING.lightened(0.05)
 	if style == "parapet":

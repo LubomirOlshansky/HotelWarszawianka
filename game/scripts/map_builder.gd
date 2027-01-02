@@ -3888,10 +3888,10 @@ const SUNKEN := [
 		"a": Vector2(-963.2, 176.3), "b": Vector2(-960.3, 184.1),
 		"ring": [Vector2(-961.3, 175.4), Vector2(-957.9, 184.5), Vector2(-961.9, 186.0), Vector2(-965.3, 177.0)],
 		"walk": [Vector2(-963.2, 176.3), Vector2(-960.3, 184.1), Vector2(-959.4, 186.7)]},
-	{"key": "mw_cen_3", "site": "mw_cen", "style": "parapet", "sub": 20, "hb": NAN, "drop": 4.0, "tile": Color("#c2a294"),
-		"a": Vector2(-914.6, 195.7), "b": Vector2(-917.3, 188.3),
-		"ring": [Vector2(-916.7, 196.7), Vector2(-920.0, 188.1), Vector2(-915.9, 186.5), Vector2(-915.5, 186.4), Vector2(-912.2, 195.0)],
-		"walk": [Vector2(-914.6, 195.7), Vector2(-917.3, 188.3), Vector2(-918.2, 185.8)]},
+	# By Sawa: the long street-side parapet is this exit's own.
+	{"key": "mw_cen_3", "site": "mw_cen", "style": "parapet", "sub": 32, "hb": NAN, "drop": 3.35, "tile": Color("#c2a294"),
+		"a": Vector2(-914.627, 195.680), "b": Vector2(-918.153, 186.216), "ring": SAWA_STAIR_RING,
+		"walk": [Vector2(-914.627, 195.680), Vector2(-918.153, 186.216), Vector2(-919.06, 183.78)]},
 	{"key": "mw_cen_4", "site": "mw_cen", "style": "parapet", "sub": 20, "hb": NAN, "drop": 3.8, "tile": Color("#c2a294"),
 		"a": Vector2(-949.0, 215.1), "b": Vector2(-951.7, 207.6),
 		"ring": [Vector2(-951.0, 216.1), Vector2(-954.2, 207.2), Vector2(-950.1, 205.7), Vector2(-946.9, 214.5)],
@@ -4564,10 +4564,6 @@ const SUNKEN := [
 	{"key": "km_fountain", "site": "kino_muranow", "style": "floor", "sub": 10, "hb": 8.45,
 		"a": Vector2(-1636.83, -1221.60), "b": Vector2(-1636.83, -1221.60),
 		"ring": [Vector2(-1632.59, -1213.89), Vector2(-1630.74, -1215.25), Vector2(-1629.30, -1217.04), Vector2(-1628.38, -1219.14), Vector2(-1628.03, -1221.41), Vector2(-1628.28, -1223.69), Vector2(-1629.12, -1225.83), Vector2(-1630.47, -1227.68), Vector2(-1632.27, -1229.12), Vector2(-1634.37, -1230.04), Vector2(-1636.64, -1230.39), Vector2(-1638.92, -1230.14), Vector2(-1641.06, -1229.31), Vector2(-1642.91, -1227.95), Vector2(-1644.35, -1226.16), Vector2(-1645.27, -1224.06), Vector2(-1645.62, -1221.79), Vector2(-1645.37, -1219.50), Vector2(-1644.53, -1217.37), Vector2(-1643.18, -1215.51), Vector2(-1641.38, -1214.08), Vector2(-1639.28, -1213.15), Vector2(-1637.01, -1212.81), Vector2(-1634.73, -1213.06)]},
-	# Marszałkowska by Sawa: the long street-side parapet encloses this underpass stair.
-	{"key": "sawa_stair", "site": "dtc", "style": "parapet", "sub": 32, "hb": NAN, "drop": 3.35,
-		"a": Vector2(-914.627, 195.680), "b": Vector2(-918.153, 186.216),
-		"ring": SAWA_STAIR_RING},
 ]
 ## Grid nodes held up to the street (the 10 m grid's pit at Złote Tarasy's plaza pulled the upper
 ## terrace, the stair's sides and the station forecourt down into a crater): [node, at least m].
@@ -12222,7 +12218,6 @@ const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 ## game/tools/check_site_ground.gd: every OSM flight end in a footprint, and every flight the site
 ## builds, lies in it.
 const SITE_FLIGHTS := {
-	"dtc": [SAWA_STAIR_RING],
 	"zaglebie_row": [
 		[Vector2(-2107.17, -1004.61), Vector2(-2104.80, -1000.19), Vector2(-2105.84, -999.63), Vector2(-2108.21, -1004.06)],
 		[Vector2(-2092.78, -977.72), Vector2(-2090.41, -973.30), Vector2(-2091.45, -972.74), Vector2(-2093.82, -977.17)],
@@ -18743,7 +18738,7 @@ func _make_shared(from_bake := false) -> void:
 	chain_front_material.shader = GpuQuirks.chain_front_shader()
 	_shared["chain_front"] = chain_front_material
 	_shared["street_ads"] = StreetAds.material()
-	_campaign_material = StreetAds.material("res://art/ads/sawa_campaign.png", 1.35)
+	_campaign_material = StreetAds.material("res://art/ads/sawa_campaign.png", 1.05)
 	_campaign_material.set_shader_parameter("soft_highlights", true)
 	_campaign_material.set_shader_parameter("fairy_lights", xmas_shown)
 	_shared["sawa_campaign"] = _campaign_material

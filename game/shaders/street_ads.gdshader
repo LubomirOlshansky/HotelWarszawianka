@@ -41,8 +41,16 @@ void fragment() {
 	if (threshold < max(hole * 0.92, ghost)) {
 		discard;
 	}
-	// Two bright knots on the same opaque drop. Sawa's white ink keeps headroom at night.
+	// Two bright knots on the same opaque Christmas drop.
 	float knots = max(step(0.47, UV.y) * step(UV.y, 0.63), step(0.82, UV.y));
-	float headroom = 1.0 - 0.5 * float(soft_highlights) * dot(c, vec3(0.2126, 0.7152, 0.0722));
+	float headroom = 1.0;
+	if (soft_highlights && !fairy) {
+		// Protect flat white ink. The cream and blue coat highlights roll off before white.
+		float peak = max(c.r, max(c.g, c.b));
+		float floor_rgb = min(c.r, min(c.g, c.b));
+		float white_ink = smoothstep(0.84, 0.97, floor_rgb) * (1.0 - smoothstep(0.015, 0.06, peak - floor_rgb));
+		float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		headroom = 1.0 / (1.0 + 1.65 * (1.0 - white_ink) * luma);
+	}
 	EMISSION = c * lights_on * (fairy ? mix(0.95, 2.4, knots) : picture_glow * headroom * (1.0 - COLOR.a));
 }

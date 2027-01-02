@@ -502,7 +502,8 @@ const PUB_WEEKDAY := [0.45, 0.45, 0.55, 0.75, 1.0, 1.0, 0.4]
 ## First scene item 6 (docs/design/first-scene.md, 2026-11-02): the start's own street life, people at
 ## first_scene.gd's furniture on Marszałkowska by Plac Defilad, so the first frame of play has
 ## people standing on both pavements and not only walkers. id -> [s, t in first_scene.gd's frame
-## (s north along the street, t east of it), most people, radius (m), some sit, optional slot offsets].
+## (s north along the street, t east of it), most people, radius (m), some sit, optional arcade slots].
+## Arcade slots are (s offset, t offset, facing degrees from glass toward north).
 ## The museum's café
 ## tables and the pavilions' under the towers seat a third of theirs; the kiosk and flower stall
 ## and the paving north of the museum have standers (a newspaper, a bunch of tulips, a chat). Same
@@ -521,13 +522,17 @@ const FIRST_SCENE := {
 	"street_arcade_junior_n": [140.0, 34.0, 8, 9.0, false],
 	"street_arcade_junior_s": [100.0, 34.5, 8, 9.0, false],
 	"street_arcade_sawa_n": [39.0, 34.5, 4, 2.0, false,
-		[Vector2(-1.58, -0.09), Vector2(-0.46, 0.48), Vector2(0.43, -0.44), Vector2(1.58, 0.06)]],
+		[Vector3(-2.20, -0.44, 59), Vector3(-1.24, 0.14, 239),
+		Vector3(1.20, 0.46, 9), Vector3(2.23, -0.10, -20)]],
 	"street_arcade_sawa_s": [-8.5, 34.4, 6, 3.2, false,
-		[Vector2(-2.88, 0.39), Vector2(-1.78, -0.18), Vector2(-0.68, 0.59),
-		Vector2(0.61, 0.31), Vector2(1.70, -0.37), Vector2(2.83, 0.20)]],
+		[Vector3(-3.04, -0.40, 65), Vector3(-1.40, -0.33, -62), Vector3(-2.21, 0.55, 178),
+		Vector3(1.03, 0.24, 17), Vector3(3.20, -0.32, -22), Vector3(2.01, -0.43, 7)]],
 	"street_arcade_sawa_sports": [-43.0, 34.4, 4, 2.0, false,
-		[Vector2(-1.67, 0.40), Vector2(-0.54, -0.20), Vector2(0.66, 0.39), Vector2(1.75, -0.33)]],
-	"street_arcade_wars": [-58.0, 34.5, 6, 8.0, false],
+		[Vector3(-2.05, 0.39, 18), Vector3(-1.10, -0.46, -10),
+		Vector3(1.15, -0.39, 54), Vector3(2.16, 0.34, 234)]],
+	"street_arcade_wars": [-58.0, 34.5, 6, 8.0, false,
+		[Vector3(-3.90, -0.36, 63), Vector3(-2.18, -0.43, -60), Vector3(-3.03, 0.50, 180),
+		Vector3(2.33, 0.48, 5), Vector3(4.40, -0.19, -18), Vector3(3.43, -0.41, 14)]],
 }
 ## The Palace of Culture's venues (F, 2026-11-07): Bar Studio's garden (landmarks.gd
 ## pkin_studio_plan, sitters in its deck chairs on the jazz café's curve: a summer evening's
@@ -623,6 +628,7 @@ const CURVES := {
 	# after-work hours fullest, never empty from 8 to 21
 	"street": {7: 0.3, 8: 0.5, 9: 0.6, 10: 0.65, 11: 0.75, 12: 0.9, 13: 1.0, 14: 0.95, 15: 0.9, 16: 0.95, 17: 1.0,
 			18: 1.0, 19: 0.85, 20: 0.7, 21: 0.5, 22: 0.35, 23: 0.2, 0: 0.1},
+	"arcade": {20: 0.95, 21: 0.8, 22: 0.6, 23: 0.35, 0: 0.1},
 	# *guess*: Nowogrodzka's bars (NOWOGRODZKA): a few after work, fullest 22-01, gone by 04
 	"pub": {16: 0.1, 17: 0.15, 18: 0.25, 19: 0.4, 20: 0.55, 21: 0.75, 22: 0.9, 23: 1.0, 0: 1.0, 1: 0.85, 2: 0.55,
 			3: 0.25},
@@ -1103,8 +1109,11 @@ static func theatre_level(hour: float, weekday: int, rain: bool) -> float:
 
 ## First scene item 6: the start's street level 0..1 (FIRST_SCENE): the `street` curve, winter keeps
 ## 60 % (people still buy papers and coffee), rain RAIN_OUT.
-static func street_level(hour: float, month: int, rain: bool) -> float:
-	return curve_at("street", hour) * maxf(month_factor(month), 0.6) * (RAIN_OUT if rain else 1.0)
+static func street_level(hour: float, month: int, rain: bool, arcade := false) -> float:
+	var level := curve_at("street", hour)
+	if arcade:
+		level = float(CURVES["arcade"].get(posmod(floori(hour), 24), level))
+	return level * maxf(month_factor(month), 0.6) * (RAIN_OUT if rain else 1.0)
 
 
 ## KROWA 2.0's line now: [people, "kolejka"]. Open 8:00-18:00, 26 at lunch (12-15), 10 otherwise.
@@ -1546,7 +1555,7 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 		var site := {"id": fid, "kind": "chill", "street": true, "sit": bool(fs[4]), "at": first_scene_at(float(fs[0]), float(fs[1])),
 				"max": int(fs[2]), "radius": float(fs[3])}
 		if fs.size() > 5:
-			site["street_offsets"] = fs[5]
+			site["arcade_slots"] = fs[5]
 		_add_site(site)
 	if meet_on:
 		var slots: Array = []
@@ -2300,10 +2309,11 @@ func _steps_props(slots: Array) -> Array:
 func _place_square(s: Dictionary) -> void:
 	var at: Vector2 = s["at"]
 	var slots: Array = []
-	if s.has("street_offsets"):
-		for offset: Vector2 in s["street_offsets"]:
+	if s.has("arcade_slots"):
+		for offset: Vector3 in s["arcade_slots"]:
 			var p := at + FirstScene.FRAME_S * offset.x + FirstScene.FRAME_T * offset.y
-			var turn := p.direction_to(at)
+			var angle := deg_to_rad(offset.z)
+			var turn := FirstScene.FRAME_T * cos(angle) + FirstScene.FRAME_S * sin(angle)
 			slots.append({"p": p, "pose": STAND, "yaw": atan2(-turn.x, -turn.y),
 					"shirt": BRIGHT[slots.size() % BRIGHT.size()]})
 		s["slots"] = slots
@@ -3164,6 +3174,7 @@ class SiteRound:
 	var stop: float
 	var marsz_stop: float
 	var street: float
+	var arcade: float
 	var chill: float
 	var trends: Dictionary
 	## Whether somebody at a site may speak to the car driving past in this round (one at most).
@@ -3216,6 +3227,7 @@ func _begin_round() -> void:
 	_round.stop = stop_level(hour, weekday, rain, false)
 	_round.marsz_stop = stop_level(hour, weekday, rain, true)
 	_round.street = street_level(hour, month, rain)
+	_round.arcade = street_level(hour, month, rain, true)
 	_round.chill = chill_level(hour, month, rain)
 
 
@@ -3277,6 +3289,8 @@ func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> voi
 						float(s["open"]), float(s["close"]), k)
 			"chill":
 				var lvl := _round.street if bool(s.get("street", false)) else _round.chill
+				if s.has("arcade_slots"):
+					lvl = _round.arcade
 				if bool(s.get("pub", false)):
 					lvl = pub_level(hour, weekday, month, rain)
 				if bool(s.get("club", false)):

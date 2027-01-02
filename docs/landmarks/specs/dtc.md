@@ -164,6 +164,13 @@ score 4/5 for recognition across all six 20 m sections. The ground floor scores 
 across five sections and 3/5 at 80–100 m. Round 4 concentrates on that shopfront,
 the distant night view and the street furniture seen from the carriageway.
 
+The final driving-view pass gives TRZY PASKI a dim grey room with lit shoes and three dark
+plinths. Both marks show a zebra crossing with one corner peeled up. White PÓŁ CENY lettering
+is brighter than the coloured coats after dusk. A shallow lit display follows the north bevel,
+beside the north-facing POMARAŃCZ sign. A thin red strip follows the TAK MAKS link frame and
+the drum at 60 m moves 1.5 m south with its collider. The four southern arcade groups use the
+street curve through 19:00, then taper from 0.95 at 20:00 to 0.1 at midnight.
+
 | Strip metres | Upper wall, 6.3–16.9 m | Ground floor or pavement |
 | --- | --- | --- |
 | 0–4 | Blue-grey clear corner with two lines of PÓŁ CENY | The warm shop windows wrap the north corner |
