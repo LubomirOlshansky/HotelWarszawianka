@@ -36,6 +36,10 @@ const JZ_ZINC := Color("#98a2ac")
 const JZ_FELT := Color("#54565a")
 const JZ_FLUE := Color("#b5afa4")
 const JZ_IRON := Color("#3a3c3e")
+const JZ_ROOM := M_STONE + 0.65  # a shop's back wall at night: the low wash
+const JZ_BLOCKS := {"moda": Color("#c9574a"), "ksiazki": Color("#2f78a8"), "antyki": Color("#b5803a"), "kwiaty": Color("#4f9a55"),
+	"kawa": Color("#c8703a"), "foto": Color("#d8a62e"), "herbata": Color("#3f9a8c"), "spozywczy": Color("#e0b23a"),
+	"piekarnia": Color("#dd9a3c")}
 
 
 func _find_jerozolimskie() -> void:
@@ -230,8 +234,9 @@ func _jz_display(l: float, r: float, h: float, shell: float, stone: Color, frame
 	var back := -0.78
 	var rail := h - (0.94 if h - step > 3.65 else 0.62)
 	var shade := stone.darkened(0.15)
-	# A room is darker than the wall round it, by day and under the lamps.
-	lining = lining.darkened(0.20)
+	# These fronts stand in shade all day and are passed aslant: the room is painted light, and the low
+	# wash (half of M_STONE_LIT's) keeps it from burning out next to the street lamps.
+	lining = lining.lightened(0.30)
 	var kit := MeasuredGroundKit.on(self)
 	_kquad(l, r, h, shell, 0.0, stone)
 	_kquad(l, r, _g - 0.8, foot, 0.0, plinth if plinth.a > 0.0 else shade)
@@ -240,8 +245,8 @@ func _jz_display(l: float, r: float, h: float, shell: float, stone: Color, frame
 	for x: float in [l, r]:
 		var n := 1.0 if x == l else -1.0
 		kit._gf_side(x, sash, 0.0, foot, h, n, shade)
-		kit._gf_side(x, back, sash, foot, rail, n, lining.darkened(0.20))
-	_kquad(l, r, foot, rail, back, lining, M_STONE_LIT)
+		kit._gf_side(x, back, sash, foot, rail, n, lining.darkened(0.08))
+	_kquad(l, r, foot, rail, back, lining, JZ_ROOM)
 	kit._gf_shelf(l, r, back, sash, rail, 0.0, lining.darkened(0.27), false)
 	_kquad(l + 0.12, r - 0.12, rail - 0.18, rail - 0.105, sash - 0.12, lamp, M_LAMP)
 	_kquad(l, r, rail, h, sash, Color("#465b63"))
@@ -274,6 +279,11 @@ func _jz_display(l: float, r: float, h: float, shell: float, stone: Color, frame
 			if trade != "moda":
 				_kquad(a + 0.05, b - 0.05, foot + 0.02, stand, sash - 0.02, lining.darkened(0.42))
 				kit._gf_shelf(a + 0.05, b - 0.05, back, sash - 0.02, stand, 0.0, lining.lightened(0.10))
+			# One big block of the trade's colour behind the goods: the part that reads from a moving car.
+			var block: Color = JZ_BLOCKS.get(trade, Color("#b5543c"))
+			var inner := (b - a) * (0.20 if (seed + i) % 2 == 0 else 0.30)
+			_kquad(a + inner, b - (b - a) * 0.16, stand + 0.10, rail - 0.34, back + 0.022, block, JZ_ROOM)
+			_kquad(a + inner + 0.10, b - (b - a) * 0.16 - 0.10, rail - 0.62, rail - 0.50, back + 0.045, lining.lightened(0.5), JZ_ROOM)
 			kit.kit_shop_goods(a + 0.06, b - 0.06, stand, minf(rail - 0.19, stand + 1.78),
 					back + 0.03, sash - 0.035, trade, seed + i)
 
@@ -630,8 +640,8 @@ func _jz_fan_bay(u: float, wall: Color, trim: Color) -> void:
 	var head := PackedVector2Array()
 	for p: Vector2 in curve:
 		head.append(_w(p.x, p.y + 0.06))
-	head.append(_w(u + half, 0.015))
-	head.append(_w(u - half, 0.015))
+	head.append(_w(u + half, -0.06))
+	head.append(_w(u - half, -0.06))
 	_prism(head, high, high + 0.16, trim, trim, M_STONE, M_STONE)
 	_disc(_jz_point(u, low - 0.35, 1.075), Vector3(_b.x, 0, _b.y), 0.22, 9, trim.darkened(0.1))
 	_mode = M_STONE
@@ -1287,7 +1297,9 @@ func _build_jerozolimskie_61(_site: Dictionary) -> void:
 		_jz_boxes([[417.0 + 7.4 * k, 46.2, 2.2, 1.3, 20.3, 21.7]], Color("#a9adae"), Color("#606568"))
 	# The avenue front of 63: nine windows a floor, gables and round heads, two long balconies.
 	var width := _jz_street(409.8, 434.4, 15.5)
+	_lamp_uv = true
 	_jz_63_ground(width)
+	_lamp_uv = false
 	var ivory := Color("#e0dfd4")
 	_kquad(0.0, width, g + 4.6, g + 7.43, 0.0, ivory)
 	_jz_upper_joints(width, g + 4.98, 0.48, 5, _spread(0.7, width - 0.7, 9), 0.76, ivory.darkened(0.22))
@@ -1306,7 +1318,9 @@ func _build_jerozolimskie_61(_site: Dictionary) -> void:
 	# The avenue front of 61: seven bays in brown frames, stone balconies stepping up to the middle.
 	width = _jz_street(434.4, 453.5, 15.6)
 	var brown := Color("#8a6238")
+	_lamp_uv = true
 	_jz_61_ground(width)
+	_lamp_uv = false
 	var cool := Color("#d6dbd5")
 	_kquad(0.0, width, g + 4.3, g + 8.20, 0.0, cool)
 	cols = _spread(0.6, width - 0.6, 7)
@@ -1335,7 +1349,9 @@ func _build_jerozolimskie_61(_site: Dictionary) -> void:
 	kit_face(0.0)
 	# The side towards the LIM tower and the backs.
 	width = _jz_flank(409.8, 15.5, 49.8, -1)
+	_lamp_uv = true
 	_jz_63_return(ivory)
+	_lamp_uv = false
 	_kquad(7.42, 14.1, g - 0.8, g + 4.60, 0.0, Color("#d6d2c8"))
 	var side_cols: Array = _spread(0.6, width - 0.6, maxi(1, floori(width / 3.2)))
 	var low_cols: Array = side_cols.filter(func(u: float) -> bool: return u > 8.10)
@@ -1425,7 +1441,9 @@ func _build_jerozolimskie_59(_site: Dictionary) -> void:
 	_jz_boxes([[459.0, 22.4, 0.9, 0.5, 15.6, 18.0], [463.6, 24.6, 0.5, 0.5, 15.6, 17.4], [468.4, 22.8, 1.3, 0.5, 15.6, 18.1],
 			[473.6, 24.4, 0.6, 0.5, 15.6, 17.5], [478.2, 22.6, 1.1, 0.5, 15.6, 18.0], [483.6, 24.4, 0.8, 0.5, 15.6, 17.6]])
 	var width := _jz_street(453.6, 488.3, 15.6)
+	_lamp_uv = true
 	_jz_59_ground(width)
+	_lamp_uv = false
 	kit_ledge(0.0, width, g + 7.0, 0.18, JZ_TRIM, 0.1)
 	var cols := _spread(0.7, width - 0.7, 11)
 	_jz_upper_joints(width, g + 4.00, 0.49, 6, cols, 0.58, Color("#bab9ae"))
@@ -1547,7 +1565,9 @@ func _build_jerozolimskie57(_site: Dictionary) -> void:
 		kit_face(-1.3)
 		kit_casement(u, g + 24.0, 1.3, 0.6, JZ_SASH, JZ_GLASS, Bars.MULLION, false)
 		kit_face(0.0)
+	_lamp_uv = true
 	_jz_57_ground(width, red)
+	_lamp_uv = false
 	_jz_south(495.2, 508.0, 27.8, [1.6, 4.9, 8.2, 11.6, 15.0, 18.4])
 	width = _jz_flank(495.0, 28.0, 43.0, 1)
 	_jz_yard(width, [4.9, 8.2, 11.6, 15.0])
@@ -1603,7 +1623,9 @@ func _build_jerozolimskie_55(_site: Dictionary) -> void:
 	var cols: Array = [3.0]
 	cols.append_array(_spread(5.9, width - 5.9, 9))
 	cols.append(width - 3.0)
+	_lamp_uv = true
 	_jz_55_ground(width, stone)
+	_lamp_uv = false
 	_jz_upper_joints(width, g + 4.27, 0.46, 8, cols, 0.78, yellow.darkened(0.22))
 	kit_ledge(0.0, width, g + 8.0, 0.22, stone, 0.14)
 	for u: float in cols:
