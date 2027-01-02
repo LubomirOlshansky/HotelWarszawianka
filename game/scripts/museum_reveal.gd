@@ -16,8 +16,8 @@ const TAPED := Vector2(1.3, 1.52)
 const SAY := Vector2(1.9, 4.7)
 const FLASHES: Array[float] = [1.75, 2.15, 2.3, 2.9]
 ## Above the roofs of lorries, which may stand right under it. The lens: metres from the exhibit out from the wall and along it (towards Marszałkowska), its height, over the shot.
-const FROM := Vector3(51.0, 49.5, 6.2)
-const TO := Vector3(48.0, 48.5, 7.4)
+const FROM := Vector3(51.0, 51.5, 6.6)
+const TO := Vector3(48.0, 51.5, 7.8)
 ## What it looks at: along the wall towards Marszałkowska, and how high.
 const LOOK := Vector2(-6.5, 15.8)
 const WIDE := 51.0
