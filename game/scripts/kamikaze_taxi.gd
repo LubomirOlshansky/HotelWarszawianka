@@ -103,7 +103,7 @@ func _room() -> bool:
 	if life.waits() or not life._prepared_near.is_empty() or not life.stall.is_empty():
 		return false
 	for row: Dictionary in [life._recency.status(false)] + Rules.ask(life.peers):
-		if minf(float(row["small_age"]), float(row["major_age"])) < QUIET or bool(row["small_waiting"]) \
+		if minf(float(row["small_age"]), float(row["major_age"])) < QUIET or bool(row["small_waiting"]) or bool(row["major_active"]) \
 				or not (row["prepared_near"] as Dictionary).is_empty():
 			return false
 	return true

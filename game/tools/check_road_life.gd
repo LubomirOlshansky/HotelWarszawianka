@@ -2411,6 +2411,13 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 	it.step(RoadLife.TICK, driving)
 	_want(not it.active(), "kamikaze: within the quiet time of another moment")
 	life._recency._small_at = -INF
+	_want(it._room(), "kamikaze: no room on a quiet street")
+	var held := life.peers
+	var crash := Rules.Recency.new()
+	crash.moving = 1000.0
+	life.peers = [func() -> Dictionary: return crash.status(true)] as Array[Callable]
+	_want(not it._room(), "kamikaze: sent while a crash or road works stand on the street")
+	life.peers = held
 	it.forced = "turn"
 	it._wait = 0.0
 	life.free_drive = func() -> bool: return false

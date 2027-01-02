@@ -9,3 +9,4 @@
 - found: the cap on the streak's pay (three minutes) starts again with a new launch of the game
 - fixed: no taxi stops beside or up to 60 m before a lane shut by road works, where it would close the street
 - fixed: a scene a mission promised that has no room here gives its turn to the next promised one, holds the delivery van for one round only, and a roof load no longer takes its turn
+- fixed: no taxi is sent while a crash, a pursuit or road works are on the street
