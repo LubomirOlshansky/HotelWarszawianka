@@ -14583,6 +14583,19 @@ func _shelter_on_platform(p: Vector2) -> Vector2:
 	return spot
 
 
+## The common pose for a mapped shelter, its collider and both of its atlas faces.
+func shelter_transform(x: float, z: float, yaw: float) -> Transform3D:
+	var top := platform_top(x, z)
+	if is_nan(top):
+		var at := _shelter_on_platform(Vector2(x, z))
+		x = at.x
+		z = at.y
+		top = platform_top(x, z, true)
+	var ground := terrain_height(x, z)
+	var y := ground if is_nan(top) else maxf(ground, top)
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y, z))
+
+
 ## A corner this far (m) under the platform's usual ground is a stairwell or a pit, not its footing.
 const PLATFORM_HOLE := 2.0
 ## Within PLATFORM_BRINK_REACH m of such a hole the ground counts as its slope from this far (m) off the usual.
@@ -22393,16 +22406,15 @@ func _props(mesh: Mesh, material: Material, list: Array, solid: float, tints: Ar
 	for i in range(0, list.size() - 2, 3):
 		var x := float(list[i])
 		var z := float(list[i + 1])
-		# Tram stops (2026-11-07): a shelter, bench or bin on a platform stands on its top.
+		var yaw := float(list[i + 2])
+		if cls == &"shelter":
+			spots.append(shelter_transform(x, z, yaw))
+			continue
+		# A bench or bin on a platform stands on its top.
 		var top := platform_top(x, z)
-		if is_nan(top) and cls == &"shelter":
-			var at := _shelter_on_platform(Vector2(x, z))
-			x = at.x
-			z = at.y
-			top = platform_top(x, z, true)
 		var ground := terrain_height(x, z)
 		var y := ground if is_nan(top) else maxf(ground, top)
-		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), Vector3(x, y, z)))
+		spots.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y, z)))
 	spots.append_array(extra)
 	for mmi in _tree_multimesh(mesh, material, spots, tints, custom):
 		if fine:
