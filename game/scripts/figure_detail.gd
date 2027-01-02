@@ -9,7 +9,7 @@ const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 
 const MOVING := ["runner", "roadie", "city", "roller"]
-const PEOPLE := ["walker", "person"]
+const PEOPLE := ["walker", "person", "bench"]
 ## Their owners place them at the bare ground's height, but the drawn road and cycle path lie up to
 ## map_builder.gd Y_MARK (0.08) over it: without this lift thin tyres end in the asphalt.
 const ON_WHEELS := ["courier", "corn", "roadie", "city"]
@@ -155,7 +155,7 @@ func _work(missing: Dictionary) -> void:
 
 ## Both levels use the same pose builders so an alpha code keeps its meaning.
 static func figures(lite := false) -> Dictionary:
-	var all := {"walker": PeopleModels.walker_shapes, "person": PeopleModels.person_shapes, "courier": PeopleModels.courier_shapes.bind(lite),
+	var all := {"walker": PeopleModels.walker_shapes, "person": PeopleModels.person_shapes, "bench": PeopleModels.bench_shapes, "courier": PeopleModels.courier_shapes.bind(lite),
 		"corn": PeopleModels.corn_shapes.bind(lite), "runner": RiderModels.keys.bind(RiderModels._runner, lite), "roadie": RiderModels.keys.bind(RiderModels._roadie, lite),
 		"city": RiderModels.keys.bind(RiderModels._city, lite), "roller": RiderModels.keys.bind(RiderModels._roller, lite),
 		"moto": MotoModels.bike_shapes.bind(true, lite), "bare_moto": MotoModels.bike_shapes.bind(false, lite), "thrown": MotoModels.rider_shapes.bind(lite)}

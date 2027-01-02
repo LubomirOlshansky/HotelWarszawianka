@@ -123,6 +123,7 @@ func _read_beside_build(streamer: SectorStreamer) -> void:
 ## Starts adding on the last slot, then makes another sector finish before the first map upload.
 func _map_slot_race(streamer: SectorStreamer) -> void:
 	streamer._drop_task()
+	streamer._car = Vector3.INF  # the city is emptied by hand here: no car stands in it
 	for key: Vector2i in streamer.keys:
 		if streamer._state[key]["s"] != SectorStreamer.QUEUED:
 			streamer._unload(key)

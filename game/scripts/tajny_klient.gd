@@ -102,6 +102,7 @@ enum Saved {NONE, TAKEN, BOUGHT, DONE = StoryArc.TAJNY_DONE}
 ##   The payoff (the sticker, the pay, DONE) is one write before CO DALEJ shows (`_window_done`).
 const OWED_KEY := "tajny_owed"
 const WIN_CALL_KEY := "tajny_win_call"
+const DRIVE_TREAT_KEY := "tajny_drive_treat"
 const INVITATION_KEY := "tajny_invitation"
 const CP_KEY := "tajny_cp"
 const GRADE_KEY := "tajny_grade"
@@ -434,6 +435,8 @@ func _load_run() -> void:
 func joined(ctx: GameCtx) -> void:
 	if ctx.soft_things != null:
 		ctx.soft_things.connect(&"player_smash", _on_soft_smash)
+	if ctx.traffic != null and ctx.traffic.has_signal("bike_hit"):
+		ctx.traffic.connect(&"bike_hit", _on_bike_hit)
 	if not active:
 		return
 	if test_jump == "palm" or test_jump == "race":
@@ -692,11 +695,14 @@ func map_closed() -> void:
 func drive_picked() -> void:
 	if not idle() or _win_ring_at == INF:
 		return
+	wallet.hold_save()
 	map_closed()
 	var key := StoryArc.RERING_KEY + StoryArc.TAJNY_KEY
 	var state: Variant = wallet.keep.get(key)
 	if state is Dictionary:
 		wallet.keep_set(key, {"left": state.left, "n": int(Pacer.num("story", "rering_max")) - 1})
+	wallet.keep_set(DRIVE_TREAT_KEY, true)
+	wallet.release_save()
 	if is_inside_tree():
 		get_tree().call_group("street_scenes", "promise", TREAT)
 
@@ -958,7 +964,9 @@ func _poster() -> Dictionary:
 
 func _offer_card() -> Dictionary:
 	var body := w("offer_body_heli" if _earns_flight() else "offer_body")
-	if intent != "replay":
+	if intent == "replay":
+		body = w("offer_body_replay")
+	else:
 		if saved == Saved.TAKEN:
 			body = w("offer_taken")
 		elif saved >= Saved.BOUGHT:
@@ -1297,9 +1305,11 @@ func _run_tick(dt: float) -> void:
 			if _arrived(dt, at, kmh, v[2], _target, _shop_other, SHOP_R):
 				_counter()
 		Stage.TO_PALM:
-			_bag_t += dt
-			if _bag_t >= PALM_TREAT_AT and _bag_t - dt < PALM_TREAT_AT:
-				get_tree().call_group("street_scenes", "promise", PALM_TREAT)
+			if jobs == null or not jobs.heat_frozen:
+				var before_treat := _bag_t < PALM_TREAT_AT
+				_bag_t += dt
+				if before_treat and _bag_t >= PALM_TREAT_AT:
+					get_tree().call_group("street_scenes", "promise", PALM_TREAT)
 			var r: Vector3 = _palm_kerb["ring"]
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
 			_palm_said = _drive_lines(PALM_LINES, _palm_said, _palm_from, Vector2(at.x - r.x, at.z - r.z).length())
@@ -1824,6 +1834,17 @@ func _on_bump_pressure(_collider: Object, _speed: float) -> void:
 ## A breakable barrier has no solid collision to report through the car.
 func _on_soft_smash(speed: float) -> void:
 	if stage == Stage.TO_SHOP and speed >= BUMP_SPEED:
+		_dare_knock()
+
+
+## A bike hit comes from Traffic. Its player sample still has the speed before the car slowed.
+func _on_bike_hit(at: Vector3, _closing: float, _keep: float, _nudge: Vector3) -> void:
+	if stage != Stage.TO_SHOP:
+		return
+	var towards: Vector3 = at - traffic.player_pos
+	var vel: Vector3 = traffic.player_vel
+	var own := Vector2(vel.x, vel.z).dot(Vector2(towards.x, towards.z).normalized())
+	if own >= BUMP_SPEED:
 		_dare_knock()
 
 

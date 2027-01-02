@@ -505,6 +505,8 @@ func mark_result(id: String, gold: bool) -> void:
 	var advances := not gold and StoryArc.next_id(wallet.intro, wallet.jobs) == id
 	if Activity.QuestBook.mark_result(wallet.intro, id, gold):
 		wallet.keep_unset(StoryArc.RERING_KEY + id)
+		if not gold:
+			StoryArc.defer_napkin(wallet.intro, id)
 		if advances:
 			chapter_finished()
 		wallet.save()

@@ -416,6 +416,16 @@ func _check_owner(kinds: Array) -> void:
 		_activate_times.append(Time.get_ticks_usec() - begin)
 		_crashes.clear()
 	var lay := _strip("film_set", 400.0, false)
+	var skits := _crashes.skits
+	skits.bind("film_set", 0, lay, false, _map.ground_height, [])
+	var dialogue := Fakes.Dialogue.new()
+	skits.say(dialogue, "actor_a", "")
+	var anchor: Callable = dialogue.anchors[0]
+	var mouth: Vector3 = anchor.call()
+	var feet := skits.cast.at("actor_a")
+	_expect(mouth.y - feet.y >= 1.5 and mouth.y - feet.y <= 2.5, "skit speech anchor should be at the actor's head")
+	skits.clear(dialogue)
+	dialogue.free()
 	_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	_cam.rotation = Vector3(0, -PI * .5, 0)
 	_cam.position = Vector3(350.0, 6.5, 0)

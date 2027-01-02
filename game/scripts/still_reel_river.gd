@@ -5,7 +5,7 @@ extends RefCounted
 ## A figure faces -z and floats at y 0. Parts with an empty colour take the mover's own "paint".
 
 const Models := preload("res://scripts/models.gd")
-const IDS := ["eight", "eight_crew", "eight_port", "eight_star", "launch", "sup", "floe", "sitter", "swan", "waver", "stork", "floe_b", "floe_c", "floe_d", "crumbs", "szkuta", "speedboat", "police_boat_a", "police_boat_b", "wreath", "big_wreath",
+const IDS := ["eight", "eight_crew", "eight_port", "eight_star", "launch", "sup", "floe", "sitter", "swan", "waver", "stork", "floe_b", "floe_c", "floe_d", "crumbs", "szkuta", "speedboat", "police_boat_a", "police_boat_b", "wreath", "big_wreath", "duck", "duckling",
 		"santa_a", "santa_b", "flake_a", "flake_b", "tree_board", "skater", "skater_push"]
 
 
@@ -46,6 +46,8 @@ static func mesh(id: String) -> ArrayMesh:
 		"police_boat_b": return _police_boat(false)
 		"wreath": return _wreath(0.75, 9, false)
 		"big_wreath": return _wreath(2.5, 20, true)
+		"duck": return _duck()
+		"duckling": return _duckling()
 		"santa_a": return _on_board(true, 1.0)
 		"santa_b": return _on_board(true, -1.0)
 		"flake_a": return _on_board(false, 1.0)
@@ -217,6 +219,23 @@ static func _wash(list: Array) -> void:
 			list.append([Vector3(side * (0.6 + i * 0.3), 0.05, z), Vector3(0.7 - i * 0.03, 0.05, 1.9), WAKE[mini(i / 4, 3)]])
 		if i < 7:
 			list.append([Vector3(0.0, 0.04, z), Vector3(1.0 - i * 0.11, 0.05, 1.8), WAKE[mini(i / 3, 3)]])
+
+
+## A mother duck, brown, and a duckling, yellow with a brown cap: a little bigger in the head than the real ones, so that
+## they read from above (still-shot reels at a street).
+static func _duck() -> ArrayMesh:
+	return _boxes([[Vector3(0.0, 0.27, 0.05), Vector3(0.38, 0.28, 0.6), "#8a6038"], [Vector3(0.0, 0.34, 0.42), Vector3(0.24, 0.16, 0.22), "#5f4028"],
+			[Vector3(-0.21, 0.3, 0.08), Vector3(0.08, 0.18, 0.42), "#6b4a2c"], [Vector3(0.21, 0.3, 0.08), Vector3(0.08, 0.18, 0.42), "#6b4a2c"],
+			[Vector3(0.0, 0.56, -0.24), Vector3(0.24, 0.24, 0.24), "#6e4c2e"], [Vector3(0.0, 0.43, -0.2), Vector3(0.16, 0.14, 0.16), "#a27a4c"],
+			[Vector3(0.0, 0.53, -0.45), Vector3(0.18, 0.09, 0.22), "#ffa22a"], [Vector3(-0.125, 0.6, -0.28), Vector3(0.03, 0.06, 0.06), "#fbfbf7"],
+			[Vector3(0.125, 0.6, -0.28), Vector3(0.03, 0.06, 0.06), "#fbfbf7"], [Vector3(0.0, 0.46, 0.42), Vector3(0.14, 0.1, 0.16), "#fbfbf7"], [Vector3(-0.1, 0.07, -0.02), Vector3(0.1, 0.14, 0.16), "#f08a1d"],
+			[Vector3(0.1, 0.07, -0.02), Vector3(0.1, 0.14, 0.16), "#f08a1d"]])
+
+
+static func _duckling() -> ArrayMesh:
+	return _boxes([[Vector3(0.0, 0.16, 0.03), Vector3(0.24, 0.2, 0.3), "#ffd21f"], [Vector3(0.0, 0.35, -0.11), Vector3(0.2, 0.19, 0.19), "#ffdf4a"],
+			[Vector3(0.0, 0.46, -0.1), Vector3(0.16, 0.05, 0.16), "#7a5428"], [Vector3(0.0, 0.32, -0.24), Vector3(0.1, 0.05, 0.11), "#f08a1d"],
+			[Vector3(-0.06, 0.04, 0.0), Vector3(0.07, 0.08, 0.1), "#f08a1d"], [Vector3(0.06, 0.04, 0.0), Vector3(0.07, 0.08, 0.1), "#f08a1d"]])
 
 
 ## A midsummer wreath as people put them on the river at Wianki: a ring of leaves with flowers on it, wider than a real

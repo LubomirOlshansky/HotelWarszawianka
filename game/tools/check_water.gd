@@ -97,6 +97,9 @@ var _t0 := 0
 
 
 func _initialize() -> void:
+	if "--nitro-only" in OS.get_cmdline_user_args():
+		_nitro_only.call_deferred()
+		return
 	for a in OS.get_cmdline_user_args():
 		if a == "--verbose":
 			verbose = true
@@ -118,6 +121,33 @@ func _initialize() -> void:
 	_query.shape = box
 	_query.collision_mask = 1
 	print("check_water: %s in %d ms" % ["the prebuilt sectors loaded" if prebuilt else "the sectors built", Time.get_ticks_msec() - _t0])
+
+
+## The splash and the nitro state machine can also be checked on a flat world.
+func _nitro_only() -> void:
+	var car := Car.new()
+	root.add_child(car)
+	var good := _splash_nitro(car)
+	car.free()
+	print("check_water: %s (splash nitro)" % ("OK" if good else "FAIL PC06"))
+	quit(0 if good else 1)
+
+
+static func _splash_nitro(car: Car) -> bool:
+	car.nitro_owned = true
+	car.nitro_hold = true
+	car.nitro_charge = 1.0
+	car._nitro_tick(1.0 / 60.0)
+	car.nitro_fire()
+	var charge := car.nitro_charge
+	var was_burning := car.nitro_on
+	car.in_water = true
+	car._step(1.0 / 60.0)
+	var good := was_burning and not car.nitro_on and car._nitro_burn == 0.0 and car.nitro_queued == 0.0 and car.nitro_charge >= charge
+	car.nitro_hold = false
+	car.leave_water()
+	car.nitro_owned = false
+	return good
 
 
 func _physics_process(_delta: float) -> bool:
@@ -680,6 +710,9 @@ func _check_game() -> int:
 	car.global_position = Vector3(0.0, -500.0, 0.0)
 	game.car = car
 	var failures := _check_recovery_nitro(car)
+	if not _splash_nitro(car):
+		print("   PC06 a splash kept the burn running or lost the charge")
+		failures += 1
 	var b: Rect2 = map.bounds.grow(-10.0)
 	# a) Landing to give the car back: every 20 m over the map.
 	var refused := 0

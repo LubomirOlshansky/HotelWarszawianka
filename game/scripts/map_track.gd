@@ -89,12 +89,18 @@ func load_from(intro: Dictionary) -> void:
 	dirty = false
 
 
-## When the pin became a taken order (the phone's GŁODNO TAKE: an entry with "order") or a taken tour
-## (OGÓREK's: "tour"), in ms of Time.get_ticks_msec(); -1 when the pin is neither (`order_on`, `holds_offers`).
-var _order_ms := -1
+## Unpaused play time in milliseconds. Keep fractions so the hold lasts equally long at any frame rate.
+var clock_ms := 0.0
+## When the pin became a taken food order or bus tour on the play clock. -1 when neither is held.
+var _order_ms := -1.0
 const BOARDING_MS := 20000
-var _boarding_ms := 0
+var _boarding_ms := 0.0
 var _was_tour := false
+
+
+## Main advances the hold clock only while the game processes.
+func tick(dt: float) -> void:
+	clock_ms += dt * 1000.0
 
 
 ## A food order the player took on the phone is on its way (F's playtest 2026-12-10: a race offer
@@ -102,14 +108,14 @@ var _was_tour := false
 ## for an activity's run, and `hud.quest_on` gives the maps their focus, for Lines.ORDER_HOLD s at
 ## most (quest_lines.gd `order_holds`), so a forgotten order never silences the city.
 func order_on(p: Dictionary) -> bool:
-	return _order_ms >= 0 and Lines.order_holds(p, (Time.get_ticks_msec() - _order_ms) / 1000.0)
+	return _order_ms >= 0.0 and Lines.order_holds(p, (clock_ms - _order_ms) / 1000.0)
 
 
 ## The player is on the way to work taken on the phone: a food order, or a bus tour ("tour"), which has no
 ## pickup card and gives the maps no focus. Other offers and calls wait, as long as for an order. At the bus
 ## the pin goes, and they wait BOARDING_MS more: a call due by then would take the button's place.
 func holds_offers(p: Dictionary) -> bool:
-	return order_on(p) or Time.get_ticks_msec() < _boarding_ms or (_order_ms >= 0 and bool(p.get("tour", false)) and Time.get_ticks_msec() - _order_ms < Lines.ORDER_HOLD * 1000.0)
+	return order_on(p) or clock_ms < _boarding_ms or (_order_ms >= 0.0 and bool(p.get("tour", false)) and clock_ms - _order_ms < Lines.ORDER_HOLD * 1000.0)
 
 
 ## The pin changed (main.gd's `quest_pin` setter): a place that can be kept is tracked, anything
@@ -120,9 +126,9 @@ var generation := 0
 
 func pin(p: Dictionary) -> bool:
 	generation += 1
-	_boarding_ms = Time.get_ticks_msec() + BOARDING_MS if _was_tour and p.is_empty() else 0
+	_boarding_ms = clock_ms + BOARDING_MS if _was_tour and p.is_empty() else 0.0
 	_was_tour = bool(p.get("tour", false))
-	_order_ms = Time.get_ticks_msec() if bool(p.get("order", false)) or bool(p.get("tour", false)) else -1
+	_order_ms = clock_ms if bool(p.get("order", false)) or bool(p.get("tour", false)) else -1.0
 	pending = ""
 	var now := clean(str(p.get("id", ""))) if keepable(p) else ""
 	var mode := START_PIN if now != "" and p.get("taken", false) else _route_mode(now)

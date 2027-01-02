@@ -292,6 +292,12 @@ func at(member: String) -> Vector3:
 	return _pos[_ids[member]]
 
 
+## The mouth for a line, following the member's animated lift and size.
+func head(member: String) -> Vector3:
+	var i: int = _ids[member]
+	return _pos[i] + Vector3.UP * (_up[i] + 1.9 * _stretch[i].y * _size[i])
+
+
 ## The horn: everybody on foot starts.
 func hop() -> void:
 	_hop = HOP_TIME

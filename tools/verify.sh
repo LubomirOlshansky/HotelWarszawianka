@@ -754,6 +754,18 @@ row() {
 	esac
 	rows+=("$(printf '%-24s %-5s %5ss  %s' "$name" "$res" "$secs" "$detail")")
 	printf '%-24s %-5s %5ss  %s\n' "$name" "$res" "$secs" "$detail"
+	# A run the engine aborted (a signal: exit 132-139): say what its crash handler wrote.
+	[[ $res == FAIL && $detail =~ '^exit 13[2-9][,:].*\(([^()]*\.log)\)$' ]] && crash_report $match[1]
+	return 0
+}
+
+# crash_report LOG: the engine's crash report, into the job output. The error line a row shows first
+# is often only the handler itself failing on a worker thread ("propagate_notification"), and the
+# step logs are artifacts.
+crash_report() {
+	print -u2 -- "[crash] ${1:t}: the crash handler's report:"
+	sed -nE '/Program crashed|Dumping the backtrace/,/END OF GDSCRIPT/p' $1 | head -60 >&2
+	grep -qE 'Program crashed|Dumping the backtrace' $1 || { print -u2 -- "no backtrace; the log's last lines:"; tail -15 $1 >&2 }
 }
 
 # limited SECONDS CMD...: run CMD, stop it after SECONDS (exit code 142 = stopped).

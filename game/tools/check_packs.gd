@@ -25,6 +25,7 @@ const BikeRiders := preload("res://scripts/bike_riders.gd")
 const FigureDetail := preload("res://scripts/figure_detail.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const RiderModels := preload("res://scripts/rider_models.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
 const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const Packs := preload("res://scripts/packs.gd")
@@ -524,7 +525,7 @@ func _check_figures(p: Packs) -> void:
 	Tiers.overrides = {}
 	var limits := {"runner": 300, "roadie": 480, "courier": 420, "corn": 500, "city": 620,
 		"roller": 1120, "moto": 820, "bare_moto": 340, "thrown": 240}
-	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "courier": Props.pedzik_rider(),
+	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "bench": BenchFolk.mesh(), "courier": Props.pedzik_rider(),
 		"corn": CityLife.kukuryznik_mesh(), "city": CityLife.bike_mesh(), "roller": CityLife.scooter_mesh(),
 		"moto": BikeRiders.bike_mesh(), "bare_moto": BikeRiders.bike_mesh(false), "thrown": BikeRiders.rider_mesh(),
 		"runner": p._run_mm.mesh, "roadie": p._ride_mm.mesh}
@@ -615,6 +616,8 @@ func _check_lite_shapes(limits: Dictionary) -> void:
 			var ratio := bounds.size / size
 			_expect(ratio[ratio.min_axis_index()] >= 0.92
 					and ratio[ratio.max_axis_index()] <= 1.08, "%s changed the bounds from %s to %s" % [label, size, bounds.size])
+			_expect(absf(_pose_bounds(old).position.y - bounds.position.y) < 0.12, "the full %s stands %.2f m off the lite one" % [
+					label, _pose_bounds(old).position.y - bounds.position.y])
 			if what == "thrown":
 				# Its local origin is the pelvis. Test the drawn points at the crash's ground contact.
 				var angles := [[0.0], [90.0], [0.0, 8.0, 45.0, 90.0], [-11.5, 0.0]]

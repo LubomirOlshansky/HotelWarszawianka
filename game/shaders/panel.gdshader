@@ -33,9 +33,8 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 
 #include "res://shaders/common.gdshaderinc"
+#include "res://shaders/night.gdshaderinc"
 
-global uniform float lights_on;
-global uniform float daylight;
 global uniform float wetness;
 // Winter (Settings → Pora roku, weather.gd): a hedge's leaves go dull and frosted, its top takes a dusting.
 global uniform float snow_cover;
@@ -80,6 +79,7 @@ const float WIRE = 0.14;
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
 varying vec3 world_pos;
+varying vec3 lamp;
 // Metres along the line, metres up from the foot.
 varying vec2 uvm;
 // The row: its colour (the line's alt picked by the seed, linear) and open; the posts' colour and
@@ -130,6 +130,7 @@ void vertex() {
 	h_seed = vec4(tall - SINK, seed, t6.r, closed);
 	uvm = vec2(INSTANCE_CUSTOM.y + VERTEX.x * length(MODEL_MATRIX[0].xz), VERTEX.y * tall - SINK);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lamp = t6.r > 1.5 && lights_on > 0.001 ? lamp_light(world_pos.xz) * lights_on : vec3(0.0);
 }
 
 void fragment() {
@@ -231,5 +232,6 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
+	EMISSION = col * leafed * min(lamp, vec3(1.0));
 	ROUGHNESS = 1.0;
 }
