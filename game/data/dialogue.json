@@ -198,9 +198,9 @@
       {"short": ["Dla zajmującego dwa miejsca na Powiślu.", "For Powiśle's two-space parker."]}
     ],
     [
-      "Jest trzecia w nocy. Kebab sam się nie dowiezie.",
-      "It's three a.m. The kebab won't deliver itself.",
-      {"short": ["Trzecia. Kebab sam się nie dowiezie.", "3 a.m. The kebab won't deliver itself."]}
+      "Głodni? Kebab sam się nie dowiezie.",
+      "Hungry? The kebab won't deliver itself.",
+      {"short": ["Kebab sam się nie dowiezie.", "The kebab won't deliver itself."]}
     ],
     [
       "Wisła dziś niska, plaża po praskiej stronie szeroka, a my lecimy dalej.",
@@ -218,9 +218,9 @@
       {"short": ["Tramwaj ma pierwszeństwo. To filozofia.", "Trams go first. It's a philosophy."]}
     ],
     [
-      "Godzina trzecia. Miasto śpi, zostały taksówki, nocny tramwaj i ty.",
-      "Three o'clock. The city sleeps; just the taxis, the night tram and you.",
-      {"short": ["Trzecia. Taksówki, nocny tramwaj i ty.", "3 a.m.: taxis, night tram and you."]}
+      "Miejski tercet: taksówki, tramwaj i ty.",
+      "The city trio: taxis, a tram and you.",
+      {"short": ["Taksówki, tramwaj i ty.", "Taxis, a tram and you."]}
     ],
     [
       "Neony na Marszałkowskiej świecą jak w latach sześćdziesiątych. Tylko remont jest nowy.",
@@ -283,9 +283,9 @@
       {"short": ["TIMBER: tysiąc dopasowań, jedna randka.", "TIMBER: a thousand matches, one date."]}
     ],
     [
-      "Trzecia w nocy, WACZEK na Marszałkowskiej: cała Warszawa w jednej kolejce.",
-      "3 a.m., WACZEK on Marszałkowska: all of Warsaw in one queue.",
-      {"short": ["WACZEK o 3: cała Warszawa w kolejce.", "WACZEK at 3 a.m.: all Warsaw queuing."]}
+      "WACZEK na Marszałkowskiej: cała Warszawa w jednej kolejce.",
+      "WACZEK on Marszałkowska: all of Warsaw in one queue.",
+      {"short": ["WACZEK: cała Warszawa w kolejce.", "WACZEK: all Warsaw queuing."]}
     ],
     [
       "Gra planszowa w PRZEGRYWKACH: trzy godziny, jedna kłótnia, zero zwycięzców.",
@@ -1375,7 +1375,7 @@
       }
     ],
     [
-      "Mięso? Mieszane. Sos? Mieszane. Zamówienie przyjęte, jedź!",
+      "Mięso? Mieszane. Sos? Mieszany. Zamówienie przyjęte, jedź!",
       "Meat? Mixed. Sauce? Mixed. Order taken, go!"
     ]
   ],
@@ -2906,8 +2906,8 @@
       }
     ],
     [
-      "Zjadłem i wróciłem na koniec kolejki. Na prawo, nie oceniam.",
-      "I ate it and went back to the end of the queue. No judgement.",
+      "Zjadłem i wróciłem na koniec kolejki. Proszę nie oceniać.",
+      "I ate it and went back to the end of the queue. Don't judge.",
       {
         "only": "kringula"
       }
@@ -2969,7 +2969,7 @@
       }
     ],
     [
-      "Lato w Powiślu: gałka lodów i godzina nad Wisłą.",
+      "Lato na Powiślu: gałka lodów i godzina nad Wisłą.",
       "Summer in Powiśle: one scoop and an hour by the Vistula.",
       {
         "only": "lody"
@@ -2983,7 +2983,7 @@
       }
     ],
     [
-      "„Mięso?” „Mieszane.” „Sos?” „Mieszane.” Od lat tak.",
+      "„Mięso?” „Mieszane.” „Sos?” „Mieszany.” Od lat tak.",
       "\"Meat?\" \"Mixed.\" \"Sauce?\" \"Mixed.\" Always has been.",
       {
         "only": "mieszane"
@@ -3011,8 +3011,8 @@
       }
     ],
     [
-      "Trzecia w nocy, kolejka nie krótsza. Mieszane warte każdej minuty.",
-      "Three a.m., the queue no shorter. Mixed is worth every minute.",
+      "Kolejka ani drgnie. Mieszane warte każdej minuty.",
+      "The queue won't budge. Mixed is worth every minute.",
       {
         "only": "mieszane"
       }
@@ -3488,7 +3488,7 @@
     ["Promocja: drugi hot dog za pół ceny. Pierwszy za podwójną.", "Deal: second hot dog half price. The first at double."],
     ["Zaparkuj pod Frogsem, włącz awaryjne, wyjdź z hot dogiem.", "Park outside Frogs, hazards on, come out with a hot dog."],
     ["Skrytkomat pod Frogsem: odbierz paczkę, kup hot doga, zablokuj wyjazd.", "A locker outside Frogs: collect the parcel, buy a hot dog, block the exit."],
-    ["Czwarta rano, Frogs: Warszawa po zmianie spotyka tę przed zmianą.", "4 a.m. at Frogs: Warsaw after its shift meets Warsaw before its shift."]
+    ["Pod Frogsem Warszawa po zmianie spotyka tę przed zmianą.", "At Frogs, Warsaw after its shift meets Warsaw before its shift."]
   ],
   "easter_rechotka": [
     [
@@ -5315,7 +5315,7 @@
       }
     ],
     [
-      "Wychodzę punktualnie. No, tak jakby: po jednym calu.",
+      "Wychodzę punktualnie. No, tak jakby: po jednym callu.",
       "Leaving on time. Well, sort of: after one more call.",
       {
         "only": "evening"

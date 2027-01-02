@@ -209,6 +209,7 @@ func _initialize() -> void:
 	_arc(f)
 	_chairs(f)
 	_menu(f)
+	await _detail_scroll()
 	if _problems == 0:
 		print("check_quest_book: OK (%d tabs, %d words, %d icons named)" % [QuestBook.tabs(f).size(), KEYS.size(), QuestBook.ICONS.size()])
 		quit(0)
@@ -568,6 +569,26 @@ func _jobs(f: Dictionary) -> void:
 	_expect((busy["items"] as Array).is_empty() and busy["head"] == QuestBook.words("busy"), "while a quest runs: no jobs, it says why")
 
 
+func _detail_scroll() -> void:
+	var book := preload("res://scripts/quests_screen.gd").new()
+	book.safe = Rect2(0, 0, 956, 419)
+	root.add_child(book)
+	var first := QuestBook._item("first", "jobs", ["Pierwsze", "First"], Color.ORANGE, "kebab")
+	var second := QuestBook._item("second", "jobs", ["Drugie", "Second"], Color.ORANGE, "kebab")
+	for it in [first, second]:
+		it["about"] = ["Długa opowieść.\n".repeat(80), "A long story.\n".repeat(80)]
+	var tabs := [{"key": "jobs", "title": ["Praca", "Jobs"], "badge": "", "new": 0, "items": [first, second]}]
+	book.open(tabs, "jobs", "first")
+	await process_frame
+	await process_frame
+	book._detail_scroll.scroll_vertical = 100
+	book.show_book(tabs)
+	_expect(book._detail_scroll.scroll_vertical > 0, "refreshing one quest keeps its detail scrolled")
+	book.show_book(tabs, "jobs", "second")
+	_expect(book._detail_scroll.scroll_vertical == 0, "a different quest starts at the top of its detail")
+	book.free()
+
+
 func _rivals(f: Dictionary) -> void:
 	var t: Dictionary = _tab(QuestBook.tabs(f), "rivals")
 	var all: Array = t["items"]
@@ -581,6 +602,14 @@ func _rivals(f: Dictionary) -> void:
 	_expect((items[Ladder.RUNGS.size() - 1]["buttons"] as Array).is_empty(), "a locked rival: no RACE")
 	_expect(int(items[1]["buttons"][0]["entry"]["rung"]) == 1 and str(items[1]["buttons"][0]["entry"]["action"]) == Lines.RIVAL_CALL,
 			"RACE calls that rung out")
+	var finale := f.duplicate(true)
+	finale["entries"].append(Lines.entry("final", "final", Lines.Line.CAR, "Finał", "Final", Vector2(100, 100), Color.BLUE))
+	for tracked: String in ["", "final"]:
+		finale["tracked"] = tracked
+		var row: Dictionary = _tab(QuestBook.tabs(finale), "rivals")["items"].back()
+		var key := "untrack" if tracked == "final" else "map"
+		_expect((row["buttons"] as Array).any(func(b: Dictionary) -> bool: return b["key"] == key),
+				"the final quest offers %s for its current tracking state" % key)
 	# The drift questline before the first night meet: not under FRIENDS, a locked RACES row that says how it opens.
 	var g := f.duplicate(true)
 	var defs := [{"id": "bokiem", "pl": "BOKIEM", "en": "Sideways", "who": ["Darek", "Darek"], "shown": func() -> bool: return false}]

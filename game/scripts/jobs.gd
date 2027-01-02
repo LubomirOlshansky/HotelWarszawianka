@@ -280,6 +280,7 @@ var _stall := 0.0
 var _stand_halo: ArrayMesh
 var _halo_mat: ShaderMaterial
 var _places_shown := false
+var _shown_first := -2  # unrestricted (-1 means first-only with no pinned stand)
 var _places_safe := Access.color_safe  # what the places' circles are drawn for
 ## The free-ride boat's mooring (boat_race.gd fleet_spot(1), set by main.gd; INF: none) and its mark's colour.
 var boat_spot := Vector2.INF
@@ -1179,8 +1180,9 @@ var _stand_turn := 0
 func _look_for_work() -> void:
 	_welcome()
 	var free := _free()
+	var call_due := free and idle() and call_first.is_valid() and bool(call_first.call())
 	var held := _held_place()
-	_show_places(free, not is_same(held, _shown_for))
+	_show_places(free and not call_due, not is_same(held, _shown_for))
 	if not free:
 		if next_stand >= 0 and not _card_only:
 			# Something else is on now: the pointer to the next stand goes, and its route (unless the
@@ -1190,7 +1192,7 @@ func _look_for_work() -> void:
 		return
 	if first_hold:
 		return  # the controls card holds pickups
-	if idle() and call_first.is_valid() and bool(call_first.call()):
+	if call_due:
 		return  # Kebabulo's opening call comes first
 	var p := car.global_position
 	var speed: float = car.vel.length()
@@ -1329,15 +1331,18 @@ func _show_places(on: bool, again := false) -> void:
 		_places_safe = Access.color_safe
 		for place: Dictionary in _stands + _stations:
 			(place["marker"] as Beacon.Circle).refresh()
-	if on == _places_shown and not again:
+	var first := pinned if first_only else -2
+	if on == _places_shown and first == _shown_first and not again:
 		return
 	_places_shown = on
+	_shown_first = first
 	_shown_for = _held_place()
 	var held: Variant = _stands[pinned] if pinned >= 0 and pinned < _stands.size() else null
 	for s in _stands:
-		(s["marker"] as Node3D).visible = on and bool(s["open"]) and not (first_hold and s == held) and (_shown_for.is_empty() or is_same(s, _shown_for))
+		(s["marker"] as Node3D).visible = on and bool(s["open"]) and (not first_only or is_same(s, held)) \
+				and not (first_hold and is_same(s, held)) and (_shown_for.is_empty() or is_same(s, _shown_for))
 	for st in _stations:
-		(st["marker"] as Node3D).visible = on and (_shown_for.is_empty() or is_same(st, _shown_for))
+		(st["marker"] as Node3D).visible = on and not first_only and (_shown_for.is_empty() or is_same(st, _shown_for))
 	# The places' marks on the minimap and the full map (map_markers.gd, TD-13: "jobs" owns these;
 	# the round-up's pins during its run are its own).
 	var marks: Array[Dictionary] = []
@@ -2166,7 +2171,8 @@ func _go(source := "tap") -> void:
 
 
 func _deliver_tick(dt: float) -> void:
-	_clock += dt
+	if not heat_frozen:
+		_clock += dt
 	var target: Vector3 = _order["ring"]
 	var p := car.global_position
 	var d := _flat(p, target)

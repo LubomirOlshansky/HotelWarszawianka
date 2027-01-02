@@ -1394,10 +1394,11 @@ func _s_d_drive() -> void:
 	q.heat_frozen = true
 	_f(300)
 	_near(float(q._heat), h0, 0.0001, "D: the heat stands still while frozen")
-	_ok(float(q._clock) > c0 + 4.9, "D: the clock does not stand still")
+	_near(float(q._clock), c0, 0.0001, "D: the delivery clock stands still while frozen")
 	q.heat_frozen = false
 	q._heat = 0.001
 	_f(60)
+	_near(float(q._clock), c0 + 1.0, 0.001, "D: the delivery clock resumes when the card closes")
 	_ok(float(q._heat) == 0.0 and r.hud.count == "ZIMNY 0%", "D: the heat never below 0 (%s)" % r.hud.count)
 	for pair in [[0.705, "GORĄCY"], [0.695, "CIEPŁY"], [0.405, "CIEPŁY"], [0.395, "ZIMNY"]]:
 		q._heat = pair[0]
@@ -2239,6 +2240,16 @@ func _s_j_names() -> void:
 	_f()
 	_ok(int(q.pinned) == fs, "J: a pull-in at another stand keeps the pin")
 	_turn_down()
+	_at(FAR)
+	_f()
+	q.first_only = true
+	_f()
+	_ok((_stand(fs)["marker"] as Node3D).visible and not (_stand(other)["marker"] as Node3D).visible
+			and q._stations.all(func(st: Dictionary) -> bool: return not (st["marker"] as Node3D).visible),
+			"J: only the pinned pickup ring is visible during the first drive")
+	q.first_only = false
+	_f()
+	_ok((_stand(other)["marker"] as Node3D).visible, "J: other rings return after the first-drive restriction")
 	# F 21 Dec (build 21): while Kebabulo's opening call is owed (tajny_klient.gd win_call_pending), no
 	# stand starts an ordinary order, so a long pick-a-job delivery never comes before his call.
 	q.call_first = func() -> bool: return true
@@ -2247,9 +2258,12 @@ func _s_j_names() -> void:
 	_at(Vector2(oring.x, oring.z))
 	_f()
 	_ok(_stage() == 0, "J: no ordinary order before Kebabulo's opening call (stage %d)" % _stage())
+	_ok((q._stands + q._stations).all(func(st: Dictionary) -> bool: return not (st["marker"] as Node3D).visible),
+			"J: no pickup ring before Kebabulo's opening call")
 	q.call_first = Callable()
 	_at(FAR)
 	_f()
+	_ok((_stand(other)["marker"] as Node3D).visible, "J: the pickup ring returns once the call has rung")
 	_at(Vector2(oring.x, oring.z))
 	_f()
 	_ok(_stage() == 1, "J: once the call has rung, the stand takes the car again")

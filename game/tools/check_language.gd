@@ -62,6 +62,7 @@ func _run() -> void:
 	_check_uk()
 	_check_uk_switch()
 	_check_settings()
+	_check_dialogue()
 	for code in Lang.CODES:
 		Lang.set_code(code)
 		await _check_hud(code)
@@ -79,6 +80,34 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_language: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_dialogue() -> void:
+	var groups := preload("res://scripts/lines_file.gd").groups()
+	for sample: Array in [
+		["kebab_vendor", "", "Sos? Mieszany.", "Sauce? Mixed."],
+		["viral", "mieszane", "„Sos?” „Mieszany.”", "\"Sauce?\" \"Mixed.\""],
+		["viral", "lody", "Lato na Powiślu", "Summer in Powiśle"],
+		["viral", "kringula", "Proszę nie oceniać.", "Don't judge."],
+		["office", "evening", "po jednym callu.", "after one more call."],
+	]:
+		if not groups[sample[0]].any(func(l: Array) -> bool:
+			return (l[2] if l.size() > 2 else {}).get("only", "") == sample[1] \
+					and l[0].contains(sample[2]) and l[1].contains(sample[3])):
+			_fail("Dialogue %s/%s is missing the corrected bilingual wording: %s" % [sample[0], sample[1], sample[2]])
+	for sample: Array in [
+		["radio_host", "", "Kebab sam się nie dowiezie.", "Jest trzecia w nocy", "a.m."],
+		["radio_host", "", "taksówki, tramwaj i ty", "Miasto śpi", "night tram"],
+		["radio_host", "", "WACZEK na Marszałkowskiej", "Trzecia w nocy", "a.m."],
+		["viral", "mieszane", "Mieszane warte każdej minuty", "Trzecia w nocy", "a.m."],
+		["rechotka", "", "Warszawa po zmianie", "Czwarta rano", "a.m."],
+	]:
+		if not groups[sample[0]].any(func(l: Array) -> bool:
+			var dialogue := preload("res://scripts/dialogue.gd")
+			var cut := dialogue.caption(l, true)
+			return (l[2] if l.size() > 2 else {}).get("only", "") == sample[1] and l[0].contains(sample[2]) \
+					and not (l[0] + " " + cut[0]).contains(sample[3]) and not (l[1] + " " + cut[1]).contains(sample[4])):
+			_fail("Dialogue %s/%s needs day-safe full and moving captions: %s" % [sample[0], sample[1], sample[2]])
 
 
 ## A story decision stays owned and actionable when its words change under Settings.

@@ -275,6 +275,31 @@ func _init() -> void:
 	_finish.call_deferred(size)
 
 
+func _resume_cut() -> void:
+	var game := LookGame.new()
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game)
+	game.car = Car.new()
+	game.add_child(game.car)
+	game.follow = true
+	game.fcam.set_mode(FollowCamera.VIEW_TOP_FOLLOW)
+	game._spawn = Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(10, 0, 20))
+	game._resume_yaw = -PI / 2.0
+	for mode: String in ["normal", "yaw", "shots", "bench", "probe"]:
+		game.flags._flag_yaw = mode == "yaw"
+		game.shots.assign([60] if mode == "shots" else [])
+		game.flags.bench = mode == "bench"
+		game.flags.probe = mode == "probe"
+		game.cam_yaw = 45.0
+		game.cam_yaw_target = 45.0
+		game._put_at_resume()
+		var yaw := rad_to_deg(game.car.rotation.y) if mode == "normal" else 45.0
+		_expect(game.cam_focus.is_equal_approx(game.car.global_position) and is_equal_approx(game.cam_yaw, yaw)
+				and is_equal_approx(game.cam_yaw_target, yaw), "resume aligns the overhead camera and preserves test views (%s)" % mode)
+	game.shots.clear()
+	game.free()
+
+
 ## Preview output can fail before rendering, or when a particular image is written.
 func _front_stage_output() -> void:
 	var path := "user://check_camera_front_stage_%d" % OS.get_process_id()
@@ -680,6 +705,7 @@ func _check_mount() -> void:
 
 
 func _finish(size: float) -> void:
+	_resume_cut()
 	await _check_mount()
 	if "--mount-only" in OS.get_cmdline_user_args():
 		quit(0 if _problems == 0 else 1)

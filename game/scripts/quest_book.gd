@@ -323,8 +323,9 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				t["items"] = _heli_lines(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
 				t["head"] = words("heli_head")
 			"rivals":
-				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)), f.get("entries", []), car)
 				var tracked := str(f.get("tracked", ""))
+				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)),
+						f.get("entries", []), car, tracked)
 				var side: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {}), f.get("rally", {})).filter(
 						func(it: Dictionary) -> bool: return str(it["id"]) in RACE_ROWS)
 				for it: Dictionary in side:
@@ -886,7 +887,7 @@ static func _taxi(a: Dictionary) -> Array:
 
 
 ## The Six as ladder.gd's chips say (won, open, locked) and the final's line.
-static func _rivals(chips: Array, final: Array, night: bool, entries: Array, car: Vector2) -> Array:
+static func _rivals(chips: Array, final: Array, night: bool, entries: Array, car: Vector2, tracked: String) -> Array:
 	var out: Array = []
 	for c: Dictionary in chips:
 		var i := int(c["rung"])
@@ -924,7 +925,7 @@ static func _rivals(chips: Array, final: Array, night: bool, entries: Array, car
 			if str(e["group"]) == "final" and e.get("at", Vector2.INF) != Vector2.INF:
 				it["at"] = e["at"]
 				it["facts"].append([words("f_where"), _far(car, e["at"])])
-				it["buttons"].append({"key": "map", "words": words("b_map"), "entry": e, "gold": true})
+				it["buttons"].append_array(_place_buttons(e, tracked))
 		if night:
 			var n := Lines.entry("night", "night", Lines.Line.CAR, "", "", Vector2.INF, Color("#8fa8ff"), Lines.NIGHT)
 			it["buttons"].append({"key": "start", "words": words("b_night"), "entry": n, "gold": it["buttons"].is_empty()})

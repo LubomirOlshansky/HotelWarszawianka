@@ -429,8 +429,9 @@ class FakeRadio extends Node:
 
 
 class FakeSfx extends Node3D:
-	func police_siren(_at: Vector3) -> void:
-		pass
+	var siren_at := Vector3.INF
+	func police_siren(at: Vector3) -> void:
+		siren_at = at
 	func police_cue(_kind: String) -> void:
 		pass
 
@@ -2506,6 +2507,11 @@ func _part_two() -> void:
 	missions.state = 4
 	await _steps(0.5)
 	_case("escort joins a patrol", p._escort == near, "the patrol 120 m away %s" % ("joined" if p._escort == near else "didn't join"))
+	_case("escort sounds before loss", p.sfx.siren_at != Vector3.INF, "the escort's siren is playing")
+	traffic.remove(near.driver)
+	p._escort_tick()  # the car can go immediately before the escort tick, without an intervening HUD frame
+	_case("lost escort clears its state and siren", p._escort == null and p._escort_state == "" and p.sfx.siren_at == Vector3.INF,
+			"state %s, siren at %s" % [p._escort_state, p.sfx.siren_at])
 	_fresh()
 	p.flying = true
 	missions.state = 3
@@ -2609,6 +2615,14 @@ func _part_two() -> void:
 			"following %s, at most 25 km/h with the beacon %s, after 16 s %s" % [follow, capped, gcar.role() if gcar != null else "none"])
 	_case("guards never chase", p.strikes == 0 and p.chases_started == 0 and p.phase == Police.Phase.CALM,
 			"strikes %d, chases %d, %s" % [p.strikes, p.chases_started, Police.PHASES[p.phase]])
+	if gcar != null:
+		p.clock = 200.0
+		traffic.last_bump_own = (Police.BUMP + Police.RAM) * 0.5
+		for role: String in ["guard", "guard_follow"]:
+			p.strikes = 0
+			gcar.set_role(role)
+			traffic.bumped_police.emit(gcar.driver, traffic.last_bump_own)
+			_case("bumping " + role + " gives no strike", p.strikes == 0, "strikes %d" % p.strikes)
 	# The clamp: parked 20 s by a guard on a footway, a 10 s countdown, 10 s on (the car held), or off
 	# at once on Przepraszam.
 	_fresh()
