@@ -1,6 +1,7 @@
 extends SceneTree
 ## Roadside posts at the normal SoftThings entry points, with a real car, and a streamed city tile.
 ## Headless uses the saved draw links and pure tip geometry. A physics query checks the live pool.
+## `--fixtures-only` runs the geometry and physics fixtures without building the city tile.
 
 const Posts := preload("res://scripts/road_posts.gd")
 const Soft := preload("res://scripts/soft_things.gd")
@@ -26,6 +27,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_classes()
 	_merged_post_ownership()
+	_leaning_tree_ownership()
 	_bollards()
 	_make_scene()
 	_bollards_lie_ahead()
@@ -36,7 +38,8 @@ func _run() -> void:
 	_soft.free()
 	_car.free()
 	_wet.free()
-	_city()
+	if "--fixtures-only" not in OS.get_cmdline_user_args():
+		_city()
 	if _problems.is_empty():
 		print("check_road_posts: OK")
 		quit()
@@ -103,6 +106,44 @@ func _merged_post_ownership() -> void:
 	_expect(feet.size() == 8, "every mast by a border holds the car in one sector (%d of 8)" % feet.size())
 
 
+## A leaning broadleaf's foot is west of the seam and its trunk centre is east of it.
+func _leaning_tree_ownership() -> void:
+	var foot := Vector2(Map.SECTOR - 0.125, 24.0)
+	var ok := true
+	for side in 2:
+		var map := Map.new()
+		map._out = map
+		map._in_sector = true
+		map._sector = Vector2i(side, 0)
+		map._sector_rect = Rect2(Vector2(map._sector) * Map.SECTOR, Vector2.ONE * Map.SECTOR)
+		map.data = {"trees3d": [foot.x, foot.y, 8.8, 2.8, 4.4, 0], "trees3d_kind": [Map.TreeKind.LIME]}
+		map._build_trees()
+		if side == 0:
+			var seed := fposmod(sin(foot.x * 12.9898 + foot.y * 78.233) * 43758.5453, 1.0)
+			var stem_lean := map._tree_lean(seed) * Vector3.UP * (4.4 + (8.8 - 4.4) * 0.3) * 0.5
+			_expect(foot.x + stem_lean.x > Map.SECTOR, "leaning tree fixture crosses the seam")
+			map._posts.save(map)
+			var meta: Dictionary = map.get_meta(Posts.META, {})
+			var rows: PackedFloat32Array = meta.get("rows", PackedFloat32Array())
+			ok = rows.size() == Posts.STRIDE and Vector2(rows[0], rows[2]).is_equal_approx(foot)
+			if ok:
+				ok = rows[5] == Posts.FALL_TREE and _city_rows(map, meta)[Posts.FALL_TREE] == 1
+				var links: PackedInt32Array = meta["links"]
+				var batches := Posts.draw_batches(map, meta["batches"])
+				var pieces: Array[StringName] = []
+				var link := int(rows[6])
+				while link >= 0:
+					var batch := batches[links[link]]
+					pieces.append(&"shadow" if batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+							else batch.get_meta(Posts.KIND_META))
+					link = links[link + 2]
+				ok = ok and &"trunk" in pieces and &"crown" in pieces and &"shadow" in pieces
+		else:
+			ok = ok and map._posts.rows.is_empty() and map.get_child_count() == 0
+		map.free()
+	_expect(ok, "leaning tree's fitted-foot sector owns its trunk, crown, shadow and post")
+
+
 func _make_scene() -> void:
 	_soft = Soft.new()
 	_soft.no_soft = true
@@ -124,6 +165,7 @@ func _make_scene() -> void:
 	for i in 10:
 		_layout.add(Vector3((i - 4) * 0.42, 0, 20), 0.2, 2.5, Posts.HOLD_TREE if i % 2 == 0 else Posts.HOLD_MAST)
 	_layout.add(Vector3(4, 6, 20), 0.2, 2.5, Posts.HOLD_MAST)
+	_layout.add(Vector3(0, 0, 35), 0.2, 2.5, Posts.HOLD_TREE)
 	for x: float in [-1.0, 0.0, 1.0]:
 		_layout.add(Vector3(x, 0, 14), 0.08, 2.5, Posts.FALL_METAL)
 
@@ -270,6 +312,19 @@ func _pool() -> void:
 	_expect(collision != null and collision.get_collider() in posts._bodies and
 			collision.get_collider().get_meta(&"solid") in [&"mast", &"trunk"],
 			"once clear, a held post blocks the real car on the wall layer")
+	_car.global_position = Vector3(0, 0, 31.8)
+	_car.relocated.emit()
+	posts.sync_solids(DT)
+	await physics_frame
+	await physics_frame
+	var hit := _car.move_and_collide(Vector3(0, 0, 3))
+	_expect(hit != null and hit.get_collider() in posts._bodies, "the car reaches a solid trunk")
+	posts.sync_solids(DT)
+	await physics_frame
+	await physics_frame
+	var next := _car.move_and_collide(Vector3(0, 0, 0.4), true)
+	_expect(hit != null and next != null and next.get_collider() == hit.get_collider(),
+			"the same solid trunk blocks the car again after contact")
 	_car.global_position = Vector3(0, 0, 20)
 	_car.relocated.emit()
 	posts.sync_solids(DT)
@@ -358,9 +413,7 @@ func _city_rows(sec: Node3D, meta: Dictionary) -> PackedInt32Array:
 			link = links[link + 2]
 			n += 1
 		if kind == Posts.FALL_TREE:
-			var local := Vector2(fposmod(rows[row], Map.SECTOR), fposmod(rows[row + 2], Map.SECTOR))
-			var seam := minf(minf(local.x, local.y), Map.SECTOR - maxf(local.x, local.y)) < 1.5
-			_expect(n == 2 or n == 3 or (n == 1 and seam), "falling tree owns every drawn piece")
+			_expect(n == 2 or n == 3, "falling tree owns every drawn piece")
 		elif kind == Posts.FALL_METAL:
 			_expect(n >= 2, "falling lamp owns its mesh and at least one halo")
 		elif kind == Posts.FALL_LOW:

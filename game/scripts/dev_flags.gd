@@ -41,6 +41,8 @@ var view_bench := ""
 var street_report := false
 var street_geometry_only := false
 var traffic_census := false
+## --no-room: the start without load_yield.gd `make_room`, to compare the first seconds of a drive on a phone.
+var no_room := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
@@ -72,6 +74,8 @@ var camera_view := -1
 ## --near-cars=log prints how many detailed cars were drawn.
 ## --glass=off|noblades|simple|debug exercises the cabin pane without changing weather.
 var glass := ""
+## --interiors=own|plain: plain draws a bare dash in place of each car's own dash, doors and joke (a phone's speed comparison).
+var interiors := ""
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
 var train_at := Vector2.INF
@@ -285,6 +289,8 @@ var radio_log := false
 var unlock_flag := ""
 var radio_picked := false
 var crowd_flag := 1
+## Phone A/B runs use the original box meshes wherever the light figures draw.
+var box_people := false
 var night_log := false
 ## --folk-drill (with --probe): the benches near the view empty one after another, all the while (bench_folk.gd `drill`).
 var folk_drill := false
@@ -770,6 +776,7 @@ func parse() -> void:
 	parse_with(Release.game_args())
 	if glass != "":
 		m.eyes.glass_mode = glass
+	m.eyes.plain_cabins = interiors == "plain"
 
 
 ## --zajac: is yyyymmdd a Wednesday (Kolka's day)?
@@ -812,6 +819,8 @@ func parse_with(args: PackedStringArray) -> void:
 			var mode := arg.trim_prefix("--glass=")
 			if mode in ["off", "noblades", "simple", "debug"]:
 				glass = mode
+		elif arg.begins_with("--interiors="):
+			interiors = arg.trim_prefix("--interiors=")
 		elif arg == "--street-records=off":
 			street_records = false
 		elif arg == "--street-records=log":
@@ -1385,6 +1394,8 @@ func parse_with(args: PackedStringArray) -> void:
 			notes_log = true
 		elif arg.begins_with("--crowd="):
 			crowd_flag = clampi(int(arg.trim_prefix("--crowd=")), 0, 2)
+		elif arg == "--box-people":
+			box_people = true
 		elif arg == "--folk-drill":
 			folk_drill = true
 		elif arg == "--night-log":
@@ -1763,6 +1774,8 @@ func parse_with(args: PackedStringArray) -> void:
 			no_hints = true
 		elif arg == "--map-coach":
 			map_coach = true
+		elif arg == "--no-room":
+			no_room = true
 		elif arg.begins_with("--ladder="):
 			ladder_flag = clampi(int(arg.trim_prefix("--ladder=")), 0, Ladder.FINAL + 1)  # loop 3h slice 3
 		elif arg == "--trzy-mosty" or arg.begins_with("--trzy-mosty="):

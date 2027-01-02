@@ -30,6 +30,7 @@ const Tiers := preload("res://scripts/tiers.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
 const Weather := preload("res://scripts/weather.gd")
 const PlayAsPlayer := preload("res://tools/play_as_player.gd")
+const FrontStage := preload("res://tools/front_stage.gd")
 
 
 ## Hold the worker so the asynchronous request spans two jump-window frames.
@@ -68,6 +69,8 @@ class Decks extends Fakes.FlatMap:
 	func in_tunnel(_x: float, z: float, _y: float) -> bool:
 		return z < tunnel_z
 	func ghost_extras() -> Array:
+		return []
+	func ghost_ads() -> Array[ShaderMaterial]:
 		return []
 
 
@@ -154,6 +157,7 @@ func _street_turns() -> void:
 
 func _init() -> void:
 	Engine.physics_ticks_per_second = PHYSICS_FPS
+	_front_stage_output()
 	if "--steady-only" in OS.get_cmdline_user_args() or "--mount-only" in OS.get_cmdline_user_args():
 		_finish.call_deferred(0.0)
 		return
@@ -269,6 +273,31 @@ func _init() -> void:
 	_classic_sight()
 	_pull_back()
 	_finish.call_deferred(size)
+
+
+## Preview output can fail before rendering, or when a particular image is written.
+func _front_stage_output() -> void:
+	var path := "user://check_camera_front_stage_%d" % OS.get_process_id()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	_expect(file != null, "front preview output fixture can create its placeholder file")
+	if file == null:
+		return
+	file.store_string("keep")
+	file.close()
+	var image := Image.create_empty(1, 1, false, Image.FORMAT_RGB8)
+	_expect(FrontStage.prepare_output("") != OK, "front preview requires an output directory")
+	_expect(FrontStage.prepare_output(path) != OK, "front preview refuses a file as its output directory")
+	var print_errors := Engine.print_error_messages
+	Engine.print_error_messages = false  # The PNG saver logs the expected error below.
+	var refused := FrontStage.write_picture(image, path.path_join("day-fixture.png"))
+	Engine.print_error_messages = print_errors
+	_expect(refused != OK, "front preview propagates a failed PNG write")
+	_expect(FileAccess.get_file_as_string(path) == "keep", "front preview preserves a refused destination")
+	DirAccess.remove_absolute(path)
+	var png := path + ".png"
+	_expect(FrontStage.prepare_output("user://") == OK and FrontStage.write_picture(image, png) == OK
+			and not Image.load_from_file(png).is_empty(), "front preview writes a decodable PNG to a valid destination")
+	DirAccess.remove_absolute(png)
 
 
 func _shadow_coverage() -> void:
@@ -914,6 +943,7 @@ func _narrow_street(cam: Camera3D) -> void:
 ## the last far frame nothing nearer the car than the lens is drawn, and back above the near plane is home again.
 func _handoff_clears(cam: Camera3D, sun: DirectionalLight3D) -> void:
 	var f := FollowCamera.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # the driving camera projects this frame's pose
 	var high := Transform3D(Basis(Vector3.RIGHT, -0.4), Vector3(0.0, 6.5, 11.5))
 	var gone := 0.0
 	var steepest := 0.0
@@ -929,6 +959,19 @@ func _handoff_clears(cam: Camera3D, sun: DirectionalLight3D) -> void:
 		gone = 1.0 - left
 	_expect(cam.near > FollowCamera.CAMERA_DISTANCE - 15.0 and cam.near < FollowCamera.CAMERA_DISTANCE - 7.0, "the far camera's last frame starts past the next house and short of the car, near %.0f" % cam.near)
 	_expect(steepest < 0.3, "no single frame drops more than a third of the houses' depth, %.2f" % steepest)
+	var shallow := Basis(Vector3.RIGHT, deg_to_rad(-30.0))
+	var bottom := cam.get_viewport().get_visible_rect().size * Vector2(0.5, 1.0)
+	var lowest := INF
+	for i in range(1, frames + 1):
+		cam.set_orthogonal(60.0, 1.0, 900.0)
+		cam.global_transform = Transform3D(shallow, shallow.z * FollowCamera.CAMERA_DISTANCE)
+		f.travel = i / 60.0
+		f.approach(cam, Vector3.ZERO, high, 60.0, 2.5)
+		# The bottom ray points down, so the road must be at or beyond its near-plane origin.
+		lowest = minf(lowest, cam.project_position(bottom, cam.near).y)
+	_expect(lowest >= -0.001, "30-degree handoff keeps the road below the bottom near-plane ray (%.3f m)" % lowest)
+	if lowest >= -0.001:
+		print("camera handoff: bottom ray keeps flat road in view at every orthographic step")
 	# On the way back up the window in a house is open from the first far frame, and stays shut in an open street.
 	var back := Basis(Vector3.RIGHT, -0.8)
 	var street := Street.new()
@@ -1822,6 +1865,32 @@ func _street_views() -> void:
 	Tiers.level = saved_level
 	_expect(eyes._cabin.visible and world.get_camera_3d() == cam, "a stale garage draw cannot hide Inside")
 	eyes.release(cam, sun)
+	# A car whose interior is still being read, then one that is ready, then Drive Off: the late one must not take the camera.
+	var first: String = car.model
+	var late := "mruczelago" if first != "mruczelago" else "tt"
+	EyeView.Cabin._read.erase(late)  # an earlier test may have read it
+	EyeView.Cabin._reading[late] = true  # its read goes on until after Drive Off
+	garage._open = true
+	car.set_model(late)
+	garage.painted.emit("late")
+	_expect(garage.cabin_pending, "the garage waits for the late car")
+	car.set_model(first)
+	car.set_paint(Color.YELLOW, Color.WHITE)
+	garage.painted.emit("ready")
+	garage.close_card()
+	for i in 60:
+		await process_frame
+		if not garage.is_open():
+			break
+	_expect(not garage.is_open() and not garage.cabin_pending, "Drive Off waits only for the car that is chosen")
+	EyeView.Cabin._reading.erase(late)
+	for i in 600:
+		await process_frame
+		if EyeView.Cabin.ready(late):
+			break
+	_expect(EyeView.Cabin.ready(late), "the late read ended")
+	_expect(world.get_camera_3d() == cam and eyes._preview == null and not eyes._cabin.visible,
+			"a read that ends after Drive Off leaves the driving camera alone")
 	garage.free()
 
 	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 1.0)
@@ -1928,6 +1997,7 @@ func _street_views() -> void:
 	await _street_shaders(eyes, cam, sun, car)
 	_cabin_weather(eyes, cam, sun, car)
 	_clean_hole()
+	_ad_hole(cam, sun)
 	_clear_row()
 	_thin_wires()
 	await _no_stop(cam, sun, car)
@@ -2069,8 +2139,8 @@ func _sightlines(c: EyeView.Cabin, id: String) -> void:
 		_expect(_blocked(c._shell, eye, eye + Vector3.UP) == (id != "mjata"), id + ": roof over the seat")
 		for point: Vector3 in [Vector3(0, 3, -12), Vector3(1.4, 0, -9), Vector3(eye.x, 0, -15)]:
 			for part: MeshInstance3D in c.get_children():
-				if part is EyeView.Windscreen:
-					continue  # clear glass: check_windscreen.gd holds its place
+				if part is EyeView.Windscreen or not part.visible:
+					continue  # clear glass, or check_windscreen.gd holds its place; or a charm this car lacks
 				_expect(not _blocked(part, eye, point), "%s: cabin blocks road, kerb or signal %s" % [id, point])
 		# The projected mascot can be inside the screen yet behind a
 		# binnacle. Test its eyes and snout through the full wheel sweep.
@@ -2168,6 +2238,40 @@ func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car:
 	hidden.free()
 
 
+## Every live ad material (the street ads, Sawa's campaign) receives the same radius as the building material, even when it needs to close again.
+func _ad_hole(cam: Camera3D, sun: DirectionalLight3D) -> void:
+	var map := MapBuilder.new()
+	map.building_material = ShaderMaterial.new()
+	map.building_material.shader = load("res://shaders/building.gdshader")
+	map.flat_material = ShaderMaterial.new()
+	map.flat_material.shader = load("res://shaders/ground.gdshader")
+	for i in MapBuilder.AD_MATERIALS.size():
+		var held := ShaderMaterial.new()
+		held.shader = load("res://shaders/street_ads.gdshader")
+		held.set_shader_parameter("fade_radius", 7.5)
+		map._ghost_ads.append(held)
+	var post := ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	var f := FollowCamera.new()
+	cam.set_orthogonal(65.0, 1.0, 900.0)
+	cam.look_at_from_position(Vector3(0.0, 250.0, 433.0), Vector3.ZERO)
+	var before := _problems
+	for deck: bool in [false, true, false]:
+		f.draw_ghost(map, cam, sun, post, Vector3.ZERO, Vector3.ZERO, false, deck, 1.0, 0, 1.0)
+		var wall: float = map.building_material.get_shader_parameter("fade_radius")
+		for held: ShaderMaterial in map.ghost_ads():
+			var ad: float = held.get_shader_parameter("fade_radius")
+			_expect((wall > 0.0) == deck and is_equal_approx(ad, wall),
+					"street ads follow the %s city hole (ad %.2f m, wall %.2f m)" % ["open" if deck else "closed", ad, wall])
+	f.draw_ghost(map, cam, sun, post, Vector3.ZERO, Vector3.ZERO, false, true, 1.0, 0, 1.0)
+	f.clear_ghost(map, post)
+	for held: ShaderMaterial in map.ghost_ads():
+		_expect(is_zero_approx(held.get_shader_parameter("fade_radius")), "switching to a street lens clears the ad hole")
+	if _problems == before:
+		print("camera ghost: street ads share the open and closed city hole and clear on a street lens")
+	map.free()
+
+
 ## Behind the car a tree in the way goes whole, crown and trunk by the same rule (lens_clear.gdshaderinc), fading where
 ## it stands. Only a narrow strip from the lens to the car is cleared: a wider rule sank every tree beside the road into
 ## the pavement in full view, about 40 times a minute on an ordinary street.
@@ -2183,6 +2287,18 @@ func _clear_row() -> void:
 	_expect(shut < 8.0, "no tree more than 8 m before the car is cleared (%.1f m)" % shut)
 	# A drive carries a tree past at the same side distance: a fade measured to the side leaves it half see-through.
 	_expect(rule.contains("return smoothstep(0.0, LENS_FADE, dot(foot, ahead) - gone);"), "a tree fades along the drive, so none hangs half see-through before the car")
+	# Headless can read the shader's branch and evaluate the fade for a foot just outside the strip.
+	var edge: float = number.call("LENS_SIDE")
+	var side_car: float = number.call("LENS_SIDE_CAR")
+	var way: float = 12.0 * number.call("LENS_END")
+	var foot_side := edge + 0.05
+	var gone := way * (edge - foot_side) / (edge - side_car)
+	var before_fade := rule.substr(0, rule.find("float gone"))
+	var outside := RegEx.create_from_string("if\\s*\\(side\\s*>\\s*LENS_SIDE\\)\\s*\\{\\s*return\\s+1\\.0;").search(before_fade)
+	var keep := 1.0 if outside != null else smoothstep(0.0, number.call("LENS_FADE"), 0.2 - gone)
+	_expect(is_equal_approx(keep, 1.0), "tree %.2f m off the sightline and 0.20 m ahead keeps its whole crown (%.0f%%)" % [foot_side, keep * 100.0])
+	if is_equal_approx(keep, 1.0):
+		print("camera trees: a tree just outside the clearing strip keeps its whole crown by the lens")
 	for file: String in ["res://shaders/foliage.gdshader", "res://shaders/blocks/foliage.gdshader"]:
 		var code := FileAccess.get_file_as_string(file)
 		_expect(code.count("lens_keep(") == 1 and code.contains("lens_clear.gdshaderinc"), "%s clears the lens's trees by the shared rule" % file)

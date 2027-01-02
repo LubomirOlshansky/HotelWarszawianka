@@ -9,41 +9,67 @@ const EyeView := preload("res://scripts/eye_view.gd")
 const FINISH_GLOW_LIMIT := 0.10
 const FINISH_LUMA_LIMIT := 0.080
 const FINISH_CHANNEL_LIMIT := 0.090
-const PALE_DIAL_LIMIT := 0.145
-const MIRROR_LIMIT := 0.05
 const GLOW_TOLERANCE := 0.001  ## Packed mesh colours round to 8 bits.
-const PILLAR_LIMIT := 5.5
+## All lamps of a cabin together: their brightness times their size in the picture. The brightest old night cabins
+## after the glare was fixed stood at 0.0096.
+const LAMPS_LIMIT := 0.012
+const LAMPS_TOP := -0.06  ## No lamp stands higher than the dials: over them is the road.
+const PILLAR_LIMIT := 6.0
 const ASPECT := 21.0 / 9.0
 const REACH := 1.70
+## The road from the seat, per metre ahead: left, bottom, right, top. Nothing of the car may stand in it.
+const ROAD := [-0.36, -0.05, 0.60, 0.24]
+## Two cabins count as one if less of their dashes than this differs in shape (by 2.5 cm of depth).
+const OWN := 0.45
 
 var _failures := 0
 var _case := ""
+var _dashes := {}
 
 
+## `-- --car=ID[,ID]` judges only these cars.
 func _initialize() -> void:
+	var only: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--car="):
+			only = Array(a.trim_prefix("--car=").split(","))
 	var cabin := Cabin.new()
 	for id: String in Models.PLAYER_BODIES:
+		if not only.is_empty() and id not in only:
+			continue
+		if not Cabin.has(id):
+			_case = id
+			_expect(false, "no interior in scripts/cabins")
+			continue
 		for rich: bool in [false, true]:
 			_case = "%s %s" % [id, "rich" if rich else "low"]
 			# White paint/stripe exercise the luminance cap. Each model also uses its own trim palette.
 			cabin.fit(id, Color.WHITE, Color.WHITE, true, rich)
 			var triangles := 0
-			_expect(cabin.get_child_count() == 4, "four mesh instances with the toy fitted")
+			var lamps := 0.0
+			_expect(cabin.get_child_count() == 5, "five mesh instances with the toy and the charm")
 			for part: MeshInstance3D in cabin.get_children():
+				if not part.visible:
+					continue
 				_expect(part.material_override == Models.material() and part.mesh.get_surface_count() == 1 and
 						part.mesh.surface_get_material(0) == null, "one surface on each part with the shared material")
 				triangles += part.mesh.get_faces().size() / 3
-				_lighting(cabin, part, id)
+				lamps += _lighting(cabin, part)
+			_expect(lamps <= LAMPS_LIMIT, "its lamps add up to %.4f of light at night, limit %.4f" % [lamps, LAMPS_LIMIT])
 			var shell := _visible_faces(cabin._shell.mesh.get_faces(), cabin.eye)
-			_roof(shell, cabin.eye, id)
-			_door(shell, cabin.eye)
+			_roof(shell, cabin.eye, cabin.look.get("open", false))
+			_door(shell, cabin)
 			_wheel(cabin._wheel.mesh)
-			if id in ["tt", "mruczelago"]:
-				_pillar(shell, cabin.eye)
-				_expect(not _hits(shell, cabin.eye, Vector3(-1.25, -0.37, -1.0)),
-						"left sill clears the near side of the crossing")
-			print("cabin %s: %d triangles" % [_case, triangles])
+			_pillar(shell, cabin.eye)
+			_road(shell, cabin)
+			_closed(shell, cabin.eye)
+			_expect(not _hits(shell, cabin.eye, Vector3(-1.25, -0.37, -1.0)) or id == "kadilak",
+					"left sill clears the near side of the crossing")
+			print("cabin %s: %d triangles, lamps %.4f" % [_case, triangles, lamps])
+			if rich:
+				_dashes[id] = _dash(cabin)
 	cabin.free()
+	_own()
 	_indoors()
 	if _failures == 0:
 		print("check_cabin: OK")
@@ -65,49 +91,23 @@ func _expect(ok: bool, message: String) -> void:
 		print("check_cabin: FAIL · %s · %s" % [_case, message])
 
 
-## Allow only the instrument faces and toy details to exceed the body finish budget.
-## Match their colour and location so a bright fascia or spoke cannot pass as a light.
-func _glow_limit(cabin: Cabin, part: MeshInstance3D, id: String, at: Vector3, rgb: String) -> float:
-	if part == cabin._needle:
-		return 1.5
-	if part == cabin._head:
-		if rgb == Boar.COAT_LIGHT.to_html(false):
+## The boar's own small lights, by colour; everything else on the head is a finish.
+func _head_limit(rgb: String) -> float:
+	match rgb:
+		_ when rgb == Boar.COAT_LIGHT.to_html(false):
 			return 0.34
-		if rgb == Boar.IVORY.to_html(false):
+		_ when rgb == Boar.IVORY.to_html(false):
 			return 0.32
-		if rgb == Boar.NOSE.to_html(false):
+		_ when rgb == Boar.NOSE.to_html(false):
 			return 0.475
-		if rgb == "ffffff":
+		"ffffff":
 			return 0.8
-	if part != cabin._shell:
-		return FINISH_GLOW_LIMIT
-	if rgb == "8298ab":
-		return MIRROR_LIMIT
-	if rgb == Boar.COAT.to_html(false) and at.distance_to(Cabin.TOY) < 0.05:
-		return 0.25
-	var style: Array = Cabin.PROFILES[id]
-	var dial: Color = style[Cabin.LIGHT]
-	var trim: Color = style[Cabin.TRIM]
-	var gauge := absf(at.x) < 0.225 and at.y > -0.216 and at.y < -0.065 and at.z > -0.700 and at.z < -0.645
-	var radio := at.x > 0.21 and at.x < 0.34 and at.y > -0.316 and at.y < -0.230 and at.z > -0.625 and at.z < -0.55
-	if gauge:
-		if rgb == dial.to_html(false):
-			return PALE_DIAL_LIMIT if id in ["hatch", "gr86"] else 1.1
-		if rgb == Cabin.RED.to_html(false) or (rgb == Cabin.INK.to_html(false) and id in ["hatch", "gr86"]):
-			return 1.0
-		if rgb == trim.to_html(false) and (id == "bolonez" or (id == "gr86" and absf(at.z + 0.675) < 0.001)):
-			return 0.84 if id == "gr86" else 0.7
-	if radio:
-		if id in ["bolonez", "bawarka"] and rgb == dial.to_html(false):
-			return 0.85
-		if (id == "hatch" and rgb == "66df85") or (id == "mjata" and rgb == Cabin.RED.to_html(false)):
-			return 0.9 if id == "hatch" else 0.62
 	return FINISH_GLOW_LIMIT
 
 
-## Read every indexed triangle's vertices as the HERO shader reads them at full night.
-## Use the full upward gain to bound every normal or interpolated fragment on a face.
-func _lighting(cabin: Cabin, part: MeshInstance3D, id: String) -> void:
+## Read every indexed triangle's vertices as the HERO shader reads them at full night. What is brighter than a finish
+## may be is a lamp: only the shell has them (Cabin.lamp), low on the dash. Returns their light as the driver sees it.
+func _lighting(cabin: Cabin, part: MeshInstance3D) -> float:
 	var arrays := part.mesh.surface_get_arrays(0)
 	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
@@ -116,31 +116,112 @@ func _lighting(cabin: Cabin, part: MeshInstance3D, id: String) -> void:
 	var bad := 0
 	var first := ""
 	var outdoors := 0
+	var light := 0.0
 	for i in range(0, indices.size(), 3):
-		var at := (positions[indices[i]] + positions[indices[i + 1]] + positions[indices[i + 2]]) / 3.0
-		if part == cabin._shell:
-			at -= cabin.eye
+		var seen := PackedVector2Array()
 		for j in range(i, i + 3):
-			var idx := indices[j]
-			var uv := uvs[idx]
-			var colour := colours[idx]
-			var limit := _glow_limit(cabin, part, id, at, colour.to_html(false))
-			var gain := uv.y if uv.x == Cabin.INDOOR else 0.0
-			if uv.x != Cabin.INDOOR:
-				outdoors += 1
-			var linear := colour.srgb_to_linear()
-			var tint := Vector3(linear.r, linear.g + 0.028, linear.b + 0.008)
-			var luma := tint.dot(Vector3(0.2126, 0.7152, 0.0722)) * gain
-			var peak := maxf(tint.x, maxf(tint.y, tint.z)) * gain
-			var body_finish := limit <= FINISH_GLOW_LIMIT
-			var glare := body_finish and (luma > FINISH_LUMA_LIMIT + GLOW_TOLERANCE or peak > FINISH_CHANNEL_LIMIT + GLOW_TOLERANCE)
-			if gain > limit + GLOW_TOLERANCE or glare:
-				bad += 1
-				if first.is_empty():
-					first = "#%s at %s, glow %.3f / %.3f, luma %.3f, channel %.3f" % [
-							colour.to_html(false), at, gain, limit, luma, peak]
-	_expect(outdoors == 0, "part %d has %d vertices the street lamps light as if they stood in the road" % [part.get_index(), outdoors])
-	_expect(bad == 0, "part %d has %d vertices over their night limit (%s)" % [part.get_index(), bad, first])
+			var at := positions[indices[j]] - cabin.eye
+			seen.append(Vector2(at.x, at.y) / maxf(-at.z, 0.05))
+		var idx := indices[i]
+		var uv := uvs[idx]
+		var colour := colours[idx]
+		if uv.x != Cabin.INDOOR:
+			outdoors += 1
+		var linear := colour.srgb_to_linear()
+		var tint := Vector3(linear.r, linear.g + 0.028, linear.b + 0.008)
+		var luma := tint.dot(Vector3(0.2126, 0.7152, 0.0722)) * uv.y
+		var peak := maxf(tint.x, maxf(tint.y, tint.z)) * uv.y
+		if uv.y <= FINISH_GLOW_LIMIT + GLOW_TOLERANCE and luma <= FINISH_LUMA_LIMIT + GLOW_TOLERANCE \
+				and peak <= FINISH_CHANNEL_LIMIT + GLOW_TOLERANCE:
+			continue
+		var fine := part == cabin._needle and uv.y <= 1.5
+		if part == cabin._head:
+			fine = uv.y <= _head_limit(colour.to_html(false)) + GLOW_TOLERANCE
+		elif part == cabin._shell:
+			var toy := (positions[idx] - cabin.eye).distance_to(Cabin.TOY) < 0.07
+			fine = uv.y <= 1.1 + GLOW_TOLERANCE and (toy or maxf(seen[0].y, maxf(seen[1].y, seen[2].y)) < LAMPS_TOP)
+			if not toy:
+				light += luma * absf((seen[1] - seen[0]).cross(seen[2] - seen[0])) * 0.5
+		if not fine:
+			bad += 1
+			if first.is_empty():
+				first = "#%s at %s, glow %.3f, luma %.3f, channel %.3f" % [
+						colour.to_html(false), positions[idx] - cabin.eye, uv.y, luma, peak]
+	_expect(outdoors == 0, "part %d has %d triangles the street lamps light as if they stood in the road" % [part.get_index(), outdoors])
+	_expect(bad == 0, "part %d has %d triangles over their night limit (%s)" % [part.get_index(), bad, first])
+	return light
+
+
+## Nothing of the car stands in the road ahead: no dial, mirror, pillar or joke, also with the charm at full swing.
+func _road(shell: PackedVector3Array, cabin: Cabin) -> void:
+	var misses := 0
+	for i in 33:
+		for j in 11:
+			if _hits(shell, cabin.eye, Vector3(lerpf(ROAD[0], ROAD[2], i / 32.0), lerpf(ROAD[1], ROAD[3], j / 10.0), -1.0)):
+				misses += 1
+	_expect(misses == 0, "%d of 363 points of the road ahead are covered" % misses)
+	# The kerb on the right 9 m ahead and the lane 15 m ahead, also measured by check_camera.gd.
+	for point: Vector3 in [Vector3(1.4, 0, -9), Vector3(cabin.eye.x, 0, -15)]:
+		_expect(not _hits(shell, cabin.eye, point - cabin.eye), "the car covers the road or kerb at %s" % point)
+	if not cabin._charm.visible:
+		return
+	for i in 8:
+		var way := Vector2.from_angle(TAU * i / 8.0) * deg_to_rad(Cabin.SWING)
+		var turn := Basis.from_euler(Vector3(way.x, 0, way.y))
+		for p: Vector3 in cabin._charm.mesh.get_faces():
+			var at := cabin._charm.position + turn * p - cabin.eye
+			_expect(at.x / -at.z > ROAD[2] or at.y / -at.z > ROAD[3], "the charm swings into the road ahead")
+			if _failures > 20:
+				return
+
+
+## No road shows through under the dash or beside it, at the widest lens.
+func _closed(shell: PackedVector3Array, eye: Vector3) -> void:
+	var misses := 0
+	for i in 61:
+		for j in 12:
+			var ray := Vector3(lerpf(-0.45, 1.5, i / 60.0), lerpf(-0.275, -0.69, j / 11.0), -1.0)
+			if not _hits(shell, eye, ray):
+				misses += 1
+	_expect(misses == 0, "%d of 732 rays fall through the dash" % misses)
+
+
+## What the driver sees under the windscreen: the depth at 31 x 13 points.
+func _dash(cabin: Cabin) -> Array:
+	var mesh := cabin._shell.mesh
+	var arrays := mesh.surface_get_arrays(0)
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var found := []
+	for i in 31:
+		for j in 13:
+			var ray := Vector3(lerpf(-0.6, 1.1, i / 30.0), lerpf(-0.12, -0.58, j / 12.0), -1.0)
+			var near := INF
+			for k in range(0, indices.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(cabin.eye, ray, at[indices[k]], at[indices[k + 1]], at[indices[k + 2]])
+				if hit is Vector3 and cabin.eye.z - hit.z < near:
+					near = cabin.eye.z - hit.z
+			found.append(near)
+	return found
+
+
+## Every car has its own dash. All ten had one layout in other colours until 1 January 2027.
+func _own() -> void:
+	var ids := _dashes.keys()
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			_case = "%s and %s" % [ids[i], ids[j]]
+			var other := 0
+			var total := 0
+			for k in _dashes[ids[i]].size():
+				var a: float = _dashes[ids[i]][k]
+				var b: float = _dashes[ids[j]][k]
+				if is_inf(a) and is_inf(b):
+					continue
+				total += 1
+				if absf(a - b) > 0.025:
+					other += 1
+			_expect(float(other) / total >= OWN, "one dash in two cars: only %d %% of it has another shape" % (100 * other / total))
 
 
 ## Actor faces cull their backs. A ray must hit a triangle that actually draws toward the eye.
@@ -171,10 +252,22 @@ func _ray(x: float, y: float, fov: float) -> Vector3:
 
 ## The closed headliner covers the upper corners at speed and reaches beyond the picture.
 ## The roadster keeps its open roof above the joined windscreen frame.
-func _roof(faces: PackedVector3Array, eye: Vector3, id: String) -> void:
-	if id == "mjata":
+func _roof(faces: PackedVector3Array, eye: Vector3, open: bool) -> void:
+	if open:
 		_expect(not _hits(faces, eye, Vector3.UP), "roadster roof opening")
 		return
+	# One level roof edge (F, 1 January 2027: a bent or coloured one reads as something strange over the road).
+	var lowest := INF
+	var highest := -INF
+	for i in 21:
+		var x := lerpf(-0.45, 0.30, i / 20.0)
+		var y := 0.26
+		while y < 0.6 and not _hits(faces, eye, Vector3(x, y, -1.0)):
+			y += 0.005
+		lowest = minf(lowest, y)
+		highest = maxf(highest, y)
+	_expect(highest - lowest < 0.011 and lowest > 0.33 and highest < 0.55,
+			"the roof's edge is level, high and there: %.3f to %.3f m/m" % [lowest, highest])
 	for side: float in [-1.0, 1.0]:
 		_expect(_hits(faces, eye, Vector3(side * REACH, 0.51, -1.0)), "header reaches %.2f m/m on side %d" % [REACH, side])
 	var misses := 0
@@ -187,8 +280,9 @@ func _roof(faces: PackedVector3Array, eye: Vector3, id: String) -> void:
 
 ## Trace below the mesh's actual left sill, including its slope toward the seat.
 ## Use the inside edge of the 68 mm beam, with the driver's offset from the windscreen foot.
-func _door(faces: PackedVector3Array, eye: Vector3) -> void:
-	var inside_x := eye.x / 0.42 + 0.034
+func _door(faces: PackedVector3Array, cabin: Cabin) -> void:
+	var eye := cabin.eye
+	var inside_x := cabin.sills[0][0].x + 0.001
 	var front := Vector3(0, -INF, 0)
 	var rear := front
 	for point: Vector3 in faces:

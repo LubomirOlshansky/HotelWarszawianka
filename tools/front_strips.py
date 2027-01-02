@@ -6,31 +6,33 @@ The points are the street's centre line in game metres (+x east, +z south), in t
 drive it. L and R are left and right of that direction. Writes to refs/fronts/NAME/ (gitignored,
 reference only: never in the repo, a PR or a post; open photos, so Codex may see all of it):
   walls.txt          which building of the map stands on which street metre, per side
-  L/mNNN.jpg, R/...  24 m of wall, straightened, up to three Mapillary photos (CC BY-SA), each
+  L/mNNN.jpg, R/...  up to 24 m of wall on one straight, up to three Mapillary photos (CC BY-SA), each
                      labelled with date, photo id and author; yellow ticks are street metres,
                      red ticks are height in metres
+Source photos are cached separately in refs/fronts/.images/.
 A strip has one depth plane, so what stands back or forward is stretched. Camera places drift
 1 to 10 m and height zero can be 2 m off: fit a wall to the building outlines, not to the ticks.
 Needs MAPILLARY_TOKEN, numpy and Pillow.
 """
 import argparse
 import datetime
+import fcntl
 import itertools
 import json
 import math
 import os
 import re
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-
-import numpy as np
-from PIL import Image, ImageDraw
+from pathlib import Path
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from bake_osm import LAT0, LON0, M_PER_DEG_LAT, M_PER_DEG_LON  # noqa: E402
+from safe_rm import safe_rmtree  # noqa: E402
 
 API = "https://graph.mapillary.com/"
 PIECE = 24       # street metres per strip
@@ -51,21 +53,43 @@ def api(path):
     raise err
 
 
-def samples(line, step):
-    """(street metre, x, z, unit direction) every `step` metres along the line."""
-    out, s = [], 0.0
+def segments(line):
+    s = 0.0
     for a, b in zip(line, line[1:]):
         n = math.dist(a, b)
+        if n == 0:
+            continue
         u = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
+        yield s, a, u, n
+        s += n
+
+
+def straights(line):
+    """Consecutive collinear legs are one straight, with exact start and end metres."""
+    runs = []
+    for s, _, u, n in segments(line):
+        if runs and math.dist(runs[-1][2], u) < 1e-9:
+            start, _, direction = runs[-1]
+            runs[-1] = (start, s + n, direction)
+        else:
+            runs.append((s, s + n, u))
+    return runs
+
+
+def samples(line, step):
+    """(street metre, x, z, unit direction) every `step` metres along the line."""
+    out = []
+    for s, a, u, n in segments(line):
         k = 0.0
         while k < n:
             out.append((s + k, a[0] + u[0] * k, a[1] + u[1] * k, u))
             k += step
-        s += n
     return out
 
 
 def photos_near(line, since):
+    import numpy as np
+
     fields = ("id,is_pano,captured_at,computed_geometry,geometry,computed_rotation,"
               "camera_type,camera_parameters,creator,width,height,sequence")
 
@@ -148,6 +172,8 @@ def wall_list(rows, buildings):
 
 def project(i, plane, height):
     """Where the world points (plane x,z; height) fall in photo i, as fractions, and which do."""
+    import numpy as np
+
     d = np.stack([plane[..., 0] - i["x"], -(plane[..., 1] - i["z"]), height - 1.8], -1) @ i["R"].T
     if i.get("is_pano"):
         n = np.linalg.norm(d, axis=-1)
@@ -173,7 +199,9 @@ def project(i, plane, height):
 
 def choose(piece, photos):
     """Up to three photos of one wall piece, one per drive: sees most of it, squarest, newest."""
-    left, right, normal = piece["left"], piece["right"], piece["normal"]
+    import numpy as np
+
+    left, right, normal = (np.asarray(piece[k]) for k in ("left", "right", "normal"))
     plane = left[None] + (right - left)[None] * np.linspace(0, 1, 13)[:, None]
     found = []
     for i in photos:
@@ -198,20 +226,38 @@ def choose(piece, photos):
     return picked
 
 
-def fetch(i, folder):
-    path = os.path.join(folder, "img", i["id"] + ".jpg")
-    if not os.path.exists(path):
+def photo_file(cache, i):
+    image_id = i["id"]
+    if not re.fullmatch(r"[0-9]+", image_id):
+        raise ValueError("invalid source photo id")
+    path = cache / (image_id + ".jpg")
+    if path.is_symlink():
+        raise ValueError("linked source photo: " + path.name)
+    return path
+
+
+def fetch(i, cache):
+    path = photo_file(cache, i)
+    if not path.exists():
         field = "thumb_original_url" if i.get("is_pano") else "thumb_2048_url"
         url = api(f"{i['id']}?fields={field}")[field]
         with urllib.request.urlopen(url, timeout=60) as r:
             data = r.read()
-        with open(path, "wb") as f:
-            f.write(data)
+        with tempfile.NamedTemporaryFile(dir=cache, delete=False) as f:
+            temp = Path(f.name)
+            try:
+                f.write(data)
+                f.close()
+                temp.replace(path)
+            finally:
+                temp.unlink(missing_ok=True)
     return path
 
 
 def sample_pixels(image, px, py, ok):
     """Bilinear read of the photo at fractions px,py; black where the photo has nothing."""
+    import numpy as np
+
     h, w = image.shape[:2]
     x = np.clip(np.where(ok, px, 0) * w, 0, w - 1.001)
     y = np.clip(np.where(ok, py, 0) * h, 0, h - 1.001)
@@ -222,8 +268,11 @@ def sample_pixels(image, px, py, ok):
     return np.where(ok[..., None], top * (1 - fy) + low * fy, 0).astype("uint8")
 
 
-def draw(piece, picked, folder, label):
-    left, right = piece["left"], piece["right"]
+def draw(piece, picked, folder, label, cache):
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    left, right = np.asarray(piece["left"]), np.asarray(piece["right"])
     length = np.linalg.norm(right - left)
     w, h = int(length * PPM), int((Y1 - Y0) * PPM)
     across = (np.arange(w) + .5) / w
@@ -232,38 +281,97 @@ def draw(piece, picked, folder, label):
     sheet = Image.new("RGB", (w, (h + 18) * len(picked)), "white")
     pen = ImageDraw.Draw(sheet)
     for j, i in enumerate(picked):
-        image = np.asarray(Image.open(os.path.join(folder, "img", i["id"] + ".jpg")).convert("RGB")).astype(float)
+        with Image.open(photo_file(cache, i)) as source:
+            image = np.asarray(source.convert("RGB")).astype(float)
         top = j * (h + 18)
         sheet.paste(Image.fromarray(sample_pixels(image, *project(i, plane, height))), (0, top + 18))
         for m in range(int(length) + 1):
             x, big = int(m * PPM), m % 3 == 0
             pen.line([(x, top + 18 + h - (24 if big else 9)), (x, top + 18 + h)], fill="yellow", width=2)
             if big:
-                s = piece["s"] - 3 + m if piece["forward"] else piece["s"] + PIECE + 3 - m
-                pen.text((x + 3, top + h - 6), f"{s:.0f}", fill="yellow")
+                s = piece["left_m"] + m if piece["forward"] else piece["left_m"] - m
+                pen.text((x + 3, top + h - 6), f"{s:.1f}".removesuffix(".0"), fill="yellow")
         for m in range(0, 13, 3):
             y = top + 18 + (Y1 - m) * PPM
             pen.line([(0, y), (14, y)], fill="red", width=2)
             pen.text((16, y - 6), str(m), fill="red")
         who = i.get("creator", {}).get("username")
-        pen.text((4, top + 3), f"{label} m{piece['s']}-{piece['s'] + PIECE} {i['date']} mly {i['id']} {who}", fill="red")
-    sheet.save(os.path.join(folder, f"{label[-1]}", f"m{piece['s']:03d}.jpg"), quality=85)
+        pen.text((4, top + 3), f"{label} m{piece['s']:.1f}-{piece['end']:.1f} {i['date']} mly {i['id']} {who}", fill="red")
+    metre = f"{piece['s']:07.3f}".rstrip("0").rstrip(".")
+    sheet.save(folder / label[-1] / f"m{metre}.jpg", quality=85)
 
 
-def pieces(rows):
-    for s in range(0, int(rows[-1][0]), PIECE):
-        here = [r for r in rows if s <= r[0] < s + PIECE and r[5] and r[5][0] < REACH]
-        if len(here) < 5:
-            continue
-        dist = float(np.median([r[5][0] for r in here]))
-        mid = here[len(here) // 2]
-        u, n = np.array(mid[3]), np.array(mid[4])
-        base = np.array([mid[1], mid[2]]) + n * dist
-        a = base + u * (s - mid[0] - 3)
-        b = base + u * (s + PIECE - mid[0] + 3)
-        # Left to right as seen from the street.
-        forward = n[0] * u[1] - n[1] * u[0] > 0
-        yield dict(s=s, normal=n, left=a if forward else b, right=b if forward else a, forward=forward)
+def pieces(rows, line):
+    from statistics import median
+
+    for start, stop, u in straights(line):
+        for offset in range(0, math.ceil(stop - start), PIECE):
+            s = start + offset
+            end = min(s + PIECE, stop)
+            here = [r for r in rows if s <= r[0] < end and r[5] and r[5][0] < REACH]
+            if end - s < 1.0 / PPM or len(here) < min(5, max(1, int((end - s) / 2))):
+                continue
+            dist = median(r[5][0] for r in here)
+            mid = here[len(here) // 2]
+            n = mid[4]
+            lo, hi = max(start, s - 3), min(stop, end + 3)
+            a = (mid[1] + n[0] * dist + u[0] * (lo - mid[0]), mid[2] + n[1] * dist + u[1] * (lo - mid[0]))
+            b = (mid[1] + n[0] * dist + u[0] * (hi - mid[0]), mid[2] + n[1] * dist + u[1] * (hi - mid[0]))
+            # Left to right as seen from the street.
+            forward = n[0] * u[1] - n[1] * u[0] > 0
+            yield dict(s=s, end=end, normal=n, left=a if forward else b, right=b if forward else a,
+                       left_m=lo if forward else hi, forward=forward)
+
+
+def survey_paths(name):
+    if not name.strip() or name.startswith(".") or "/" in name or "\\" in name:
+        raise ValueError("NAME must be a single folder name")
+    root = Path(ROOT).resolve()
+    fronts = root / "refs" / "fronts"
+    out = fronts / name
+    cache = fronts / ".images"
+    for path in (root / "refs", fronts, out, cache, out / "img", out / "L", out / "R", out / "walls.txt"):
+        if path.is_symlink() or not path.resolve().is_relative_to(root):
+            raise ValueError(f"linked survey destination: {path.relative_to(root)}")
+    if out.exists() and not out.is_dir():
+        raise ValueError(f"survey destination is not a directory: {name}")
+    return fronts, out, cache
+
+
+def publish(fronts, out, stage):
+    """Publish a complete survey and restore the previous one if the move fails."""
+    fd = os.open(fronts, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        _, out, _ = survey_paths(out.name)
+        old = stage / "previous"
+        if out.exists():
+            out.rename(old)
+        try:
+            (stage / "survey").rename(out)
+        except OSError:
+            if old.exists():
+                old.rename(out)
+            raise
+    finally:
+        os.close(fd)
+
+
+def make_survey(out, cache, args, line, photos, buildings, near):
+    text = []
+    for side in "LR" if args.side == "both" else args.side:
+        (out / side).mkdir()
+        rows = walls(line, side, near)
+        text += [f"== {side}"] + wall_list(rows, buildings)
+        jobs = [(p, choose(p, photos)) for p in pieces(rows, line)]
+        with ThreadPoolExecutor(8) as ex:
+            list(ex.map(lambda i: fetch(i, cache), {i["id"]: i for _, c in jobs for i in c}.values()))
+        for piece, picked in jobs:
+            if picked:
+                draw(piece, picked, out, f"{args.name} {side}", cache)
+        print(side, "strips", sum(1 for _, c in jobs if c), "no photo at m", [p["s"] for p, c in jobs if not c])
+    (out / "walls.txt").write_text("\n".join(text) + "\n", encoding="utf-8")
+    return text
 
 
 def main():
@@ -277,8 +385,10 @@ def main():
     line = [tuple(float(v) for v in a.split(",")) for a in sys.argv[1:] if point.match(a)]
     if len(line) < 2:
         ap.error("give at least two points")
-    out = os.path.join(ROOT, "refs", "fronts", args.name)
-    os.makedirs(os.path.join(out, "img"), exist_ok=True)
+    try:
+        fronts, out, cache = survey_paths(args.name)
+    except (OSError, ValueError) as exc:
+        ap.error(str(exc))
     with open(os.path.join(ROOT, "game", "map", "centrum.json"), encoding="utf-8") as f:
         buildings = json.load(f)["buildings"]
     xs, zs = [p[0] for p in line], [p[1] for p in line]
@@ -286,20 +396,18 @@ def main():
             if min(xs) - 90 < b["p"][0] < max(xs) + 90 and min(zs) - 90 < b["p"][1] < max(zs) + 90]
     photos = photos_near(line, args.since)
     print(f"{len(photos)} photos that can be straightened")
-    text = []
-    for side in "LR" if args.side == "both" else args.side:
-        os.makedirs(os.path.join(out, side), exist_ok=True)
-        rows = walls(line, side, near)
-        text += [f"== {side}"] + wall_list(rows, buildings)
-        jobs = [(p, choose(p, photos)) for p in pieces(rows)]
-        with ThreadPoolExecutor(8) as ex:
-            list(ex.map(lambda i: fetch(i, out), {i["id"]: i for _, c in jobs for i in c}.values()))
-        for piece, picked in jobs:
-            if picked:
-                draw(piece, picked, out, f"{args.name} {side}")
-        print(side, "strips", sum(1 for _, c in jobs if c), "no photo at m", [p["s"] for p, c in jobs if not c])
-    with open(os.path.join(out, "walls.txt"), "w", encoding="utf-8") as f:
-        f.write("\n".join(text) + "\n")
+    cache.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=".survey-", dir=fronts))
+    published = False
+    try:
+        survey = stage / "survey"
+        survey.mkdir()
+        text = make_survey(survey, cache, args, line, photos, buildings, near)
+        publish(fronts, out, stage)
+        published = True
+    finally:
+        if published or not (stage / "previous").exists():
+            safe_rmtree(stage, fronts)
     print("\n".join(text))
     print("written to", os.path.relpath(out, ROOT))
 

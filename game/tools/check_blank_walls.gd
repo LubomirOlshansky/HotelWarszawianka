@@ -233,6 +233,16 @@ func _tiles() -> void:
 	var meshes := st.meshes()
 	if meshes.size() != 1 or meshes[0].surface_get_array_len(0) != count + (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
 		_error("fixture: dressing changed the base tile's draw count")
+	# A cover (Sawa's granite) goes before the ground it hides, or the phone shades those pixels twice.
+	var ground := Chunked.new()
+	var slab := Chunked.new()
+	for part: Array in [[ground, 0.0], [slab, 0.1]]:
+		for corner: Vector2 in [Vector2(1, 1), Vector2(9, 1), Vector2(1, 9)]:
+			part[0].add_vertex(Vector3(corner.x, part[1], corner.y))
+	ground.add_tile_covers(slab)
+	var order: PackedVector3Array = ground.meshes()[0].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	if order.size() != 6 or order[0].y < 0.05 or order[3].y > 0.05:
+		_error("fixture: a cover is not drawn before the ground under it")
 
 
 func _city(path: String, excluded: PackedStringArray) -> void:

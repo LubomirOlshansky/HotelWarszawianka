@@ -6,6 +6,7 @@
 - fixed: the metro stair by Sawa was cut and walled twice; the metro site owns it alone (`mw_cen_3`), and check_sites guards it.
 - fixed: the paving by Sawa faded with the building around the camera; it is part of the city's ground now, with both stairs left open.
 - fixed: code that wanted the Patelnia's hollow took the first entry of the list of hollows; it is looked up by name.
+- fixed: the granite in front of Sawa was drawn after the ground under it, so a phone shaded that part of the picture twice; it goes first now and the depth test drops the covered ground (`add_tile_covers`, guarded in check_blank_walls).
 - found: by day the shop rooms of Sawa look dark at driving angles (street-critic 3 of 5 for the ground floor from 60 to 120 m).
 - found: the glass link between Sawa and Wars does not read as a building of its own from the south.
 - found: the overhead-wire poles on Sawa's side stand in the cycle lane, seen from the lane beside it.

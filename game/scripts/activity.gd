@@ -791,7 +791,7 @@ func can_call() -> bool:
 ## chapter this activity resumes (`_resume_id`: known before its call has set the state `_invite` reads).
 func cut_short() -> bool:
 	var id := _invite_id()
-	if id == "":
+	if id == "" and (_restoring or (phase == Phase.IDLE and resume_due)):
 		id = _resume_id
 	return id != "" and story_cut.is_valid() and bool(story_cut.call(id))
 
@@ -834,7 +834,8 @@ func gap_holds() -> bool:
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
 ## WAIT_FRESH s (the director asks: whoever rang last lets it go first).
 func call_waits() -> bool:
-	return phase == Phase.IDLE and (resume_due or (_session - _waited < WAIT_FRESH and automatic_story(invitation_id())))
+	return phase == Phase.IDLE and (resume_due or (_session - _waited < WAIT_FRESH
+			and not story_closed_now(invitation_id()) and automatic_story(invitation_id())))
 
 
 func automatic_story(id: String) -> bool:
@@ -1223,7 +1224,11 @@ func start() -> void:
 	if before_accept.is_valid():
 		before_accept.call()
 		before_accept = Callable()
-	resume_due = false
+	if _restoring or _invite_id() == _resume_id:
+		resume_due = false
+	else:
+		_resume_free = 0.0
+	came_forward = false
 	# A night run taken by day: the clock jumps to its hour first, so the run sees the night.
 	if run_hours.x >= 0.0 and clock_node != null and clock_node.has_method("local_clock"):
 		GameTime.jump_into(clock_node, hud, run_hours)
@@ -1709,7 +1714,7 @@ func _invite_id() -> String:
 ## QUESTS). Before `_refused`, which may change the state `_invite` reads.
 func _declined() -> void:
 	var id := _invite_id()
-	if cut_short() and story_mark.is_valid():
+	if id != "" and cut_short() and story_mark.is_valid():
 		story_mark.call(id, false)  # "Dokończymy?" rings once per mark: a no or a miss lets it go
 	if id != "" and declined.is_valid():
 		declined.call(id)

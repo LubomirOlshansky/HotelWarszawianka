@@ -219,7 +219,7 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 ## The two opaque ad materials are held before the city starts its sector worker. The baker saves
 ## them under map/shared, outside index.res to keep them out of the index's load-token chain.
 const AD_MATERIALS := ["street_ads", "sawa_campaign"]
-var _ghost_extras: Array[ShaderMaterial] = []
+var _ghost_ads: Array[ShaderMaterial] = []
 var _campaign_material: ShaderMaterial
 ## W9 of the walls look: the walls' slogans and banners (wall_mark.gdshader, `_build_marks`; null under
 ## classic). main.gd gives it the building material's see-through hole and ghost, so a word goes with
@@ -288,6 +288,8 @@ var _ad_cases: Array = []  # the street_ads.json cases that stand free here (str
 ## The city objects plan, step 1: the collider's faces (three vertices each) by solid class
 ## ({StringName: PackedVector3Array}, a class of solidity.gd), filled through `_solid`.
 var _solids := {}
+## Whole props owned by one sector keep their collider in that sector, like their mesh.
+var _whole_solids := {}
 ## The Christmas set (landmarks.gd XMAS_SITES): its own meshes, `SolidXmas_<class>` bodies and signs, all in
 ## this persistent group, so `show_xmas` takes them away and puts them back on both city paths.
 const XMAS_SET := &"xmas_set"
@@ -298,6 +300,7 @@ var xmas_shown := true
 ## Roof-grid cells the set covers: [roof height with it, without it, the tap grid's id with it, without it].
 @export_storage var _xmas_cells: Dictionary = {}
 var _xmas_solids := {}
+var _xmas_whole_solids := {}
 var _xmas_on := false          # the set is being built now
 var _xmas_scratch := {}        # `_xmas_cells` of the build at hand
 var _xmas_under := PackedFloat32Array()  # the roof grid set aside while the set is built
@@ -1271,7 +1274,9 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	var ctx: Array = data.get("context", [])
 	_near = Rect2(ctx[0], ctx[1], ctx[2] - ctx[0], ctx[3] - ctx[1]) if ctx.size() == 4 else _sector_rect.grow(SECTOR_MARGIN)
 	_solids.clear()
+	_whole_solids.clear()
 	_xmas_solids.clear()
+	_xmas_whole_solids.clear()
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
 	# The lazy cache filled from `data`, which is this sector's file: kept from an earlier sector it would
@@ -1316,7 +1321,9 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 			_swap_xmas_cells()  # the merge wrote the city as it is built, with the set
 	_merge = true
 	_solids.clear()
+	_whole_solids.clear()
 	_xmas_solids.clear()
+	_xmas_whole_solids.clear()
 	_wet_lamps = PackedFloat32Array()
 	_data_streets.clear()
 	_track_cells.clear()
@@ -11143,7 +11150,7 @@ func _build_sawa_paving(st) -> void:
 	for piece: PackedVector2Array in _cut_out(outline, holes):
 		_fill_on_grid(paving, piece, 0.082, Color("#c9c6bb"))
 	if st is Chunked:
-		st.add_tile_overlays(paving)
+		st.add_tile_covers(paving)
 	_layer = L_GROUND
 	_drape_bias = bias
 	_axis_origin = origin
@@ -13225,9 +13232,9 @@ func _file_mast(foot: Vector3, radius: float) -> void:
 ## Whether this build draws the thing round `c`: a sector draws every thing up to `reach` m past its
 ## edge as well, and its surface and colliders then keep the triangles whose middle lies in it
 ## (chunked_surface.gd `only`, `_file_solids`), so each triangle is kept by exactly one sector.
-## Never ask `_owns` for triangles: the sector with the middle dropped what hung over its edge and the
+## Never ask `_owns` for sliced triangles: the sector with the middle dropped what hung over its edge and the
 ## neighbour never drew it, which took tram poles, portal legs and half walls out of the sectored city
-## (2027-01-01, check_sector_seams.gd). `_owns` is for instances, which nothing cuts.
+## (2027-01-01, check_sector_seams.gd). `_owns` is for instances and `sector_owned` colliders, which nothing cuts.
 const SEAM_DRAW := 24.0
 func _draws(c: Vector2, reach := SEAM_DRAW) -> bool:
 	return not _in_sector or _sector_rect.grow(reach).has_point(c)
@@ -14634,6 +14641,19 @@ func _shelter_on_platform(p: Vector2) -> Vector2:
 						best = dist
 						spot = inside
 	return spot
+
+
+## The common pose for a mapped shelter, its collider and both of its atlas faces.
+func shelter_transform(x: float, z: float, yaw: float) -> Transform3D:
+	var top := platform_top(x, z)
+	if is_nan(top):
+		var at := _shelter_on_platform(Vector2(x, z))
+		x = at.x
+		z = at.y
+		top = platform_top(x, z, true)
+	var ground := terrain_height(x, z)
+	var y := ground if is_nan(top) else maxf(ground, top)
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y, z))
 
 
 ## A corner this far (m) under the platform's usual ground is a stairwell or a pit, not its footing.
@@ -18548,11 +18568,14 @@ func _build_trees() -> void:
 	var needle_posts := PackedInt32Array()
 	var leafy_posts := PackedInt32Array()
 	var list: Array = data.get("trees", [])
-	var all_spots: Array[Transform3D] = []
+	var trunks: Array[Transform3D] = []
+	var trunk_feet: Array[Vector3] = []
 	var broad: Array[Transform3D] = []
+	var broad_feet: Array[Vector3] = []
 	var broad_col: Array[Color] = []
 	var broad_kind: Array[Color] = []
 	var needle: Array[Transform3D] = []
+	var needle_feet: Array[Vector3] = []
 	var needle_col: Array[Color] = []
 	var needle_kind: Array[Color] = []
 	var kinds: Array = data.get("trees3d_kind", [])
@@ -18564,19 +18587,22 @@ func _build_trees() -> void:
 		var s := float(list[i + 2])
 		var h := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
 		var t := Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3(s, s * (0.9 + h * 0.3), s)), Vector3(x, terrain_height(x, z) - 0.2, z))
-		all_spots.append(t)
 		var osm_kind := _tree_kind(x, z, 10.0 * s, 3.0 * s, 3.0 * s, int(list[i + 3]) == 1)
 		var sy := t.basis.get_scale().y
+		trunks.append(Transform3D(t.basis, t.origin + Vector3(0, 1.4 * sy, 0)))
+		trunk_feet.append(t.origin)
 		var top := (7.4 if osm_kind >= TreeKind.SPRUCE else 6.51) * sy
 		var row := _posts.tree(t.origin, top, s * RoadPosts.trunk_radius(0.3, 0.22, 2.8 * sy), 2.8 * sy) if _owns(Vector2(x, z)) else -1
 		stems.append(row)
 		if osm_kind >= TreeKind.SPRUCE:
 			needle_posts.append(row)
 			needle.append(t)
+			needle_feet.append(t.origin)
 			needle_col.append(_tree_colour(h))
 			needle_kind.append(_tree_custom(osm_kind, h))
 		else:
 			broad.append(t)
+			broad_feet.append(t.origin)
 			broad_col.append(_tree_colour(h))
 			broad_kind.append(_tree_custom(osm_kind, h))
 			broad_posts.append(row)
@@ -18588,8 +18614,8 @@ func _build_trees() -> void:
 	# a road, full size in the parks); its radius and depth shrink, its base stays (it still
 	# clears a bus).
 	var crowns: Array = data.get("trees3d_crown", [])
-	var real_trunks: Array[Transform3D] = []
 	var leafy: Array[Transform3D] = []
+	var leafy_feet: Array[Vector3] = []
 	var leafy_col: Array[Color] = []
 	var leafy_kind: Array[Color] = []
 	var leafy_trunks: Array[Transform3D] = []
@@ -18628,17 +18654,19 @@ func _build_trees() -> void:
 			var y := clampf(0.8 * 2.8 / maxf(trunk_h, 0.01), 0.0, 2.8)
 			radius_at_bumper = girth * (lerpf(0.2, 0.13, y / 0.22) if y < 0.22 else lerpf(0.13, 0.11, clampf((y - 0.22) / 1.28, 0.0, 1.0)))
 		var stem_centre := foot if leafy_tree else foot + lean * Vector3(0, trunk_h * 0.5, 0)
-		var drawn := _owns(Vector2(x, z)) and _owns(Vector2(stem_centre.x, stem_centre.z))
-		var row := _posts.tree(foot, top, radius_at_bumper, trunk_h) if drawn else -1
+		# File the whole tree at its fitted foot, including a trunk or crown that leans over an edge.
+		var row := _posts.tree(foot, top, radius_at_bumper, trunk_h) if _owns(Vector2(x, z)) else -1
 		# The mesh follows the kind (the needle flag only when no kind is stored).
 		if is_needle:
 			needle_posts.append(row)
 			needle.append(t)
+			needle_feet.append(foot)
 			needle_col.append(colour)
 			needle_kind.append(_tree_custom(kind, h))
 		elif leafy_tree:
 			leafy_posts.append(row)
 			leafy.append(t)
+			leafy_feet.append(foot)
 			leafy_col.append(Color(1.13, 1.18, 0.88))  # golden, not the maples' orange
 			leafy_kind.append(_tree_custom(kind, h))
 			# The branching trunk is 2.8 m to its fork, which stands at the crown's foot.
@@ -18648,26 +18676,24 @@ func _build_trees() -> void:
 			continue
 		else:
 			broad.append(t)
+			broad_feet.append(foot)
 			broad_col.append(colour)
 			broad_kind.append(_tree_custom(kind, h))
 			broad_posts.append(row)
 		stems.append(row)
-		real_trunks.append(Transform3D(lean * Basis(Vector3.UP, h * TAU).scaled(Vector3(girth, trunk_h / 2.8, girth)),
+		trunk_feet.append(foot)
+		trunks.append(Transform3D(lean * Basis(Vector3.UP, h * TAU).scaled(Vector3(girth, trunk_h / 2.8, girth)),
 				stem_centre))
 
 	_make_shared()
-	var lifted: Array[Transform3D] = []
-	for t in all_spots:
-		lifted.append(Transform3D(t.basis, t.origin + Vector3(0, 1.4 * t.basis.get_scale().y, 0)))
-	lifted.append_array(real_trunks)
 	var no_colours: Array[Color] = []
-	for batch in _tree_multimesh(_shared["trunk"], _shared["trunk_mat"], lifted, no_colours, [], null, &"", null, [], stems, PackedInt32Array(), &"trunk"):
+	for batch in _tree_multimesh(_shared["trunk"], _shared["trunk_mat"], trunks, no_colours, [], null, &"", null, trunk_feet, stems, PackedInt32Array(), &"trunk"):
 		batch.set_meta(StreetTrees.BATCH, &"trunk")
-	for batch in _tree_multimesh(_shared["broadleaf"], leaf_material, broad, broad_col, broad_kind, null, &"", _shared["broadleaf_shadow"], [], broad_posts, PackedInt32Array(), &"crown"):
+	for batch in _tree_multimesh(_shared["broadleaf"], leaf_material, broad, broad_col, broad_kind, null, &"", _shared["broadleaf_shadow"], broad_feet, broad_posts, PackedInt32Array(), &"crown"):
 		batch.set_meta(StreetTrees.BATCH, &"broadleaf")
-	_tree_multimesh(_shared["conifer"], leaf_material, needle, needle_col, needle_kind, null, &"", null, [], needle_posts, PackedInt32Array(), &"crown")
-	_tree_multimesh(_shared["leafy_trunk"], _shared["trunk_mat"], leafy_trunks, no_colours, [], null, &"", null, [], leafy_posts, PackedInt32Array(), &"trunk")
-	_tree_multimesh(_shared["leafy"], leaf_material, leafy, leafy_col, leafy_kind, null, &"", _shared["broadleaf_shadow"], [], leafy_posts, PackedInt32Array(), &"crown")
+	_tree_multimesh(_shared["conifer"], leaf_material, needle, needle_col, needle_kind, null, &"", null, needle_feet, needle_posts, PackedInt32Array(), &"crown")
+	_tree_multimesh(_shared["leafy_trunk"], _shared["trunk_mat"], leafy_trunks, no_colours, [], null, &"", null, leafy_feet, leafy_posts, PackedInt32Array(), &"trunk")
+	_tree_multimesh(_shared["leafy"], leaf_material, leafy, leafy_col, leafy_kind, null, &"", _shared["broadleaf_shadow"], leafy_feet, leafy_posts, PackedInt32Array(), &"crown")
 
 
 ## Loop 3c: the materials and meshes of the trees, lamps, signals, parked cars, props, lamp
@@ -18677,14 +18703,12 @@ func _build_trees() -> void:
 func _make_shared(from_bake := false) -> void:
 	if from_bake:
 		# Hold the baked ads before any sector scene can load them on a worker.
-		_ghost_extras.clear()
-		if chain_front_material != null:
-			_ghost_extras.append(chain_front_material)
+		_ghost_ads.clear()
 		for key: String in AD_MATERIALS:
 			var path := "res://map/shared/" + key + ".res"
 			if ResourceLoader.exists(path):
 				var material := load(path) as ShaderMaterial
-				_ghost_extras.append(material)
+				_ghost_ads.append(material)
 				if key == "sawa_campaign":
 					_campaign_material = material
 					_campaign_material.set_shader_parameter("fairy_lights", xmas_shown)
@@ -18758,7 +18782,7 @@ func _make_shared(from_bake := false) -> void:
 	_campaign_material.set_shader_parameter("soft_highlights", true)
 	_campaign_material.set_shader_parameter("fairy_lights", xmas_shown)
 	_shared["sawa_campaign"] = _campaign_material
-	_ghost_extras.assign([chain_front_material, _shared["street_ads"], _campaign_material])
+	_ghost_ads.assign([_shared["street_ads"], _campaign_material])
 	_shared["panel_box"] = panel_box()
 	fade_materials.append(panel_material)
 	# W9: the walls' slogans and banners: wall_mark.gdshader with the atlas WallMarks draws (only under
@@ -22464,16 +22488,15 @@ func _props(mesh: Mesh, material: Material, list: Array, solid: float, tints: Ar
 	for i in range(0, list.size() - 2, 3):
 		var x := float(list[i])
 		var z := float(list[i + 1])
-		# Tram stops (2026-11-07): a shelter, bench or bin on a platform stands on its top.
+		var yaw := float(list[i + 2])
+		if cls == &"shelter":
+			spots.append(shelter_transform(x, z, yaw))
+			continue
+		# A bench or bin on a platform stands on its top.
 		var top := platform_top(x, z)
-		if is_nan(top) and cls == &"shelter":
-			var at := _shelter_on_platform(Vector2(x, z))
-			x = at.x
-			z = at.y
-			top = platform_top(x, z, true)
 		var ground := terrain_height(x, z)
 		var y := ground if is_nan(top) else maxf(ground, top)
-		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), Vector3(x, y, z)))
+		spots.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y, z)))
 	spots.append_array(extra)
 	for mmi in _tree_multimesh(mesh, material, spots, tints, custom):
 		if fine:
@@ -22827,7 +22850,7 @@ const R2_DECK_GAP := {"none": "deck_gap"}
 ## class (a class of solidity.gd: `building`, `fence`, `pier`, ...), so a contact can be named and
 ## a class later given another answer. Every collider face of the city goes through here.
 ## Step 4 (rule R2): `drawn`, the site's hint about what it draws there, kept only for
-## game/tools/check_colliders.gd (`note_solids`); it never changes the faces. Keys, all optional:
+## game/tools/check_colliders.gd (`note_solids`). Keys, all optional:
 ##   h     the drawing's height over the collider's foot (m): a hard class under R2_LOW fails;
 ##   same  true: the collider stands on the drawing's own outline (its walls, its slab's sides,
 ##         the very triangles), so its plan is the drawing's;
@@ -22835,9 +22858,12 @@ const R2_DECK_GAP := {"none": "deck_gap"}
 ##         fairing), "taper" (a collider-only lead-in behind a drawn wall), "join" (the V across
 ##         a gap between two drawn rails' ends), "deck_gap" (a deck piece's joined side, drawn as a 0.22 m kerb, over the
 ##         drop to the next piece).
+##   sector_owned  this whole object is already assigned to one sector, so keep all its faces there.
 ## A site with no hint is held against the drawn meshes alone (the check's plan test).
 func _solid(cls: StringName, faces: PackedVector3Array, drawn := {}) -> void:
 	var into := _xmas_solids if _xmas_on else _solids
+	if _in_sector and drawn.get("sector_owned", false):
+		into = _xmas_whole_solids if _xmas_on else _whole_solids
 	if not into.has(cls):
 		into[cls] = PackedVector3Array()
 	into[cls].append_array(faces)
@@ -22860,28 +22886,28 @@ func _note_solid(cls: StringName, faces: PackedVector3Array, drawn: Dictionary) 
 ## (step 1), in solidity.gd's order; all on layer 1, backface collision on, as the one body was.
 ## The Christmas set's faces go into bodies of their own, `SolidXmas_<class>` (XMAS_SET).
 func _build_collision() -> void:
-	_file_solids(_solids)
-	_file_solids(_xmas_solids, true)
+	_file_solids(_solids, _whole_solids)
+	_file_solids(_xmas_solids, _xmas_whole_solids, true)
 	if not _in_sector:
 		var edge := _solid_body(&"edge")
 		_add_edge_walls(edge)
 		add_child(edge)
 
 
-func _file_solids(solids: Dictionary, xmas := false) -> void:
+func _file_solids(solids: Dictionary, whole: Dictionary, xmas := false) -> void:
 	var order := Solidity.classes()
 	var extra: Array = []
-	for cls: StringName in solids:
-		if not cls in order:
+	for cls: StringName in solids.keys() + whole.keys():
+		if not cls in order and not cls in extra:
 			extra.append(cls)
 	if not extra.is_empty():
 		extra.sort()
 		push_error("map: collider faces under classes solidity.gd doesn't know: %s" % [extra])
 		order.append_array(extra)
 	for cls: StringName in order:
-		if not solids.has(cls):
+		if not solids.has(cls) and not whole.has(cls):
 			continue
-		var all: PackedVector3Array = solids[cls]
+		var all: PackedVector3Array = solids.get(cls, PackedVector3Array())
 		var faces := all
 		if _in_sector:
 			# Loop 3c: the faces whose centre lies in the sector (each face in exactly one).
@@ -22890,6 +22916,8 @@ func _file_solids(solids: Dictionary, xmas := false) -> void:
 				var c := (all[i] + all[i + 1] + all[i + 2]) / 3.0
 				if _sector_rect.has_point(Vector2(c.x, c.z)):
 					faces.append_array([all[i], all[i + 1], all[i + 2]])
+		if whole.has(cls):
+			faces.append_array(whole[cls])
 		if faces.is_empty():
 			continue
 		var body := _solid_body(cls)
@@ -23011,6 +23039,12 @@ func _add_edge_walls(body: StaticBody3D) -> void:
 		body.add_child(wall)
 
 
-## The opaque shop fronts and ads use the existing ghost update alongside the building.
+## The street ads and Sawa's campaign share the walls' short-range fade as well as the wider ghost. Both are
+## held before the sector worker starts (`_make_shared`), and every sector shares them.
+func ghost_ads() -> Array[ShaderMaterial]:
+	return _ghost_ads
+
+
+## The chain stores' fronts take the wider occlusion ghost. Empty on an old prebuilt index.
 func ghost_extras() -> Array[ShaderMaterial]:
-	return _ghost_extras
+	return [chain_front_material] if chain_front_material != null else []

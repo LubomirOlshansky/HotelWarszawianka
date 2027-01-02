@@ -1504,6 +1504,7 @@ func _run() -> void:
 	await _check_next_line()
 	await _check_compact_drive_lesson()
 	_check_call_origin()
+	await _check_optional_card_width()
 	await _check_phone_resize()
 	_check_faces()
 	_check_people_have_faces()
@@ -1524,6 +1525,29 @@ func _run() -> void:
 			print("FAIL: " + p)
 		print("check_hud: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_optional_card_width() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 960)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	await process_frame
+	var offscreen := hud.safe_rect().end + Vector2(300.0, 300.0)
+	var words := First10.later_words(1400.0, 900.0)
+	for inside: bool in [true, false]:
+		hud.set_street_zoom(true, false, inside)
+		hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.0, true, -1.0,
+				offscreen, false, Vector2.INF, -1, Vector2.INF, inside)
+		hud.show_side_card(words["title"][0], words["body"][0], words["buttons"], First10.CHOICE_COLOUR,
+				words["title"][1], words["body"][1], false, First10.CHOICE_WHO, true)
+		var wanted := hud.side_card_width() if inside else 200.0
+		var width := hud._card.custom_minimum_size.x / hud.pt
+		if not is_equal_approx(width, wanted):
+			problems.append("first-hour side card (Inside %s): %.0f pt, expected %.0f pt" % [inside, width, wanted])
+	vp.free()
 
 
 ## Both Auto options use the selected language on open and when the tier changes.

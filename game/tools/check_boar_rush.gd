@@ -67,8 +67,12 @@ class FlatMap extends Fakes.FlatMap:
 	func in_water(_x: float, _z: float, _y: float) -> bool:
 		return false
 
+	func shore_distance(_x: float, _z: float) -> float:
+		return 0.0
+
 
 class Car extends CharacterBody3D:
+	var half := Vector2(0.9, 2.0)
 	var vel := Vector3.ZERO
 	var throttle := 0.0
 	var steer := 0.0
@@ -88,6 +92,10 @@ class Police extends Node:
 
 class Traffic extends Node3D:
 	var police_target := 3
+	var parked := Vector3.INF
+
+	func overlaps_car_box(pose: Transform3D, _size: Vector3) -> bool:
+		return parked.is_finite() and Vector2(parked.x, parked.z).distance_to(Vector2(pose.origin.x, pose.origin.z)) < 3.0
 
 
 class ArrowGame extends Main:
@@ -129,6 +137,7 @@ func _run() -> void:
 	_horn()
 	_time()
 	_endings()
+	_occupied_exit()
 	_tower()
 	_money()
 	_street()
@@ -179,6 +188,7 @@ func _open() -> void:
 	ctx.place_car = func(at: Vector3, yaw: float) -> void:
 		_car.global_position = at
 		_car.rotation.y = yaw
+	ctx.free_car_spot = func(at: Vector3, yaw: float) -> Vector3: return Main.CarSpot.find(_car, map, [_traffic], at, yaw)
 	ctx.fcam = _fcam
 	ctx.seen = func(_p: Vector3) -> bool: return _in_picture
 	_q = BoarRush.new()
@@ -467,6 +477,17 @@ func _back(how: String) -> void:
 	_ok(get_nodes_in_group(BoarRush.GROUP).is_empty(), "R5 %s: the town's own boars stay away" % how)
 	_ok(not how.begins_with("the cross") or _wallet.money == _paid, "R5 %s: something was paid" % how)
 	_paid = _wallet.money
+
+
+func _occupied_exit() -> void:
+	var at := Vector3(_q._place["exit"][0], 0.0, _q._place["exit"][1])
+	_traffic.parked = at
+	_start()
+	_hud.abort_pressed.emit()
+	_ok(_q.phase == Activity.Phase.IDLE and _car.global_position.distance_to(at) <= Main.CarSpot.PLACEMENT_REACH
+			and not _traffic.overlaps_car_box(_car.global_transform, Vector3.ONE),
+			"R5 an occupied exit puts the player's car on a clear nearby spot")
+	_traffic.parked = Vector3.INF
 
 
 # --- the mission -----------------------------------------------------------------------------------
