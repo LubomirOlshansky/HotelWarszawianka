@@ -16,6 +16,7 @@
 
 Every move takes --shot (a screenshot after it; its path is printed) and --run=NAME (default "run";
 runs with different names play side by side). The game stands still between moves.
+Drive and hold take --frames=N (2 to 12 consecutive screenshots at the end of one move).
 
 A run starts as a new player: no save is read or written (--nosave), and the settings that --nosave
 would hold back at the checks' baselines are put to the player's defaults (PLAYER_FLAGS). Game flags
@@ -49,6 +50,8 @@ SIZE = "1266x585"  # an iPhone's shape in points x 1.5, the size the HUD checks 
 PLAYER_FLAGS = ["--collide=mid2", "--soft", "--quality=low", "--governor=off"]
 START_LIMIT = 900
 MOVE_LIMIT = 900
+QUIT_LIMIT = 20
+MAX_MOTION_FRAMES = 12
 ERROR = re.compile(r"^(SCRIPT ERROR|ERROR|USER ERROR|USER SCRIPT ERROR|Parse Error)")
 # The engine's own lines in a container with no sound card or GPU: not the game's.
 NOISE = re.compile(r"alsa|PulseAudio|audio driver|V-Sync|vkCreate|Vulkan|libdecor|udev", re.I)
@@ -84,7 +87,9 @@ def errors(run: pathlib.Path) -> list[str]:
     return out
 
 
-def start(run: pathlib.Path, options: dict, game_flags: list[str]) -> None:
+def start(run: pathlib.Path, options: dict, game_flags: list[str]) -> subprocess.Popen:
+    if run.is_symlink() or run.parent.resolve() != RUNS.resolve() or not RUNS.resolve().is_relative_to(ROOT):
+        fail("the playtest run folder must be inside this checkout")
     if running(run):
         fail(f"'{run.name}' is already running (quit it, or give --run=NAME)")
     if "--reset-save" in game_flags:
@@ -98,22 +103,33 @@ def start(run: pathlib.Path, options: dict, game_flags: list[str]) -> None:
     if run.exists():
         safe_rmtree(run, RUNS)
     run.mkdir(parents=True)
+    run = run.resolve()
     # Godot treats a folder with this file as not part of a project.
     (RUNS / ".gdignore").touch()
-    command = [godot, "--path", str(ROOT / "game"), "--resolution", SIZE, "--fixed-fps", "60",
+    command = [godot, "--path", str(ROOT / "game"), "--resolution", SIZE, "--fixed-fps", "60", "--quit-after", "216000",
                "--script", "res://tools/play_as_player.gd", "--", "--nosave", *PLAYER_FLAGS,
                *(["--prebuilt"] if prebuilt else []), *game_flags, f"--play-dir={run}"]
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
         if not shutil.which("xvfb-run"):
             fail("no display and no xvfb-run (apt-get install xvfb mesa-vulkan-drivers)")
         command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", *command]
+    # Godot takes its data root from XDG on Linux and Library/Application Support on macOS.
+    child_env = os.environ.copy()
+    data_dir = run / "userdata"
+    data_dir.mkdir()
+    child_env["HOME" if sys.platform == "darwin" else "XDG_DATA_HOME"] = str(data_dir)
     with open(run / "godot.log", "w") as log:
         process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                   start_new_session=True)
-    (run / "pid").write_text(str(process.pid))
-    (run / "flags").write_text(" ".join(game_flags))
-    (run / "next").write_text("1")
-    show(run, {"do": "start"}, wait_for(run, 0, START_LIMIT))
+                                   start_new_session=True, env=child_env)
+    try:
+        (run / "pid").write_text(str(process.pid))
+        (run / "flags").write_text(" ".join(game_flags))
+        (run / "next").write_text("1")
+        show(run, {"do": "start"}, wait_for(run, 0, START_LIMIT))
+    except BaseException:
+        stop_process(process)
+        raise
+    return process
 
 
 def wait_for(run: pathlib.Path, n: int, limit: float) -> dict:
@@ -130,7 +146,7 @@ def wait_for(run: pathlib.Path, n: int, limit: float) -> dict:
     return json.loads(path.read_text())
 
 
-def move(run: pathlib.Path, command: dict) -> dict:
+def move(run: pathlib.Path, command: dict, *, limit: float = MOVE_LIMIT) -> dict:
     if not running(run):
         fail(f"'{run.name}' is not running: start it first", 2)
     n = int((run / "next").read_text())
@@ -138,21 +154,48 @@ def move(run: pathlib.Path, command: dict) -> dict:
     part.write_text(json.dumps(command))
     part.rename(run / f"cmd-{n}.json")
     (run / "next").write_text(str(n + 1))
-    answer = wait_for(run, n, MOVE_LIMIT)
+    answer = wait_for(run, n, limit)
     show(run, command, answer)
     return answer
 
 
-def quit_run(run: pathlib.Path) -> None:
-    """Ends the game the way a player's quit does, and by its process group when it hangs."""
-    move(run, {"do": "quit"})
-    end = time.monotonic() + 20
-    while (pid := running(run)) and time.monotonic() < end:
-        with contextlib.suppress(ChildProcessError):
-            os.waitpid(pid, os.WNOHANG)
+def stop_process(process: subprocess.Popen) -> None:
+    """Clean up an owned process group after a failed start or quit."""
+    if process.poll() is not None:
+        return
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGTERM)
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+
+
+def quit_run(run: pathlib.Path, process: subprocess.Popen | None = None) -> None:
+    """Require the quit reply and verify the exit status when this caller started the game."""
+    try:
+        if move(run, {"do": "quit"}, limit=QUIT_LIMIT)["ended"] != "bye":
+            fail("the game did not acknowledge quit", 2)
+        if process is not None:
+            try:
+                status = process.wait(timeout=QUIT_LIMIT)
+            except subprocess.TimeoutExpired:
+                fail("the game did not exit after acknowledging quit", 2)
+            if status != 0:
+                fail(f"the game exited with status {status} after acknowledging quit", 2)
+            return
+    finally:
+        if process is not None:
+            stop_process(process)
+    end = time.monotonic() + QUIT_LIMIT
+    while running(run) and time.monotonic() < end:
         time.sleep(0.2)
     if pid := running(run):
-        os.killpg(pid, signal.SIGTERM)  # this run's own process group (start_new_session)
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(pid, signal.SIGTERM)
+        fail("the game did not exit after acknowledging quit", 2)
 
 
 def show(run: pathlib.Path, command: dict, answer: dict) -> None:
@@ -182,6 +225,9 @@ def show(run: pathlib.Path, command: dict, answer: dict) -> None:
         print("game: " + json.dumps(answer["game"], ensure_ascii=False))
     if answer.get("shot"):
         print("shot: " + answer["shot"])
+    for frame in answer.get("motion", []):
+        if frame["shot"]:
+            print(f"frame {frame['frame']}: {run / frame['shot']}")
 
 
 def report(run: pathlib.Path) -> None:
@@ -271,10 +317,22 @@ def main() -> int:
             command["what"] = words[:-1]
     elif do not in ("look", "quit"):
         fail(f"no move '{do}' (--help)")
+    if "--frames" in options:
+        count = options["--frames"]
+        if do not in ("drive", "hold") or not re.fullmatch(r"[0-9]{1,2}", count) or not 2 <= int(count) <= MAX_MOTION_FRAMES:
+            fail(f"--frames takes 2 to {MAX_MOTION_FRAMES} with drive or hold", 2)
+        command["frames"] = int(count)
+        if command["s"] < command["frames"] / 60:
+            fail("the move is too short for the requested frames at 60 FPS", 2)
     if do == "quit":
         quit_run(run)
         return 0
     answer = move(run, command)
+    if "frames" in command:
+        motion = answer.get("motion", [])
+        if (len(motion) != command["frames"] or any(not frame.get("shot") for frame in motion)
+                or any(b["frame"] != a["frame"] + 1 for a, b in zip(motion, motion[1:]))):
+            fail(f"the move did not capture {command['frames']} consecutive frames ({answer['ended']})")
     return 1 if re.match(r"nothing on|no control|unknown move|no arrow|not in the|in the heli", answer["ended"]) else 0
 
 

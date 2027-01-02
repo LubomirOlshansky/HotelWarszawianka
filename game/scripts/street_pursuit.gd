@@ -118,6 +118,8 @@ func send(near: bool) -> bool:
 	var dist: PackedFloat32Array = goal["dist"]
 	if not life.passes(int(first["e"]), float(first["s"]), dist, road, WIDE, 2, LINK):
 		return false
+	if not traffic.make_room_for_pasat():
+		return false
 	var paint := Color(Traffic.PASAT_PAINT[rng.randi() % (Traffic.PASAT_PAINT.size() - 1)])  # the dark ones
 	var patrol: Traffic.Driver = life.police.pursuit_car(int(second["e"]), 0, float(second["s"]))
 	if patrol == null:

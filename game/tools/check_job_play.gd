@@ -220,7 +220,7 @@ class RoadStub extends RouteLine:
 	func active() -> bool:
 		return true
 
-	func road_left(_car_at: Vector2, _heading: Vector2) -> float:
+	func road_left(_car_at: Vector2, _heading: Vector2, _height := INF) -> float:
 		return left
 
 
@@ -348,6 +348,7 @@ func _go() -> void:
 	_s_c_order()
 	_s_d_drive()
 	_s_e_results()
+	_kebab_across_dawn()
 	_s_f_zag()
 	_s_g_sloik()
 	_s_i_hub()
@@ -359,6 +360,7 @@ func _go() -> void:
 	_s_n_first()
 	_s_n_jars()
 	_s_n_places()
+	_stand_trips_on_level()
 	_s_n_sloik()
 	_s_n_cards()
 	_s_n_routes()
@@ -1061,6 +1063,11 @@ func _s_b_idle() -> void:
 	_f()
 	_ok(_stage() == 1, "B: back in the ring: an order")
 	_press(1)
+	_fly = true
+	_f()
+	_ok(not bool(_stand(i)["cool"]) and not q.stand_trips(Vector2(ring.x, ring.z), true, i).is_empty(),
+			"LS05 taking off after NOT NOW makes the stand available again")
+	_fly = false
 	# the same at a station
 	_rig()
 	q = r.q
@@ -1699,12 +1706,31 @@ func _s_e_results() -> void:
 
 
 ## The stand nearest the car by the roads (the check's own search, never the links off the map), and the metres.
-func _nearest_stand(p: Vector2, heading: Vector2) -> Array:
-	var hit := _graph.snap(p, 40.0, heading, true)
+## The hot-delivery total follows the clock printed on the ticket in both directions.
+func _kebab_across_dawn() -> void:
+	for night: bool in [true, false]:
+		_rig()
+		r.tod.mode = TOD.LIVE
+		r.tod.lights_on = 1.0 if night else 0.0
+		_find(0, _plain_day(), "a plain order across dawn or dusk")
+		var quote := str(r.hud.card_ticket.get("sum", "")).to_int()
+		_press(0)
+		_drive_far(60)
+		r.q.heat_frozen = true
+		r.q._heat = 1.0
+		r.tod.lights_on = 0.0 if night else 1.0
+		var before: int = r.wallet.money
+		_arrive_now()
+		_ok(quote > 0 and r.wallet.money - before == quote,
+				"LS02 the payout matches the hot ticket across the change of light (ordered at night %s)" % night)
+
+
+func _nearest_stand(p: Vector2, heading: Vector2, height: float) -> Array:
+	var hit := _graph.snap(p, 40.0, heading, true, false, false, false, height)
 	if hit.is_empty():
-		hit = _graph.snap(p + heading * 8.0, 40.0, heading, true)
+		hit = _graph.snap(p + heading * 8.0, 40.0, heading, true, false, false, false, height)
 	if hit.is_empty():
-		hit = _graph.snap(p, 60.0, Vector2.ZERO, true)
+		hit = _graph.snap(p, 60.0, Vector2.ZERO, true, false, false, false, height)
 	var dist := PackedFloat32Array()
 	if not hit.is_empty():
 		dist = _graph.distances_from(_graph.e_b[int(hit[0])], false)
@@ -2361,7 +2387,7 @@ func _s_m_more() -> void:
 		var door: Vector2 = q._addresses[a]["door"]
 		r.car.global_position = Vector3(door.x, 0.0, door.y)
 		r.car.rotation.y = 0.0
-		var want := _nearest_stand(door, Vector2(0.0, -1.0))
+		var want := _nearest_stand(door, Vector2(0.0, -1.0), r.car.global_position.y)
 		q.next_stand = -1
 		q.point_next_stand()
 		if int(q.next_stand) == want[0]:
@@ -3809,6 +3835,46 @@ func _s_n_decks() -> void:
 		_notes.append("no door 10 to 30 m from a lane that the roads reach (%d tried)" % tried_far)
 
 
+## A surface lane is closer in plan, but the car is down on the tunnel's level.
+func _stand_trips_on_level() -> void:
+	_rig()
+	var q: Jobs = r.q
+	var route := RouteLine.new(_graph)
+	for e in _graph.e_a.size():
+		if _graph.e_tn[e] < 0:
+			continue
+		var mid := (_graph.e_s0[e] + _graph.e_s1[e]) * 0.5
+		var heading := _graph.direction(e, mid)
+		var at := _graph.point_at(e, mid)
+		var y := _graph.height(e, mid)
+		var surface := _graph.snap(at, RouteLine.SNAP, heading, true, false, true)
+		if surface.is_empty() or _graph.height(surface[0], surface[2]) - y <= LaneGraph.ROAD_LEVEL_GAP:
+			continue
+		var from := _graph.point_at(surface[0], surface[2], _graph.lane_offset(surface[0], surface[1]))
+		var hit := route.snap_car(from, heading, y)
+		var flat := route.snap_car(from, heading)
+		if hit.is_empty() or _graph.e_tn[hit[0]] < 0 or flat.is_empty() or _graph.e_tn[flat[0]] >= 0:
+			continue
+		r.car.global_position = Vector3(from.x, y, from.y)
+		r.car.rotation.y = atan2(-heading.x, -heading.y)
+		var dist := _graph.distances_from(_graph.e_b[hit[0]], false)
+		var trips := q.stand_trips(from)
+		_ok(not trips.is_empty(), "the tunnel reaches at least one open stand")
+		for trip: Dictionary in trips:
+			var stand := _stand(trip["stand"])
+			var metres := _graph.trip(dist, hit[0], hit[2], stand["edge"], stand["s"])
+			_near(trip["road"], metres, 0.01, "stand preview measures from the tunnel lane")
+		if not trips.is_empty():
+			var goal := _stand(trips[0]["stand"])
+			var ring: Vector3 = goal["ring"]
+			q._route.to_lane(goal["edge"], goal["s"], Vector2(ring.x, ring.z))
+			q._order = {"ring": ring}
+			q._progress(r.car.global_position.distance_to(ring), Jobs.ROAD_SAMPLE)
+			_near(q._best_r, q._route.remaining(hit[0], hit[2]), 0.01, "delivery progress measures from the tunnel lane")
+		return
+	_ok(false, "the lane graph has an overlapping surface lane above a driveable tunnel lane")
+
+
 ## The słoiki run: what it asks, what it claims, the names, the card.
 func _s_n_sloik() -> void:
 	# every address an office: nobody
@@ -4943,7 +5009,10 @@ func _s_o_guided() -> void:
 	q.phase = Activity.Phase.RUN
 	q._order = {"first": true, "stand": fs, "name": "Kępa", "customer": "Ania", "road": 900.0}
 	q._result_shown("done")
+	r.wallet.recorded_held = false
+	r.wallet.best.clear()
 	q._kebab_result()
+	_ok(r.wallet.recorded_held and r.wallet.held == 0, "G: the delivery's pay and time are one save")
 	_f(roundi((Jobs.FIRST_RECEIPT_LIFE - 1.0) * 60.0))
 	_ok(not q.idle() and not r.hud.body_en.contains("wallet") and not r.hud.body_en.contains("city is yours"),
 			"G: the receipt before WHAT NEXT? is short and stays long enough to read: %s" % r.hud.body_en)
@@ -5276,6 +5345,26 @@ func _short_order() -> void:
 	_ok(float(o["road"]) <= JobPlaces.DELIVERY_MAX and (o["door"] as Vector2).distance_to(Vector2(far_stand.x, far_stand.z)) <= JobPlaces.DELIVERY_MAX,
 			"S: a short trip there as well (%d m to the stand, %d m on)" % [roundi(float(offer.get("road", -1.0))), roundi(float(o["road"]))])
 	_notes.append("from Królewska %d m and %d m" % [roundi(float(offer.get("road", -1.0))), roundi(float(o["road"]))])
+	var reserved := q.next_stand
+	var other := -1
+	for j in q._stands.size():
+		if q.stand_open(j) and q.stand_ring(j).distance_to(far_stand) > Jobs.COOL_NEAR:
+			other = j
+			break
+	_ok(other >= 0, "S: a second open stand lies away from the reserved one")
+	if other < 0:
+		return
+	var other_ring := q.stand_ring(other)
+	_at(Vector2(other_ring.x, other_ring.z), 3.0)
+	_f(2)
+	_ok(q.idle() and q.short_on() and q.next_stand == reserved,
+			"S: stopping at another stand leaves the short order reserved")
+	_ok((_stand(reserved)["marker"] as Node3D).visible and not (_stand(other)["marker"] as Node3D).visible,
+			"S: only the reserved stand's ring is shown")
+	q.clear_next_stand()
+	_f(2)
+	_ok(q.stage == Jobs.Stage.ORDER and int(q._order.get("stand", -1)) == other,
+			"S: clearing the reservation lets the other stand offer an order")
 
 
 func _s_o_ends() -> void:
@@ -5470,7 +5559,7 @@ func _s_p_stands_file(data: Dictionary) -> void:
 		var at: Vector3 = _stand(i)["ring"]
 		r.car.global_position = at
 		var k: int = q.point_next_stand()
-		var want := _nearest_stand(Vector2(at.x, at.z), Vector2(-sin(r.car.rotation.y), -cos(r.car.rotation.y)))
+		var want := _nearest_stand(Vector2(at.x, at.z), Vector2(-sin(r.car.rotation.y), -cos(r.car.rotation.y)), at.y)
 		if k != want[0]:
 			bad += 1
 	_ok(bad == 0, "P: only reachable open stands from a closed stand (%d bad)" % bad)

@@ -161,6 +161,9 @@ func setup(world: World3D, data: Dictionary) -> void:
 
 
 func dispose() -> void:
+	if (active() or leaving()) and is_instance_valid(life.traffic):
+		var traffic: Traffic = life.traffic
+		traffic.crossing_lines = {}
 	if _instance.is_valid():
 		RenderingServer.free_rid(_instance)
 		_instance = RID()
@@ -183,7 +186,7 @@ func active() -> bool:
 	return not site.is_empty()
 
 
-## The lanes are free again, but the family is still running off beside them.
+## The encounter ended and the family is still running to or along the pavement.
 func leaving() -> bool:
 	return _leaving
 
@@ -687,6 +690,7 @@ func run_off(dt: float) -> void:
 	var span := from.distance_to(to)
 	var across: Vector2 = _run["across"]
 	var drawn := 0
+	var in_road := false
 	for i in COUNT:
 		if _left_by[i] < 0:
 			continue
@@ -694,14 +698,18 @@ func run_off(dt: float) -> void:
 		var goal := span * float(_left_by[i])
 		if not is_equal_approx(t, goal):
 			_cursor[i] = move_toward(t, goal, Boars.SPEED[Boars.FLEE] * dt)
+			in_road = in_road or (_cursor[i] > 0.0 and _cursor[i] < span)
 			var face := Boars.yaw_of(across if _left_by[i] == 1 else -across)
 			_draw(i, drawn, from.lerp(to, _cursor[i] / span) + _beside(i, across), face, SOW_SCALE if i == 0 else PIGLET_SCALE,
 					Boars.SPEED[Boars.FLEE], dt, 0.0, false, false)
 			drawn += 1
 		else:
 			drawn = _run_on(i, drawn, dt)
+	var traffic: Traffic = life.traffic
+	if not in_road and not traffic.crossing_lines.is_empty():
+		traffic.crossing_lines = {}
 	_look_t += dt
-	if drawn == 0 or (_look_t >= 0.25 and not _in_view(drawn)):
+	if drawn == 0 or (not in_road and _look_t >= 0.25 and not _in_view(drawn)):
 		_hide()
 		return
 	_mm.visible_instance_count = drawn
@@ -778,15 +786,19 @@ func step(dt: float, v: Array) -> void:
 
 func end() -> void:
 	var traffic: Traffic = life.traffic
-	traffic.crossing_lines = {}
+	var in_road := false
 	if active():
 		# Who never stepped out stays unseen; the rest leave by the nearer end.
+		var span: float = site["span"]
 		for i in COUNT:
 			var t := _cursor[i]
 			if t <= 0.0 and _beyond[i] <= 0.0 and _grown[i] == UNSEEN:
 				_left_by[i] = -1
-			elif t < float(site["span"]) and _beyond[i] <= 0.0:
-				_left_by[i] = int(t >= float(site["span"]) * 0.5)
+			elif t < span and _beyond[i] <= 0.0:
+				_left_by[i] = int(t >= span * 0.5)
+				in_road = in_road or t > 0.0
+	if not in_road:
+		traffic.crossing_lines = {}
 	_family.clear()
 	site = {}
 	positions.fill(Vector3.INF)

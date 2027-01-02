@@ -127,10 +127,10 @@ func snap_car(car_at: Vector2, heading: Vector2, height := INF) -> Array:
 ## The road metres left to the goal from where the car is (INF: no route, or the car is off the
 ## roads). The drop rules measure progress by this, not by the straight line: a one-way detour
 ## that leads away from the door in a straight line is still progress (PT-87).
-func road_left(car_at: Vector2, heading: Vector2) -> float:
+func road_left(car_at: Vector2, heading: Vector2, height := INF) -> float:
 	if _node < 0:
 		return INF
-	var hit := snap_car(car_at, heading)
+	var hit := snap_car(car_at, heading, height)
 	if hit.is_empty():
 		return INF
 	return remaining(int(hit[0]), float(hit[2]))

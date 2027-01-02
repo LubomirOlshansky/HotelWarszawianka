@@ -57,6 +57,8 @@ var donuts: Array[Donut] = []
 ## [{at: m where it begins, turn: 1 left / -1 right, number: 1..5, angle: rad}]
 var notes: Array[Dictionary] = []
 var stands: Array = []
+## Street-lamp feet among the stands, available on the prebuilt city too.
+var crowd_lamps := PackedVector2Array()
 ## The crews' cars off the road: {"car", "at": [x, z], "yaw": degrees} or {"tent": colour, ...}.
 var crews: Array = []
 ## Where no fence stands: [x, z, how far round it].
@@ -101,6 +103,8 @@ func _lay_stage(lane_graph: LaneGraph, row: Dictionary) -> void:
 	quiet = true
 	open_way = true
 	stands = row["stands"]
+	for lamp: Array in row.get("crowd_lamps", []):
+		crowd_lamps.append(Vector2(lamp[0], lamp[1]))
 	crews = row.get("crews", [])
 	open_at = row.get("no_fence", [])
 	bars = row.get("bars", [])

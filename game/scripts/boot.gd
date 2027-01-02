@@ -112,7 +112,7 @@ func _process(_dt: float) -> void:
 		# title says so and stays, and the trap's session file has the engine's errors.
 		_failed = true
 		push_error("boot: %s did not load" % game)
-		title.problem = Lang.pick("Nie udało się wczytać gry. Zainstaluj ją ponownie.", "The game could not be loaded. Please install it again.")
+		_say_failed()
 		title.refresh()
 		return
 	load_ms = Time.get_ticks_msec() - _t0
@@ -132,6 +132,13 @@ static func wait_frame() -> void:
 func _on_language_chosen(code: String) -> void:
 	_settings.lang = code
 	_settings.save()
+	if _failed:
+		_say_failed()
+
+
+## Keep the failure on the title in the language the player just picked.
+func _say_failed() -> void:
+	title.problem = Lang.pick("Nie udało się wczytać gry. Zainstaluj ją ponownie.", "The game could not be loaded. Please install it again.")
 
 
 ## The game's scene takes this one's place in one step, so the tree always has a current scene.

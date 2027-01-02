@@ -37,6 +37,10 @@ const NOSE := -2.75
 const AXLE := 1.05
 const GAP := 0.12
 const TAIL := 2.0
+## The flat tread of the ten-sided tyre sits on the ground.
+const TYRE_RADIUS := 0.4
+const TYRE_SIDES := 10
+const HUB_HEIGHT := TYRE_RADIUS * cos(PI / TYRE_SIDES)
 ## The most it turns against the car (radians), and how fast backing up straightens it (1/s).
 const FOLD := 1.05
 const STRAIGHTEN := 3.0
@@ -227,9 +231,14 @@ static func _build(s: Models.Shape) -> void:
 	s.box(Vector3(0, 0.55, (NOSE - 0.95) * 0.5), Vector3(0.14, 0.12, -NOSE - 0.9), frame)
 	for sgn: float in [-1.0, 1.0]:
 		s.box(Vector3(sgn * 0.35, 0.6, -1.2), Vector3(0.1, 0.1, 0.7), frame)
-	s.box(Vector3(0, 0.6, NOSE), Vector3(0.24, 0.2, 0.3), Models.fin(CHROME))
+	# The bumper is recessed at coupling height. Keep the joint's pivot where it is and
+	# let the coupling's housing reach forward to the bumper.
+	s.box(Vector3(0, 0.6, NOSE - 0.075), Vector3(0.24, 0.2, 0.64), Models.fin(CHROME))
 	s.box(Vector3(0.2, 0.42, -1.75), Vector3(0.09, 0.6, 0.09), Models.fin(CHROME))
 	s.box(Vector3(0, 0.62, 0.8), Vector3(1.5, 0.16, 3.5), frame)
+	s.box(Vector3(0, HUB_HEIGHT, AXLE), Vector3(2.12, 0.09, 0.1), frame)
+	for x: float in [-0.65, 0.65]:
+		s.box(Vector3(x, (HUB_HEIGHT + 0.54) * 0.5, AXLE), Vector3(0.12, 0.21, 0.16), frame)
 	# The back: planks, boxes for the young ones, low boards all round with a cream rail.
 	s.box(Vector3(0, FLOOR - 0.06, 0.8), Vector3(1.96, 0.12, 3.56), Models.fin(PLANK))
 	for k in 5:
@@ -244,7 +253,7 @@ static func _build(s: Models.Shape) -> void:
 		for z: float in [-0.35, 0.8, 1.95]:
 			s.box(Vector3(sgn * 1.0, mid, z), Vector3(0.04, 0.6, 0.09), deep)
 		s.box(Vector3(sgn * 1.12, 0.86, AXLE), Vector3(0.3, 0.06, 1.0), cream, true)
-		s.wheel(Vector3(sgn * 1.12, 0.4, AXLE), 0.4, 0.24, 10, sgn, Models.fin(TYRE), cream, 0, false, 0.6)
+		s.wheel(Vector3(sgn * 1.12, HUB_HEIGHT, AXLE), TYRE_RADIUS, 0.24, TYRE_SIDES, sgn, Models.fin(TYRE), cream, 0, false, 0.6)
 		s.box(Vector3(sgn * 0.78, 0.72, 2.6), Vector3(0.22, 0.13, 0.05), Models.fin(LAMP))
 	for z: float in [-0.97, 2.57]:
 		s.box(Vector3(0, mid, z), Vector3(1.98, BOARD - FLOOR + 0.2, 0.06), blue, true)

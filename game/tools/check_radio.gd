@@ -25,6 +25,8 @@ extends SceneTree
 ## (tools/verify.sh turns a "radio: WARN" line into a WARN row).
 ##   godot --headless --path game --script res://tools/check_radio.gd
 
+const GreetingClips := preload("res://scripts/greeting_clips.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 const Radio := preload("res://scripts/radio.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -222,8 +224,11 @@ func _check_radio(problems: Array[String]) -> void:
 		if cap != expect:
 			problems.append("%s: caption '%s' (expected '%s')" % [label, cap, expect])
 		# Looping: one track loops, a playlist does not.
-		var stream: Variant = radio._stream_of(first)
-		if stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop != (n == 1):
+		await _wait_for_streams(radio)
+		var stream := radio._player.stream as AudioStreamOggVorbis
+		if stream == null or stream.resource_path != first["file"]:
+			problems.append("%s: the tuned track never reached the player" % label)
+		elif stream.loop != (n == 1):
 			problems.append("%s: loop is %s with %d track(s)" % [label, (stream as AudioStreamOggVorbis).loop, n])
 		# A skip walks the playlist in its order, and wraps after n.
 		changed.clear()
@@ -239,6 +244,7 @@ func _check_radio(problems: Array[String]) -> void:
 			problems.append("%s: skipping gave %s, the playlist says %s" % [label, seen, titles])
 		if changed.size() != n + 1:
 			problems.append("%s: %d skips made %d track_changed signals" % [label, n + 1, changed.size()])
+		await _wait_for_streams(radio)
 		# Housekeeping (2026-11-19): after n + 1 skips the radio holds one stream per station and
 		# the next one, never every song played; the next is asked of the loader thread ahead.
 		var held := radio.held_streams()
@@ -251,12 +257,32 @@ func _check_radio(problems: Array[String]) -> void:
 			problems.append("%s: no next file with %d tracks" % [label, n])
 		if n > 1 and ahead != "" and radio._ahead != ahead and not held.has(ahead):
 			problems.append("%s: the next track %s is not read ahead" % [label, ahead])
+		if info["id"] == Radio.DAY_DEFAULT and n > 1:
+			radio.tune(-1, true)
+			for frame in 120:
+				if radio._ahead == "":
+					break
+				await process_frame
+			if radio._ahead != "":
+				problems.append("%s: read-ahead remained after tuning Off" % label)
+			radio.tune(i, true)
 		if n == 1:
 			_check_seam(radio.current_track(), label, problems)
 	radio.next()
 	if radio.station != -1 or radio.label() != "OFF" or radio.caption() != "":
 		problems.append("after the last station next() did not turn the radio off")
 	radio.queue_free()
+
+
+## Keep skips back to back, then give the reader frames to catch up before checking its cache.
+func _wait_for_streams(radio: Node) -> void:
+	var file: String = radio.current_track()["file"]
+	var next: String = radio.next_file()
+	for frame in 120:
+		var held: Array = radio.held_streams()
+		if held.has(file) and (next == "" or held.has(next) or radio._ahead == next):
+			return
+		await process_frame
 
 
 ## Decodes a second either side of a single track's loop point: no step bigger than the
@@ -563,6 +589,21 @@ func _host_run(radio: Node, si: int, look: Array, seconds: float, problems: Arra
 ## the weather with the temperature in good Polish ("1 stopień", "22 stopnie", "20 stopni"), a
 ## sign-off, nothing left as {t}; the Polish fits the ticker (at most 160 characters).
 func _check_greeting(problems: Array[String]) -> void:
+	# Headless skips playback, so exercise the tuning connection with the duck already held.
+	var radio := Radio.new()
+	root.add_child(radio)
+	for index: int in [-1, 1]:
+		radio.tune(0, true)
+		var greeting := GreetingClips.new()
+		root.add_child(greeting)
+		greeting._follow(radio)
+		Sfx.duck("greeting")
+		radio.tune(index, true)
+		if not greeting.is_queued_for_deletion() or Sfx.ducked("greeting"):
+			problems.append("retuning to %d left the greeting or its radio duck active" % index)
+		greeting.queue_free()
+		Sfx.release("greeting")
+	radio.queue_free()
 	# The spoken greeting (greeting_clips.gd): every part of the day and every sky has its clip.
 	for part: String in ["morning", "day", "evening", "night"]:
 		for name: String in ["hello_" + part, "bye_" + part]:

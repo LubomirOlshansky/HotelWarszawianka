@@ -286,6 +286,8 @@ var crowd_flag := 1
 ## Phone A/B runs use the original box meshes wherever the light figures draw.
 var box_people := false
 var night_log := false
+## --folk-drill (with --probe): the benches near the view empty one after another, all the while (bench_folk.gd `drill`).
+var folk_drill := false
 var night_hub_flag := false
 var bus_log := false
 var honk_frames: Array[int] = []
@@ -1374,6 +1376,8 @@ func parse_with(args: PackedStringArray) -> void:
 			crowd_flag = clampi(int(arg.trim_prefix("--crowd=")), 0, 2)
 		elif arg == "--box-people":
 			box_people = true
+		elif arg == "--folk-drill":
+			folk_drill = true
 		elif arg == "--night-log":
 			night_log = true
 		elif arg == "--night-hub":

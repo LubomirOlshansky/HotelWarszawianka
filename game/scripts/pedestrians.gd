@@ -22,6 +22,8 @@ const FIXED := 12
 const GUESTS := 48
 ## The first stop rows: people waiting under a bus shelter's roof (buses.gd `WAIT_SLOTS`).
 const SHELTERED := 10
+## Custom alpha's bit 3 marks a sheltered passenger for the umbrella mesh and actor pose.
+const SHELTERED_ALPHA := 8.0
 ## The night-buses loop: people waiting at the bus stops (buses.gd `set_stop`), after the guests:
 ## +0 draw calls.
 const STOPS := 16
@@ -649,9 +651,8 @@ func take_guests(buf: PackedFloat32Array) -> void:
 ## SHELTERED stop rows) have none, an open one stuck out of the roof (31 Dec 2026).
 func _no_umbrella_under_roofs(drawn: PackedFloat32Array) -> PackedFloat32Array:
 	var out := drawn.duplicate()
-	var first := MAX + FIXED + GUESTS
 	for k in _order.size():
-		if _order[k] >= first and _order[k] < first + SHELTERED:
+		if fposmod(drawn[k * 16 + 15], 16.0) >= SHELTERED_ALPHA:
 			for j: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
 				out[k * 16 + j] = 0.0
 	return out
@@ -664,6 +665,8 @@ func set_stop(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) ->
 	var s := sin(yaw)
 	# Waiting people show looks too (a bag, a phone...), the same one for a slot.
 	var a := trousers + 16.0 * Models.person_look(7001 + i)
+	if i < SHELTERED:
+		a += SHELTERED_ALPHA
 	var row := PackedFloat32Array([c, 0.0, s, at.x, 0.0, 1.0, 0.0, at.y, -s, 0.0, c, at.z, shirt.r, shirt.g, shirt.b, a])
 	for k in 16:
 		_stop_buf[b + k] = row[k]

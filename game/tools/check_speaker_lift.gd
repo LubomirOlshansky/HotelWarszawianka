@@ -74,7 +74,7 @@ func _run() -> void:
 	_whole_run()
 	_scene_again()
 	_wild_run()
-	_given_up()
+	await _given_up()
 	# The mixer lets go of a stopped track some moments later, on its own thread: a quit before that leaves the track's
 	# four objects behind and a warning that fails the step (CI, 2026-12-26).
 	var until := Time.get_ticks_msec() + 5000
@@ -275,6 +275,7 @@ func _whole_run() -> void:
 	_hud.press(0)
 	_ok(_lift.phase == Activity.Phase.RUN and _flying and _lift.stage == SpeakerLift.Stage.FLY, "taking the job does not take off")
 	_ok(_jumps == 1 and _hour == 22.0, "a yes at 05:58 does not wait for the night")
+	_ok(_lift._scene_script == null, "accepting the job loaded the police scene on the main thread")
 	_hook()
 	_ok(_lift._music != null and Sfx.ducked("speakers"), "the hook does not start the music, or the radio plays under it")
 	_ok(_director.load_words().size() == 2 and str(_director.load_words()[0]) != "", "the helicopter may land with the stack under it")
@@ -428,7 +429,28 @@ func _wild_run() -> void:
 func _given_up() -> void:
 	_to_start()
 	_lift.start()
+	# Keep the loaded art alive so the synthetic request is a cache hit, even in headless.
+	var cached := load(SpeakerLift.ART) as RavePartyArt
+	if cached != null and ResourceLoader.load_threaded_request(SpeakerLift.ART) == OK:
+		_lift._asked[SpeakerLift.ART] = true
+		_lift.drop(true)
+		var until := Time.get_ticks_msec() + 1000
+		while ResourceLoader.load_threaded_get_status(SpeakerLift.ART) == ResourceLoader.THREAD_LOAD_IN_PROGRESS \
+				and Time.get_ticks_msec() < until:
+			await process_frame
+		_lift._tick(DT)
+		await process_frame
+		_lift._tick(DT)
+		var drained := ResourceLoader.load_threaded_get_status(SpeakerLift.ART) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+		_ok(drained and _lift._asked.is_empty(), "giving up before the hook left an open art request")
+		if not drained:
+			ResourceLoader.load_threaded_get(SpeakerLift.ART)
+	else:
+		_ok(false, "could not create the cached art request")
+	_to_start()
+	_lift.start()
 	_hook()
+	_ok(_lift._rig != null, "retry after giving up does not build the rig")
 	var zl := _wallet.zl
 	_track = weakref(_lift._music.get_stream_playback())
 	_lift.drop(true)

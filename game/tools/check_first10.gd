@@ -316,11 +316,46 @@ func _lesson_guide(w: Wallet, hud: CanvasLayer, car: CharacterBody3D, director: 
 	return guide
 
 
+## Exercise the touch and its mouse click through the viewport before the lesson can advance.
+func _pause_during_gas(hud: Hud) -> void:
+	hud._relayout()
+	var presses: Array[bool] = []
+	var opened := func() -> void: presses.append(true)
+	hud.settings_pressed.connect(opened)
+	var tap := InputEventScreenTouch.new()
+	tap.position = hud._gear.get_global_rect().get_center()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = tap.position
+	click.global_position = tap.position
+	var aim := InputEventMouseMotion.new()
+	aim.position = tap.position
+	root.push_input(aim, true)
+	var hovered := root.gui_get_hovered_control()
+	for down: bool in [true, false]:
+		tap.pressed = down
+		click.pressed = down
+		click.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		root.push_input(tap, true)
+		root.push_input(click, true)
+	_expect(presses.size() == 1 and hud.lesson_step() == LessonSteps.LessonStep.GAS and not hud._lesson_done,
+			"lesson: Pause works once without completing GAS (presses %d, step %d, hovered %s)"
+			% [presses.size(), hud.lesson_step(), hovered.name if hovered != null else &"none"])
+	hud.settings_pressed.disconnect(opened)
+	tap.position = Vector2(hud.safe_rect().get_center().x, hud._row_bottom() * 0.5)
+	tap.pressed = true
+	_expect(hud._lesson_input(tap), "lesson: a tap away from the controls is still consumed")
+	tap.pressed = false
+	tap.canceled = true
+	hud._lesson_input(tap)
+
+
 func _drive_lesson() -> void:
 	var w := _fresh()
 	First10.prepare_career(w)
 	var hud := Hud.new()
 	root.add_child(hud)
+	await hud.setup_minimap({"areas": [], "roads": [], "landmarks": [], "bounds": [-900.0, -600.0, 900.0, 600.0]})
 	hud.set_scheme(DriveControls.CLASSIC)
 	var director := First10.Activities.new()
 	var car := Car.new()
@@ -334,6 +369,7 @@ func _drive_lesson() -> void:
 	hud.messages.clear()
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == LessonSteps.LessonStep.GAS and hud.spotlight_target() == "gas", "lesson: GAS on the first free drive")
+	_pause_during_gas(hud)
 	car.throttle = 1.0
 	guide._lesson_frame(STEP)
 	car.throttle = 0.0
@@ -1382,6 +1418,8 @@ func _steps() -> void:
 	_expect(old == ["kebab", "ride", "race"], "an old save ticks the kebab, the ride and the race quietly: %s" % [old])
 	_expect(FirstSteps.from_wallet({}, {}).is_empty(), "a fresh save ticks nothing")
 	_expect(FirstSteps.from_wallet({}, {}, true) == ["garage"], "a save with something bought at Mirek's ticks the garage quietly")
+	_expect(not FirstSteps.bought({}, {"roof_tree": 1}, false) and FirstSteps.bought({}, {"wing": 1}, false),
+			"a starter gift does not imply a visit, while a non-starter purchase does")
 	# F 2026-12-10 ("always randomly an arrow to Mirek's garage"): the "what next?" arrow is help, not
 	# a nag. A step gets it at most WHAT_NEXT_MAX times in the save, and the steps with no place never.
 	var all_left: Array[String] = FirstSteps.left({})
@@ -1453,9 +1491,26 @@ func _steps_saved_at_event() -> void:
 	garage.mode = "remote"
 	garage.opened.emit()
 	_expect(not w.intro.has("fs_garage"), "Mirek's roof screen in the street does not count as a garage visit")
+	var gift := preload("res://scripts/garage.gd").new()
+	gift.wallet = w
+	gift.mode = "remote"
+	gift.earn_gift(true)
+	_expect(gift.take_gift("roof_tree") == "gift", "Mirek's gift can be taken before visiting the garage")
+	gift.free()
+	guide.free()
+	w.free()
+	loaded.free()
+	w = Wallet.new()
+	w.path = PATH
+	w.load_save()
+	guide = First10.new()
+	guide.wallet = w
+	guide.garage = garage
+	guide.setup(false)
+	guide.begin()
+	_expect(not w.intro.has("fs_garage"), "a reloaded starter gift leaves the garage step open")
 	garage.mode = "mirek"
 	garage.opened.emit()
-	loaded.free()
 	loaded = Wallet.new()
 	loaded.path = PATH
 	loaded.load_save()

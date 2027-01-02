@@ -10,6 +10,7 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
+const Solidity := preload("res://scripts/solidity.gd")
 
 ## Marszałkowska's frame here: `s` metres north along the street from FRAME_O, `t` metres east
 ## of it (the east carriageway's middle is t 17, its kerb 21.6, the cycle path 26-28, the stores'
@@ -106,11 +107,10 @@ const PASAZ_MASTS := [[-139.53, 66.57], [-115.47, 67.32], [-106.25, 72.35], [-79
 ## view is on the start (pedestrians.gd set_busy).
 const BUSY_BANDS := [[-200.0, 330.0, -30.0, -13.0], [-200.0, 330.0, 22.0, 37.0]]
 ## The round concrete tubs along the east kerb, the street's signature in every photo of 2024-26
-## (31 Dec 2026), as `s` in the frame at t TUB_T: by Junior and by the towers' pavilions. Left out:
+## (31 Dec 2026), as `s` in the frame: by Junior and by the towers' pavilions. Left out:
 ## the crossings, the kebab ring at s 151 with room to drive up to it, the lamps and the stop.
 const TUBS := [74.6, 79.2, 83.8, 88.4, 97.2, 101.8, 106.4, 111.0, 115.6, 120.2, 129.8,
 		196.0, 200.6, 228.4, 233.0]
-const TUB_T := 23.6
 const TUB_SIZE := Vector2(1.7, 1.45)
 const TUB_FLOWERS := ["#d8475a", "#f2c94c", "#e9e4f0"]
 ## The kinds that stand on a tram island (centrum.json `platforms`): on its top
@@ -162,7 +162,7 @@ func build() -> void:
 			"plates":
 				var names: PackedStringArray = String(item[3]).split("|")
 				Props.add_street_plates(st, xf, names[0], names[1] if names.size() > 1 else "",
-						not bool(ctx.get("low", false)))
+						bool(ctx.get("low", false)))
 			"shelter":
 				Props.add_tram_shelter(st, xf)
 			"stop":
@@ -221,13 +221,30 @@ func _pasaz_masts(st: SurfaceTool) -> void:
 		count += 1
 
 
+## The world position of a tub at distance `s` along the street.
+static func tub_at(s: float) -> Vector2:
+	# The widened asphalt by Junior and the bus bay have different kerb lines.
+	# The bus bay also has a yellow stripe on the pavement side of its kerb.
+	var t := 23.6
+	if s < 150.0:
+		t = 24.5
+	elif s > 220.0:
+		t = 25.3
+	return FRAME_O + FRAME_S * s + FRAME_T * t
+
+
+## How far over the paving a tub stands: five are on the slab of Junior's bus stop (a `platform` line of the map).
+static func tub_lift(s: float) -> float:
+	return float(Solidity.type_row(&"platform")["height"]) if s > 100.0 and s < 121.0 else 0.0
+
+
 ## The tubs of TUBS: a bowl, a bush over its rim (each turned and sized a little differently) and
 ## its flowers. Drive-through like the other planters. ~75 triangles each.
 func _kerb_tubs(st: SurfaceTool) -> void:
 	var yaw := atan2(FRAME_S.x, FRAME_S.y) - PI * 0.5
 	for i in TUBS.size():
-		var p := FRAME_O + FRAME_S * float(TUBS[i]) + FRAME_T * TUB_T
-		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y), p.y))
+		var p := tub_at(TUBS[i])
+		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y) + tub_lift(TUBS[i]), p.y))
 		Props.add_planter_bowl(st, xf, TUB_SIZE, Color("#a9a398"))
 		var turned := xf.rotated_local(Vector3.UP, i * 1.9)
 		var high := 0.98 + 0.12 * (i % 3)

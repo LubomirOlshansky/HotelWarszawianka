@@ -21,6 +21,7 @@ signal opened
 signal closed
 
 const KADR_PATH := "res://data/kadr.json"
+const Gamepad := preload("res://scripts/gamepad.gd")
 const PHOTOS := "user://photos"
 const YAW_PER_PT := 0.45
 const PITCH_PER_PT := 0.3
@@ -75,6 +76,7 @@ var _hint_pl: Label
 var _hint_en: Label
 var _buttons := {}
 var _open := false
+var _shoot_armed := true
 var _touches := {}
 var _pinch := 0.0
 var _saved_left := 0.0
@@ -151,6 +153,7 @@ func open(at: Vector3, from_yaw: float, from_pitch: float, from_size: float) -> 
 		cam.near = 1.0
 		world.add_child(cam)
 	_open = true
+	_shoot_armed = not Input.is_action_pressed("ui_accept")
 	layer.visible = true
 	_saved.visible = false
 	if hud != null:
@@ -187,6 +190,11 @@ func close() -> void:
 	closed.emit()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _open:
+		close()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _open:
 		return
@@ -196,6 +204,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			or (button != null and button.pressed and button.button_index in [JOY_BUTTON_B, JOY_BUTTON_BACK]):
 		close()
 		get_viewport().set_input_as_handled()
+	elif button != null:
+		if button.button_index == JOY_BUTTON_A:
+			if not button.pressed:
+				_shoot_armed = true
+			elif _shoot_armed:
+				shoot()
+			get_viewport().set_input_as_handled()
+		elif button.pressed and button.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+			zoom_by(1.0 / 1.25 if button.button_index == JOY_BUTTON_DPAD_UP else 1.25)
+			get_viewport().set_input_as_handled()
 
 
 func _place_camera() -> void:
@@ -219,6 +237,12 @@ func zoom_by(factor: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if _open:
+		if not Input.is_action_pressed("ui_accept"):
+			_shoot_armed = true
+		var stick := Gamepad.stick()
+		if stick != Vector2.ZERO:
+			orbit(-stick.x * 90.0 * dt, stick.y * 45.0 * dt)
 	if _saved_left > 0.0:
 		_saved_left -= dt
 		if _saved_left <= 0.0:
@@ -391,6 +415,11 @@ static func snap(vp: Viewport, cut: Rect2, out: Vector2i) -> Image:
 	return img
 
 
+## The ordinary photo result follows the file-write outcome in both languages.
+static func saved_words(path: String) -> Array:
+	return ["ZAPISANO", "SAVED"] if not path.is_empty() else ["NIE ZAPISANO ZDJĘCIA", "PHOTO NOT SAVED"]
+
+
 ## Takes the photo: the UI off for a frame, the screen saved as a PNG, a Kadr checked. Returns
 ## the path ("" when the screen gave no image: the headless runs).
 func shoot() -> String:
@@ -408,6 +437,7 @@ func shoot() -> String:
 		path = "%s/fotka_%04d%02d%02d_%02d%02d%02d_%03d.png" % [PHOTOS, t["year"], t["month"], t["day"], t["hour"],
 				t["minute"], t["second"], Time.get_ticks_msec() % 1000]
 		if img.save_png(path) != OK:
+			DirAccess.remove_absolute(path)
 			path = ""
 	last_path = path
 	if blip.is_valid():
@@ -417,7 +447,7 @@ func shoot() -> String:
 	if log_on:
 		print("fotka: saved %s (%dx%d)" % [ProjectSettings.globalize_path(path) if path != "" else "nothing (no image here)",
 				img.get_width() if img != null else 0, img.get_height() if img != null else 0])
-	var said := [Lang.pick("ZAPISANO", "SAVED"), ""]
+	var said := saved_words(path)
 	if not k.is_empty():
 		said = _kadr(k, path)
 	elif log_on:

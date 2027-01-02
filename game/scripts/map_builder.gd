@@ -18117,6 +18117,8 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			for i: int in members:
 				placed.append(spots[i])
 			mmi.set_meta(&"r2_spots", placed)
+		if mesh != null and (mesh == _shared.get("bench") or mesh == _shared.get("bench_chopin")):
+			_note_seats(mmi, spots, members, 0.0 if mesh == _shared["bench"] else 0.15)
 		(parent if parent != null else _out).add_child(mmi)
 		if post_kind != &"":
 			mmi.set_meta(RoadPosts.KIND_META, post_kind)
@@ -18124,6 +18126,21 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			_posts.draw(mmi, members, post_slots, wet_offsets)
 		made.append(mmi)
 	return made
+
+
+## Where the benches of a tile stand, for the people who sit on them (bench_folk.gd): x, y, z (the seat
+## 0.45 m above y) and the turn (radians) of each, kept on the node, so the prebuilt city has them
+## without reading the renderer's buffer. Any other node of the city may carry the same group and meta.
+const SEATS := &"seats"
+
+
+func _note_seats(node: Node3D, spots: Array[Transform3D], members: Array, lift: float) -> void:
+	var out := PackedFloat32Array()
+	for i: int in members:
+		var x := spots[i]
+		out.append_array([x.origin.x, x.origin.y + lift, x.origin.z, atan2(x.basis.z.x, x.basis.z.z)])
+	node.set_meta(SEATS, out)
+	node.add_to_group(SEATS, true)
 
 
 ## A faceted crown: an icosahedron cut once (an icosphere), stretched a little, flat-shaded.
@@ -18557,12 +18574,14 @@ static func parked_faces(t: Transform3D) -> PackedVector3Array:
 	return out
 
 
-## `t` leaned to the ground under its four wheels, `half` m to each side and `reach` m to the front and back.
-func _on_slope(t: Transform3D, half: float, reach: float) -> Transform3D:
+## A parked car's drawing follows the ground under its four wheels, both at build and on a bay restore.
+static func parked_draw_pose(t: Transform3D, ground: Callable) -> Transform3D:
+	var half := 0.7
+	var reach := 1.35
 	var side := t.basis.x.normalized() * half
 	var fore := t.basis.z.normalized() * reach
 	var rise := func(d: Vector3) -> float:
-		return terrain_height(t.origin.x + d.x, t.origin.z + d.z) - terrain_height(t.origin.x - d.x, t.origin.z - d.z)
+		return float(ground.call(t.origin.x + d.x, t.origin.z + d.z)) - float(ground.call(t.origin.x - d.x, t.origin.z - d.z))
 	var x := (side * 2.0 + Vector3.UP * clampf(rise.call(side), -half, half)).normalized()
 	var z := (fore * 2.0 + Vector3.UP * clampf(rise.call(fore), -reach, reach)).normalized()
 	var up := z.cross(x).normalized()
@@ -18862,7 +18881,7 @@ func _build_street_furniture() -> void:
 	# (Tamka, 2026-12-31). The colliders and the soft things keep the level box.
 	var drawn: Array[Transform3D] = []
 	for t: Transform3D in spots:
-		drawn.append(_on_slope(t, 0.7, 1.35))
+		drawn.append(parked_draw_pose(t, terrain_height))
 	for mmi in _tree_multimesh(_shared["parked"], _shared["car_paint"], drawn, paints, [], null, PARKED_TILE):
 		mmi.add_to_group(SMALL_CASTERS, true)
 	# Parked cars are obstacles too: their colliders filed as ever (`Solid_parked`), so with the soft
@@ -20956,7 +20975,7 @@ func _build_props() -> void:
 		list.append_array([columns[i], columns[i + 1], columns[i + 2]])
 		tints.append(Color(POSTER[int(absf(float(columns[i]) * 7.0 + float(columns[i + 1]) * 3.0)) % POSTER.size()]))
 	_props(_shared["column"], metal, list, 0.0, tints)
-	var shelters := _open_prop_rows(data.get("shelters", []), plots)
+	var shelters := shelter_rows(data.get("shelters", []))
 	var glows: Array[Color] = []
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
@@ -20999,6 +21018,14 @@ func _in_shelter(at: Vector2) -> bool:
 		if mid.distance_squared_to(at) < 6.0 and Geometry2D.is_point_in_polygon(at, PropRoom.corners(mid, float(rows[i + 2]), PropRoom.HALF[&"shelter"])):
 			return true
 	return false
+
+
+## The shelter placements shared by the drawn city, its colliders and the bus stops.
+func shelter_rows(rows: Array) -> Array:
+	if rows.is_empty():
+		return rows
+	var plots: Array = _marks.prop_free if _marks != null else Landmarks.prop_exclusions(index_data.get("platforms", []))
+	return _open_prop_rows(rows, plots)
 
 
 ## Where the map's tree trunks and lamps stand, by cells of 8 m, for `_post_in_car`.

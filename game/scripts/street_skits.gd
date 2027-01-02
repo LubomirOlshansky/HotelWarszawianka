@@ -340,7 +340,7 @@ func say(dialogue: Node, member: String, tag: String) -> void:
 		return
 	if not mouths.has(member):
 		var player := cast
-		mouths[member] = func() -> Vector3: return player.at(member)
+		mouths[member] = func() -> Vector3: return player.head(member)
 	dialogue.say_reaction(mouths[member], "", LINES, tag, 2.8, Color("#ffc21a"), 3.0, true, "street_skit")
 
 

@@ -82,6 +82,7 @@ func _initialize() -> void:
 	_view.open(_spec(8.6))
 	await process_frame
 	_pad()
+	_skip_interruptions()
 	await _test_version()
 
 
@@ -152,11 +153,53 @@ func _test_version() -> void:
 	tap.position = view._buttons[1].get_global_rect().get_center()
 	view._input(tap)
 	_expect(view.beat == Tasting2.Beat.SHOWN and not view._show_portion, "tasting2: the second button shows the delivery")
+	var down := InputEventJoypadButton.new()
+	down.button_index = JOY_BUTTON_DPAD_DOWN
+	down.pressed = true
+	var confirm := InputEventJoypadButton.new()
+	confirm.button_index = JOY_BUTTON_A
+	confirm.pressed = true
+	for choose_delivery: bool in [true, false]:
+		view._go(Tasting2.Beat.CHOOSE)
+		view._process(0.5)
+		if choose_delivery:
+			view._input(down)
+		view._input(confirm)
+		_expect(view.beat == Tasting2.Beat.SHOWN and view._show_portion != choose_delivery,
+				"tasting2: D-pad down then A shows delivery, A alone shows portion (down %s)" % choose_delivery)
 	tap.position = view._skip.get_global_rect().get_center()
 	view._input(tap)
 	for i in 30:
 		view._process(1.0 / 30.0)
 	_expect(got.size() == 1 and bool(got[0]["skipped"]) and not view.inside, "tasting2: a held skip ends it, marked skipped: %s" % [got])
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	for lost: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+			Node.NOTIFICATION_APPLICATION_PAUSED]:
+		for input: InputEvent in [tap, esc, back]:
+			view.open(spec)
+			tap.position = view._skip.get_global_rect().get_center()
+			view._input(input)
+			view._process(Tasting2.SKIP_S * 0.5)
+			_expect(view._skip_t > 0.0, "tasting2: the input started a skip hold")
+			view.notification(lost)
+			view._process(Tasting2.SKIP_S)
+			_expect(view.inside and view._skip_t == 0.0, "tasting2: focus loss %d cancels the skip hold" % lost)
+	got.clear()
+	view.open(spec)
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(view.inside, "tasting2: the first Android Back keeps the scene open")
+	view._process(2.01)
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(view.inside, "tasting2: Android Back after two seconds starts a new confirmation")
+	view._process(0.1)
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(not view.inside and got.size() == 1 and bool(got[0]["skipped"]),
+			"tasting2: the second Android Back within two seconds skips")
 	view.free()
 	_tested = true
 
@@ -187,6 +230,45 @@ func _pad() -> void:
 	view.tasting.t = Tasting.CARD_S + 0.1
 	view._input(a)
 	_expect(view.tasting.done(), "C08: A did not acknowledge the palm tasting receipt")
+	view.free()
+
+
+## Losing focus releases every skip input; Android Back asks for a second press.
+func _skip_interruptions() -> void:
+	var view := TastingUi.new()
+	root.add_child(view)
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_B
+	pad.pressed = true
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	for lost: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+			Node.NOTIFICATION_APPLICATION_PAUSED]:
+		view.open(_spec(8.6))
+		view._process(0.01)
+		view.dry_frame()
+		touch.position = view._origin() + view._skip_rect.get_center() * view._scale()
+		view._input(touch)
+		view._input(key)
+		view._input(pad)
+		view._process(Tasting.SKIP_S * 0.5)
+		_expect(view.tasting.skip_t > 0.0 and view._skip_held and view._key_skip and view._pad_skip,
+				"touch, Esc and B hold Skip before notification %d" % lost)
+		view.notification(lost)
+		view._process(Tasting.SKIP_S)
+		_expect(not view.tasting.skipped and view.tasting.skip_t == 0.0, "focus loss %d cancels every skip hold" % lost)
+	view.open(_spec(8.6))
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(not view.tasting.skipped, "the first Android Back keeps the scene open")
+	view._process(2.01)
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(not view.tasting.skipped, "Android Back after two seconds starts a new confirmation")
+	view._process(0.1)
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(view.tasting.skipped, "a second Android Back within two seconds skips")
 	view.free()
 
 
