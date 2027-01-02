@@ -686,7 +686,7 @@ fi
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
 # STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped. Every step that runs a
 # road or lane tool belongs here (tools/ci_tier.py --selftest fails when one is left out).
-STEPS_ROADS=(map roads lanelines streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang openpassages portbridge varsolot mdmground objects tramstops drive stuckspots
+STEPS_ROADS=(map roads streetrows lanelines streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang openpassages portbridge varsolot mdmground objects tramstops drive stuckspots
 	roadlayers roadprofiles roadtruth lanechanges tapers karowaroad footroad)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
@@ -2282,6 +2282,16 @@ for s in $want; do
 		# Loop MW-2: the storefronts and parodies (Frogs, venues, Leżaks, metro, stamps, eggs).
 		parodies) check parodies '^check_parodies:' --script res://tools/check_parodies.gd ;;
 		chainfronts) check chainfronts '^check_chain_fronts:' --script res://tools/check_chain_fronts.gd ;;
+		# Surveyed ground floors on drawn walls, with the same triangles in the packed sector.
+		streetrows)
+			if ! python3 -I $ROOT/tools/check_street_rows.py > $logs/streetrows-data.log 2>&1; then
+				row FAIL streetrows 0 "survey data ($logs/streetrows-data.log)"
+				continue
+			fi
+			local -a packed=()
+			[[ -f $GAME/map/index.res ]] && packed=(--prebuilt --all)
+			check streetrows '^check_street_rows:' --script res://tools/check_street_rows.gd --quit-after 1200 -- --nosave "${packed[@]}"
+			;;
 		# Petrol stations (2026-12-22): every modelled station's layout, its built colliders and its car routes.
 		fuelstations) check fuelstations '^check_fuel_stations:' --script res://tools/check_fuel_stations.gd ;;
 		# Loop jobs-2: the courier race, the Leżak round-up, the payphone and E40.
@@ -2466,6 +2476,8 @@ for s in $want; do
 		campus) check campus '^check_campus:' --script res://tools/check_campus.gd ;;
 		# The tram fleet: the newest tram, the old pairs and today's, on the real tracks.
 		tramfleet) check tramfleet '^check_tram_fleet:' --script res://tools/check_tram_fleet.gd ;;
+		# The gravel and green track profiles in the ground surface, including their end ramps.
+		trambeds) check trambeds '^check_tram_beds:' --quit-after 120 --script res://tools/check_tram_beds.gd -- --nosave ;;
 		# The railway (docs/design/railway.md T1): the trains on the rail tracks.
 		trains) check trains '^check_trains:' --script res://tools/check_trains.gd ;;
 		# Random rain showers (weather.gd, F 2026-12-05): the envelope, the gaps, the hold, the modes, the flags.

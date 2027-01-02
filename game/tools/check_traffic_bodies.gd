@@ -6309,6 +6309,7 @@ func _crossing_tram(traffic: Traffic, at: Vector2, axis: Vector2, y: float) -> T
 	heights.resize(252)
 	heights.fill(y)
 	trams._heights.append(heights)
+	trams._height_rates.append(1.0 / Trams.HEIGHT_STEP)
 	var tram := Trams.Tram.new()
 	tram.trail.append(0)
 	for k in 3:

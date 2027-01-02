@@ -87,6 +87,8 @@ the spec.
 | `kit_oculus(u, y, r, trim, proud := 0.06, glass := PAL_GLASS_DARK)` | a small round window in a rim 0.10 m wider, twelve sides, dark at night (the pediments of Nowy Świat, 2026-12-27) | 24 |
 | `kit_window_grid(u0, u1, bays, sills, h, style, trim, glass, hw, skip := [])` | a window in every bay (bay centres evenly between u0 and u1) on every sill height in `sills`; `h` a float or one per sill; `skip` holds `Vector2i(bay, floor)` to leave out. Returns the bay centres | bays × floors windows |
 | `kit_panes(cols, rows, w, h, glass, proud := 0.05, lights := true)` | flat panes with no surround, one quad each (`cols` u centres, `rows` sill heights). Set `lights` false for glazing that stays dark at night | 2 each |
+| `kit_split_panes(u0, u1, y0, y1, v, count, glass, gap, mode)` | one opening filled with `count` equal panes, `gap` apart, so the dark frame behind shows between them (Warszawa Śródmieście's iron bays) | 2 a pane |
+| `kit_pavilion_pane(u0, u1, y0, y1, v, colour, mode)` | one pane that shows a single sample of the pavilion glass, with no mullion drawn across it (the stair towers of Domy Towarowe Centrum) | 2 |
 | `kit_paired_panes(cols, rows, w, h, glass)` | two bare panes in each courtyard bay, with the same night rank for both leaves and grouping by `kit_flat` | 4 per bay and row |
 | `kit_raked_pane(a, b, c, d, y0, y1, out, col)` | one leaning panel (`a`, `b` at the foot, `c`, `d` at the top) with the facade UVs, so raked pavilion glass and chamfered glass corners light up at night | 2 |
 | `kit_shop_bay(u, y0, y1, hw, trim, glass)` | a ground-floor opening: dark glass from y0 to y1 and a lintel band over it | 20 |

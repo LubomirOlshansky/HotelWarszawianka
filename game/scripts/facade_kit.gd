@@ -2392,6 +2392,28 @@ func kit_paired_panes(cols: Array, rows: Array, w: float, h: float, glass: Color
 			_kquad(u + 0.04, u + w * 0.5, y, y + h, _face + 0.05, glass, mode)
 
 
+## One opening between u0 and u1 filled with `count` equal panes, `gap` apart so that the dark frame behind shows between
+## them, on the face `v` metres out (Warszawa Śródmieście's iron bays).
+func kit_split_panes(u0: float, u1: float, y0: float, y1: float, v: float, count: int, glass: Color, gap: float, mode: float) -> void:
+	var pitch := (u1 - u0 + gap) / count
+	for i in count:
+		var u := u0 + i * pitch
+		_kquad(u, u + pitch - gap, y0, y1, v, glass, mode)
+
+
+## One pane that shows a single sample of the pavilion glass, inside the shader's mullions (`mode`: M_PAVILION and its
+## shares), so a small or coloured pane never has a bar drawn across it (Domy Towarowe Centrum's stair towers).
+func kit_pavilion_pane(u0: float, u1: float, y0: float, y1: float, v: float, colour: Color, mode: float) -> void:
+	var a := _w(u0, v)
+	var b := _w(u1, v)
+	var keep := _mode
+	_mode = mode
+	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
+			Vector3(_b.x, 0.0, _b.y), colour, Vector2(0.24, 0.47), Vector2(0.84, 0.47),
+			Vector2(0.84, 3.7), Vector2(0.24, 3.7), y1 - _g)
+	_mode = keep
+
+
 ## A leaning wall panel (a, b at the foot, c, d at the top) facing `out`, with the facade UVs the
 ## glazing shader reads for glass and warm rooms: raked pavilion glass, chamfered glass corners.
 func kit_raked_pane(a: Vector2, b: Vector2, c: Vector2, d: Vector2, y0: float, y1: float, out: Vector2, col: Color) -> void:
