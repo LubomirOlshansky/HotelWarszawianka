@@ -122,14 +122,9 @@ func _check_glass_transport() -> PackedStringArray:
 	GpuQuirks.forced = forced
 	var baked := loaded.mesh.surface_get_arrays(0)
 	var swapped := baked_mat.shader.code.contains(GpuQuirks.BUILDING_LITE_MODE)
-	# The old copy's extras: the house rows and the signs' masks, uniforms there and never empty (give_building).
+	# The old copy's one extra: the house rows, uniforms there and never empty (give_building).
 	var lite_uniforms: Array = []
 	for input: Dictionary in baked_mat.shader.get_shader_uniform_list():
-		if str(input["name"]) == "SIGN_BITS":
-			var bits: Variant = baked_mat.get_shader_parameter("SIGN_BITS")
-			if not bits is PackedInt32Array or (bits as PackedInt32Array).size() != GpuQuirks.SIGN_ROWS * 4:
-				return ["an old Adreno's building material has no sign masks in SIGN_BITS (gpu_quirks.gd give_building)"]
-			continue
 		if not str(input["name"]).begins_with("HOUSE_"):
 			lite_uniforms.append(input)
 			continue
