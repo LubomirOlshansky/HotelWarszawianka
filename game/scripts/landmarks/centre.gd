@@ -6499,8 +6499,8 @@ func _sawa_forecourt(width: float, g: float) -> void:
 		var m: float = tree_metres[i]
 		var shift := 1.40 if i in [2, 5] else 0.0
 		_sawa_tree(m * width / SAWA_PHOTO_RUN + shift, 6.55 if i == 3 else 7.15, i)
-	_sawa_column(23.7 * width / SAWA_PHOTO_RUN, 4.71, true)
-	_sawa_column(60.0 * width / SAWA_PHOTO_RUN + 1.5, 5.75)
+	_sawa_drum(23.7 * width / SAWA_PHOTO_RUN, 4.71, true)
+	_sawa_drum(60.0 * width / SAWA_PHOTO_RUN + 1.5, 5.75)
 	for m: float in [18.5, 21.4, 24.5]:
 		_sawa_planter(m * width / SAWA_PHOTO_RUN, 7.56, true)
 	for m: float in [10.9, 104.1, 108.7, 116.5, 122.0]:
@@ -6562,7 +6562,7 @@ func _sawa_tree(u: float, v: float, index: int) -> void:
 
 
 ## A street-facing orange print in the north stair's grey drum; the other column keeps its panels.
-func _sawa_column(u: float, v: float, north := false) -> void:
+func _sawa_drum(u: float, v: float, north := false) -> void:
 	var p := _w(u, v)
 	var y: float = map.terrain_height(p.x, p.y)
 	var foot := _circle(p, 0.67, 12)
@@ -6582,7 +6582,7 @@ func _sawa_column(u: float, v: float, north := false) -> void:
 				_wall(a, b, y + 3.34, y + 4.01, normal, glass)
 				_mode = M_MEMBRANE + 0.5
 				_wall(a, b, y + 1.02, y + 3.34, normal, Color("#d17a37"))
-				_sawa_column_print(a, b, normal, p, y)
+				_sawa_drum_print(a, b, normal, p, y)
 			else:
 				_wall(a, b, y + 0.27, y + 4.01, normal, glass)
 			continue
@@ -6596,7 +6596,7 @@ func _sawa_column(u: float, v: float, north := false) -> void:
 
 
 ## Clip the boar, star and text blocks to each of the drum's existing orange facets.
-func _sawa_column_print(a: Vector2, b: Vector2, normal: Vector2, centre: Vector2, y: float) -> void:
+func _sawa_drum_print(a: Vector2, b: Vector2, normal: Vector2, centre: Vector2, y: float) -> void:
 	var x0 := (a - centre).dot(_a)
 	var x1 := (b - centre).dot(_a)
 	var edge := PackedVector2Array([Vector2(x0, 1.02), Vector2(x1, 1.02),
