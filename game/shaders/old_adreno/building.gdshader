@@ -178,7 +178,7 @@ const float T_UNTYPED = 3.0;
 // What an ordinary shop draws here, each on its own line so that a phone can be tried with or without it:
 // the words and icons on the boards, and the rooms behind the glass. With both worked out in this file as
 // masks the Adreno 642L linked no wall at all ("Failed to link shaders", 2027-01-02): every house was gone.
-//#define SHOP_WORDS
+#define SHOP_WORDS
 #define SHOP_ROOMS
 // The masks of building.gdshader's signs in the order they stand there (gpu_quirks.gd sign_rows): icons' low
 // and high halves (4 + 4 rows), words (32), seventh letters (8), letters (6).
