@@ -467,6 +467,7 @@ func _drive_lesson() -> void:
 	back.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	back.intro[First10.LESSON_KEY] = saved.get_value("intro", First10.LESSON_KEY, 0)
 	guide.free()
+	root.remove_child(hud)  # waits for the minimap's worker, which holds the HUD while it runs
 	hud.free()
 	hud = Hud.new()
 	root.add_child(hud)
