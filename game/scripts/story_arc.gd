@@ -22,6 +22,7 @@ extends RefCounted
 ## - gold: `qgold_<id>` (written by the chapter's result, phase 3).
 ## - seen: `qseen_<id>`, so a chapter found done on an old save is counted once, quietly.
 
+const LinesFile := preload("res://scripts/lines_file.gd")
 const MISSED_KEY := "story_miss"
 const RERING_KEY := "qrering_"
 const PRESENTED_KEY := "qinvite_"
@@ -134,10 +135,8 @@ static func words(tag: String) -> Array:
 	if tag == "":
 		return []
 	if _hooks.is_empty():
-		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
-		if data is Dictionary:
-			for line: Array in data.get("story_hooks", []):
-				_hooks[str(line[2]["only"])] = [line[0], line[1]]
+		for line: Array in LinesFile.lines("story_hooks"):
+			_hooks[str(line[2]["only"])] = [line[0], line[1]]
 	return _hooks.get(tag, [])
 
 

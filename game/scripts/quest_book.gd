@@ -46,7 +46,7 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const Appeal := preload("res://scripts/quest_appeal.gd")
 const Characters := preload("res://scripts/characters.gd")
 
-const DIALOGUE_PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const GROUP := "quest_book"
 ## The tabs, in the order the screen shows them.
 ## First 10 minutes plan row 7 (F's go 2026-12-10): one directory in the order a new player meets
@@ -136,9 +136,7 @@ static func icon(key: String) -> Texture2D:
 ## [Polish, English] for one key of dialogue.json's "quest_book" group ([key, key] when missing).
 static func words(key: String) -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGUE_PATH)) if FileAccess.file_exists(DIALOGUE_PATH) else null
-		var lines: Variant = d.get(GROUP, []) if d is Dictionary else []
-		for l: Variant in lines:
+		for l: Variant in LinesFile.lines(GROUP):
 			if l is Array and l.size() >= 3 and l[2] is Dictionary and l[2].has("only"):
 				_words[str(l[2]["only"])] = [str(l[0]), str(l[1])]
 	return _words.get(key, [key, key])

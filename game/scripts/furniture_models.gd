@@ -157,7 +157,7 @@ static func _led_foot(st: SurfaceTool) -> void:
 
 
 ## A continuous tube with shared cross sections through the bend. Its ends sit inside the
-## foot or stem and housing.
+## foot or stem and housing. The last ring stays at its model size inside the housing.
 static func _led_tube(st: SurfaceTool, points: Array[Vector3], radii: Array[float], sides: int) -> void:
 	var previous := PackedVector3Array()
 	for i in points.size():
@@ -169,10 +169,12 @@ static func _led_tube(st: SurfaceTool, points: Array[Vector3], radii: Array[floa
 			ring.append(points[i] + (across * cos(angle) + Vector3.BACK * sin(angle)) * radii[i])
 		if i > 0:
 			var centre := points[i - 1].lerp(points[i], 0.5)
+			var first := Vector2(points[i - 1].x, points[i - 1].y)
+			var last := Vector2(points[i].x, points[i].y) if i < points.size() - 1 else Vector2.ZERO
 			for j in sides:
 				var next := (j + 1) % sides
 				var outward := ((previous[j] + previous[next] + ring[j] + ring[next]) * 0.25 - centre).normalized()
-				_quad(st, previous[j], previous[next], ring[next], ring[j], outward, STEEL)
+				_quad(st, previous[j], previous[next], ring[next], ring[j], outward, STEEL, first, last)
 		previous = ring
 
 
@@ -692,7 +694,10 @@ static func mark_glow(mesh: ArrayMesh, glowing: Array, own: Array = []) -> Array
 		var self_lit := false
 		for c: Color in own:
 			self_lit = self_lit or colours[i].is_equal_approx(c)
-		uv[i] = Vector2(2.0, 1.0) if self_lit else (Vector2(1.0, 1.0) if lit else Vector2(-1.0, -1.0))
+		if self_lit or lit:
+			uv[i] = Vector2(2.0 if self_lit else 1.0, 1.0)
+		elif uv[i].y != -2.0:
+			uv[i] = Vector2(-1.0, -1.0)
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -700,22 +705,29 @@ static func mark_glow(mesh: ArrayMesh, glowing: Array, own: Array = []) -> Array
 
 
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		normal: Vector3, colour: Color) -> void:
-	_tri(st, a, b, c, normal, colour)
-	_tri(st, a, c, d, normal, colour)
+		normal: Vector3, colour: Color, first_axis := Vector2.ZERO, last_axis := Vector2.ZERO) -> void:
+	_tri(st, a, b, c, normal, colour, first_axis, first_axis, last_axis)
+	_tri(st, a, c, d, normal, colour, first_axis, last_axis, last_axis)
 
 
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
-		normal: Vector3, colour: Color) -> void:
+		normal: Vector3, colour: Color, a_axis := Vector2.ZERO, b_axis := Vector2.ZERO, c_axis := Vector2.ZERO) -> void:
 	# Godot's front faces wind clockwise.
 	if (b - a).cross(c - a).dot(normal) > 0.0:
 		var swap := b
 		b = c
 		c = swap
+		var axis := b_axis
+		b_axis = c_axis
+		c_axis = axis
 	st.set_color(colour)
 	st.set_normal(normal)
-	st.set_uv(Vector2(-1, -1))
-	st.set_uv2(Vector2.ZERO)
+	st.set_uv(Vector2(-1, -1 if a_axis == Vector2.ZERO else -2))
+	st.set_uv2(a_axis)
 	st.add_vertex(a)
+	st.set_uv(Vector2(-1, -1 if b_axis == Vector2.ZERO else -2))
+	st.set_uv2(b_axis)
 	st.add_vertex(b)
+	st.set_uv(Vector2(-1, -1 if c_axis == Vector2.ZERO else -2))
+	st.set_uv2(c_axis)
 	st.add_vertex(c)

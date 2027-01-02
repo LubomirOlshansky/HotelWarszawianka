@@ -39,6 +39,7 @@ func _init() -> void:
 		_report_exit(revision)
 		return
 	_art_budget(revision)
+	_start_desk_clearance()
 	var diverged := 0
 	for group: Array in groups:
 		var rows: Array[Dictionary] = []
@@ -284,6 +285,50 @@ func _art_budget(revision: String) -> void:
 		_fail.append("skyline exceeds six draws or Low exceeds 10,000 triangles")
 	print("chair3d pack: art %.2f MiB, props %d surfaces/%d triangles, skyline %d/%d full and %d/%d Low (%s)" %
 		[bytes / 1048576.0, total.x, total.y, full.x, full.y, low.x, low.y, revision])
+
+
+## Read the desk, occupant and screens where SharedArt bakes them against the start's wall panel.
+func _start_desk_clearance() -> void:
+	var floor := (load(SharedArt.ART + "floor.scn") as PackedScene).instantiate()
+	var office := (load(SharedArt.ART + "office.scn") as PackedScene).instantiate()
+	var wall := Transform3D.IDENTITY
+	var region := Rect2(-8.0, -8.0, 3.0, 4.8)
+	var floor_xf: PackedFloat32Array = floor.get_meta("shared")["xform"]
+	for k in range(0, floor_xf.size(), 12):
+		var xf := _art_transform(floor_xf, k)
+		if xf.origin.distance_to(Vector3(-7.26, 1.64, -3.53)) < 0.10 and xf.basis.y.length() > 3.0:
+			wall = xf
+			break
+	if wall == Transform3D.IDENTITY:
+		_fail.append("start desk: no wall panel at the opening")
+	else:
+		var inverse := wall.affine_inverse()
+		var wall_box := AABB(Vector3.ONE * -0.5, Vector3.ONE)
+		var shared: Dictionary = office.get_meta("shared")
+		var which: PackedInt32Array = shared["which"]
+		var poses: PackedFloat32Array = shared["xform"]
+		var prototypes := {}
+		for name: String in shared["protos"]:
+			prototypes[name] = (office.find_child(name, true, false) as MeshInstance3D).get_aabb()
+		var pieces := 0
+		var intersects := 0
+		for k in range(0, poses.size(), 12):
+			var xf := _art_transform(poses, k)
+			if xf.origin.y <= 0.02 or not region.has_point(Vector2(xf.origin.x, xf.origin.z)):
+				continue
+			var bounds: AABB = prototypes[shared["protos"][which[k / 4]]]
+			pieces += 1
+			if wall_box.intersects((inverse * xf) * bounds):
+				intersects += 1
+		if pieces == 0 or intersects != 0:
+			_fail.append("start desk: %d of %d office pieces reach into the wall panel" % [intersects, pieces])
+	office.free()
+	floor.free()
+
+
+static func _art_transform(a: PackedFloat32Array, i: int) -> Transform3D:
+	return Transform3D(Vector3(a[i], a[i + 1], a[i + 2]), Vector3(a[i + 3], a[i + 4], a[i + 5]),
+			Vector3(a[i + 6], a[i + 7], a[i + 8]), Vector3(a[i + 9], a[i + 10], a[i + 11]))
 
 
 static func _surface_counts(mesh: ArrayMesh) -> Vector2i:

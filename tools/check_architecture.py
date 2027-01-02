@@ -77,6 +77,8 @@ BOUNDARIES = [
     ("Input.vibrate_handheld outside haptics.gd", r"\bInput\.vibrate_handheld\s*\(", False, {"haptics.gd"}),
     ("an absolute node path", r"(?:\b(?:get_node|get_node_or_null|has_node|NodePath)\s*\(\s*[&^]?\"/|\$\"?/)", True,
         set()),
+    # Each reader parsed the half-megabyte file again at its first word, in the frame a card came up (2027-01-02).
+    ("dialogue.json read outside lines_file.gd", r"res://data/dialogue\.json", True, {"lines_file.gd"}),
     # activities.gd `abort` (2026-11-15): the ✕ goes through the director to one activity; the kit's base
     # hears it itself only before it joins.
     ("hud.abort_pressed heard outside the kit", r"\babort_pressed\.connect\s*\(", False,
@@ -597,6 +599,7 @@ def selftest() -> int:
         # warning, "" for nothing new, or "same <ratchet>" for a count that must not move). hud.gd stands for any script that is not an owner and not a sign script.
         cases = [
             ("hud.gd", "\nfunc _selftest() -> void:\n\tvar c := ConfigFile.new()\n", "ConfigFile.new() outside"),
+            ("hud.gd", "\nconst W := \"res://data/dialogue.json\"\n", "dialogue.json read outside"),
             ("hud.gd", "\n# ConfigFile.new() in a comment\nconst T := \"ConfigFile.new()\"\n", ""),
             ("hud.gd", "\nfunc _selftest() -> void:\n\tAudioServer.set_bus_volume_db(0, 0.0)\n", "an AudioServer bus change"),
             ("hud.gd", "\nfunc _selftest() -> float:\n\treturn AudioServer.get_time_since_last_mix()\n", ""),

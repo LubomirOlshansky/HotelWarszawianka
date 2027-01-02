@@ -527,7 +527,8 @@ func _hub_tick(hour: float, day: int, view: Vector2, car: Vector2, flying: bool)
 			ring["buses"].append({"d": null, "slot": -1, "state": "due"})
 		if log_on:
 			print("buses: --night-hub: a gathering of %d now" % ring["plan"].size())
-	elif sl.x >= 0 and ring.is_empty() and day * 100 + int(sl.x) != _last_key:
+	elif sl.x >= 0 and day * 100 + int(sl.x) != _last_key and (ring.is_empty() or (not bool(ring["forced"])
+			and (ring["buses"] as Array).all(func(b: Dictionary) -> bool: return b["state"] == "due"))):
 		_last_key = day * 100 + int(sl.x)
 		ring = {"key": _last_key, "plan": ring_plan(day, int(sl.x)), "t0": _now - minf(sl.y, ARRIVE), "forced": false,
 				"buses": [], "bubble": false}
@@ -911,10 +912,24 @@ func people_at(i: int, hour: float) -> int:
 func _stop_figures(hour: float) -> void:
 	if walkers == null:
 		return
-	var sig := ""
+	# Keep the whole boarding stop in place, including the slots its boarders animate.
+	var boarding := {}
+	var reserved := {}
+	for ss: Dictionary in sessions:
+		var boarders: Array = ss["board"]
+		if boarders.any(func(f: Dictionary) -> bool: return not f.get("done", false)):
+			var stop := int(ss["stop"])
+			var figures: Array = _wait_fig.get(stop, [])
+			boarding[stop] = figures
+			for f: Array in figures:
+				reserved[int(f[0])] = true
+	var sig := "-"  # A complete empty layout differs from an unset signature.
 	var plan: Array = []
-	var used := 0
+	var used := reserved.size()
 	for i: int in _near:
+		if boarding.has(i):
+			sig += "b%d," % i
+			continue
 		var full := people_at(i, hour)
 		var here := full
 		var g: Array = _gone.get(i, [])
@@ -930,13 +945,8 @@ func _stop_figures(hour: float) -> void:
 			sig += "%d:%d," % [i, n]
 	if sig == _figures_sig:
 		return
-	# The boarders still own the waiting slots from the last layout.
-	for ss: Dictionary in sessions:
-		for f: Dictionary in ss["board"]:
-			if not f.get("done", false):
-				return
 	_figures_sig = sig
-	_wait_fig.clear()
+	_wait_fig = boarding
 	var slot := 0
 	for p: Array in plan:
 		var st: Dictionary = stops[int(p[0])]
@@ -954,12 +964,15 @@ func _stop_figures(hour: float) -> void:
 			var shirt := Color(Pedestrians.SHIRTS[rng.randi() % Pedestrians.SHIRTS.size()])
 			var yaw := atan2(-side.x, -side.y) + rng.randf_range(-0.5, 0.5)
 			var tr := rng.randf()
+			while reserved.has(slot):
+				slot += 1
 			walkers.set_stop(slot, Vector3(q.x, y, q.y), yaw, shirt, tr)
 			list.append([slot, q, yaw, shirt, tr])
 			slot += 1
 		_wait_fig[int(p[0])] = list
 	for k in range(slot, WAIT_SLOTS):
-		walkers.clear_stop(k)
+		if not reserved.has(k):
+			walkers.clear_stop(k)
 
 
 # --- G8: service (arrive, dwell, depart) -------------------------------------------------------
