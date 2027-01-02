@@ -1559,7 +1559,7 @@ func _napkin_reload() -> void:
 	story.wallet = save
 	story.mark_result("padel", false)
 	reboot.intro = save.intro.duplicate(true)
-	_expect(reboot.intro.get("qnap_due") == "padel", "CH-08 a banked result saves the pending napkin note")
+	_expect(StoryArc.napkin_due(reboot.intro) == "padel" and reboot.intro.get("qnap_due") is int, "CH-08 a banked result saves the pending napkin note")
 	var hud := _hud()
 	var d := Activities.new()
 	d.wallet = reboot
