@@ -237,10 +237,11 @@ class Body:
 			outline.append(Vector2.from_angle(TAU * (k + start) / n))
 		_rings(xf, rings, outline, f)
 
-	## The same on a rectangle, its corners cut by the share `cut` (0: plain, four sides).
-	func prism(xf: Transform3D, rings: Array, f: Array, cut := 0.0) -> void:
+	## The same on a rectangle, its corners cut by the share `cut` (0: plain, four sides). Light figures
+	## keep the four sides unless `always`.
+	func prism(xf: Transform3D, rings: Array, f: Array, cut := 0.0, always := false) -> void:
 		var outline := PackedVector2Array([Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)])
-		if cut > 0.0 and not lite:
+		if cut > 0.0 and (always or not lite):
 			var c := 1.0 - cut
 			outline = PackedVector2Array([Vector2(1, c), Vector2(c, 1), Vector2(-c, 1), Vector2(-1, c), Vector2(-1, -c), Vector2(-c, -1), Vector2(c, -1), Vector2(1, -c)])
 		_rings(xf, rings, outline, f)
@@ -568,7 +569,12 @@ static func _runner(b: Body, k: int) -> void:
 			_arm(b, sh, el, wr, _look(Color.WHITE, Run.VEST, false, Models.PAINT), 0.52, skin, skin)
 			_sleeve(b, sh, el, wr, _look(Color.WHITE, Run.LONG, true, Models.PAINT))
 	b.prism(pelvis, [[-0.1, 0.0, 0.0], [-0.1, 0.15, 0.11], [0.03, 0.16, 0.118]], Models.fin(Color.WHITE, Models.TROUSERS))
-	b.prism(chest, _trunk(0.5, 1.22, -0.06, b.lite), Models.fin(Color.WHITE, Models.PAINT), 0.3)
+	# Light: a loose shirt that narrows to the hips, its corners cut; a plain box reads as a backpack from behind.
+	if b.lite:
+		b.prism(chest, [[-0.14, 0.186, 0.172], [0.3, 0.214, 0.168], [0.45, 0.2, 0.14], [0.5, 0.1, 0.075], [0.5, 0.0, 0.0]],
+				Models.fin(Color.WHITE, Models.PAINT), 0.45, true)
+	else:
+		b.prism(chest, _trunk(0.5, 1.22), Models.fin(Color.WHITE, Models.PAINT), 0.3)
 	if not b.lite:
 		b.prism(chest, [[0.22, 0.186, 0.163], [0.34, 0.212, 0.17]], _look(WHITE, Run.BAND), 0.3)
 		b.block(chest, Vector3(0, 0.27, -0.162), Vector3(0.22, 0.16, 0.02), _look(WHITE, Run.BIB))
