@@ -70,8 +70,8 @@ class Decks extends Fakes.FlatMap:
 		return z < tunnel_z
 	func ghost_extras() -> Array:
 		return []
-	func ghost_ads() -> ShaderMaterial:
-		return null
+	func ghost_ads() -> Array[ShaderMaterial]:
+		return []
 
 
 class MissionPicture extends "res://scripts/activity.gd":
@@ -2238,16 +2238,18 @@ func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car:
 	hidden.free()
 
 
-## A live ad material receives the same radius as the building material, even when it needs to close again.
+## Every live ad material (the street ads, Sawa's campaign) receives the same radius as the building material, even when it needs to close again.
 func _ad_hole(cam: Camera3D, sun: DirectionalLight3D) -> void:
 	var map := MapBuilder.new()
 	map.building_material = ShaderMaterial.new()
 	map.building_material.shader = load("res://shaders/building.gdshader")
 	map.flat_material = ShaderMaterial.new()
 	map.flat_material.shader = load("res://shaders/ground.gdshader")
-	map.street_ads_material = ShaderMaterial.new()
-	map.street_ads_material.shader = load("res://shaders/street_ads.gdshader")
-	map.street_ads_material.set_shader_parameter("fade_radius", 7.5)
+	for i in MapBuilder.AD_MATERIALS.size():
+		var held := ShaderMaterial.new()
+		held.shader = load("res://shaders/street_ads.gdshader")
+		held.set_shader_parameter("fade_radius", 7.5)
+		map._ghost_ads.append(held)
 	var post := ShaderMaterial.new()
 	post.shader = load("res://shaders/post.gdshader")
 	var f := FollowCamera.new()
@@ -2257,12 +2259,14 @@ func _ad_hole(cam: Camera3D, sun: DirectionalLight3D) -> void:
 	for deck: bool in [false, true, false]:
 		f.draw_ghost(map, cam, sun, post, Vector3.ZERO, Vector3.ZERO, false, deck, 1.0, 0, 1.0)
 		var wall: float = map.building_material.get_shader_parameter("fade_radius")
-		var ad: float = map.street_ads_material.get_shader_parameter("fade_radius")
-		_expect((wall > 0.0) == deck and is_equal_approx(ad, wall),
-				"street ads follow the %s city hole (ad %.2f m, wall %.2f m)" % ["open" if deck else "closed", ad, wall])
+		for held: ShaderMaterial in map.ghost_ads():
+			var ad: float = held.get_shader_parameter("fade_radius")
+			_expect((wall > 0.0) == deck and is_equal_approx(ad, wall),
+					"street ads follow the %s city hole (ad %.2f m, wall %.2f m)" % ["open" if deck else "closed", ad, wall])
 	f.draw_ghost(map, cam, sun, post, Vector3.ZERO, Vector3.ZERO, false, true, 1.0, 0, 1.0)
 	f.clear_ghost(map, post)
-	_expect(is_zero_approx(map.street_ads_material.get_shader_parameter("fade_radius")), "switching to a street lens clears the ad hole")
+	for held: ShaderMaterial in map.ghost_ads():
+		_expect(is_zero_approx(held.get_shader_parameter("fade_radius")), "switching to a street lens clears the ad hole")
 	if _problems == before:
 		print("camera ghost: street ads share the open and closed city hole and clear on a street lens")
 	map.free()

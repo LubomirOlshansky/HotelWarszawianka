@@ -131,6 +131,36 @@ const SOLID := {"kiosk": Vector2(1.45, 1.1), "stall": Vector2(1.2, 0.9), "shelte
 
 
 
+## The Sawa shop pavement uses the street datum so its exclusion and kerb meet the map.
+static func sawa_pavement() -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for p: Vector2 in [Vector2(-42.1, 20.95), Vector2(-36.0, 22.68), Vector2(80.45, 22.75),
+			Vector2(80.45, 38.6), Vector2(-42.1, 38.6)]:
+		ring.append(FRAME_O - FRAME_S * p.x + FRAME_T * p.y)
+	return ring
+
+
+## Granite from the arcade to the street. Follow the curved kerb at the north corner
+## and leave a joint at the straight kerb south of it.
+static func sawa_granite() -> PackedVector2Array:
+	var near := FRAME_O + FRAME_S * 42.1
+	var far := FRAME_O - FRAME_S * 80.3
+	return PackedVector2Array([near + FRAME_T * 22.0, Vector2(-930.50, 163.865),
+			Vector2(-929.93, 164.715), Vector2(-929.39, 165.575),
+			Vector2(-928.90, 166.455), Vector2(-928.45, 167.355),
+			Vector2(-928.08, 168.275), far + FRAME_T * 22.75,
+			far + FRAME_T * 36.5, near + FRAME_T * 36.7])
+
+
+## Low planting in the two strips of the tram median on the approach to Sawa.
+static func sawa_median() -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for p: Vector2 in [Vector2(102.1, 2.15), Vector2(57.1, 2.15),
+			Vector2(57.1, 13.55), Vector2(102.1, 13.55)]:
+		ring.append(FRAME_O + FRAME_S * p.x + FRAME_T * p.y)
+	return ring
+
+
 ## Builds the mesh and the colliders; `map` gives the ground (map_builder.ground_height).
 func build() -> void:
 	var st := SurfaceTool.new()

@@ -182,9 +182,10 @@ const BUDGET := {
 	"smolna23": 4250,
 	"smolna38": 2700,
 	# 2026-12-25: Al. Jerozolimskie 47-63 and 83, whole houses from the 3D view and photos (measured)
-	"jerozolimskie_83": 1700, "jerozolimskie_61": 3700, "jerozolimskie_59": 1400, "jerozolimskie57": 2600,
-	"jerozolimskie_55": 3100, "jerozolimskie_53": 4600,  # Named shop units and canvas on the first drive.
-	"jerozolimskie_49": 3000, "jerozolimskie_47": 4100,
+	"jerozolimskie_83": 1700,
+	"jerozolimskie_61": 6730, "jerozolimskie_59": 2540, "jerozolimskie57": 3760, "jerozolimskie_55": 5070,
+	"jerozolimskie_53": 5560,  # Surveyed avenue fronts, 2027-01-02.
+	"jerozolimskie_49": 4710, "jerozolimskie_47": 5860,
 	"tides": 8000,
 	"ujazdowskie47": 3000,
 	"krasinski_ogrod": 900,
@@ -440,7 +441,7 @@ const BUDGET := {
 	"syrenka": 480,
 	"syrenka_powisle": 2300,  # 2026-12-23: the kneeling figure, a rough stone wall with three arches, two sett slopes (spec syrenka_powisle.md)
 	"dworzec_wodny": 310,
-	"dtc": 27500,  # Round 3 adds two display rows per store and denser ivy.
+	"dtc": 52000,  # Sawa: two sales floors, glazed arcade, crown and street furniture.
 	"europejski": 9900,  # 2026-12-11 courtyard refit from 3D Tiles (glazed skylight ridges + steel grid, facade-kit courtyard windows, glazed roof storey, east pavilion, roof HVAC; L3 exception in spec)
 	"flaga": 300,  # 2026-12-23 the braced mast on its V base (284 tris; 170 was a bare pole)
 	"forest": 8100,  # 2026-11-15: the real green roof (lawns, wavy corten beds, railing, pavilions, tent), measured 6739 (was 4260)
@@ -641,7 +642,7 @@ const BUDGET := {
 	"min_nauki": 3000,
 	"kiersnowska": 2750,
 	"wsa": 1550,
-	"hoserow": 3500,
+	"hoserow": 5910,
 	"wcc": 2100,
 	"architektura": 2800,
 	"inz_srodowiska": 2400,

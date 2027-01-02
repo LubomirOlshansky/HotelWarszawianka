@@ -1,5 +1,5 @@
 {
-  "_about": "The Eastern Wall stores' shops and ads (landmarks/centre.gd _dtc_fronts, site dtc, the game's starting street). The shops here change often, so this file is the one place to swap them: edit a line, then re-bake the prebuilt city (bake_city.gd); banner words use the neon atlas unless print is true, which puts the words in the shared building mesh with the storefront lettering. Brands only as parodies (data/brand_denylist.json). State: F's photos and the trade press, 2026-11-05: Uniqlo took Zara's floor in Junior (Oct 2025), LUCA's bakery opened in Sawa (Oct 2026), TK Maxx opened 7,000 m2 on four floors (Sep 2026), H&M's corner of Wars became a two-storey Żabka with a chicken chain coming next door. Faces: 'west' is the street (Marszałkowska), 'south' the end the camera sees down the street, 'east' the back, 'north'. 'at' is 0..1 along the face, left to right as you stand outside looking at it. banners: printed ads on the curtain wall (y0..y1 metres above ground, default its whole height; 'top': on the set-back top storey instead). fronts: glazed shops under the cantilever. On the east, 's' is an absolute interval in FirstScene's passage frame. 'towers' stores [s0, s1, ivy index]. 'east_panes' stores [s0, s1, columns, palette], always four glazing rows. 'run' is a pair of distances in metres along the recessed face, read left to right. Other fronts use 'at' and 'w' on the outer slab. 'door' is a fraction along a front from the left. 'chain' uses the catalogue name and colours; 'band' can override its fascia. 'two_storey' carries the glazed corner treatment up to the outer slab above the same run. 'glass' sets the display tint. The campaign posters between the banners are street_ads.json's sheets. props: furniture on the pavement 'out' metres from the face. roof_green: a sedum strip along a long side of the main roof (F's aerials). portal: a coloured frame of two posts round a shop's doors. Photo pass 2026-11-15 (F's 7 photos of the stores): added the black BUCIK shoe banner, the cream MANGUSTA wall, TRZY PASKI sportswear, the peach PÓŁ CENY posters, on the curtain wall. The west posters below the crown include the shoe stack, UNIKAT, three sale panels and two emblem fields. Screen pass 2026-11-28 (F's photos of the new LED screen): the screen round Wars's corner of Marszałkowska and Widok is dtc_screen.gd (a place, not this file), so the printed TAK MAKS on Wars's south face and FROGS XXL on its Marszałkowska corner are gone under it; Wars's top storey carries PÓŁ CENY and TAK MAKS over Widok either side of WARSIK, and PÓŁ CENY and BUCIK over Marszałkowska, as on the real roof; the chicken chain opened under the screen as POPIEL (KURCZAKI WKRÓTCE before).",
+  "_about": "The Eastern Wall stores' shops and ads (landmarks/centre.gd _dtc_fronts, site dtc, the game's starting street). The shops here change often, so this file is the one place to swap them: edit a line, then re-bake the prebuilt city (bake_city.gd); banner words use the neon atlas unless print is true, which puts the words in the shared building mesh with the storefront lettering. Brands only as parodies (data/brand_denylist.json). State: F's photos and the trade press, 2026-11-05: Uniqlo took Zara's floor in Junior (Oct 2025), LUCA's bakery opened in Sawa (Oct 2026), TK Maxx opened 7,000 m2 on four floors (Sep 2026), H&M's corner of Wars became a two-storey Żabka with a chicken chain coming next door. Faces: 'west' is the street (Marszałkowska), 'south' the end the camera sees down the street, 'east' the back, 'north'. 'at' is 0..1 along the face, left to right as you stand outside looking at it. banners: printed ads on the curtain wall (y0..y1 metres above ground, default its whole height; 'top': on the set-back top storey instead). fronts: glazed shops under the cantilever. On the east, 's' is an absolute interval in FirstScene's passage frame. 'towers' stores [s0, s1, ivy index]. 'east_panes' stores [s0, s1, columns, palette], always four glazing rows. 'run' is a pair of distances in metres along the recessed face, read left to right. Other fronts use 'at' and 'w' on the outer slab. 'door' is a fraction along a front from the left. 'chain' uses the catalogue name and colours; 'band' can override its fascia. 'two_storey' carries the glazed corner treatment up to the outer slab above the same run. 'glass' sets the display tint. The campaign posters on Junior and Wars are street_ads.json sheets. Sawa west_glass and west_shops are measured in metres from its north corner on strip24, with ordered end-to-end spans. Sawa doors, portal and sports mark use the same datum. props: furniture on the pavement 'out' metres from the face. roof_green: a sedum strip along a long side of the main roof (F's aerials). portal: a coloured frame of two posts round a shop's doors. Photo pass 2026-11-15 (F's 7 photos of the stores): added the black BUCIK shoe banner, the cream MANGUSTA wall, TRZY PASKI sportswear, the peach PÓŁ CENY posters, on the curtain wall. The west posters below the crown include the shoe stack, UNIKAT, three sale panels and two emblem fields. Screen pass 2026-11-28 (F's photos of the new LED screen): the screen round Wars's corner of Marszałkowska and Widok is dtc_screen.gd (a place, not this file), so the printed TAK MAKS on Wars's south face and FROGS XXL on its Marszałkowska corner are gone under it; Wars's top storey carries PÓŁ CENY and TAK MAKS over Widok either side of WARSIK, and PÓŁ CENY and BUCIK over Marszałkowska, as on the real roof; the chicken chain opened under the screen as POPIEL (KURCZAKI WKRÓTCE before).",
   "stores": {
     "Junior": {
       "banners": [
@@ -82,14 +82,6 @@
       ]
     },
     "Sawa": {
-      "banners": [
-        {"face": "west", "at": 0.40, "w": 10.0, "y0": 12.5, "y1": 16.1, "lines": ["SAMSONG"], "bg": "#1f3f8f"},
-        {"face": "north", "at": 0.45, "w": 11.0, "lines": ["PÓŁ", "CENY"], "bg": "#26282c"},
-        {"face": "south", "at": 0.5, "lines": ["DO WYNAJĘCIA"], "bg": "#f2efe6", "ink": "#c8322e"},
-        {"face": "west", "at": 0.455, "w": 12.8, "y0": 6.5, "y1": 11.9, "lines": ["DRUGIE", "PÓŁ TEŻ"], "bg": "#ba2137", "ink": "#fff2de", "print": true, "en": ["THE OTHER", "HALF TOO"]},
-        {"face": "west", "at": 0.66, "w": 12.8, "y0": 6.5, "y1": 11.9, "lines": ["OSTATNIE", "SZTUKI"], "bg": "#ba2137", "ink": "#fff2de", "print": true, "en": ["LAST", "ONES LEFT"]},
-        {"face": "west", "at": 0.865, "w": 12.8, "y0": 6.5, "y1": 11.9, "lines": ["WSZYSTKO", "MUSI", "ODJECHAĆ"], "bg": "#ba2137", "ink": "#fff2de", "print": true, "en": ["EVERYTHING", "MUST DRIVE AWAY"]}
-      ],
       "towers": [
         [-60.9, -49.9, 2],
         [-26.8, -13.2, 3],
@@ -97,70 +89,37 @@
       ],
       "east_panes": [
         [-38, -27, 4, ["#ee8538", "#f6e3cd", "#d8612b", "#fff5e7"]],
-        [-13, 12, 8, ["#f19839", "#e5ac34", "#f4c955", "#e4772f"]]
+        [-13, 12, 8, ["#b96434", "#aa7136", "#b78e51", "#aa6336"]]
       ],
       "east_banner": {"s": [-7, 6], "y": [7.0, 13.6]},
       "fronts": [
         {"face": "east", "s": [-50, -38], "lines": ["MOJITKA"], "glass": "#bc9479", "stage": 0.35, "finish": "letters"},
         {"face": "east", "s": [-38, -27], "lines": ["TAK MAKS"], "glass": "#211e25", "band": "#232126", "finish": "recess"},
         {"face": "east", "s": [-13, 12], "lines": ["PÓŁ CENY"], "glass": "#21232a", "band": "#17191c", "portal": "#be282c", "door_half": 1.65, "finish": "posters"},
-        {"face": "east", "s": [26, 40], "door": 0.80, "lines": ["LATAJĄCY KOT"], "glass": "#efede4", "finish": "heart"},
-        {"face": "north", "run": [0.42, 5.05], "lines": ["ZAWIJAS"], "band": "#a45528", "interior": "#efc090", "goods": true},
-        {"face": "north", "run": [5.45, 16.45], "lines": ["LOTNY KOT"], "band": "#26282c", "ink": "#ffd25a", "interior": "#efc69c"},
-        {"face": "north", "run": [16.85, 23.00], "lines": ["FIOŁEK"], "band": "#583976", "interior": "#ecbeae", "goods": true},
-        {"face": "south", "run": [0.42, 6.40], "lines": ["ŁYK"], "band": "#35576f", "interior": "#ecd0b6", "goods": true},
-        {"face": "south", "run": [6.80, 13.40], "lines": ["ZASZEWKA"], "band": "#974556", "interior": "#e4bcaa"},
-        {"face": "south", "run": [13.80, 23.00], "lines": ["GROSZEK"], "band": "#416b3c", "interior": "#ded5a1", "goods": true},
-        {
-          "face": "west",
-          "run": [0.45, 13.45],
-          "chain": "rosomak",
-          "interior": "#edc99b",
-          "goods": true
-        },
-        {
-          "face": "west",
-          "run": [13.85, 23.35],
-          "chain": "kromka",
-          "interior": "#e8b870",
-          "goods": true
-        },
-        {
-          "face": "west",
-          "run": [23.75, 37.75],
-          "lines": ["LUKA"],
-          "band": "#63321d",
-          "ink": "#ffd480",
-          "interior": "#efc388",
-          "goods": true
-        },
-        {
-          "face": "west",
-          "run": [38.15, 52.70],
-          "lines": ["POMARAŃCZ"],
-          "band": "#382821",
-          "ink": "#ff963c",
-          "interior": "#e5cbb2",
-          "goods": true
-        },
-        {
-          "face": "west",
-          "run": [53.10, 77.65],
-          "lines": ["TAK MAKS"],
-          "band": "#d0161e",
-          "interior": "#e9bea1",
-          "portal": "#c8141c"
-        },
-        {
-          "face": "west",
-          "run": [78.05, 93.73],
-          "lines": ["TOMIKOMAT"],
-          "band": "#294b4c",
-          "ink": "#f2e0ae",
-          "interior": "#d9c3a0",
-          "goods": true
-        }
+        {"face": "east", "s": [26, 40], "door": 0.80, "lines": ["LATAJĄCY KOT"], "glass": "#efede4", "finish": "heart"}
       ],
+      "west_glass": [
+        {"m": [0, 4], "kind": "clear", "lines": ["PÓŁ", "CENY"]},
+        {"m": [4, 16.5], "kind": "poster", "tile": 0, "lines": ["PÓŁ", "CENY"]},
+        {"m": [16.5, 34], "kind": "frost"},
+        {"m": [34, 45.5], "kind": "red", "lines": ["PÓŁ CENY", "DOBRE MARKI"]},
+        {"m": [45.5, 58], "kind": "poster", "tile": 1, "lines": ["PÓŁ", "CENY"]},
+        {"m": [58, 71], "kind": "frost"},
+        {"m": [71, 86], "kind": "ribs"},
+        {"m": [86, 99], "kind": "clear", "lines": ["TRZY PASKI", "NA MIEŚCIE"]},
+        {"m": [99, 106], "kind": "frost"}
+      ],
+      "west_shops": [
+        {"m": [4.65, 10.5], "word": "LOTNY KOT", "look": "hanging", "goods": "toys", "colour": "#b2825a", "light": "#f2d7a7", "doors": [7.4]},
+        {"m": [10.5, 16], "word": "POMARAŃCZ", "look": "hanging", "goods": "gifts", "colour": "#a45f43", "light": "#f6c396", "doors": [14.7]},
+        {"m": [16, 24], "word": "ZAWIJAS", "look": "lightbox", "goods": "tobacco", "colour": "#ddddce", "light": "#f5f1e4", "band": "#eae9db", "ink": "#333830", "doors": [22]},
+        {"m": [24, 38], "goods": "clothes", "colour": "#932c3e", "light": "#e9b2a6", "doors": [32.5], "sale_display": true},
+        {"m": [38, 44.2], "word": "ROSOMAK", "look": "lightbox", "goods": "grocery", "colour": "#dfccc7", "light": "#f5e3e2", "band": "#eeeae4", "ink": "#aa263c", "doors": [43], "sign_y": -0.35},
+        {"m": [44.2, 48.3], "word": "KROMKA", "look": "lightbox", "goods": "bread", "colour": "#677b4e", "light": "#f1d29b", "band": "#415936", "doors": [47.1], "sign_y": -0.35},
+        {"m": [48.3, 62], "word": "PÓŁ CENY", "goods": "clothes", "colour": "#932c3e", "light": "#e9b2a6", "doors": [52, 60.3], "portal": 52},
+        {"m": [62, 101.5], "word": "TRZY PASKI", "look": "sports", "goods": "sports", "colour": "#f8ebd9", "light": "#fff1df", "doors": [69.4, 78.4, 87.5, 96.5], "sign_m": 84.4, "mark": 90, "screen": 93}
+      ],
+      "west_link": {"word": "TAK MAKS", "goods": "clothes", "colour": "#566974", "light": "#c9dbe7", "deep": true},
       "roof_green": [
         {
           "face": "west",

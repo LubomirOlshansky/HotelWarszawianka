@@ -1088,6 +1088,8 @@ func _check_first_scene(c: Crowds) -> void:
 	cal = {"live": false, "month": 7, "date": 0, "look": "Day", "rain": false, "sunset": 19.5}
 	_run_ticks(c, 2.0)
 	var people := 0
+	var sawa_slots := PackedVector2Array()
+	var sawa_counts := {"street_arcade_sawa_n": 4, "street_arcade_sawa_s": 6, "street_arcade_sawa_sports": 4}
 	for fid: String in Crowds.FIRST_SCENE:
 		if not c.by_id.has(fid):
 			problems.append("first scene: no site %s" % fid)
@@ -1097,6 +1099,13 @@ func _check_first_scene(c: Crowds) -> void:
 		_expect(START_BOX.has_point(at), "first scene: %s at %s is outside the start box" % [fid, at])
 		var slots: Array = s["slots"]
 		_expect(slots.size() >= int(s["max"]), "first scene: %s has %d spots for %d people" % [fid, slots.size(), int(s["max"])])
+		if sawa_counts.has(fid):
+			_expect(slots.size() == int(sawa_counts[fid]), "first scene: %s has %d standers" % [fid, slots.size()])
+			for slot: Dictionary in slots:
+				var position: Vector2 = slot["p"]
+				for other: Vector2 in sawa_slots:
+					_expect(position.distance_to(other) >= 0.9, "first scene: Sawa standers under 0.9 m apart at %s" % position)
+				sawa_slots.append(position)
 		var sitters := 0
 		for sl: Dictionary in slots:
 			var p: Vector2 = sl["p"]
@@ -1111,6 +1120,7 @@ func _check_first_scene(c: Crowds) -> void:
 		_expect(sitters > 0 if sits else sitters == 0, "first scene: %s has %d sitters (sits: %s)" % [fid, sitters, sits])
 		_expect(int(s["want"]) >= 4, "first scene: %s wants %d people on a July Friday at 14:00 (want 4+)" % [fid, int(s["want"])])
 		people += int(s["want"])
+	_expect(sawa_slots.size() == 14, "first scene: Sawa needs 14 spaced standing slots")
 	if verbose:
 		print("first scene: %d people standing at the start's furniture at 14:00" % people)
 	now = saved_now

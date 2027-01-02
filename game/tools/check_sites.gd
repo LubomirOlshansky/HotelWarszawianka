@@ -66,7 +66,7 @@ const WSPOLNA_FRONT_PARTS := [
 ]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
-	"dtc": 27500,
+	"dtc": 52000,
 	"wiecha": 7500,
 	"scena_relax": 600,
 		"marsz138": 6500,
@@ -180,7 +180,7 @@ const BUDGET := {
 		"prima_court": 1375,
 		"krongold": 2850,
 		"wsa": 1550,
-		"hoserow": 3500,
+		"hoserow": 5910,
 		"wcc": 2100,
 		"pw_elektrotechniki": 2400,
 		"pw_fizyki": 2800,
@@ -315,10 +315,13 @@ var sector_index: Dictionary = {}
 class Recorder:
 	var pos := PackedVector3Array()
 	var codes := PackedFloat32Array()
+	var colours := PackedColorArray()
+	var record_colours := false
 	var _uv2 := Vector2.ZERO
+	var _colour := Color.WHITE
 
-	func set_color(_c: Color) -> void:
-		pass
+	func set_color(c: Color) -> void:
+		_colour = c
 
 	func set_normal(_n: Vector3) -> void:
 		pass
@@ -332,6 +335,8 @@ class Recorder:
 	func add_vertex(p: Vector3) -> void:
 		pos.append(p)
 		codes.append(_uv2.x)
+		if record_colours:
+			colours.append(_colour)
 
 
 func _initialize() -> void:
@@ -2969,6 +2974,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var s: Dictionary = marks.sites[k]
 	var pick_id := int(s.get("pick_id", 0))
 	var rec := Recorder.new()
+	rec.record_colours = key == "dtc"
 	marks.st = rec
 	marks._pick.resize(map._roof_nx * map._roof_nz * 2)  # 16-bit ids, two bytes a cell
 	marks._pick.fill(0)
@@ -2981,6 +2987,11 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			_check_wiecha_lane(key, map._wall_faces, walls0)
 			if key == "wiecha":
 				_check_wiecha_fascia(rec)
+			else:
+				_check_sawa(marks.signs, rec, map._wall_faces.slice(walls0))
+		"mw_cen":
+			marks.build(rec, Rect2(), key)
+			_check_sawa_stair(map._wall_faces.slice(walls0))
 		"scena_relax":
 			marks.build(rec, Rect2(), key)
 			_check_wiecha_lane(key, map._wall_faces, walls0)
@@ -3452,6 +3463,64 @@ func _check_wiecha_fascia(rec: Recorder) -> void:
 				and a.distance_to(b) > 5.0 and (b - a).cross(c - a).length() > 1.0:
 			problems.append("wiecha: a projecting slab interrupts the flush gallery fascia")
 			return
+
+## The metro stair by Sawa: its long parapet stops a car at the coping's height.
+func _check_sawa_stair(walls: PackedVector3Array) -> void:
+	var across := Vector3(0.94, 0.0, -0.35)
+	var coping := Vector3(-917.61, 1.10, 191.40)
+	var under := coping - Vector3.UP * 0.04
+	var over := coping + Vector3.UP * 0.04
+	if not _sawa_edge_hit(walls, under - across, under + across) \
+			or _sawa_edge_hit(walls, over - across, over + across):
+		problems.append("mw_cen: the stair by Sawa: the collider does not reach the coping height")
+
+
+## Sample Sawa's visible edges and their car collision on the check's flat terrain.
+func _check_sawa(signs: Array, rec: Recorder, walls: PackedVector3Array) -> void:
+	if not signs.any(func(row: Array) -> bool: return row[0] == "SAWKA"):
+		problems.append("dtc: Sawa is missing its lit SAWKA roof sign")
+	# Across the middle of each exposed bridge flank, at bumper height.
+	for p: Vector3 in [Vector3(-873.91, 1.0, 252.19), Vector3(-867.35, 1.0, 269.80)]:
+		var along := Vector3(0.35, 0.0, 0.94)
+		if not _sawa_edge_hit(walls, p - along, p + along):
+			problems.append("dtc: a link flank has no ground-floor collision near %s" % p)
+	var riser := Vector3(-871.78, 17.05, 261.43)
+	var across := Vector3(0.94, 0.0, -0.35)
+	if not _sawa_edge_hit(rec.pos, riser - across, riser + across):
+		problems.append("dtc: the link roof step is open")
+	_check_sawa_link_frame(rec)
+
+
+## The tall sides and long edges of the west link frame must retain their own red ink at night.
+func _check_sawa_link_frame(rec: Recorder) -> void:
+	var frame_triangles := 0
+	for i in range(0, rec.pos.size(), 3):
+		var a := rec.pos[i]
+		var b := rec.pos[i + 1]
+		var c := rec.pos[i + 2]
+		var p := (a + b + c) / 3.0
+		var delta := Vector2(p.x, p.z) - FirstScene.FRAME_O
+		if not (delta.dot(FirstScene.FRAME_S) > -81.0 and delta.dot(FirstScene.FRAME_S) < -61.0 \
+				and delta.dot(FirstScene.FRAME_T) > 33.0 and delta.dot(FirstScene.FRAME_T) < 36.0):
+			continue
+		var height := maxf(a.y, maxf(b.y, c.y)) - minf(a.y, minf(b.y, c.y))
+		var span := maxf(a.distance_to(b), maxf(a.distance_to(c), b.distance_to(c)))
+		if (height < 7.0 and not (height > 0.21 and height < 0.28 and span > 8.0)) \
+				or p.y < 5.94 or p.y > 16.18:
+			continue
+		var ink := rec.colours[i]
+		if is_equal_approx(rec.codes[i], Landmarks.M_MEMBRANE + 0.5) and ink.r >= 0.50 and ink.r <= 0.72 \
+				and maxf(ink.g, ink.b) <= 0.15:
+			frame_triangles += 1
+	if frame_triangles != 8:
+		problems.append("dtc: the four link frame faces must use a low-glow deep red (%d of 8 triangles)" % frame_triangles)
+
+
+func _sawa_edge_hit(faces: PackedVector3Array, a: Vector3, b: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
 
 
 ## Keep the passage's middle six metres and the cross street between Sawa and Junior free

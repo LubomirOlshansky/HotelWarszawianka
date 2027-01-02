@@ -1147,9 +1147,7 @@ func _ghost_walls(map: Node3D) -> Array[ShaderMaterial]:
 	var walls: Array[ShaderMaterial] = [map.building_material]
 	if map.marks_material != null:
 		walls.append(map.marks_material)
-	var ads: ShaderMaterial = map.ghost_ads()
-	if ads != null:
-		walls.append(ads)
+	walls.append_array(map.ghost_ads())
 	return walls
 
 

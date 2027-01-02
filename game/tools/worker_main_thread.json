@@ -11,6 +11,8 @@
 			"why": "the runtime builder reads the tram planner and its table once at main-thread setup, before starting the sector worker; prebuilt startup reads the saved meshes and heights"},
 		{"script": "map_builder.gd", "func": "_make_shared",
 			"why": "the shared materials and meshes, made by setup and setup_streamed before the streamer starts"},
+		{"script": "landmarks/centre.gd", "func": "_sawa_warm_words", "site": "dtc",
+			"why": "main-thread site search loads the font and caches flat letter triangles; sector workers only read those arrays"},
 		{"script": "map_builder.gd", "func": "_load_street_rows",
 			"why": "loads the ground-floor kit and surveyed rows at monolithic or streamed setup before any sector worker runs; the prebuilt index already has its walls"},
 		{"script": "map_builder.gd", "func": "_load_shop_dress",
@@ -22,8 +24,6 @@
 		{"script": "map_builder.gd", "func": "set_tree_detail",
 			"why": "the settings' fine trees, from main.gd on the main thread"},
 		{"script": "map_builder.gd", "func": "_block_trees",
-			"why": "the Blocks level's trees, called by set_tree_detail only"},
-		{"script": "map_builder.gd", "func": "ghost_ads",
-			"why": "follow_camera.gd asks for the ads' one shared material on the main thread"}
+			"why": "the Blocks level's trees, called by set_tree_detail only"}
 	]
 }

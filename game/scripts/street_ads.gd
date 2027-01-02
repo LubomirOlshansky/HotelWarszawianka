@@ -8,8 +8,8 @@ extends RefCounted
 ## are chosen by hand). One MeshInstance3D a sector with any ad and one material: one draw call for a
 ## sector in view. The frames are vertex colour in the same mesh. A case is solid; a sheet hangs on a
 ## wall that already is.
-## map_builder.gd makes `material()` with its other shared resources (`street_ads_material`, also one of
-## its `ghost_extras`) and calls `build(self, shelters)` at the end of `_build_props`, on both city paths.
+## map_builder.gd makes the shared materials for regular ads and Sawa's illuminated campaign,
+## then runs `build(self, shelters)` at the end of `_build_props` for the regular ads.
 
 const PropRoom := preload("res://scripts/prop_room.gd")
 const DATA := "res://data/street_ads.json"
@@ -189,10 +189,11 @@ static func settle(map) -> Array:
 	return out
 
 
-static func material() -> ShaderMaterial:
+static func material(atlas := ATLAS, picture_glow := 0.6) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(SHADER)
-	m.set_shader_parameter("posters", load(ATLAS))
+	m.set_shader_parameter("posters", load(atlas))
+	m.set_shader_parameter("picture_glow", picture_glow)
 	return m
 
 

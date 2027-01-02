@@ -1545,6 +1545,10 @@ for s in $want; do
 				0) row PASS "streetdetails" $secs "check_street_details: OK · $counts" ;;
 				*) row FAIL "streetdetails" $secs "$(grep '^check_street_details: ' $logs/streetdetails.log | tail -1) · $counts ($logs/streetdetails.log)" ;;
 			esac ;;
+		# The kit's emitted footprints, baked evidence and any surveyed wall backing.
+		# Build its normal Places batches with the switch on and off to check draws and memory.
+		streetkit)
+			check streetkit '^check_street_kit:' --script res://tools/check_street_kit.gd --quit-after 3600 -- --nosave ;;
 		portbridge)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/port_bridge.py --check > $logs/portbridge.log 2>&1

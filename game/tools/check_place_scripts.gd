@@ -76,7 +76,7 @@ const KNOWN := {
 	"arkadia_screen": {"float": 1},  # the screen hangs on the tower's box (landmarks/skyline.gd), off the ground by design
 	"dtc_screen": {"float": 1},  # the screen hangs on Wars's curtain wall over the shop floor (landmarks/centre.gd), off the ground by design
 	"spire_motion": {"float": 271},  # 2026-11-15: the night lines and LED band lie on the tower's glass (landmarks.gd), not on this mesh
-	"street_details": {"zfight": 7510, "float": 12},  # 2026-12-27: 12 more cafe sets and 37 planters by the Palace and on Zlota (marszalkowska_ground.py), the same coplanar faces
+	"street_details": {"zfight": 8691, "float": 276},  # 2027-01-02: the street kit (street_kit.gd): symbols and letters lie 3 to 9 mm on their own plate, strokes of one colour cross in one plane, and its air conditioners hang on walls that this stub map does not have; 2026-12-27: 12 more cafe sets and 37 planters by the Palace and on Zlota (marszalkowska_ground.py), the same coplanar faces
 	"ratusz_hub": {"zfight": 271, "degenerate": 8, "float": 382},
 	"park_details": {"zfight": 2357, "float": 3602},
 	# 2026-12-23: the undersides of the sitting people (inside the chess stools and the lawn), the cafe sets'
