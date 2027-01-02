@@ -85,11 +85,6 @@ const float PAINT_LIFT = 0.09;
 // The bare ground under all that is drawn as if it lay this much lower (metres, depth alone): a street's asphalt spans up to
 // 10 m in one piece, and where the ground bulges under it pale patches of pavement stood in the road (2026-12-31).
 const float GROUND_SINK = 0.15;
-// And then the whole ground lies lower again by what the road is lifted, so that the road is never drawn over what stands on
-// it: the lifts alone covered the lowest 7 cm of every wheel, shoe and fence (2027-01-01). Not the kerb stones (map_builder.gd
-// L_ISLAND): a stop's platform stands against them, and its dark side came through as a dashed line.
-const float LENS_CLEAR = 0.09;
-const float LENS_CLEAR_KERB = 14.0;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -102,8 +97,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	float above = max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5);
-	POSITION.z *= 1.0 + (min(0.18 * bias * above, LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias) - GROUND_SINK * float(UV.y < -0.5)) - LENS_CLEAR * float(layer != LENS_CLEAR_KERB)) / above * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, (LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias) - GROUND_SINK * float(UV.y < -0.5)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
