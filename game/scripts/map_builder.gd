@@ -216,11 +216,11 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 ## The chain stores' fronts' material (chain_front.gdshader): main.gd _update_ghost gives it the
 ## occlusion ghost's values with the building's (kept in the prebuilt index like fade_materials).
 @export_storage var chain_front_material: ShaderMaterial
-## The parody ads' one material (street_ads.gd). Not stored in index.res, like `broadleaf_mesh`: as a
-## dependency there it left three more load tokens at exit (TD-22); the prebuilt city loads it by path.
-var street_ads_material: ShaderMaterial
-const SAWA_FRONT_RES := "res://art/ads/sawa_front.tres"
-const STREET_ADS_RES := "res://map/shared/street_ads.res"
+## The two opaque ad materials are held before the city starts its sector worker. The baker saves
+## them under map/shared, outside index.res to keep them out of the index's load-token chain.
+const AD_MATERIALS := ["street_ads", "sawa_campaign"]
+var _ghost_extras: Array[ShaderMaterial] = []
+var _campaign_material: ShaderMaterial
 ## W9 of the walls look: the walls' slogans and banners (wall_mark.gdshader, `_build_marks`; null under
 ## classic). main.gd gives it the building material's see-through hole and ghost, so a word goes with
 ## the wall it is painted on.
@@ -492,6 +492,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	_load_chain_stores()   # the whole city (--monolithic, check_streaming's reference) has the chain fronts too
 	_load_street_rows()
 	_load_shop_dress()
+	_make_shared()
 	_build_parts(marks, false)
 	_keep_xmas_cells(marks.pick_grid())
 	_build_collision()
@@ -1791,21 +1792,16 @@ func _add_mesh(st, material: Material, shadows: bool, group := &"") -> void:
 		_out.add_child(mi)
 
 
-## The facade has one small transparent surface, owned by the sector around its centre.
-## A file-backed material keeps that same resource on the runtime and prebuilt paths.
-func add_sawa_glazing(mesh: ArrayMesh) -> void:
+## Both Sawa prints belong to the sector containing their midpoint and share one draw.
+func add_sawa_campaign(mesh: ArrayMesh) -> void:
 	if not _owns(Vector2(-898.0, 222.0)):
 		return
-	var front := MeshInstance3D.new()
-	front.name = "SawaGlazing"
-	front.mesh = mesh
-	if OS.get_thread_caller_id() == OS.get_main_thread_id():
-		front.material_override = load(SAWA_FRONT_RES) as ShaderMaterial
-	else:
-		# The runtime streamer's ready callback loads this just before the sector is shown.
-		front.set_meta(&"sawa_material", SAWA_FRONT_RES)
-	front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_out.add_child(front)
+	var posters := MeshInstance3D.new()
+	posters.name = "SawaCampaign"
+	posters.mesh = mesh
+	posters.material_override = _campaign_material
+	posters.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_out.add_child(posters)
 
 
 ## The OLD comparison copy goes when the stretch has passed its phone measure.
@@ -1903,6 +1899,8 @@ func _keep_xmas_cells(grid: PackedByteArray) -> void:
 ## picking grids (the helicopter's heights, the taps), the garlands and chandeliers of Krakowskie.
 func show_xmas(on: bool) -> void:
 	xmas_shown = on
+	if _campaign_material != null:
+		_campaign_material.set_shader_parameter("fairy_lights", on)
 	_swap_xmas_cells()
 	for m: ShaderMaterial in cut_materials:
 		m.set_shader_parameter("fairy_lights", 1.0 if on else 0.0)
@@ -3678,11 +3676,6 @@ func _load_decks() -> void:
 const SAWA_STAIR_RING := [Vector2(-919.372, 186.670), Vector2(-915.845, 196.134),
 		Vector2(-913.362, 195.209), Vector2(-916.888, 185.745)]
 const SUNKEN := [
-	# Marszałkowska by Sawa: the long street-side parapet encloses this underpass stair.
-	{"key": "sawa_stair", "site": "dtc", "style": "parapet", "sub": 32, "hb": NAN, "drop": 3.35,
-		"a": Vector2(-914.627, 195.680), "b": Vector2(-918.153, 186.216),
-		"ring": SAWA_STAIR_RING},
-
 	{"key": "patelnia", "sub": 10, "hb": 10.0, "a": Vector2(-911.5, 400.0), "b": Vector2(-911.5, 400.0),
 		"ring": [Vector2(-884.1, 424.3), Vector2(-883.7, 422.1), Vector2(-884.9, 416.0), Vector2(-886.1, 410.0),
 			Vector2(-887.7, 402.3), Vector2(-888.3, 401.5), Vector2(-885.5, 393.2), Vector2(-889.4, 376.1),
@@ -4570,6 +4563,10 @@ const SUNKEN := [
 	{"key": "km_fountain", "site": "kino_muranow", "style": "floor", "sub": 10, "hb": 8.45,
 		"a": Vector2(-1636.83, -1221.60), "b": Vector2(-1636.83, -1221.60),
 		"ring": [Vector2(-1632.59, -1213.89), Vector2(-1630.74, -1215.25), Vector2(-1629.30, -1217.04), Vector2(-1628.38, -1219.14), Vector2(-1628.03, -1221.41), Vector2(-1628.28, -1223.69), Vector2(-1629.12, -1225.83), Vector2(-1630.47, -1227.68), Vector2(-1632.27, -1229.12), Vector2(-1634.37, -1230.04), Vector2(-1636.64, -1230.39), Vector2(-1638.92, -1230.14), Vector2(-1641.06, -1229.31), Vector2(-1642.91, -1227.95), Vector2(-1644.35, -1226.16), Vector2(-1645.27, -1224.06), Vector2(-1645.62, -1221.79), Vector2(-1645.37, -1219.50), Vector2(-1644.53, -1217.37), Vector2(-1643.18, -1215.51), Vector2(-1641.38, -1214.08), Vector2(-1639.28, -1213.15), Vector2(-1637.01, -1212.81), Vector2(-1634.73, -1213.06)]},
+	# Marszałkowska by Sawa: the long street-side parapet encloses this underpass stair.
+	{"key": "sawa_stair", "site": "dtc", "style": "parapet", "sub": 32, "hb": NAN, "drop": 3.35,
+		"a": Vector2(-914.627, 195.680), "b": Vector2(-918.153, 186.216),
+		"ring": SAWA_STAIR_RING},
 ]
 ## Grid nodes held up to the street (the 10 m grid's pit at Złote Tarasy's plaza pulled the upper
 ## terrace, the stair's sides and the station forecourt down into a crater): [node, at least m].
@@ -18632,7 +18629,21 @@ func _build_trees() -> void:
 ## halos and neon signs, made once for the whole city (every sector's MultiMeshes share them;
 ## tools/bake_city.gd saves them once under map/shared/). The leaves and the parked cars'
 ## paint are `fade_materials` (the see-through hole round the car).
-func _make_shared() -> void:
+func _make_shared(from_bake := false) -> void:
+	if from_bake:
+		# Hold the baked ads before any sector scene can load them on a worker.
+		_ghost_extras.clear()
+		if chain_front_material != null:
+			_ghost_extras.append(chain_front_material)
+		for key: String in AD_MATERIALS:
+			var path := "res://map/shared/" + key + ".res"
+			if ResourceLoader.exists(path):
+				var material := load(path) as ShaderMaterial
+				_ghost_extras.append(material)
+				if key == "sawa_campaign":
+					_campaign_material = material
+					_campaign_material.set_shader_parameter("fairy_lights", xmas_shown)
+		return
 	HouseTypes.data()  # warm district records before runtime sector workers read them
 	if not _shared.is_empty():
 		return
@@ -18697,8 +18708,11 @@ func _make_shared() -> void:
 	chain_front_material = ShaderMaterial.new()
 	chain_front_material.shader = GpuQuirks.chain_front_shader()
 	_shared["chain_front"] = chain_front_material
-	street_ads_material = StreetAds.material()
-	_shared["street_ads"] = street_ads_material
+	_shared["street_ads"] = StreetAds.material()
+	_campaign_material = StreetAds.material("res://art/ads/sawa_campaign.png", 1.35)
+	_campaign_material.set_shader_parameter("fairy_lights", xmas_shown)
+	_shared["sawa_campaign"] = _campaign_material
+	_ghost_extras.assign([chain_front_material, _shared["street_ads"], _campaign_material])
 	_shared["panel_box"] = panel_box()
 	fade_materials.append(panel_material)
 	# W9: the walls' slogans and banners: wall_mark.gdshader with the atlas WallMarks draws (only under
@@ -22934,14 +22948,6 @@ func _add_edge_walls(body: StaticBody3D) -> void:
 		body.add_child(wall)
 
 
-## The materials of the city that the occlusion ghost cuts besides the building's, flat, post, neon and
-## wall marks (main.gd _update_ghost): the chain stores' fronts (OP21-F1). Empty on an old prebuilt index.
+## The opaque shop fronts and ads use the existing ghost update alongside the building.
 func ghost_extras() -> Array[ShaderMaterial]:
-	var out: Array[ShaderMaterial] = []
-	if chain_front_material != null:
-		out.append(chain_front_material)
-	if street_ads_material == null and ResourceLoader.exists(STREET_ADS_RES):
-		street_ads_material = load(STREET_ADS_RES) as ShaderMaterial  # the prebuilt city's (the sectors share this one)
-	if street_ads_material != null:
-		out.append(street_ads_material)
-	return out
+	return _ghost_extras

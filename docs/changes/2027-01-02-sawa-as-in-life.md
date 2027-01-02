@@ -1,10 +1,11 @@
-- Sawa's Marszałkowska face now has its pale curtain wall, two floors of visible shop lights and a recessed, glass-fronted arcade. The timber benches and clipped trees follow the pavement to the red-framed TAK MAKS entrance.
+- Sawa's Marszałkowska face has its pale curtain wall, illustrated boar and pigeon campaigns, and a recessed arcade with bright entrances. At night the red sales floors, posters and SAWKA roof sign light up above the pavement.
 
 ## Backlog
 
-- fixed: Sawa's strip of generic fascias and small campaign sheets gave way to the measured storefront, two full-height illustrated campaigns and the underpass parapet.
+- fixed: The full-screen pass hid Sawa's glass and both campaign pictures. The facade is opaque and the poster light boxes share one draw with the Christmas fringe.
+- fixed: Sawa has its SAWKA sign, link flank colliders and closed roof step. The link bowls clear the footway, the paving stops at the kerb and the stair collider ends at the stone coping. Roof fittings with overhanging footprints stay on the main deck.
 
 ## Evidence
 
-- Sources are the September 2024 elevation and the August and November 2026 drives in `refs/dtc/real/`.
-- The flat-ground mesh and the 30 m driving angle were compared with the photos using the emitted triangles. The software views are in `build/sawa/`.
+- The September 2024 elevation, November 2026 night drive and existing day and night game comparisons are in `refs/dtc/real/`.
+- The software elevation, night comparison and street-heading day views 7 m behind and 3.5 m above the car's position are in `build/sawa/round2-*.png`.

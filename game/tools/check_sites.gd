@@ -2980,6 +2980,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			_check_wiecha_lane(key, map._wall_faces, walls0)
 			if key == "wiecha":
 				_check_wiecha_fascia(rec)
+			else:
+				_check_sawa(marks.signs, rec.pos, map._wall_faces.slice(walls0))
 		"scena_relax":
 			marks.build(rec, Rect2(), key)
 			_check_wiecha_lane(key, map._wall_faces, walls0)
@@ -3451,6 +3453,38 @@ func _check_wiecha_fascia(rec: Recorder) -> void:
 				and a.distance_to(b) > 5.0 and (b - a).cross(c - a).length() > 1.0:
 			problems.append("wiecha: a projecting slab interrupts the flush gallery fascia")
 			return
+
+
+## Sample Sawa's visible edges and their car collision on the check's flat terrain.
+func _check_sawa(signs: Array, mesh: PackedVector3Array, walls: PackedVector3Array) -> void:
+	if not signs.any(func(row: Array) -> bool: return row[0] == "SAWKA"):
+		problems.append("dtc: Sawa is missing its lit SAWKA roof sign")
+	# Across the middle of each exposed bridge flank, at bumper height.
+	for p: Vector3 in [Vector3(-873.91, 1.0, 252.19), Vector3(-867.35, 1.0, 269.80)]:
+		var along := Vector3(0.35, 0.0, 0.94)
+		if not _sawa_edge_hit(walls, p - along, p + along):
+			problems.append("dtc: a link flank has no ground-floor collision near %s" % p)
+	var riser := Vector3(-871.78, 17.05, 261.43)
+	var across := Vector3(0.94, 0.0, -0.35)
+	if not _sawa_edge_hit(mesh, riser - across, riser + across):
+		problems.append("dtc: the link roof step is open")
+	if _sawa_edge_hit(mesh, Vector3(-931.36, 0.13, 164.07), Vector3(-931.36, -0.06, 164.07)):
+		problems.append("dtc: Sawa's paving extends onto Marszałkowska at the north corner")
+	if _sawa_edge_hit(mesh, Vector3(-917.37, 0.13, 191.32), Vector3(-917.37, 0.06, 191.32)):
+		problems.append("dtc: Sawa's outer paving row covers part of the stair opening")
+	var coping := Vector3(-917.61, 1.10, 191.40)
+	var under := coping - Vector3.UP * 0.04
+	var over := coping + Vector3.UP * 0.04
+	if not _sawa_edge_hit(walls, under - across, under + across) \
+			or _sawa_edge_hit(walls, over - across, over + across):
+		problems.append("dtc: the stair collider does not reach the coping height")
+
+
+func _sawa_edge_hit(faces: PackedVector3Array, a: Vector3, b: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
 
 
 ## Keep the passage's middle six metres and the cross street between Sawa and Junior free

@@ -374,6 +374,7 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 static func ready_prebuilt(map: Node3D) -> void:
 	map.data = map.index_data
 	map.hydrate_heights()
+	map._make_shared(true)
 	EdgeRoadworks.rebuild(map)
 
 

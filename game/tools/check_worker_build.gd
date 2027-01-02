@@ -92,6 +92,7 @@ func _initialize() -> void:
 		print("check_worker_build: none of %s in the map" % [sites])
 		quit(1)
 		return
+	var campaign_batches := 0
 	for key in keys:
 		var ms := _build_on_worker(key)
 		if ms < 0:
@@ -102,15 +103,51 @@ func _initialize() -> void:
 			return
 		print("check_worker_build: %s built on the worker in %d ms" % [MapBuilder.sector_name(key), ms])
 		var wide := _wide_batches(_built)
+		var campaign := _built.get_node_or_null("SawaCampaign") as MeshInstance3D
+		if campaign != null:
+			campaign_batches += 1
+			if not _sawa_campaign_ok(campaign):
+				_built.free()
+				print("check_worker_build: Sawa's two prints must share one opaque ad surface")
+				quit(1)
+				return
 		_built.free()
 		if not wide.is_empty():
 			print("check_worker_build: %s sends the graphics chip what the view doesn't show (ADR-0053):\n  %s" % [
 					MapBuilder.sector_name(key), "\n  ".join(wide)])
 			quit(1)
 			return
+	if "dtc" in sites and campaign_batches != 1:
+		print("check_worker_build: Sawa's campaign is missing or built in several sectors")
+		quit(1)
+		return
 	var ok := _blocks_join(keys[0])
 	print("check_worker_build: " + ("OK" if ok else "FAIL (Blocks worker handoff)"))
 	quit(0 if ok else 1)
+
+
+## On the main thread, verify the worker emitted both atlas cells on the cached ad material.
+func _sawa_campaign_ok(campaign: MeshInstance3D) -> bool:
+	var material := campaign.material_override as ShaderMaterial
+	if material == null or material != map._shared.get("sawa_campaign"):
+		return false
+	if campaign.mesh == null or campaign.mesh.get_surface_count() != 1 or material.shader == null:
+		return false
+	var atlas := material.get_shader_parameter("posters") as Texture2D
+	if atlas == null or atlas.resource_path != "res://art/ads/sawa_campaign.png":
+		return false
+	if material.shader.resource_path != "res://shaders/street_ads.gdshader":
+		return false
+	var uvs: PackedVector2Array = campaign.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	var prints := [false, false]
+	for uv in uvs:
+		if uv.x >= 0.0:
+			prints[int(uv.y >= 0.5)] = true
+	map.show_xmas(false)
+	var dark: bool = material.get_shader_parameter("fairy_lights") == false
+	map.show_xmas(true)
+	return prints.all(func(present: bool) -> bool: return present) and dark \
+			and material.get_shader_parameter("fairy_lights") == true
 
 
 ## Headless may let a worker read meshes without blocking. Require that only the main-thread

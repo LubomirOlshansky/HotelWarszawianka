@@ -110,16 +110,16 @@
         {"m": [99, 106], "kind": "frost"}
       ],
       "west_shops": [
-        {"m": [4.65, 11.5], "word": "LOTNY KOT", "look": "hanging", "colour": "#b18c66"},
-        {"m": [11.5, 19], "word": "POMARAŃCZ", "look": "blade", "colour": "#a66e45"},
-        {"m": [19, 31.5], "word": "ZAWIJAS", "look": "letters", "colour": "#a97967"},
-        {"m": [31.5, 38.5], "word": "ROSOMAK", "above": "KROMKA", "look": "lightbox", "colour": "#a97372"},
-        {"m": [38.5, 46], "word": "LUKA", "look": "letters", "colour": "#bd915b"},
-        {"m": [46, 65.5], "word": "PÓŁ CENY", "look": "letters", "colour": "#ba293d"},
-        {"m": [65.5, 79], "colour": "#a68b5a"},
-        {"m": [79, 101.5], "word": "TRZY PASKI", "look": "letters", "colour": "#727b81"}
+        {"m": [4.65, 11.5], "word": "LOTNY KOT", "look": "hanging", "colour": "#b18c66", "light": "#f2d1a0"},
+        {"m": [11.5, 19], "word": "POMARAŃCZ", "look": "blade", "colour": "#a66e45", "light": "#f0c087"},
+        {"m": [19, 31.5], "word": "ZAWIJAS", "look": "letters", "colour": "#a97967", "light": "#edeee0"},
+        {"m": [31.5, 38.5], "word": "ROSOMAK", "above": "KROMKA", "look": "lightbox", "colour": "#a97372", "light": "#f1ded9"},
+        {"m": [38.5, 46], "word": "LUKA", "look": "letters", "colour": "#bd915b", "light": "#f2c28c"},
+        {"m": [46, 65.5], "word": "PÓŁ CENY", "look": "letters", "colour": "#ba293d", "light": "#dc5651"},
+        {"m": [65.5, 79], "colour": "#a68b5a", "light": "#f7c491"},
+        {"m": [79, 101.5], "word": "TRZY PASKI", "look": "letters", "colour": "#727b81", "light": "#e2e7eb"}
       ],
-      "west_link": {"word": "TAK MAKS", "look": "letters", "colour": "#a9765d"},
+      "west_link": {"word": "TAK MAKS", "look": "letters", "colour": "#a9765d", "light": "#f7d8b7"},
       "roof_green": [
         {
           "face": "west",

@@ -10,6 +10,8 @@ shader_type spatial;
 
 uniform sampler2D posters : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float clouds = 0.18;
+uniform float picture_glow = 0.6;
+uniform bool fairy_lights = true;
 uniform float fade_radius = 7.5;
 uniform float ghost_keep = 0.0;
 varying vec3 world_pos;
@@ -21,6 +23,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Only Sawa's flat-colour Christmas drops use a negative UV.
+	bool fairy = UV.x < -1.0;
+	if (fairy && (!fairy_lights || lights_on < 0.001)) {
+		discard;
+	}
 	vec3 c = mix(texture(posters, UV).rgb, srgb_to_linear(COLOR.rgb), COLOR.a);
 	ALBEDO = c * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
 	ROUGHNESS = 0.85;
@@ -34,5 +41,5 @@ void fragment() {
 		discard;
 	}
 	// The pictures glow, the frames don't.
-	EMISSION = c * 0.6 * lights_on * (1.0 - COLOR.a);
+	EMISSION = c * lights_on * (fairy ? 2.4 : picture_glow * (1.0 - COLOR.a));
 }

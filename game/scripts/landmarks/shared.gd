@@ -355,12 +355,13 @@ func _sunk_edges(sk: Dictionary) -> void:
 	# low parapet a canopy's frame stands on.
 	var style := str(sk.get("style", "rail"))
 	var rise := 0.12
+	var sawa: bool = sk["key"] == "sawa_stair"
 	var face_col := SUNK_CONCRETE
 	var top_col := SUNK_COPING.lightened(0.05)
 	if style == "parapet":
 		rise = 1.1
-		face_col = PARAPET_FACE
-		top_col = PARAPET_TOP
+		face_col = Color("#b9bbb8") if sawa else PARAPET_FACE
+		top_col = Color("#cbd0cc") if sawa else PARAPET_TOP
 	elif style.begins_with("canopy"):
 		rise = 0.9
 		face_col = PARAPET_FACE
@@ -474,8 +475,9 @@ func _sunk_edges(sk: Dictionary) -> void:
 				_sunk_band(w0 + d * 0.02, w0 + d * 0.08, t0, t0, 0.99, nout)
 			elif style == "glass":
 				_sunk_glass(w0, w1, t0, t1, nout)
-			# The car: from the floor to well over the railing (or the parapet), on the edge.
-			var over := 1.6 if style in ["rail", "shops", "glass", "canopy_glass"] else 0.6
+			# The Sawa parapet stops the car up to its coping. Most other wells also
+			# have a rail or a taller collision guard above the coping.
+			var over := 1.6 if style in ["rail", "shops", "glass", "canopy_glass"] else (0.0 if sawa else 0.6)
 			map._solid(&"landmark", [Vector3(p0.x, f0 - 0.5, p0.y), Vector3(p1.x, f1 - 0.5, p1.y), Vector3(p1.x, t1 + over, p1.y),
 					Vector3(p0.x, f0 - 0.5, p0.y), Vector3(p1.x, t1 + over, p1.y), Vector3(p0.x, t0 + over, p0.y)], _r2)
 
@@ -3741,21 +3743,21 @@ func _roof_plant(poly: PackedVector2Array, y: Callable, seed: int, edge := 2.5, 
 ##   "fans" a long unit with a row of dark fans on it; "sky" a glazed roof light;
 ##   "patch" a darker field of felt, "seam" a pale welt (both flat; the height is how far they stand off).
 ## A row that does not fit inside `poly` is left out. Greys only, no new material.
-func _roof_rows(poly: PackedVector2Array, o: Vector2, along: Vector2, across: Vector2, y: Callable, rows: Array) -> void:
+func _roof_rows(poly: PackedVector2Array, o: Vector2, along: Vector2, across: Vector2, y: Callable,
+		rows: Array, upper := PackedVector2Array(), lift := 0.0) -> void:
 	for r: Array in rows:
 		var c := o + along * float(r[1]) + across * float(r[2])
 		var hu := float(r[3])
 		var hv := float(r[4])
 		var high := float(r[5])
 		var ring := _oriented_box(c, along, across, hu, hv)
-		var inside := true
-		for q in ring:
-			inside = inside and Geometry2D.is_point_in_polygon(q, poly)
-		if not inside:
+		if not _roof_fits(ring, poly):
 			continue
 		if Geometry2D.is_polygon_clockwise(ring):
 			ring.reverse()
 		var foot: float = y.call(c)
+		if upper.size() >= 3 and _roof_fits(ring, upper):
+			foot += lift
 		match str(r[0]):
 			"box":
 				_prism(ring, foot, foot + high, PLANT_STEEL, PLANT_LOUVRE, M_STONE, M_STONE)
@@ -3777,6 +3779,14 @@ func _roof_rows(poly: PackedVector2Array, o: Vector2, along: Vector2, across: Ve
 				_roof_flat(ring, foot + high, PLANT_DARK.lightened(0.08))
 			"seam":
 				_roof_flat(ring, foot + high, PLANT_LOUVRE)
+
+
+## Every corner of a fitting needs a supporting roof.
+func _roof_fits(ring: PackedVector2Array, roof: PackedVector2Array) -> bool:
+	for q in ring:
+		if not Geometry2D.is_point_in_polygon(q, roof):
+			return false
+	return true
 
 
 ## A flat patch lying on a roof, out of the roof grid (nothing lands on paint).
