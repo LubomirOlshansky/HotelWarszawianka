@@ -48,13 +48,15 @@ sys.path.insert(0, str(ROOT / "tools"))
 import playtest  # noqa: E402
 
 # Seconds of play from one stage to the next. Wide on purpose: they say "stuck", not "slow".
-LIMITS = {"title": 90.0, "drive": 420.0, "paid": 60.0, "picked": 90.0, "story": 600.0,
+# The story has room for two lost turns: this driver runs into the queue at a light, is pushed out of its lane and goes
+# round the block (about 110 s each on Rondo Czterdziestolatka). A car that stays put is STALL_S's to catch.
+LIMITS = {"title": 90.0, "drive": 420.0, "paid": 60.0, "picked": 90.0, "story": 900.0,
           "to_boars": 40.0, "boars": 40.0, "retry": 15.0, "to_story": 150.0,
           "boar_round": 100.0, "retry_round": 100.0, "free_drive": 30.0}
 IDLE_S = 30.0
 STALL_S = 45.0
 STALL_M = 10.0
-MOVES_MAX = 300
+MOVES_MAX = 400
 MOVED_M = 20.0
 TURNED_DEG = 20.0
 DARE_M = 300
@@ -212,7 +214,8 @@ class Player:
         if g.get("feedback_open"):
             raise Stop("the feedback form opened during the route")
         if t - self.since > LIMITS[self.stage]:
-            raise Stop(f"{LIMITS[self.stage]:.0f} s after '{self.stage}' the next step had not come")
+            raise Stop(f"{LIMITS[self.stage]:.0f} s after '{self.stage}' the next step had not come"
+                       f" (at {g['x']:.0f}, {g['z']:.0f} after {self.metres:.0f} m, {g.get('left_m', 0.0):.0f} m to go)")
         moved = self.follow_car(g, passed)
         driving = g["pedals"] and not g["paused"] and not g["title"]
         if driving:
