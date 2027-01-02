@@ -366,6 +366,7 @@ streamquit           smoke
 streamrace           smoke
 streetads            quick
 streetdetails        quick
+streetkit            smoke
 streetmesh           roads
 streetpass           quick
 streetrecords        quick

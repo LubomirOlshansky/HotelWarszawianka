@@ -288,6 +288,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `facade_sections.gd` | Fits and clips render-only street sections at window piers or shallow outline corners. Carries the original floor coordinates, base shading and retained shop bands into the clipped mesh. |
 | `blank_walls.gd`, `blank_wall_murals.gd`, `data/blank_walls.json` | Static party-wall, panel-gable and hall dressing. `MapBuilder._dress_blank_walls` appends the triangles to existing wall meshes in the sector that owns each midpoint, on both city paths. |
 | `find_blank_walls.gd`, `blank_wall_survey.gd`, `finish_blank_walls.gd`, `preview_blank_wall_murals.gd`, `check_blank_walls.gd` | Read-only baked-sector survey and backing/geometry guard (`verify.sh --only=blankwalls`). The finder preserves hand overrides. The finish survey verifies plinth runs and the clear patches for reviewed murals. The preview rasterizes the six motifs into a contact sheet. |
+| `street_kit.gd`, `find_kit_walls.gd`, `check_street_kit.gd` | Small road and wall props drawn by `street_details.gd` in the existing shadowless Places meshes. The wall finder reads packed sectors, and the `streetkit` step verifies clearance, geometry budgets and the `street_kit` graphics override. |
 | `monuments.gd` | Statues, plaques and benches from OSM. |
 | `map_edge.gd`, `edge_roadworks.gd` | Land past the map edge, roadworks closing roads at the edge. |
 | `rail_cut.gd`, `rail_yard.gd`, `station_lines.gd` | Railway cutting, platforms, platform centre lines. |
