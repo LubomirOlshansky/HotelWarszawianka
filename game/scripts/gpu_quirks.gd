@@ -117,6 +117,8 @@ static func street_shader(shader: Shader, solid := false) -> Shader:
 	return _street[key]
 
 
+## Rows of SIGN_BITS in the old copy.
+const SIGN_ROWS := 54
 const SPATIAL := "shader_type spatial;"
 static var _street := {}
 ## Parts of the houses' windows left out of that view, to measure what each costs (`--street-off=depth,frames,doors,shops`).
@@ -128,9 +130,11 @@ static var street_off := ""
 static func give_building(material: ShaderMaterial) -> void:
 	material.shader = building_shader()
 	if lite() and not Tiers.blocks:
-		var rows := house_rows((load(BUILDING) as Shader).code)
+		var code := (load(BUILDING) as Shader).code
+		var rows := house_rows(code)
 		for table: String in rows:
 			material.set_shader_parameter(table, rows[table])
+		material.set_shader_parameter("SIGN_BITS", sign_rows(code))
 
 
 ## The HOUSE_* tables written in `code` (tools/house_zones.py writes them to building.gdshader): name -> rows.
@@ -146,6 +150,20 @@ static func house_rows(code: String) -> Dictionary:
 		out[table.get_string(1)] = rows
 	if out.is_empty():
 		push_error("gpu_quirks: no HOUSE_* tables in %s" % BUILDING)
+	return out
+
+
+## The masks of the ordinary shops' signs written in `code` (building.gdshader's M_SHOP_SIGN), in the order they
+## stand there: what the old copy reads as SIGN_BITS, four numbers a row.
+static func sign_rows(code: String) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var from := code.find("mode == M_SHOP_SIGN) {")
+	var block := code.substr(from, code.find("\n\t}\n", from) - from) if from >= 0 else ""
+	for row in RegEx.create_from_string("ivec4\\(([0-9, ]+)\\)").search_all(block):
+		for number in row.get_string(1).split(","):
+			out.append(int(number))
+	if out.size() != SIGN_ROWS * 4:
+		push_error("gpu_quirks: %d sign masks in %s, not %d" % [out.size(), BUILDING, SIGN_ROWS * 4])
 	return out
 
 

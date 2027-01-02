@@ -279,6 +279,18 @@ func _table_problems(path: String) -> PackedStringArray:
 		var table := found.get_string(1)
 		if not rows.has(table) or (rows[table] as PackedVector4Array).size() != int(found.get_string(2)):
 			out.append("%s asks for %s[%s], building.gdshader has no such table" % [path, table, found.get_string(2)])
+	# A vector read at an index worked out per pixel (OpVectorExtractDynamic), 2027-01-02's other suspect.
+	for file: String in [path, GPU_QUIRKS.BUILDING]:
+		if RegEx.create_from_string("vec[234]\\([^()]*\\)\\[(?![0-9]+\\])").search(_strip(_resolve(file, {}))) != null:
+			out.append("%s reads a vector at an index of its own; use PICK4" % file)
+	var bits := RegEx.create_from_string("uniform ivec4 SIGN_BITS\\[(\\d+)\\]").search(code)
+	if bits == null or int(bits.get_string(1)) != GPU_QUIRKS.SIGN_ROWS \
+			or GPU_QUIRKS.sign_rows(FileAccess.get_file_as_string(GPU_QUIRKS.BUILDING)).size() != GPU_QUIRKS.SIGN_ROWS * 4:
+		out.append("%s and building.gdshader disagree on the signs' masks (SIGN_BITS)" % path)
+	# A long sum of masks picked by comparing is how the words took every house away on the Nothing Phone.
+	var sums := RegEx.create_from_string("ivec4\\([0-9, ]+\\)").search_all(code).size()
+	if sums > 0:
+		out.append("%s picks %d rows of literal masks one by one; read them from a uniform table" % [path, sums])
 	return out
 
 
