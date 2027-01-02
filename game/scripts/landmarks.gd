@@ -2538,6 +2538,7 @@ const PARTS: Array[String] = [
 	"front_profiles",
 	"street_tamka_top",
 	"street_obozna",
+	"street_krucza",
 	"street_tamka",
 	"villa_kit",
 	"jarmark",
