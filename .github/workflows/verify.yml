@@ -156,14 +156,14 @@ jobs:
           retention-days: 14
 
   # Each shard restores the same exact city prepared here. city.yml warms main's cache outside
-  # the verify queue. A cache miss still bakes here for this run (24-41 min in the Dec 31 logs).
+  # the verify queue. A cache miss still bakes here for this run (24-43 min; apt alone once took 14).
   # Keep these setup steps in sync with city.yml (tools/ci_tier.py --selftest).
   map-setup:
     name: map setup
     needs: tier
     if: needs.tier.outputs.map == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     outputs:
       ready: ${{ steps.pack.outputs.ready }}
       key: ${{ steps.key.outputs.key }}
