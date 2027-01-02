@@ -987,6 +987,8 @@ func parse_with(args: PackedStringArray) -> void:
 			prebuilt = true
 		elif arg == "--no-ao":
 			no_ao = true
+		elif arg == "--house-windows":
+			GpuQuirks.window_preview = true  # compile the fitted-wall pilot for this run
 		elif arg == "--lite-shaders":
 			GpuQuirks.forced = true  # the Adreno 6xx shaders on any GPU (gpu_quirks.gd)
 		elif arg.begins_with("--street-off="):

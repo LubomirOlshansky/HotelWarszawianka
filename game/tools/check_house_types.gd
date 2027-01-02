@@ -141,6 +141,7 @@ func _initialize() -> void:
 				var rows := _table(shader, "ABCDN"[i])
 				_expect(rows.size() == 16 and rows[int(key) % HouseTypes.ROWS] == row,
 						"building.gdshader HOUSE_%s row %s is type %s's (run tools/house_zones.py)" % ["ABCDN"[i], key, key])
+	_window_profiles(shader)
 	var muranow := HouseTypes.zone_at(Vector2(-2099, -1262))
 	_expect(HouseTypes.zone_id(muranow) == "muranow", "Nowolipki is in Muranów (got %s)" % HouseTypes.zone_id(muranow))
 
@@ -1671,6 +1672,72 @@ static func _section_ranges(tiles: Dictionary) -> Dictionary:
 			var box: Rect2 = bounds.get(style, Rect2(point, Vector2.ZERO))
 			bounds[style] = box.expand(point)
 	return bounds
+
+
+## Exercise the two profile shapes in the metres the existing facade fit sends to the shader.
+func _window_profiles(shader: String) -> void:
+	var lite := FileAccess.get_file_as_string("res://shaders/old_adreno/building.gdshader")
+	for source in [shader, lite]:
+		_expect(source.contains("#include \"res://shaders/house_windows.gdshaderinc\"")
+				and source.count("house_window_profile(preview,") == 1
+				and source.contains("wt = wb + window_height;")
+				and not source.contains(GpuQuirks.WINDOW_PREVIEW_DEFINE),
+				"both wall shaders use the same upper-window profile and default to the comparison baseline")
+	var profile_source := FileAccess.get_file_as_string("res://shaders/house_windows.gdshaderinc")
+	var taper := _window_expression(profile_source, "tapered_height", ["square", "height", "storey", "profile", "last"])
+	var pair := _window_expression(profile_source, "group_half", ["half_width", "profile", "paired", "narrow"])
+	if taper == null or pair == null:
+		return
+	for type in [1, 2, 3, 5, 6, 7, 8, 9, 10]:
+		var style := HouseTypes.encode(type, 0.41)
+		var row := HouseTypes.facade_row(style)
+		var grid := HouseTypes.facade_grid(style)
+		var fit := FacadeSections.whole_fit(16.0, grid.z, 0.41, 0.0)
+		var section := FacadeSections.fitted(Vector2(0, 16), fit, style, Color.BEIGE, 3.4, 3.4 + 4.0 * grid.y + 1.4, false)
+		var half := HouseRelief.opening_half(grid.z, row)
+		var tall := float(row[5])
+		var sill := float(row[6])
+		var profile := float(row[14])
+		var depth := float(row[19])
+		if profile > 0.0:
+			var square := 2.0 * half
+			var heights: Array[float] = []
+			for storey in 4:
+				heights.append(float(taper.execute([square, tall, storey, profile, 3.0], self)))
+			_expect(is_equal_approx(heights[0], tall) and heights[0] > heights[1] and heights[1] > heights[2]
+					and heights[2] > heights[3] and is_equal_approx(heights[3], square) and depth > 0.26,
+					"type %d tapers from a tall first opening to a square top opening with a masonry reveal" % type)
+			var penultimate := float(taper.execute([square, tall, 5.0, profile, 6.0], self))
+			var last := float(taper.execute([square, tall, 6.0, profile, 6.0], self))
+			_expect(penultimate > last and is_equal_approx(last, square),
+					"type %d keeps tapering with seven upper storeys" % type)
+			_expect(sill + tall + float(row[7]) < grid.y and section.wall_height(grid.x + sill) > section.first_floor(),
+					"type %d keeps its lowest sill and fits its tallest opening plus trim below the next floor" % type)
+		else:
+			var triple := float(pair.execute([half, profile, 0.0, 0.0], self))
+			var narrow := float(pair.execute([half, profile, 1.0, 1.0], self))
+			var wider := float(pair.execute([half, profile, 1.0, 0.0], self))
+			_expect(triple > half and half > wider and wider > narrow and narrow > 0.25
+					and triple + maxf(0.15, float(row[7])) < grid.z * 0.5,
+					"type %d fits distinct triple, narrow and wider openings on three successive axes" % type)
+			_expect(2.0 * narrow / fit.y > 0.45 and depth > 0.0 and depth <= 0.22,
+					"type %d retains a readable narrow pane and a shallow reveal" % type)
+	for type in [4, 11, 12, 13, 14, 15, HouseTypes.LOW_HOUSE]:
+		_expect(float(HouseTypes.facade_row(HouseTypes.encode(type, 0.41))[19]) == 0.0, "type %d has no window profile" % type)
+
+
+## Evaluate the shared shader's scalar size expressions in the headless fixture.
+func _window_expression(source: String, name: String, inputs: PackedStringArray) -> Expression:
+	var value := source.get_slice("float %s = " % name, 1).get_slice(";", 0)
+	var expression := Expression.new()
+	if value.is_empty() or expression.parse(value.replace("step(", "_shader_step("), inputs) != OK:
+		_expect(false, "shared shader has a testable %s expression" % name)
+		return null
+	return expression
+
+
+func _shader_step(edge: float, value: float) -> float:
+	return float(value >= edge)
 
 
 func _section_windows(section: FacadeSections.Section) -> void:

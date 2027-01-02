@@ -30,6 +30,9 @@ render_mode cull_disabled, specular_disabled;
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/ghost.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
+#ifdef HOUSE_WINDOW_PREVIEW
+#include "res://shaders/house_windows.gdshaderinc"
+#endif
 
 // Plac Zamkowy's Christmas tree switching on: progress 0..1, the foot's height, the tree's height (plac_zamkowy_life.gd); height 0 = no ramp, all lit.
 global uniform vec4 tree_light;
@@ -110,7 +113,7 @@ const vec3 INNER_NIGHT = vec3(0.15, 0.15, 0.24);
 // (never a beam over the car, nor a cable cut off in the air where the lens begins to see), and at THIN_FAR.y.
 // `pixel`: metres a pixel covers there. `gone`: no shadow, which was a chain of stains on the road.
 const vec2 THIN_NEAR = vec2(12.0, 18.0);
-const vec2 THIN_FAR = vec2(70.0, 100.0);
+const vec2 THIN_FAR = vec2(150.0, 220.0);
 const float THIN_PIXELS = 1.3;
 vec3 thin_wire(vec3 at, vec2 uv, float away, float pixel, float lens, float gone) {
 	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01;
@@ -350,6 +353,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	vec4 pb = HOUSE_B[t];
 	vec4 pc = HOUSE_C[t];
 	vec4 pd = HOUSE_D[t];
+	vec4 pn = HOUSE_N[t];
 	float s = clamp(seed / 0.96, 0.0, 0.999);
 	col = mix(col, srgb_to_linear(vec3(0.82, 0.81, 0.77)), pd.y);
 	float g = pa.x + 0.4 * (fract(s * 7.13) - 0.5);        // the ground floor
@@ -373,7 +377,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float pane_pick = hash12(cell + s * 31.0);
 	vec3 glass_col = mix(glass_dark, glass_light, pane_pick * pane_pick);
 	float on = step(0.001, lights_on);
-	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), HOUSE_N[t].y * mix(night_share.x, night_share.y, HOUSE_N[t].x) * mix(1.0, 0.35 + 1.3 * fract(s * 17.31), smoothstep(0.1, 0.4, night_share.x)) * lights_on);
+	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), pn.y * mix(night_share.x, night_share.y, pn.x) * mix(1.0, 0.35 + 1.3 * fract(s * 17.31), smoothstep(0.1, 0.4, night_share.x)) * lights_on);
 	float dim = mix(1.0, mix(0.45, 1.0, daylight), on);
 	glass_col *= dim;
 	vec3 glass = mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, room_on);
@@ -389,7 +393,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	// The stairwells: one door in four axes on an old street, one in six on a post-war block, where the
 	// stair's own small windows stand over it, lit most nights.
 	float postwar = step(0.5, pd.w) * (1.0 - office);
-	float white = HOUSE_N[t].z;
+	float white = pn.z;
 	float run_n = mix(4.0, 6.0, postwar);
 	float run_i = floor(bay / run_n);
 	// Doors and shops are picked with a rounded seed: house_entrances.gd puts their steps and awnings on the same axes.
@@ -403,6 +407,19 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	vec3 c;
 	// Only the half this pixel is in: the ground floor or the floors over it (one branch of the budget).
 	if (h > g) {
+	float window_height = pb.y;
+	float surround = pb.w;
+#ifdef HOUSE_WINDOW_PREVIEW
+	float triple;
+	float pair_field;
+	float trim;
+	float sill_course;
+	bool preview = pn.w > 0.0;  // the house types with a window profile of their own
+	house_window_profile(preview, cell.y, fh, top - g - max(0.5, pa.w + 0.3), wb, pd.z,
+			bay, run_i * run_n, sp, dx, wy, pn.w, s,
+			hw, window_height, surround, deep, triple, pair_field, trim, sill_course);
+	wt = wb + window_height;
+#endif
 	float loggia = step(hash12(vec2(bay, s * 19.0)), pc.w) * (1.0 - postwar * door_axis);
 	float stair = postwar * door_axis;
 	float stair_win = stair * step(ax, 0.32) * step(abs(wy - fh * 0.5), 0.5);
@@ -410,18 +427,32 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float win = step(ax, hw) * step(wb, wy) * step(wy, wt) * (1.0 - loggia * step(wy, 0.95)) * (1.0 - stair);
 	float mullion = win * pc.y * step(sp * 0.5 - 0.06, ax);
 	// The hole: the pane stands back by slant * deep, what the eye meets before it is the wall's thickness.
-	vec2 in_wall = vec2(dx, wy) - clamp(slant * deep, -0.7 * vec2(hw, 0.5 * pb.y), 0.7 * vec2(hw, 0.5 * pb.y));
+	vec2 in_wall = vec2(dx, wy) - clamp(slant * deep, -0.7 * vec2(hw, 0.5 * window_height), 0.7 * vec2(hw, 0.5 * window_height));
 	float opening = win;
 	win *= step(abs(in_wall.x), hw) * step(wb, in_wall.y) * step(in_wall.y, wt);
 	float reveal = opening - win;
 	vec3 reveal_col = col * mix(mix(0.55, 0.33, step(wt, in_wall.y)), 1.04, step(in_wall.y, wb));
 	float edge = min(hw - abs(in_wall.x), min(in_wall.y - wb, wt - in_wall.y));
-	float bars = win * (1.0 - pc.y) * clamp((0.045 - min(edge - 0.02, abs(in_wall.x))) * soft + 0.5, 0.0, 1.0) * clamp(0.072 * soft, 0.0, 1.0);
+	float vertical_bar = abs(in_wall.x);
+#ifdef HOUSE_WINDOW_PREVIEW
+	vertical_bar = mix(vertical_bar, abs(vertical_bar - hw / 3.0), triple);
+#endif
+	float bars = win * (1.0 - pc.y) * clamp((0.045 - min(edge - 0.02, vertical_bar)) * soft + 0.5, 0.0, 1.0) * clamp(0.072 * soft, 0.0, 1.0);
 	vec3 upper = col;
 	float joint = max(step(wy, 0.05), step(sp * 0.5 - 0.04, ax));
-	upper = mix(upper, col * 0.72, joint * pc.z);                                              // panel joints
-	float frame = step(0.01, pb.w) * step(ax, hw + pb.w) * step(wb - pb.w, wy) * step(wy, wt + pb.w);
+	float panel_joint = joint * pc.z;
+#ifdef HOUSE_WINDOW_PREVIEW
+	float course = float(preview) * float(t == 5) * step(0.14, wy) * step(wy, 0.34);
+	panel_joint = max(panel_joint, course);
+#endif
+	upper = mix(upper, col * 0.72, panel_joint);                                               // panel joints
+	float frame = step(0.01, surround) * step(ax, hw + surround) * step(wb - surround, wy) * step(wy, wt + surround);
 	upper = mix(upper, mix(col * 1.07, frame_col, white), frame);                                                     // the surround
+#ifdef HOUSE_WINDOW_PREVIEW
+	// Cream trim on a coloured wall, stone trim on a pale one: each has to read against its own plaster.
+	vec3 trim_col = mix(vec3(0.66, 0.61, 0.50), col * 0.64, smoothstep(0.36, 0.44, dot(col, vec3(0.3, 0.6, 0.1))));
+	upper = mix(upper, mix(col * 1.07, trim_col, max(0.68 * trim, 0.5 * sill_course)), max(frame, sill_course) * float(preview));
+#endif
 	// The sill's shadow, and under one window in three the streak that rain leaves below it.
 	float below = wb - 0.03 - wy;
 	upper = mix(upper, col * 0.62, step(ax, hw + 0.15) * step(0.0, below) * step(below, 0.15));
@@ -434,19 +465,28 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 			- 0.10 * (1.0 - smoothstep(0.0, 2.2, y)) - 0.20 * smoothstep(top - 2.8, top - pa.w, h) * tall);
 	float recess = loggia * step(ax, sp * 0.47) * step(0.95, wy);                              // a loggia over its parapet
 	upper = mix(upper, col * 0.5, recess);
+#ifdef HOUSE_WINDOW_PREVIEW
+	float field_pick = fract(s * 33.1);
+	vec3 field_col = mix(vec3(0.80, 0.65, 0.57), mix(vec3(0.62, 0.72, 0.82), vec3(0.66), step(0.7, field_pick)), step(0.4, field_pick));
+	field_col = mix(field_col, vec3(0.72), float(t == 3));  // plain grey plaster on an interwar house
+	upper *= mix(vec3(1.0), field_col, pair_field * (1.0 - stair) * (1.0 - loggia));
+#endif
 	upper = mix(upper, reveal_col, reveal);
 	// The lintel and one jamb shade the pane.
 	float shade = mix(0.38, 1.0, smoothstep(0.02, 0.42, wt - wy)) * mix(0.72, 1.0, smoothstep(0.02, 0.16, hw - ax));
 	// Somebody lives there: net curtains at the sides, or a blind part of the way down, each house its own mix.
-	float cloth_on = max(step(fract(tell * 7.1), 0.30) * step(hw * (0.35 + 0.3 * tell), ax), step(0.74, fract(tell * 7.1)) * step(wt - wy, pb.y * (0.25 + 0.5 * tell))) * (1.0 - office);
+	float cloth_on = max(step(fract(tell * 7.1), 0.30) * step(hw * (0.35 + 0.3 * tell), ax), step(0.74, fract(tell * 7.1)) * step(wt - wy, window_height * (0.25 + 0.5 * tell))) * (1.0 - office);
 	vec3 pane_col = mix(glass, mix(vec3(0.46, 0.43, 0.37), vec3(0.30, 0.29, 0.27), step(0.5, fract(tell * 31.0))) * dim, 0.75 * cloth_on * (1.0 - room_on));
-	pane_glow *= mix(0.62, 1.12, clamp((wy - wb) / max(pb.y, 0.1), 0.0, 1.0)) * (1.0 - 0.35 * cloth_on);
+	pane_glow *= mix(0.62, 1.12, clamp((wy - wb) / max(window_height, 0.1), 0.0, 1.0)) * (1.0 - 0.35 * cloth_on);
 	upper = mix(upper, pane_col * mix(1.0, 0.8, loggia) * mix(shade, 1.0, room_on), win);
 	upper = mix(upper, frame_col * mix(1.0, 0.7, room_on), bars);
 	upper = mix(upper, col * 0.6, mullion);
 	upper = mix(upper, mix(glass, WARM_PALE * 0.9, step(0.5, stair_lit)), stair_win);
 	// Clutter (2b): an air conditioner beside a window, flower boxes on the pre-war sills,
 	// laundry and a dish on a loggia.
+#ifdef HOUSE_WINDOW_PREVIEW
+	if (all(bvec2(!preview, clutter > 0.0))) {
+#endif
 	float ac = clutter * step(hash12(cell + 4.4), 0.07) * step(hw + 0.12, dx) * step(dx, hw + 0.72) * step(abs(wy - wb - 0.3), 0.24);
 	upper = mix(upper, srgb_to_linear(vec3(0.8, 0.8, 0.78)) * mix(1.0, 0.68, step(length(vec2(dx - hw - 0.36, wy - wb - 0.3)), 0.17)), ac);
 	float flowers = clutter * step(0.5, pa.w) * step(hash12(cell + 8.8), 0.18) * win * step(wy, wb + 0.26);
@@ -461,9 +501,12 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	upper = mix(upper, mix(vec3(0.10), cloth, wash) * dim, max(wash, hung * step(abs(wy - 1.63), 0.014)));
 	float dish = clutter * postwar * recess * step(hash12(cell + 2.9), 0.1) * step(length(vec2(dx - sp * 0.25, wy - 1.7)), 0.3);
 	upper = mix(upper, srgb_to_linear(vec3(0.85, 0.85, 0.83)), dish);
+#ifdef HOUSE_WINDOW_PREVIEW
+	}
+#endif
 	// Far away a window is a pixel or two: fade the pattern (and its lit rooms) to their average.
 	float detail = 1.0 - smoothstep(1.0 * hw, 3.0 * hw, px);
-	float cover = clamp(2.0 * hw * pb.y / (sp * fh), 0.0, 0.9);
+	float cover = clamp(2.0 * hw * window_height / (sp * fh), 0.0, 0.9);
 	vec3 far_glass = mix(col * 0.45, mix(glass_dark, glass_light, 0.33) * dim, 0.7);
 	upper = mix(mix(col, far_glass, cover * 0.8), upper, detail);
 	float is_upper = step(g + 0.3 * pd.x, h);
