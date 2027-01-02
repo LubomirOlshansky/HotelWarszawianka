@@ -430,6 +430,8 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 // before it is the jamb, the soffit or the sill. Masks only, no branches (the Adreno budget).
 // Metres of wall per pixel where the near form of a window (hole, casement, clutter) turns into the plain pane.
 const vec2 NEAR_PX = vec2(0.13, 0.2);
+// Metres between two shop kinds in house_facade's `top_kind`: more than any ordinary wall is high.
+const float TOP_STEP = 512.0;
 
 // 0..1 for a door's or a shop's axis, from small numbers only: house_entrances.gd works out the same one, and hash12's
 // last bits differ between a phone and the bake by up to 0.01, which put a canopy one axis beside its door.
@@ -456,6 +458,10 @@ vec3 ground_stone(vec4 pa, vec4 pd, float office, float s, out vec2 weight) {
 // where two fitted fronts meet, the wall mesh can carry a different look in its colour alpha.
 void ordinary_shop(vec2 m, float g, float sp, float px, float bay, float seed, float shop_kind,
 		float sf, float on, vec3 paint, out vec3 pane, out vec3 light) {
+#ifdef NO_ROOMS
+	pane = paint * 0.4;
+	light = vec3(0.5 * on);
+#else
 	float pair = floor(bay * 0.5);
 	float look = mix(mod(pair + floor(seed * 29.0), 7.0), mod(max(shop_kind, 0.0), 7.0), step(0.0, shop_kind));
 	float dye = fract(pair * 0.618034 + seed * 19.17);
@@ -522,9 +528,10 @@ void ordinary_shop(vec2 m, float g, float sp, float px, float bay, float seed, f
 	power *= 1.0 - 0.52 * details - frosting * mix(0.19, 0.04, stripe);
 	power = min(0.88, power + cafe * (0.08 * (1.0 - details) + pendants * 0.22));
 	light = tint * (on * lit * power);
+#endif
 }
 
-vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, float shop_kind, vec2 slant, out vec3 glow) {
+vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top_kind, float px, float sf, vec2 slant, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
 	vec4 pc = HOUSE_C[t];
@@ -596,6 +603,8 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 #endif
 	float bar_w = 0.045;
 	vec3 bar_col = mix(mix(WHITE_FRAME, srgb_to_linear(vec3(0.36, 0.25, 0.18)), step(0.72, fract(s * 9.7)) * step(0.5, pa.w)), srgb_to_linear(vec3(0.2, 0.23, 0.26)), office);
+	float shop_kind = floor((top_kind + 100.0) / TOP_STEP) - 1.0;
+	float top = top_kind - TOP_STEP * (shop_kind + 1.0);
 	float tall = step(6.0, top);
 	float has_cornice = step(0.01, pa.w);
 	vec3 c;
@@ -2452,6 +2461,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			glow = mix(glow, col * vec3(0.92, 0.98, 1.04) * gain, float(abs(param - SWIETO_STAY_PARAM) < 0.01));
 		}
 		return col * (0.96 + 0.06 * value_noise(wp.xz * 0.5));
+#ifndef NO_WORDS
 	} else if (mode == M_SHOP_SIGN) {
 		// Matches the trade order in ordinary_shop_dress.gd. Packed masks avoid indexed
 		// const tables on the old Adrenos. UV2.y carries the trade and the width in metres / 16.
@@ -2548,6 +2558,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		ink *= 1.0 - step(0.625, param); // the neon is the only lettering on a plain fascia
 		col = mix(col * mix(0.58, 1.1, step(0.026, edge)), vec3(0.72, 0.58, 0.39), ink);
 		glow = col * (0.23 + 0.08 * smoothstep(0.1, 0.9, p.y)) + vec3(0.15, 0.11, 0.06) * ink;
+#endif
 	}
 	return col;
 }
@@ -2823,7 +2834,10 @@ void fragment() {
 			float overlay = step(style.y, -5.0);
 			float shop_schedule = step(style.y, -512.0);
 			float shop_kind = round((1.0 - COLOR.a) * mix(64.0, 128.0, shop_schedule)) * overlay - 1.0;
-			col = house_facade(t, col, UV.x, UV.y, sd, mix(style.y, -style.y - 512.0 * shop_schedule, overlay), px, sf, shop_kind, slant, glow);
+			// One number for the wall's top and its shop's kind, taken apart only below the lit rooms: there every value of
+			// this shader is in use at once, and one more made every wall on the phone slower (AMD's compiler, 80 to 96 registers).
+			float top_kind = mix(style.y, -style.y - 512.0 * shop_schedule, overlay) + TOP_STEP * (shop_kind + 1.0);
+			col = house_facade(t, col, UV.x, UV.y, sd, top_kind, px, sf, slant, glow);
 		}
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, glow);

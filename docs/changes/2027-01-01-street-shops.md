@@ -20,3 +20,4 @@
 
 - Blind critic, day and night, sides mixed: the 22 pictures of 52 that changed went from 6.1 to 8.5 of 12, better in 22 of 22. Most of the rest show hand-built houses, which this change leaves alone.
 - Words are left off a board only where most of an approach sees the word cut.
+- Speed: the first version cost the Galaxy A56 about 0.25 to 0.5 ms behind the car. The wall shader carried the shop's kind as one more value through its fullest part; AMD's compiler gave every wall 96 registers instead of 80. The kind now travels inside the wall's height and the registers are back at 80; the walls in ten pictures (day and night) are the same. The phone number is still to be measured.
