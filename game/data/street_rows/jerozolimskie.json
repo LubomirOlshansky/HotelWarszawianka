@@ -1,0 +1,15 @@
+{
+  "street": "Aleje Jerozolimskie",
+  "walls": [
+    {"id": "jerozolimskie_02", "a": [-2041.6, 902.5], "b": [-2049.2, 905.3], "len": 8.1, "kit": "blok", "seed": 1902, "base": "#a9aca0", "plinth": "#7c8076", "frame": "#515851",
+     "units": [
+       {"k": "window", "at": 1.55, "w": 1.75, "dark": true},
+       {"k": "shop", "at": 5.45, "w": 4.6, "trade": "restauracja", "glazed": true, "paint": "#4d5950"}
+     ], "signs": [{"over": [3.25, 7.7], "text": "CIEPŁE DANIE", "style": "dark green box, cream letters"}], "awnings": [],
+     "src": "Map restaurant point, Mapillary 2026-02 strip 1 for context", "sure": "low",
+     "note": "The oblique strip shows a pale gridded block behind parked cars. The ground level is indistinct and its alignment with this short retail face is uncertain. The single restaurant bay and dull green-grey finish are estimates. The restaurant point projects at 6.2 m and is 10.8 m back from the edge."}
+  ],
+  "skipped": [
+    {"id": "jerozolimskie_01", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "jerozolimskie_03", "why": "too few shops: the painted ground floor reads livelier"}]
+}

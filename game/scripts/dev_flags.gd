@@ -806,6 +806,7 @@ func wants_harness() -> bool:
 ## The flags of `args`, in their order.
 func parse_with(args: PackedStringArray) -> void:
 	start_station = 1
+	MapBuilder.tram_look_old = false
 	var expanded := PackedStringArray()
 	if "--street-sample" in args:
 		expanded.append_array(STREET_SAMPLE_FLAGS)
@@ -1060,6 +1061,10 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_soft = true
 		elif arg == "--no-barrier-cull":
 			no_barrier_cull = true
+		elif arg.begins_with("--tram-look="):
+			var look := arg.trim_prefix("--tram-look=")
+			if look in ["old", "new"]:
+				MapBuilder.tram_look_old = look == "old"
 		elif arg == "--fence-v2":
 			fence_v2 = true
 		elif arg.begins_with(FenceAnswers.FLAG):

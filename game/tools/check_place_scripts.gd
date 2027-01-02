@@ -149,8 +149,8 @@ func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, pai
 		mm = body.multimesh if body != null else null
 	if mm == null or mm.instance_count != spots.size() or paints.size() != spots.size() \
 			or not mm.use_custom_data or mm.use_colors != Models.InstanceBuffers.widen \
-			or mesh.get_surface_count() != 1 or mesh.surface_get_array_index_len(0) != 96:
-		problems.append("%s (%s): expected one parked MultiMesh with 32 triangles and one custom paint per bay" % [part, fixture])
+			or mesh.get_surface_count() != 1 or mesh.surface_get_array_index_len(0) != Models.parked_mesh().surface_get_array_index_len(0):
+		problems.append("%s (%s): expected one MultiMesh of the city's own parked car (Models.parked_mesh) and one custom paint per bay" % [part, fixture])
 		soft.free()
 		return
 	var read_slots := not mm.buffer.is_empty()

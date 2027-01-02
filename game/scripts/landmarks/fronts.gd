@@ -325,6 +325,10 @@ func _build_block(site: Dictionary) -> void:
 	var stood_out := PackedVector3Array()  # what the lift brought up to a bumper outside the outline
 	if fit != null:
 		_fit_open(site, fit, d, data, at)
+	var axes := _block_axes(d, data, at, plain, HouseTypes.bay_width(-seed if office else seed))
+	var row_faces := {}
+	var bounds: Rect2 = site["box"]
+	var street_rows: bool = map.has_method(&"street_rows_near") and map.street_rows_near(bounds.position, bounds.end)
 	var wall_col := {}  # plaster colour -> area, for the pieces that close a gap under the roof
 	for grp: Dictionary in d["groups"]:
 		var col := Color(grp["color"])
@@ -347,14 +351,14 @@ func _build_block(site: Dictionary) -> void:
 				n = -n
 			if fit != null and not _fit_tri(fit, q, n):
 				continue
+			if role != "facade" and role != "glass" and plain.is_empty() and _foot_band(q, n, site["raw"]):
+				continue  # before the colliders: a band nobody sees must not stop a car
 			if _block_lift > 0.0 and absf(n.y) < 0.3 and _meets_bumper(q, site["raw"]):
 				stood_out.append_array(q)
 			if fit != null and absf(n.y) < 0.3 and role != "glass":
 				wall_col[col] = float(wall_col.get(col, 0.0)) + (q[1] - q[0]).cross(q[2] - q[0]).length()
 			if wins and absf(n.y) < 0.3:
 				piure_wins.append([q[0], q[1], q[2], n])
-			if role != "facade" and role != "glass" and plain.is_empty() and _foot_band(q, n, site["raw"]):
-				continue
 			if role == "roof":
 				_mode = seed
 				_tri(q[0], q[1], q[2], n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), 0.0)
@@ -372,11 +376,20 @@ func _build_block(site: Dictionary) -> void:
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 			elif role == "facade":
 				_mode = -seed if office else seed
+				var axis: Array = axes.get(facade_i, [])
+				if not axis.is_empty():
+					if street_rows:
+						_note_block_row(row_faces, axis, q, col)
+					ua.x = axis[1] + Vector2(q[0].x, q[0].z).dot(axis[0]) * axis[2]
+					ub.x = axis[1] + Vector2(q[1].x, q[1].z).dot(axis[0]) * axis[2]
+					uc.x = axis[1] + Vector2(q[2].x, q[2].z).dot(axis[0]) * axis[2]
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, top - _block_lift, false)
 			else:
 				_mode = pack_pane(pane_class, data[panes + i] / 256.0, fposmod(data[panes + i] * 0.618034, 1.0)) if role == "glass" else M_STONE
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 		at = panes + (tris if role == "glass" else 0)
+	if street_rows:
+		_offer_block_rows(row_faces, -seed if office else seed)
 	if piure:
 		_piure_strips(piure_wins)
 	if not plain.is_empty():
@@ -435,6 +448,98 @@ const BUMPER := 1.2
 ## How far the block being built stands over its lowest corner (`_stand_lift`), and its model's height.
 var _block_lift := 0.0
 var _block_top := 1.0
+
+
+## Where the window axes of a block's facade walls stand: facade triangle -> [the wall's direction, UV.x at its
+## zero, UV.x a metre]. Each flat stretch of wall gets a whole number of axes, as the measured houses do
+## (map_builder.gd `_bay_fit`). They used to stand on the map's own metres, so a corner cut through whatever
+## window was there and the window went on round it (F, 2027-01-01).
+func _block_axes(d: Dictionary, data: PackedByteArray, at: int, plain: Dictionary, bay: float) -> Dictionary:
+	var out := {}
+	if bay <= 0.0:
+		return out
+	var origin := Vector2(float(d["ox"]), float(d["oz"]))
+	var planes: Array = []  # [normal, distance along it, [[triangle, from, to], ...]]
+	var i := -1
+	for grp: Dictionary in d["groups"]:
+		var tris: int = grp["n"]
+		for k in tris if grp["role"] == "facade" else 0:
+			i += 1
+			if plain.has(i):
+				continue
+			var q: Array[Vector3] = []
+			for c in 3:
+				var o := at + k * 18 + c * 6
+				q.append(Vector3(data.decode_s16(o) * 0.01 + origin.x, data.decode_s16(o + 2) * 0.01, data.decode_s16(o + 4) * 0.01 + origin.y))
+			var up := (q[1] - q[0]).cross(q[2] - q[0])
+			if up.length_squared() < 1e-8 or absf(up.normalized().y) >= 0.3:
+				continue
+			var n := Vector2(up.x, up.z).normalized()
+			var away := Vector2(q[0].x, q[0].z).dot(n)
+			var plane: Array = []
+			for other: Array in planes:
+				if n.dot(other[0]) > 0.9995 and absf(Vector2(q[0].x, q[0].z).dot(other[0]) - float(other[1])) < 0.12:
+					plane = other
+					break
+			if plane.is_empty():
+				plane = [n, away, []]
+				planes.append(plane)
+			var along := Vector2(-(plane[0] as Vector2).y, (plane[0] as Vector2).x)
+			var span := Vector2(INF, -INF)
+			for v in q:
+				var s := Vector2(v.x, v.z).dot(along)
+				span = Vector2(minf(span.x, s), maxf(span.y, s))
+			(plane[2] as Array).append([i, span.x, span.y])
+		at += tris * (19 if grp["role"] == "glass" else 18)
+	for plane: Array in planes:
+		var along := Vector2(-(plane[0] as Vector2).y, (plane[0] as Vector2).x)
+		var rows: Array = plane[2]
+		rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
+		var first := 0
+		while first < rows.size():
+			var last := first + 1
+			var end: float = rows[first][2]
+			while last < rows.size() and float(rows[last][1]) <= end + 0.3:
+				end = maxf(end, rows[last][2])
+				last += 1
+			var start: float = rows[first][1]
+			var fit: Vector2 = map._bay_fit(absf(start) + absf(plane[1]), end - start, bay)
+			for r in range(first, last):
+				out[int(rows[r][0])] = [along, fit.x - start * fit.y, fit.y, Vector2(plane[1], start)]
+			first = last
+	return out
+
+
+## Keep only model triangles that were drawn, after the measured roof's clipping rules.
+func _note_block_row(faces: Dictionary, axis: Array, q: Array[Vector3], col: Color) -> void:
+	var dir: Vector2 = axis[0]
+	var n := Vector2(dir.y, -dir.x)
+	var key := Vector4(dir.x, dir.y, axis[3].x, axis[3].y)
+	var span: Array = faces.get_or_add(key, [INF, -INF, INF, -INF, INF, -INF, col])
+	for v in q:
+		var p := Vector2(v.x, v.z)
+		var u := p.dot(dir)
+		var away := p.dot(n)
+		span[0] = minf(span[0], u)
+		span[1] = maxf(span[1], u)
+		span[2] = minf(span[2], v.y)
+		span[3] = maxf(span[3], v.y)
+		span[4] = minf(span[4], away)
+		span[5] = maxf(span[5], away)
+
+
+## Block UV.y counts from the model's lifted foot, so use that same first-floor datum.
+func _offer_block_rows(faces: Dictionary, style: float) -> void:
+	var level := _g + _block_lift
+	var no_covers: Array[Rect2] = []
+	for key: Vector4 in faces:
+		var span: Array = faces[key]
+		if span[2] > level + 0.3:
+			continue
+		var dir := Vector2(key.x, key.y)
+		var n := Vector2(dir.y, -dir.x)
+		var a := dir * float(span[0]) + n * float(span[5])
+		map.offer_street_wall(a, dir, n, span[1] - span[0], level, style, span[3], span[5] - span[4], "block", no_covers, -INF, [[0.0, span[1] - span[0], span[6]]])
 
 
 ## The height of a block model's point `h` over its own foot. The model was drawn on flat ground and stood
@@ -1839,6 +1944,12 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	_pf_extras(f, d, width, h, gf, fh, bay, bays, floors, trim)
 	if painted:
 		_pf_painted(width, h, gf, fh, bays, wall, base, style, own_ground)
+		# A surveyed row may take the ground floor, unless this front has displays, a board or an awning of its own there.
+		var sheet := _w(0.0, 0.30)
+		if map.has_method(&"street_rows_near") and map.street_rows_near(sheet, _w(width, 0.30)):
+			var no_covers: Array[Rect2] = []
+			var own: bool = own_ground or f.has("sign") or d.has("sign") or f.has("awning")
+			map.offer_street_wall(sheet, _a, _b, width, _g, 1.0, _g + h, 0.0, "kept" if own else "photo front", no_covers, gf - 0.27, [[0.0, width, wall]])
 	for i in floors:
 		var y := g + gf + 0.7 + i * fh
 		if painted:
@@ -1891,6 +2002,9 @@ func _pf_painted(width: float, h: float, gf: float, fh: float, bays: int, wall: 
 	var y_top := h - 0.05
 	var floors_top := gf - 0.25 + floorf((h - gf) / fh) * fh
 	var rows: Array = [] if own_ground else [[0.0, gf - 0.25, 0.0, grid.x, base]]
+	if not own_ground and map.has_method("_note_photo_shop_line"):
+		map._note_photo_shop_line(st, pa, _a, _b, width, Vector2(u0, (u1 - u0) / width),
+				code, base, _g, gf - 0.25, h)
 	rows.append([gf - 0.25, minf(floors_top, y_top), grid.x, grid.x + (minf(floors_top, y_top) - gf + 0.25) / fh * grid.y, wall])
 	for r: Array in rows:
 		_quad(Vector3(pa.x, _g + r[0], pa.y), Vector3(pb.x, _g + r[0], pb.y), Vector3(pb.x, _g + r[1], pb.y), Vector3(pa.x, _g + r[1], pa.y),
@@ -2237,6 +2351,7 @@ func _build_scena_relax(site: Dictionary) -> void:
 	var g := _g
 	var concrete := Color("#b9b6ad")
 	_prism(ring, g - 0.3, g + 4.0, Color("#2e3c44"), concrete, M_STONE, M_STONE)
+	_relax_passage_shop(ring, g)
 	_prism(ring, g + 4.0, g + 5.2, concrete, concrete, M_STONE, M_STONE)
 	_prism(ring, g + 5.2, g + 14.0, Color("#918e87"), Color("#77756f"), M_STONE, M_STONE)
 	_o = Vector2(-889.4, 117.9)
@@ -2250,10 +2365,52 @@ func _build_scena_relax(site: Dictionary) -> void:
 		for r in 5:
 			for c in 3:
 				if RELAX_GLYPHS[l][r * 3 + c] == "1":
-					_lbox(mid + (l - 2) * 4.3 + (c - 1) * 1.05, 0.74, 0.52, 0.03, g + 11.9 - r * 1.05, g + 12.95 - r * 1.05, RELAX_RED, M_LAMP)
+					var u := mid + (l - 2) * 4.3 + (c - 1) * 1.05
+					_kquad(u - 0.52, u + 0.52, g + 11.9 - r * 1.05, g + 12.95 - r * 1.05,
+							0.77, RELAX_RED, M_LAMP)
 	for k in 7:
 		_lbox(1.2 + k * (width - 2.4) / 6.0, 0.15, 0.12, 0.12, g, g + 3.9, concrete.darkened(0.2))
 	_collide_raw(site)
+
+
+## The west wall reads from north to south. Put the shop by the mouth of the passage
+## and the poster case farther along the stretch behind the first café tables.
+func _relax_passage_shop(ring: PackedVector2Array, g: float) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		if out.dot(Vector2(-0.937, 0.349)) < 0.9 or a.distance_to(b) < 20.0:
+			continue
+		kit_front_out(a, b, out)
+		var start := 3.15
+		var end := 10.85
+		var trim := Color("#222830")
+		var head := g + 2.92
+		for pane in 2:
+			var u := start + 1.9 + pane * 3.9
+			var sill := maxf(_street_pavement(u - 1.75), _street_pavement(u + 1.75)) + 0.48
+			kit_face(0.06)
+			kit_display_window(u, sill, head, 1.75, trim, Color("#b68a68"), true, true)
+			kit_face(0.10)
+			kit_display_shelves(u, sill, 1.75, Color("#393538"), Color("#be9471"))
+		_kquad(start, end, g + 3.00, g + 3.83, 0.125, Color("#384a59"))
+		kit_face(0.125)
+		kit_letters("KADR", (start + end) * 0.5, g + 3.14, 0.55, Color("#f5e9d2"), M_LAMP)
+
+		var door := 1.55
+		var door_sill := _street_pavement(door)
+		_kquad(door - 0.72, door + 0.72, door_sill - 0.12, door_sill + 2.40, 0.06, trim)
+		_kquad(door - 0.58, door + 0.58, door_sill - 0.10, door_sill + 2.25, 0.11, Color("#656963"))
+		_kquad(door + 0.33, door + 0.47, door_sill + 1.03, door_sill + 1.10, 0.16, Color("#c5bab0"))
+
+		var poster := 20.0
+		var base := _street_pavement(poster) + 0.88
+		_kquad(poster - 0.81, poster + 0.81, base, base + 1.95, 0.08, trim)
+		_kquad(poster - 0.71, poster + 0.71, base + 0.10, base + 1.85, 0.12, Color("#b68656"), M_MEMBRANE)
+		_kquad(poster - 0.53, poster + 0.41, base + 0.26, base + 1.26, 0.16, Color("#6b3743"))
+		kit_face(0.12)
+		kit_letters("KINO", poster, base + 1.40, 0.30, Color("#2b242b"), M_MEMBRANE)
 
 
 ## F's ask (2026-11-07, eleven photos: three drone views and a courtyard of the estate, five of the

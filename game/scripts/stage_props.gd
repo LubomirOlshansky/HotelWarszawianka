@@ -39,6 +39,8 @@ static var _dig: ArrayMesh
 static var _works: ArrayMesh
 
 var _drawn: Array[MultiMeshInstance3D] = []
+## What each family's draw holds, so that props which stand still are sent once.
+var _sent: Array[PackedFloat32Array] = [[], [], [], []]
 ## The family the scene on now draws from.
 var _family := -1
 var _buf := PackedFloat32Array()
@@ -103,6 +105,9 @@ func send() -> void:
 
 
 func _send_family(family: int, buf: PackedFloat32Array, count: int) -> void:
+	if _sent[family] == buf and _drawn[family].multimesh.visible_instance_count == count:
+		return
+	_sent[family] = buf.duplicate()
 	var mm := _drawn[family].multimesh
 	InstanceBuffers.send(mm.get_rid(), buf)
 	mm.visible_instance_count = count
