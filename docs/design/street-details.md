@@ -138,3 +138,33 @@ and the lit screens and hatches at night.
 **Bookkeeping:** BACKLOG item closed; CHANGELOG line "Kiosks, flower stalls, café tables and tram
 stop details along the main line's streets, not only at the start"; the bake's flags in the
 archive's flags table if any.
+
+## Street kit for the opening drive
+
+The kit fills the 30 m corridors along Marszałkowska, Aleje Jerozolimskie, Nowy Świat and Świętokrzyska. It uses the existing 256 m street-detail cells and the actors' material on both city paths. All kit pieces are drive-through. Test the opening drive with `--gfx=street_kit=0` to hide them.
+
+`tools/street_kit_seen.json` credits Mapillary map features (CC BY-SA 4.0) and records supported sign detections last seen since 1 January 2018. The baker prefers newer detections and merges plates of the same class within 12 m on the same kerb. It searches for a kerb within 12 m and can slide the pole by up to 8 m in 1 m steps. The mapped traffic direction sets the side and face. A D-6 sits on the right of its crossing approach, 0.6 to 1.5 m before the stripes. B-2 and D-3 require the corresponding end of a mapped one-way street. A pole can carry more than one plate.
+
+Parcel lockers and bikes use the baked map's poses and rack locations. The café baker projects the food POI's approach to the nearest proven frontage and fits one to three tables alongside a 1.8 m walk. A closed parasol and chairs turned parallel to the façade fit a shallower terrace. The baked bus stops are based on map shelters. This map provides no independent unsheltered bus stop points for the kit.
+
+The baker reads the map as the sectors draw it: `lots.json` moves and drops trees after `centrum.json`, and `lights.bin` adds street lamps. Run it again after a batch that changes one of the three. `check_street_kit.gd` measures the result against the trunks and posts of the built sectors.
+
+```sh
+python3 -I tools/bake_street_kit.py
+tools/verify.sh --only=streetkit,streetdetails,architecture
+```
+
+For a fresh wall survey after a map batch, run the finder against the rendered sector scenes, then pass the rows to the baker. The finder checks actual wall and pavement triangles, projected fixtures and the façade shader's openings. It tries downpipes at street-facing party lines and corners, with an offset of up to 1.2 m along the wall. AC units use clear patches 3 to 25 m over the pavement, with up to two per front. Address plates require a matching mapped number and entrance.
+
+When a house has an untyped wall, `historic_addresses` can record its documented construction year against the existing map address. The finder accepts `--pipes-only` to inspect pipe candidates. Pass the full survey output to the baker when replacing all the wall rows.
+
+The ground baker and wall finder share `game/data/street_kit_rules.json`. Its `zones` reserve the Junior, Sawa and Wars strip including Pasaż Wiecha, Marszałkowska 140, both station pavilions and their 12 m buffers, and the Hoża–Mercure stretch of Krucza. To drop the wall kit from one house, add its footprint to `wall_omit` as a named `polygon` (alternating x and z) or a `rect` (minimum x, minimum z, maximum x, maximum z). For example, a record can read `{"name":"House to leave bare","rect":[-325,10,-310,24]}`. Use that house's bounds. Run `python3 -I tools/bake_street_kit.py` to remove matching wall rows, including their overhangs. The next wall survey also reads the exclusion.
+
+```sh
+mkdir -p build
+godot --headless --path game --script res://tools/find_kit_walls.gd --quit-after 3600 -- --nosave --out=build/kit_walls.json
+python3 -I tools/bake_street_kit.py --walls=build/kit_walls.json
+tools/verify.sh --only=streetkit
+```
+
+The check reports the indexed kit mesh bytes and the before/after Places bytes. The shared Places mesh path uses the existing actor attribute layout.

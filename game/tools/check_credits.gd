@@ -5,7 +5,7 @@ extends SceneTree
 ##     user args, or the engine's list when a launcher swallowed the "--"; a release build with
 ##     the export feature `release_smoke` reads them too, and no preset but the Linux release
 ##     smoke's carries that feature (a player's build never reads flags, TD-40);
-##   - credits.gd names OpenStreetMap with ODbL 1.0, GUGiK, the trees' CC BY 4.0, the add-ons' MIT licences
+##   - credits.gd names OpenStreetMap with ODbL 1.0, Mapillary, GUGiK, the trees' CC BY 4.0, the add-ons' MIT licences
 ##     and Godot; every add-on folder that ships (addons/*, minus the export's exclude filter) is
 ##     in credits.gd ADDONS and named on the page, and nothing in ADDONS is missing from addons/;
 ##   - nothing that ships needs a file the export presets leave out: a `preload`, an `extends` path, a scene's or
@@ -84,7 +84,7 @@ func _check_release() -> void:
 
 func _check_text() -> void:
 	var t := Credits.text()
-	for need in ["OpenStreetMap", "(ODbL) 1.0", "Główny Urząd Geodezji i Kartografii", "CC BY 4.0", "MIT", "Godot Engine",
+	for need in ["OpenStreetMap", "(ODbL) 1.0", "Mapillary, CC BY-SA 4.0", "Główny Urząd Geodezji i Kartografii", "CC BY 4.0", "MIT", "Godot Engine",
 			"LoD2"]:
 		if not need in t:
 			problems.append("the credits page lacks \"%s\"" % need)
