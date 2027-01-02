@@ -8,11 +8,10 @@ const MEASURE_BATCH := 5
 const FILE := "res://data/tram_beds.json"
 enum Kind { OLD, SLABS, GRAVEL, GREEN }
 const L_SLABS := TramBeds.PAVING_LAYER
-const L_GROOVE := 27.0
 const STEP := 0.09
 const RAIL_H := 0.035
 const SLAB := TramBeds.PAVING
-const STEEL := Color("#b4b7b9")
+const STEEL := TramBeds.STEEL
 const STEEL_SIDE := Color("#4c4742")
 const KERB := Color("#c4bfb5")
 const IN := 1.2
@@ -479,7 +478,7 @@ static func _rail(map: Node3D, st, run: Run, side: float) -> void:
 		var lift1 := run.lift[i + 1] if raised else 0.0
 		var y0: float = map.Y_MARK + 0.005 + lift0 + RAIL_H * lift0 / STEP
 		var y1: float = map.Y_MARK + 0.005 + lift1 + RAIL_H * lift1 / STEP
-		map._layer = L_GROOVE
+		map._layer = map.L_RAIL
 		map._axis = line[i].direction_to(line[i + 1]) * side
 		map._across0 = map._axis.cross(line[i])
 		_top(map, st, PackedVector2Array([left[i], left[i + 1], right[i + 1], right[i]]), y0, y1, STEEL)
