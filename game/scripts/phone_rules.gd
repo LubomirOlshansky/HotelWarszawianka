@@ -24,7 +24,7 @@ const JobPlaces := preload("res://scripts/job_places.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Garage := preload("res://scripts/garage.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
-const DIALOGUE_PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const GROUP := "phone_hub"
 
 ## The home's three apps, in order: [key, colour]. WORK shows what can be earned now, PEOPLE the friends and
@@ -48,9 +48,7 @@ static var _words := {}
 ## [Polish, English] for one key of the "phone_hub" group ([key, key] when missing).
 static func words(key: String) -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGUE_PATH)) if FileAccess.file_exists(DIALOGUE_PATH) else null
-		var lines: Variant = d.get(GROUP, []) if d is Dictionary else []
-		for l: Variant in lines:
+		for l: Variant in LinesFile.lines(GROUP):
 			if l is Array and l.size() >= 3 and l[2] is Dictionary and l[2].has("only"):
 				_words[str(l[2]["only"])] = [str(l[0]), str(l[1])]
 	return _words.get(key, [key, key])

@@ -48,6 +48,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Lang := preload("res://scripts/lang.gd")
+const LinesFile := preload("res://scripts/lines_file.gd")
 const Models := preload("res://scripts/models.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
@@ -2024,8 +2025,7 @@ static var _words := {}
 
 static func words(key: String) -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
-		for l: Variant in (d.get("boat_race", []) if d is Dictionary else []):
+		for l: Variant in LinesFile.lines("boat_race"):
 			if l is Array and l.size() >= 3 and l[2] is Dictionary and l[2].has("only"):
 				_words[str(l[2]["only"])] = [str(l[0]), str(l[1])]
 	return _words.get(key, [key, key])

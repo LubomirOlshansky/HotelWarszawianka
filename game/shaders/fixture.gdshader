@@ -29,6 +29,17 @@ void vertex() {
 	if (head > 1.5 && fairy_lights < 0.5) {
 		VERTEX = vec3(0.0);
 	}
+	// The LED tube rings share an axis (UV2). At Low a 0.11 m arm far down the street is
+	// a fraction of a pixel wide. Keep its inscribed diameter at least one viewport pixel
+	// where possible, using the square ring as the worst case. Preserve the original near shape.
+	if (UV.y < -1.5 && PROJECTION_MATRIX[3][3] < 0.5) {
+		vec3 axis = vec3(UV2, 0.0);
+		vec3 spoke = VERTEX - axis;
+		float depth = -(MODELVIEW_MATRIX * vec4(axis, 1.0)).z;
+		float pixels_per_unit = 0.7071 * VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]);
+		float radius = min(0.6, max(depth, 0.0) / pixels_per_unit);
+		VERTEX = axis + spoke * max(1.0, radius / max(length(spoke), 0.001));
+	}
 	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
 		// Seen from over the road: only what lies across the ground counts, a lamp is tall.
 		vec3 up = mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0);

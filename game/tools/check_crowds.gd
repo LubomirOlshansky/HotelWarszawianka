@@ -816,6 +816,14 @@ func _check_sites(c: Crowds) -> void:
 	_expect(Crowds.zakwas_queue(11.0, 2)[0] == 0 and Crowds.zakwas_queue(13.0, 2) == [8, "zakwas"]
 			and Crowds.zakwas_queue(20.0, 5) == [Crowds.ZAKWAS_MAX, "zakwas"]
 			and Crowds.zakwas_queue(20.0, 2) == [14, "zakwas"], "ZAKWAS I ROŻEN: its line by hour")
+	var zakwas: Dictionary = c.sites[c.by_id[Crowds.ZAKWAS_ID]].duplicate()
+	zakwas["n"] = Crowds.ZAKWAS_MAX
+	var diners := c._figures(zakwas)
+	_expect(diners.size() == Crowds.ZAKWAS_MAX, "ZAKWAS I ROŻEN: room for every diner at peak hour")
+	for i in range(1, diners.size()):
+		var at: Vector3 = diners[i][0]
+		var gap := at.distance_to(diners[i - 1][0])
+		_expect(gap >= 0.74, "ZAKWAS I ROŻEN: diners %d and %d are only %.3f m apart" % [i - 1, i, gap])
 	_expect(c.by_id.has(Crowds.PADEL_ID), "no crowd at PADELNIA")
 	_expect(c.by_id.has(Crowds.PISTACJA_ID), "no crowd at PISTACJA")
 	if c.by_id.has(Crowds.PISTACJA_ID):

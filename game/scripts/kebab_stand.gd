@@ -20,7 +20,7 @@ extends RefCounted
 ## one ("hello"). Menus: data/kebab_stand.json.
 
 const PATH := "res://data/kebab_stand.json"
-const WORDS_PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const GROUP := "kebab_stand"
 
 enum Phase {HELLO, DISH, SAUCE, WHO, BUILD, POUR, PAY, DONE}
@@ -131,11 +131,9 @@ static func dish_id(stand_id: String, i: int) -> String:
 ## shared one; [tag, tag] when neither is there (check_kebab_stand fails on that).
 static func say(tag: String, words := "kemal") -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORDS_PATH))
-		if d is Dictionary:
-			for l: Variant in (d as Dictionary).get(GROUP, []):
-				if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary:
-					_words[str((l[2] as Dictionary).get("only", ""))] = [str(l[0]), str(l[1])]
+		for l: Variant in LinesFile.lines(GROUP):
+			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary:
+				_words[str((l[2] as Dictionary).get("only", ""))] = [str(l[0]), str(l[1])]
 	if _words.has(words + "_" + tag):
 		return _words[words + "_" + tag]
 	return _words.get(tag, [tag, tag])

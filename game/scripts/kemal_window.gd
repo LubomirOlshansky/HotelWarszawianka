@@ -21,7 +21,7 @@ extends RefCounted
 ##
 ## Words: dialogue.json group "kemal_window" (one line per tag).
 
-const WORDS_PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const GROUP := "kemal_window"
 
 enum Phase {IN, READY, SLAP, FIVE, QUEUE, CRY, SPIRE, PARAGON, DONE}
@@ -88,11 +88,9 @@ func _init(spec: Dictionary = {}) -> void:
 ## The line of `tag` ([pl, en]); the tag itself when there is none.
 static func say(tag: String) -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORDS_PATH))
-		if d is Dictionary:
-			for l: Variant in (d as Dictionary).get(GROUP, []):
-				if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary:
-					_words[str((l[2] as Dictionary).get("only", ""))] = [str(l[0]), str(l[1])]
+		for l: Variant in LinesFile.lines(GROUP):
+			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary:
+				_words[str((l[2] as Dictionary).get("only", ""))] = [str(l[0]), str(l[1])]
 	return _words.get(tag, [tag, tag])
 
 

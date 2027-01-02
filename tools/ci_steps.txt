@@ -89,6 +89,7 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+daring               quick
 dawn                 quick
 dawn-run             local     slow
 decisions            quick

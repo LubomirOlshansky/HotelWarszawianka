@@ -158,6 +158,7 @@ func _run() -> void:
 				_driven(row, float(g))
 			continue
 		_whole(s)
+		_fan_clearance(s)
 		_circles(s)
 		_driven(row)
 		_exits(row)
@@ -165,6 +166,44 @@ func _run() -> void:
 	_bench.close()
 	print("check_rally: OK (%s)" % ", ".join(_notes) if _problems == 0 else "check_rally: %d problem(s)" % _problems)
 	quit(mini(_problems, 1))
+
+
+## Read the tops of the trouser boxes in the actual spectator batches on the flat test map.
+func _fan_clearance(stage: RallyStage) -> void:
+	var scene := RallyScene.new()
+	_world.add_child(scene)
+	scene.build(stage, _map, Rally.Models.material(), scene)
+	var seen := 0
+	var clipped := 0
+	var under_lamps := 0
+	for half: Array in scene._fans:
+		for fan: MeshInstance3D in half:
+			var arrays := fan.mesh.surface_get_arrays(0)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for j in range(0, (points.size() if indices.is_empty() else indices.size()) - 2, 3):
+				var a := j if indices.is_empty() else indices[j]
+				if colours[a].to_html(false) != "23252b" or normals[a].y < 0.99:
+					continue
+				var b := j + 1 if indices.is_empty() else indices[j + 1]
+				var c := j + 2 if indices.is_empty() else indices[j + 2]
+				var mid := fan.position + (points[a] + points[b] + points[c]) / 3.0
+				var p := Vector2(mid.x, mid.z)
+				seen += 1
+				for lamp: Vector2 in stage.crowd_lamps:
+					if p.distance_squared_to(lamp) < 0.50 * 0.50:
+						under_lamps += 1
+						break
+				for i in range(0, scene._lines.size(), 2):
+					var q := Geometry2D.get_closest_point_to_segment(p, scene._lines[i], scene._lines[i + 1])
+					if p.distance_squared_to(q) < 0.25 * 0.25:
+						clipped += 1
+						break
+	_expect(seen > 0 and clipped == 0, "%s: %d of %d spectator trouser triangles lie within 25 cm of a barrier" % [stage.id, clipped, seen])
+	_expect(under_lamps == 0, "%s: %d spectator trouser triangles lie within 50 cm of a lamp" % [stage.id, under_lamps])
+	scene.free()
 
 
 func _open_world() -> void:

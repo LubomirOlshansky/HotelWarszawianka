@@ -2876,9 +2876,45 @@ func _check_reverse_mesh(id: String, kind: String, body: ArrayMesh, bounds: AABB
 
 ## Exercise the road default on either side of the quality cut and the car sheet
 ## override while on Medium. Include the bought wing in the budget.
+## The Blocks hatch still reads as a painted car from Behind. Measure only the
+## rear faces above the wheels, with separate areas for body paint and stripes.
+func _check_blocks_livery() -> void:
+	var was_blocks := Tiers.blocks
+	Tiers.blocks = true
+	var paint := Models.fin(Color("#d8432f"), Models.HERO, Car.HERO_PAINT)
+	var stripe := Models.fin(Color("#f4efe4"), Models.HERO, Car.HERO_STRIPE)
+	var meshes := Models.player_meshes(paint, stripe, "player", false, false)
+	Tiers.blocks = was_blocks
+	var arrays := meshes[0].surface_get_arrays(0)
+	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var wheel_top := 2.0 * float(Models.spec("player")["r"])
+	var paint_area := 0.0
+	var stripe_area := 0.0
+	for at in range(0, indices.size(), 3):
+		var a := indices[at]
+		var b := indices[at + 1]
+		var c := indices[at + 2]
+		var mid := (pos[a] + pos[b] + pos[c]) / 3.0
+		if normals[a].z < 0.9 or mid.z < 0.0 or mid.y < wheel_top or tags[a].x != Models.HERO:
+			continue
+		var area := (pos[b] - pos[a]).cross(pos[c] - pos[a]).length() * 0.5
+		if colours[a].g > 0.65:
+			stripe_area += area
+		else:
+			paint_area += area
+	var cell := Models.BLOCK_PLAYER.x * Models.BLOCK_PLAYER.y
+	if paint_area < 6.0 * cell - 0.001 or stripe_area < 2.0 * cell - 0.001:
+		problems.append("Blocks hatch rear: %.2f m² of paint and %.2f m² of stripes above the wheels" % [paint_area, stripe_area])
+
+
 func _check_meshes() -> void:
 	var before := Tiers.level
 	var was_blocks := Tiers.blocks
+	_check_blocks_livery()
 	Tiers.blocks = false
 	var paint := Models.fin(Color.RED, Models.HERO, 1.0)
 	var stripe := Models.fin(Color.WHITE, Models.HERO, 0.3)

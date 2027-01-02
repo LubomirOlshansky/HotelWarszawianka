@@ -574,6 +574,18 @@ class Hud extends CanvasLayer:
 	func call_ok() -> bool:
 		return calls_ok
 
+	## What `call_far` answers (hud.gd: after a no, no call for minutes); a check sets it to true.
+	var far := false
+
+	func call_far() -> bool:
+		return far
+
+	## messages.gd's context (`context_now`); a check sets a chase.
+	var context_is := 0
+
+	func context_now() -> int:
+		return context_is
+
 	func offer_ok() -> bool:
 		return calls_ok
 
