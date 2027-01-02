@@ -155,6 +155,8 @@ func _matrix() -> void:
 	if part != "moments":
 		for name: String in buttons:
 			_career(buttons[name].get("next", ""))
+			if name == "phone luber":
+				_luber_fixture()
 			_pacing_shut()
 			await _press("nothing on, %s" % name, buttons[name], true, false)
 			await _clear()
@@ -366,6 +368,26 @@ func _pacing_shut() -> void:
 	var m: RefCounted = hud.messages
 	for v: String in ["_calm_since", "_done_at", "_card_at", "_call_at"]:
 		m.set(v, m.clock)
+
+
+## The free WORK cell checks the manual gate, so give its bounded search a fixed
+## lane and deal at the city spawn. The test still goes through WORK to find and take it.
+func _luber_fixture() -> void:
+	var at := Vector2(-911.6, 278.6)
+	_put(Transform3D(Basis(Vector3.UP, -2.787), Vector3(at.x, g.map.ground_height(at.x, at.y) + 0.05, at.y)))
+	var rides: Node = g.rides
+	rides._rng.seed = 20261113
+	rides._base = 4242
+	rides._offers = 0
+	rides._deals_since_long_story = 0
+
+
+## WORK's own gate gives the reason even while the automatic HUD gate is held shut.
+func _luber_why(fare_found: bool) -> String:
+	var rides: Node = g.rides
+	var blocker := str(rides.start_blocker.call())
+	return "ride blocker: %s, idle: %s, free: %s, fare found: %s" % [
+			blocker if blocker != "" else "clear", rides.idle(), rides._free(), fare_found]
 
 
 ## The buttons of the starts that stand in the street, whose press opens the offer.
@@ -706,6 +728,8 @@ func _press(where: String, b: Dictionary, free: bool, taken: bool) -> void:
 	var before := _on()
 	var order: bool = acts.automatic_offers_held()
 	var tap := _tap(b)
+	var luber: bool = free and b.get("phone", "") == "luber"
+	var why := _luber_why.bind(g.phone._offers.has("luber")) if luber else _why
 	if tap.is_valid():
 		_forget_refusals()
 		tap.call()
@@ -714,19 +738,19 @@ func _press(where: String, b: Dictionary, free: bool, taken: bool) -> void:
 		var now := _on()
 		var came: bool = now != before or acts.automatic_offers_held() != order
 		if now.size() > 1 or (taken and came):
-			_fail(where, "%s became %s" % [before, now])
+			_fail(where, "%s became %s%s" % [before, now, " (%s)" % why.call() if luber else ""])
 		elif not came and not said:
-			_fail(where, "pressed, and nothing happens (%s)" % _why())
+			_fail(where, "pressed, and nothing happens (%s)" % why.call())
 		elif came and not taken and b.has("next") and not now.is_empty() and now[0].ends_with(" rings"):
 			# The friend the player called is answered: the offer comes, or the run it leads to.
 			hud.press_card(0)
 			await _frames(3)
 			if _on().size() != 1:
-				_fail(where, "%s, answered, and it is gone (%s)" % [now, _why()])
+				_fail(where, "%s, answered, and it is gone (%s)" % [now, why.call()])
 		elif not came and (free or not b.has("story")):
-			_fail(where, "the button is on, and the answer is no (%s)" % _why())
+			_fail(where, "the button is on, and the answer is no (%s)" % why.call())
 	elif free:
-		_fail(where, "the button is not there or is off (%s)" % _why())
+		_fail(where, "the button is not there or is off (%s)" % why.call())
 	if hud.phone_open():
 		hud.phone_hub.close()
 	acts._inbox = []

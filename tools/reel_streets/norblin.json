@@ -7,5 +7,6 @@
   "Łucka": {"bus": [], "contraflow": ["bike", "scooter"]},
   "Pańska": {"bus": [], "contraflow": ["bike", "scooter"]},
   "Stanisława Wernera": {"bus": [], "only": ["van", "bike"], "note": "Private lane of the factory: its own deliveries only."}
- }
+ },
+ "show": {"plough": "Everybody waits while the carollers hold the crossing, and it draws a heart in the snow inside their ring."}
 }

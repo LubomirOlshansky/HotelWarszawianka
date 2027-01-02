@@ -887,6 +887,24 @@ func _pad_over_sheet() -> void:
 	if _floor.phase != Floor.Phase.MENU or not _floor.inside or not _floor.board.visible:
 		_fails.append("the pad's A, B or Start acted through the open Promotion List (phase %d, inside %s)" % [_floor.phase, _floor.inside])
 	_floor.board.visible = false
+	var sheet: Control = _floor.sheet
+	sheet.show_for("", {}, "Lunch Fairy", false)
+	sheet._hits.assign({"close": Rect2(), "go": Rect2(), "duel": Rect2()})
+	var tab := InputEventKey.new()
+	tab.physical_keycode = KEY_TAB
+	tab.pressed = true
+	for id: String in ["name", "code", "close", "go", "duel", "name"]:
+		_floor._input(tab)
+		var owner := _floor.get_viewport().gui_get_focus_owner()
+		var field: bool = owner == sheet._name if id == "name" else owner == sheet._code
+		var good: bool = field if id in ["name", "code"] else owner == null and sheet.focused == id
+		if not good:
+			_fails.append("IN-06 Tab must reach %s on Form 38A" % id)
+	tab.shift_pressed = true
+	_floor._input(tab)
+	if sheet.focused != "duel":
+		_fails.append("IN-06 Shift-Tab must go back from the name to the last button")
+	sheet.visible = false
 
 
 ## Payouts remain separate scroll rows beneath the result's reserved stamp.
@@ -905,6 +923,18 @@ func _slip_rows() -> void:
 		for i in 4:
 			if rows[i][0][1] != "%+d %s" % [[1, 2, 3, -1][i], Words.w("pln")]:
 				_fails.append("payout %d lost its value or its own row" % i)
+	var before := Lang.code
+	var spent: Array = Hud.Sim.ui("slip_spent")
+	for code: String in Lang.CODES:
+		Lang.set_code(code)
+		var entry := [[Lang.pick(spent[0], spent[1]), ""]]
+		for paid_out: bool in [false, true]:
+			_floor.slip["spent"] = paid_out
+			var displayed: Array = []
+			hud._payout_rows(displayed)
+			if displayed.size() != rows.size() + int(paid_out) or displayed.has(entry) != paid_out:
+				_fails.append("MONEY-06: the slip must show the spent line exactly when the flag is set, in " + code)
+	Lang.set_code(before)
 	_floor.slip = slip
 	hud.free()
 

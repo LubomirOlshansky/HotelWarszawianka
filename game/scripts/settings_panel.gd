@@ -161,7 +161,12 @@ const LEVELS := [["master", "Głośność", "Volume"], ["music", "Radio", "Radio
 
 ## Loop 2e: pixels per point and the safe area in pixels (from the HUD, screen_points.gd).
 var pt := 1.0
-var safe := Rect2()
+var safe := Rect2():
+	set(value):
+		safe = value
+		if is_instance_valid(_feedback):
+			_feedback.safe = value
+		_fit()
 ## The RAPORT button on the sound page (the error trap, TD-14): our own debug builds have it,
 ## testers' builds do not (F, 2026-11-12).
 var report_on := OS.is_debug_build()
@@ -240,7 +245,7 @@ func _build() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	# A tap beside the card closes it.
 	shade.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		if _main_press(e):
 			close())
 	add_child(shade)
 
@@ -344,7 +349,7 @@ func _build() -> void:
 	build_tap.position = UiKit.GAME_BUILD_HIT.position * pt
 	build_tap.size = UiKit.GAME_BUILD_HIT.size * pt
 	build_tap.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		if _main_press(e):
 			dev_tap())
 	_foot.add_child(build_tap)
 
@@ -1348,10 +1353,10 @@ func _open_feedback() -> void:
 	if _feedback == null:
 		_feedback = Feedback.new()
 		_feedback.name = "FeedbackCard"
-		_feedback.pt = pt
-		_feedback.safe = safe
 		add_child(_feedback)
 		_feedback.visible = false
+	_feedback.pt = pt
+	_feedback.safe = safe
 	_feedback.where = _where
 	_feedback.open()
 
@@ -1370,6 +1375,16 @@ func new_game_failed(back := false) -> void:
 		var failed := _say_words("previous_game_failed")
 		_subtitle.text = Lang.pick(failed[0], failed[1]) if back else Lang.pick("Nie zapisano nowej gry", "Could not start a new game")
 		_fit()
+
+
+## Dismiss the top card before leaving Settings.
+func back() -> void:
+	if _feedback != null and _feedback.visible:
+		_feedback.close()
+		if Gamepad.in_use():
+			pad_focus()
+		return
+	close()
 
 
 func close() -> void:
@@ -1425,7 +1440,7 @@ func _in_view(c: Control) -> bool:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if visible and key and key.pressed and not key.echo and key.physical_keycode == KEY_ESCAPE:
-		close()
+		back()
 		get_viewport().set_input_as_handled()
 
 
@@ -1436,8 +1451,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Astra bug hunt 2026-12-07 C20: Back dismisses the top card before Settings.
 	if _feedback != null and _feedback.visible:
 		if Gamepad.closes(event):
-			_feedback.close()
-			pad_focus()
+			back()
 			get_viewport().set_input_as_handled()
 		return
 	if Gamepad.closes(event):
@@ -1803,6 +1817,11 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 	_groups[key] = buttons
 
 
+## A click or emulated touch can activate a control. Wheel buttons scroll the page.
+static func _main_press(e: InputEvent) -> bool:
+	return e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
+
+
 ## A slider with one notch per option (tap or drag along the bar), the chosen words beneath.
 func _steps(parent: Node, key: String, options: Array, width := 260.0) -> void:
 	var bar := Control.new()
@@ -1825,7 +1844,7 @@ func _steps(parent: Node, key: String, options: Array, width := 260.0) -> void:
 			next = clampi(current + (-1 if e.is_action_pressed("ui_left", true) else 1), 0, options.size() - 1)
 			bar.accept_event()
 		var at := -1.0
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		if _main_press(e):
 			at = (e as InputEventMouseButton).position.x
 		elif e is InputEventMouseMotion and ((e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			at = (e as InputEventMouseMotion).position.x
@@ -1953,7 +1972,7 @@ func _level(parent: Node, key: String, pl: String, en: String, bar_width := 200.
 			bar.accept_event()
 			return
 		var at := -1.0
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		if _main_press(e):
 			at = (e as InputEventMouseButton).position.x
 		elif e is InputEventMouseMotion and ((e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			at = (e as InputEventMouseMotion).position.x

@@ -39,6 +39,7 @@ const EggBook := preload("res://scripts/egg_book.gd")
 const DEV := "res://scripts/dev_flags.gd"
 const MAIN := "res://scripts/main.gd"
 const Exposure := preload("res://scripts/street_exposure.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 const HARNESS := "res://scripts/dev_harness.gd"
 ## This check, which names the harness in its own messages.
 const SELF := "res://tools/check_dev_flags.gd"
@@ -382,6 +383,13 @@ func _view_bench_config() -> void:
 	if start.get("gfx", {}).get("shadows") != true or end.get("gfx", {}).get("shadows") != false:
 		_fails.append("view benchmark config must capture the overrides at each snapshot")
 	DevFlags.Tiers.overrides = previous
+	# T in the middle of a measured drive changes the camera and the setting together.
+	run._view_start = {"mode": FollowCamera.VIEW_NORMAL}
+	game._camera_source = "player"
+	game.settings.camera_view = FollowCamera.VIEW_HIGH
+	game._camera_name = game.PlayStats.camera_name(FollowCamera.VIEW_HIGH)
+	if run._view_owned():
+		_fails.append("view benchmark must count frames of a camera picked after the start as another view")
 	game.free()
 
 

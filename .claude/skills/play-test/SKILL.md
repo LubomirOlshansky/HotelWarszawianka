@@ -84,7 +84,9 @@ python3 -I tools/playtest.py quit
   "nothing is offered".
 - **Camera claims.** Before the drive and after each scene, map, flight, garage or race, read `camera` and
   `camera_owner` in `game:`. A view that didn't come back is a FAIL of a claim about that view. For movement,
-  drive in short moves with `--shot` through a bend, a kerb and a hard brake; what a phone's uneven frames do stays "not tested".
+  use one `drive SECONDS --frames=12` or `hold CONTROLS SECONDS --frames=12` through each bend, kerb or brake.
+  Time the end of the move to cover the event and inspect the consecutive pictures and poses in its reply.
+  A pause between moves can reset the camera's easing. The phone's uneven frames need a phone run.
 - The tasting at the Palm and some other full-screen scenes are **drawn** (Kemal's counter no longer is): the list is
   empty there and `drive` ends with "the pedals are gone". Take a shot, tap the button's middle by its
   x,y (`tap 425 531`), hold with `hold 640 300 1.2`.

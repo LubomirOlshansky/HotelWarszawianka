@@ -175,6 +175,8 @@ func start(id: String, r: Dictionary) -> void:
 	_low = false
 	_pad_finger = false
 	_pad_low = false
+	_key_finger = false
+	_key_low = false
 	_touch = -1
 	for side in 2:
 		_cx[side].clear()
@@ -619,6 +621,12 @@ func _rematch() -> void:
 
 
 # --- touch --------------------------------------------------------------------------------------
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and inside:
+		# Keep the pub covered until every node has received this same Back.
+		leave.call_deferred()
+
 
 func _input(event: InputEvent) -> void:
 	if not inside:

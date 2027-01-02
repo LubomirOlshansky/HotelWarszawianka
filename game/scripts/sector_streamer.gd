@@ -218,11 +218,6 @@ var _last_tick := 0
 ## Frames where the car's sector or a sector the view needs wasn't in yet, and the forced loads.
 var missing_frames := 0
 var forced := 0
-## The same sector loaded at once this many times, each within AGAIN_FRAMES of the last: it is loaded and dropped in a
-## circle, a whole load a frame (the stadium's test run, 2026-12-27: 20 frames a second on the Samsung A56). An error.
-const AGAIN_FRAMES := 30
-const AGAIN_MOST := 5
-var _again := {}
 var loads := 0
 var unloads := 0
 ## Loop 3d-2b: the most sectors in full detail (or being added) at once, and the loads that waited
@@ -577,7 +572,6 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		if _state[key]["s"] != IN and (key == car_key or _in_reach(key, car, CAR_REACH)):
 			missing = true
 			forced += 1
-			_count_again(key)
 			_load_now(key)
 			_jump_left = JUMP_FRAMES
 	_clock += get_process_delta_time()
@@ -707,15 +701,6 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	if log and t2 - t0 > BUDGET_USEC:
 		print("stream: frame %d took %.2f ms (the tests %.2f, loading and adding %.2f)" % [frame, (t2 - t0) / 1000.0,
 				(t1 - t0) / 1000.0, (t2 - t1) / 1000.0])
-
-
-## The car's sector had to be loaded at once: again and again is a circle, said once.
-func _count_again(key: Vector2i) -> void:
-	var last: Array = _again.get(key, [-AGAIN_FRAMES - 1, 0])
-	var n: int = int(last[1]) + 1 if frame - int(last[0]) <= AGAIN_FRAMES else 0
-	_again[key] = [frame, n]
-	if n == AGAIN_MOST:
-		push_error("sectors: %s is loaded and dropped in a circle (the car stands in it, the view's focus is elsewhere)" % MapBuilder.sector_name(key))
 
 
 ## Loop 3d-2b: lets the worker load its next piece (once a frame, when it waits for it).
@@ -1375,6 +1360,8 @@ func _make_room(focus: Vector3, force: bool) -> bool:
 	return maps.free_slots() > 0
 
 
+## Report real losses of the car's colliders here, where its position at release is known.
+## A forced load can also follow a legitimate return to an unloaded sector.
 func _unload(key: Vector2i) -> void:
 	var st: Dictionary = _state[key]
 	if st["s"] == LOADING:
@@ -1383,6 +1370,8 @@ func _unload(key: Vector2i) -> void:
 		_state[key] = {"s": QUEUED}
 		_selection_bounds = Rect2i()
 		return
+	if st["s"] == IN and _in_reach(key, _car, CAR_REACH):
+		_report_car_drop(key)
 	var root: Node3D = st.get("root")
 	if root != null:
 		_worked = true
@@ -1402,6 +1391,11 @@ func _unload(key: Vector2i) -> void:
 	unloads += 1
 	if log:
 		print("stream: frame %d out %s" % [frame, MapBuilder.sector_name(key)])
+
+
+## Unlike a forced load after a jump, this release removed colliders the car still needs.
+func _report_car_drop(key: Vector2i) -> void:
+	push_error("sectors: %s dropped while within reach of the car" % MapBuilder.sector_name(key))
 
 
 # --- which sectors ------------------------------------------------------------------------

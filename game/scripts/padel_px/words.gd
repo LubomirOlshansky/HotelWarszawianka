@@ -3,7 +3,7 @@
 extends RefCounted
 
 const Lang := preload("res://scripts/lang.gd")
-const PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const OWN := "padel_match"
 const SHARED := "padel3d"
 const PAIRS := "padel_pairs"
@@ -14,10 +14,9 @@ static var _groups := {}
 ## The [pl, en] lines of `key` in `group`, in order.
 static func lines(key: String, group := OWN) -> Array:
 	if _groups.is_empty():
-		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		for name: String in [OWN, SHARED, PAIRS]:
 			_groups[name] = {}
-			for l: Variant in (data as Dictionary).get(name, []) if data is Dictionary else []:
+			for l: Variant in LinesFile.lines(name):
 				if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary:
 					var only := str((l[2] as Dictionary).get("only", ""))
 					if not _groups[name].has(only):

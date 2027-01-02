@@ -105,7 +105,7 @@ func _work(missing: Dictionary) -> void:
 
 ## Figure name -> what gives its shapes (nothing shared is touched: they run on the worker).
 static func figures() -> Dictionary:
-	return {"walker": PeopleModels.walker_shapes, "person": PeopleModels.person_shapes, "courier": PeopleModels.courier_shapes,
+	return {"walker": PeopleModels.walker_shapes, "person": PeopleModels.person_shapes, "bench": PeopleModels.bench_shapes, "courier": PeopleModels.courier_shapes,
 			"corn": PeopleModels.corn_shapes, "runner": RiderModels.keys.bind(RiderModels._runner), "roadie": RiderModels.keys.bind(RiderModels._roadie),
 			"city": RiderModels.keys.bind(RiderModels._city), "roller": RiderModels.keys.bind(RiderModels._roller),
 			"moto": MotoModels.bike_shapes.bind(true), "bare_moto": MotoModels.bike_shapes.bind(false), "thrown": MotoModels.rider_shapes}

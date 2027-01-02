@@ -141,6 +141,16 @@ func _pixels() -> void:
 	door.pixel._finish(2, 1)
 	_ok(ends.size() == 1 and ends[0][0] == 2 and ends[0][1] == 1 and not ends[0][2]["quit"] and not door.inside, "no offer: the pixel result passes through")
 	_ok(covers == [true, false], "no offer: the city shows again")
+	var open := {Door.KEY: {"open_deska_story": {"look": "pixel", "games": [1, 0]}}}
+	purse.keep = open.duplicate(true)
+	_enter(_info(false, true))
+	_ok(door.pixel.sim.games == [0, 0], "CH-01 a new story visit leaves abandoned pixel games behind")
+	door.pixel._finish(0, 0, true)
+	purse.keep = open
+	_enter(_info(false, true, {"games": [1, 0]}))
+	_ok(door.pixel.sim.games == [1, 0], "CH-01 a story visit with kept games resumes them")
+	door.pixel._finish(1, 0, true)
+	purse.keep = {}
 
 
 ## A pixel match with the job's pay, played to its end through the door: the result card with the pay, a

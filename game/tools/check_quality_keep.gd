@@ -725,6 +725,7 @@ func _initialize() -> void:
 	_live_steps()
 	_race_view()
 	_verdict_samples()
+	_photo_samples()
 	_choice_changes()
 	_live_steps_kept()
 	_auto_edges()
@@ -980,6 +981,28 @@ func _live_boundaries() -> void:
 	keep.frame(m, 0.0)
 	_live(m, keep, 50.0, 60.0)
 	_expect(m.quality == Tiers.LOW, "calm segments separated by the map cannot combine into a raise")
+
+
+## A slow Photo session contributes neither driving nor flight samples to Auto.
+func _photo_samples() -> void:
+	for flying: bool in [false, true]:
+		_fresh()
+		var r := _launch(Tiers.MEDIUM)
+		var m: FakeMain = r[0]
+		var keep: QualityKeep = r[1]
+		m.flying = flying
+		m.settings.auto_rise = 1
+		m.governor["late_share"] = 0.83
+		var before := Vector2(keep._auto_s, keep._air_s)
+		for i in 60 * 12:
+			var dt := 1.0 / 12.0
+			m.t += dt
+			keep.frame(m, dt, false, true)
+		_expect(m.quality == Tiers.MEDIUM and before == Vector2(keep._auto_s, keep._air_s) and m.settings.auto_rise == 1,
+				"Photo taught Auto to step down (flying %s)" % flying)
+		_live(m, keep, 60.0, 12.0, 0.83)
+		_expect((m.settings.auto_rise == 0 if flying else m.quality == Tiers.LOW),
+				"slow play after Photo did not reach Auto (flying %s)" % flying)
 
 
 func _verdict_samples() -> void:
