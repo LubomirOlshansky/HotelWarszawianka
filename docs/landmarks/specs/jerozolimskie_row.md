@@ -72,7 +72,7 @@ bay above No. 47's entry and the chain sign at No. 53.
 | 53 | (-1082.8, 570.0) | m290–322 | 29.6 m | FROGS glass and entry m290.5–297.5 with green panel m298.5–300.5, arched door m302–304.5, Szczyt i Spółka glass m305.5–307, 308.5–310, 310.5–312.5, 313.5–315 and 318.5–320. The central shop bay has a glazed double door. |
 
 | 55 | (-1132.7, 587.2) | m339–377 | 36.5 m | Tall openings m340.5–342.5, m345–347.5, m351–353; oculi centred at m349.5, m355, m361.5 and m366.5. Recessed arch m356.5–359 beneath the long iron balcony. Szyk z Alej m363.5–365.1, Książkoląd m368.5–370.5, Adres w Punkt m373.5–375. |
-| 57 | (-1165.8, 598.7) | m377–410 | 33.1 m | Narrow barred lights from m378.5 to m390.6, red pointed crown and round gate m391.7–395.4, and separated bakery panes m396.7–409.3 under the dark Ekspres po Bułki awning. The two projecting bays have curved brick-toned soffits. |
+| 57 | (-1165.8, 598.7) | m377–410 | 33.1 m | Narrow barred lights from m378.5 to m390.6, red pointed crown and round gate m391.7–395.4, and separated bakery panes m396.7–409.3 under the dark Ekspres po Bułki awning. The two projecting bays stand on stepped brick corbels. |
 | 59 | (-1198.0, 610.0) | m410–445 | 34.7 m | Broad twin shop apertures m413–417.5 and m418.5–423.5, grille m425.5–427.5, arched passage m428–431.5, picture cases m433.5–436 and display m438–442. One iron balcony above the entry. |
 | 61 | (-1223.4, 619.1) | m445–464 | 19.1 m | Mostly obscured east end with narrow glazed bays. Copper Dymek w Alejach fascia over the dark door m456–458.5, next to the displays at m453–455 and m460–463. |
 | 63 | (-1244.1, 626.3) | m464–489 | 24.6 m | Dark printed panels m465–472, FROGS on the chain data's m472–479 span, café room behind panes m481.5–484 and m485–487.5, green star blade at the corner, Buła na Rogu on the Emilii Plater return. |
@@ -124,7 +124,7 @@ Night check: no night photo (the May tram ride was by day), family default
 
 Family: residential grid, neon and letters
 
-Profile: flats_warm
+Profile: flats_rooms
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
@@ -162,7 +162,7 @@ Each round has an added limit of 9,000 triangles. The measured totals for Nos. 5
 | shop recess | opaque case with returns | 0.78 m from wall face | 47–63 north and the start of the return at 63 | painted lining, glass strip, shop goods | 2–9 |
 | passage | rectangle or round arch | 0.56–2.12 m to leaf | 47–59 north | stone reveal, dark leaf | 3–9 |
 | oculus | ring with deep throat | 1.06 m outer diameter | 55 north | pale trim and grey-green glazing | 5 |
-| bracket | curved brick soffit | 5.60 m across, 1.00 m out | two bays at 57 | red masonry | 4 |
+| corbels | three brick steps each side, dark hollow between | 5.60 m across, 1.00 m out | two bays at 57 | red masonry | 2 pairs |
 | café blade | two-sided disc and bracket | 0.74 m diameter | west end of 63 | green and ivory | 2 |
 | fan window | faceted bow and split mullions | 0.90 m proud | 49 first upper floor | glass and pale joinery | 8 |
 | rough pier | staggered bevels | variable relief | 51 lower shafts | brown-grey stone | 7 |
