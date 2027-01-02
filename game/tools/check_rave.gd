@@ -1255,7 +1255,45 @@ func _play_pixels() -> void:
 	_hud.press(0)
 	_ok(c.idle() and not paused, "the last pixel night ends")
 	_entered.clear()
+	_replay_smola()
 	c.set("_scene_up", Callable())
+
+
+## The map's replay starts at Mati, and three correct answers upgrade an already banked silver.
+func _replay_smola() -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var wrapped := RegEx.create_from_string('"meet":\\s*func[^\n]*rave\\.meet_in_person')
+	_ok(wrapped.search(src) == null, "Mati's registered walk-ups bind the activity directly")
+	var c := _rv
+	var stories := Story.new()
+	stories.hud = _hud
+	stories.wallet = _wallet
+	for id: String in ["rave", "smola"]:
+		var i := stories.add({"id": id, "call": c.ring.bind(id), "meet": c.meet_in_person.bind(id)})
+		_ok(stories._meet_owner(stories.defs[i]) == c, "Mati owns the %s walk-up" % id)
+	c.QuestBook.mark_result(_wallet.intro, "smola", false)
+	var gold: Array[String] = []
+	c.story_gold = func(id: String) -> void: gold.append(id)
+	c.story_skip = func(_id: String) -> bool: return false
+	stories._greet(1, true)
+	stories._on_card(0)
+	_ok(c.replay_run and c.run_story == "smola", "starting Smoła from Mati's replay greeting keeps the chapter")
+	_park()
+	_frames(1.2)
+	_skip_films()
+	for k in 3:
+		_tell(int(c.quiz[k][2]))
+	_tell(0)
+	_ok(gold == ["smola"], "the replay banks gold for Smoła once")
+	_skip_films()
+	c.club_left()
+	_skip_films()
+	_hud.press(0)
+	c.story_gold = Callable()
+	c.story_skip = Callable()
+	_wallet.intro.erase("qdone_smola")
+	_entered.clear()
+	stories.free()
 
 
 ## Parks the car far from the target and lets one status line be written.

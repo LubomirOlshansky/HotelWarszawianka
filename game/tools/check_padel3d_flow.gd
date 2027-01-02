@@ -81,6 +81,10 @@ func _go() -> void:
 	_is("skipped", &"play", &"none")
 	await _until(func() -> bool: return _m.sim.rally_hits >= 4, 60.0)
 	await _shot("6-play")
+	_m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_is("Android Back pauses", &"pause", &"pause")
+	_m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_is("Android Back resumes", &"play", &"none")
 	_m.toggle_pause()
 	_is("pause", &"pause", &"pause")
 	var tick := _m.sim.tick
@@ -142,6 +146,10 @@ func _go() -> void:
 	_is("left the match", &"title", &"title")
 	_want(not _m._guest.here() and not _m._guest.visible, "the boar stayed on the title")
 	_want(_ended == 1, "an abandoned match was reported")
+	_m.stage = &"result"
+	_m._menus.show_screen(&"result")
+	_m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_is("Android Back leaves the result", &"title", &"title")
 	await _practice(&"target", "14-target", 12)
 	await _practice(&"practice", "16-machine", 20)
 	await _tap(&"leave")

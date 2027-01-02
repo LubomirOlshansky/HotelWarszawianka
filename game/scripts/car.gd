@@ -795,7 +795,7 @@ func _fit_reverse_strength() -> void:
 ## Separate on and off thresholds stop the draw from blinking as the car settles.
 func _sync_reversing() -> void:
 	var was := _reversing.visible
-	var on := not parked and _reversing.mesh != null and (forward_speed <= -0.1 if was else forward_speed < -0.3)
+	var on := not parked and not _sprung and _reversing.mesh != null and (forward_speed <= -0.1 if was else forward_speed < -0.3)
 	if on != was:
 		if on:
 			_fit_reverse_strength()
@@ -942,6 +942,7 @@ func _step(dt: float) -> void:
 	_clock += dt
 	spin = 0.0
 	if in_water:
+		_nitro_tick(dt)
 		_float(dt)
 		return
 	var fwd := _forward()
@@ -1060,7 +1061,7 @@ func _step(dt: float) -> void:
 		elif parked:
 			speed = move_toward(speed, 0.0, brake_decel * dt)
 		else:
-			speed = move_toward(speed, -reverse_speed, accel * 0.6 * dt)
+			speed = move_toward(speed, -minf(reverse_speed, zone_cap), accel * 0.6 * dt)
 	elif gas > 0.0:
 		# The gas sets a speed to drive at; a light push accelerates gently.
 		if speed < top:
@@ -1753,7 +1754,7 @@ func _weighty_speed(speed: float, top: float, gas: float, brake_now: bool, dt: f
 			return move_toward(speed, 0.0, bite * grounded_brake(speed) * dt)
 		if parked:
 			return move_toward(speed, 0.0, brake_decel * dt)
-		return move_toward(speed, -reverse_speed, accel * 0.6 * dt)
+		return move_toward(speed, -minf(reverse_speed, zone_cap), accel * 0.6 * dt)
 	_brake_build = 0.0
 	if gas > 0.0:
 		if speed < top:

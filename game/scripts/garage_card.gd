@@ -337,6 +337,11 @@ func is_open() -> bool:
 	return visible
 
 
+## Follow the card's existing back path from an Android notification.
+func back() -> void:
+	_go_back()
+
+
 func _go_back() -> void:
 	if tab in SECTIONS:
 		show_tab(HUB)
@@ -374,6 +379,8 @@ func show_tab(section: String) -> void:
 					break
 	_scroll.scroll_horizontal = 0
 	_line.text = _words(picked_item) if tab == "style" and picked_item == Upgrades.BOAR else ""
+	if tab == "style" and _keeps_own_wing(picked_item):
+		_line.text = _words("wing_own")
 	if tab == HUB:
 		_hello_line.text = _words("hello")
 	_refresh()
@@ -400,7 +407,9 @@ func pick_item(id: String) -> void:
 		show_tab(section)
 	picked_item = id
 	_bared = ""
-	if not _hosted:
+	if _keeps_own_wing(id):
+		_line.text = _words("wing_own")
+	elif not _hosted:
 		_line.text = _words(id) if id == Upgrades.BOAR else ""
 	elif Upgrades.kind(id) in ["look", "gear", "roof", "dashboard"]:
 		_line.text = _words(id)
@@ -409,6 +418,11 @@ func pick_item(id: String) -> void:
 		_line.text = _words(id + "_locked") if garage.item_rule_now(id) == "locked" else Lang.pick(row["blurb"][0], row["blurb"][1])
 	_refresh()
 	_ensure_selection()
+
+
+## The GT wing can be bought for the other cars while this one keeps its factory wing.
+func _keeps_own_wing(id: String) -> bool:
+	return id == "wing" and str(garage.wallet.car) in Upgrades.OWN_WING
 
 
 func _on_action() -> void:
@@ -462,7 +476,7 @@ func _action_result(id: String, result: String, first: bool) -> void:
 				"dashboard":
 					_line.text = _words("boar_on")
 				"roof", "gear", "look":
-					_line.text = _words(id + "_buy")
+					_line.text = _words("wing_own" if _keeps_own_wing(id) else id + "_buy")
 				"part":
 					_line.text = _words("max" if garage.item_rule_now(id) == "max" else "part")
 				_:
@@ -600,6 +614,12 @@ func _refresh_tiles() -> void:
 			buttons[id] = button
 		button.show()
 		var rule := _rule(id, tab)
+		if tab == "paint":
+			var locked := rule == "locked"
+			if button.get_meta("paint_locked", not locked) != locked:
+				var art := button.find_child("art", true, false) as TextureRect
+				art.texture = _paint_picture(garage.find(id), locked)
+				button.set_meta("paint_locked", locked)
 		var state := button.find_child("price", true, false) as Label
 		state.text = _tile_state(id, rule).to_lower()
 		state.add_theme_color_override("font_color", UiKit.GO if rule in ["on", "worn", "switch", "owned", "gift", "max"] else UiKit.SUB)
@@ -619,7 +639,6 @@ func _make_tile(id: String) -> Button:
 	name_label.clip_text = false
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if tab == "paint":
-		art.texture = _paint_picture(garage.find(id), garage.rule_now(id) == "locked")
 		tile.pressed.connect(pick.bind(id))
 	else:
 		art.texture = Pictures.card(id)
@@ -938,8 +957,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("ui_cancel") or Gamepad.closes(event)):
 		get_viewport().set_input_as_handled()
 		_go_back()
-	elif visible and Gamepad.in_use() and get_viewport().gui_get_focus_owner() == null:
-		if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	elif visible and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		Gamepad.note(event)
+		if Gamepad.in_use() and get_viewport().gui_get_focus_owner() == null:
 			_focus_for_tab()
 
 

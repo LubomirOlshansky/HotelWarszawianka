@@ -108,6 +108,8 @@ func enter(info: Dictionary) -> void:
 	_booked = []
 	_begun = false
 	var open: Dictionary = _saved().get(_open_key(), {})
+	if bool(info.get("story", false)) and not info.has("games"):
+		open = {}
 	if str(open.get("look", "3d")) == "pixel":
 		_play_pixel(open)
 	elif not offer_3d:

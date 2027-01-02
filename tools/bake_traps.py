@@ -10,7 +10,7 @@ junction is at least RUN / 2 away). The spot is placed by the rules the first fo
 (police.md section 2, the file's `_about`): the patrol car 1.5 m past the outer lane's edge
 facing the traffic, the officer 3 m upstream at the kerb (0.7 m past the lane's edge), the start
 150 m before the officer heading into the radar. Rows that already have a spot are left alone,
-and checked: their road must still be within 14 m of the officer, as police.gd's test.
+and checked: their road must still be within 14 m of the officer and outside a tunnel.
 police.md 13 asks for these as `pois` kind `trap` in the bake; until police.gd reads that, the
 spots stay in the file police.gd reads (the file's other fields are unchanged).
 """
@@ -69,7 +69,7 @@ def runs(edges, names, area, want):
             deg.setdefault(n, set())
         deg[e["a"]].add(e["b"])
         deg[e["b"]].add(e["a"])
-    mine = [i for i, e in enumerate(edges) if e.get("name") in names]
+    mine = [i for i, e in enumerate(edges) if e.get("name") in names and e.get("tn", -1) < 0]
     nxt = {}
     for i in mine:
         nxt.setdefault(edges[i]["a"], []).append(i)
@@ -123,8 +123,9 @@ def place(row, edges, names, area, want):
     return spot, "%s: run %.0f m (straight %.3f), edge %d, limit %s km/h" % (e["name"], length, straight, edge_index, spot["limit_kmh"])
 
 
-def near(edges, name, p, reach=14.0):
+def nearest_edge(edges, name, p, reach=14.0):
     best = None
+    best_dist = reach
     for e in edges:
         if e.get("name") != name:
             continue
@@ -134,8 +135,10 @@ def near(edges, name, p, reach=14.0):
             l2 = dx * dx + dz * dz
             t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) if l2 else 0.0
             d = math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1])
-            best = d if best is None else min(best, d)
-    return best is not None and best <= reach
+            if d < best_dist or (best is None and d == best_dist):
+                best = e
+                best_dist = d
+    return best
 
 
 def main(argv):
@@ -145,8 +148,14 @@ def main(argv):
     changed = 0
     for row in data["traps"]:
         if "officer" in row:
-            ok = near(edges, row["road"], row["officer"])
-            print("trap %d %s: %s" % (row["id"], row["road"], "still on its road" if ok else "ROAD NOT FOUND at the officer"))
+            edge = nearest_edge(edges, row["road"], row["officer"])
+            if edge is None:
+                status = "ROAD NOT FOUND at the officer"
+            elif edge.get("tn", -1) >= 0:
+                status = "TUNNEL EDGE at the officer"
+            else:
+                status = "still on its road"
+            print("trap %d %s: %s" % (row["id"], row["road"], status))
             continue
         if row["id"] not in AREAS:
             print("trap %d %s: no area to look in" % (row["id"], row["road"]))

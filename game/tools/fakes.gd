@@ -914,6 +914,7 @@ class Wallet extends Node:
 		if best.has(key) and float(best[key]) <= t:
 			return false
 		best[key] = t
+		recorded_held = held > 0
 		return true
 
 	## wallet.gd's `keep_set`: the value kept under the key (null erases it), and a save.
@@ -944,12 +945,15 @@ class Wallet extends Node:
 
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0
+	var held := 0
+	## Whether the last time recorded went into the same held save as its pay.
+	var recorded_held := false
 
 	func hold_save() -> void:
-		pass
+		held += 1
 
 	func release_save() -> void:
-		pass
+		held -= 1
 
 	func save() -> void:
 		saves += 1

@@ -2633,7 +2633,8 @@ func _input(event: InputEvent) -> void:
 		# its drags go to it; its buttons take their taps themselves.
 		if (event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE) \
 				or Gamepad.closes(event):
-			close_screen()
+			if not _screen.close_tile():
+				close_screen()
 			get_viewport().set_input_as_handled()
 		elif event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed \
 				and _screen.pad((event as InputEventJoypadButton).button_index):
@@ -2711,8 +2712,11 @@ func _input(event: InputEvent) -> void:
 		var d := event as InputEventScreenDrag
 		if not _touches.has(d.index):
 			return
-		if d.index == _hold_index and d.position.distance_to(_hold_at) > HOLD_SLOP * pt:
-			_cancel_hold()  # a drag: a pan
+		if d.index == _hold_index:
+			if d.position.distance_to(_hold_at) > HOLD_SLOP * pt:
+				_cancel_hold()
+				_touches[d.index] = d.position  # pan from the point where the hold ended
+			return
 		if _touches.size() == 1:
 			centre -= (d.position - _touches[d.index]) / ppm
 			_touches[d.index] = d.position
@@ -2796,6 +2800,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and visible:
 		# Astra bug hunt 2026-12-07 C21: match Escape and pad Back on the QUESTS screen.
 		if _screen.visible:
-			close_screen()
+			if not _screen.close_tile():
+				close_screen()
 		else:
 			close()

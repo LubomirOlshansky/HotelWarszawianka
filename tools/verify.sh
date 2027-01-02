@@ -751,6 +751,18 @@ row() {
 	esac
 	rows+=("$(printf '%-24s %-5s %5ss  %s' "$name" "$res" "$secs" "$detail")")
 	printf '%-24s %-5s %5ss  %s\n' "$name" "$res" "$secs" "$detail"
+	# A run the engine aborted (a signal: exit 132-139): say what its crash handler wrote.
+	[[ $res == FAIL && $detail =~ '^exit 13[2-9][,:].*\(([^()]*\.log)\)$' ]] && crash_report $match[1]
+	return 0
+}
+
+# crash_report LOG: the engine's crash report, into the job output. The error line a row shows first
+# is often only the handler itself failing on a worker thread ("propagate_notification"), and the
+# step logs are artifacts.
+crash_report() {
+	print -u2 -- "[crash] ${1:t}: the crash handler's report:"
+	sed -nE '/Program crashed|Dumping the backtrace/,/END OF GDSCRIPT/p' $1 | head -60 >&2
+	grep -qE 'Program crashed|Dumping the backtrace' $1 || { print -u2 -- "no backtrace; the log's last lines:"; tail -15 $1 >&2 }
 }
 
 # limited SECONDS CMD...: run CMD, stop it after SECONDS (exit code 142 = stopped).
@@ -1244,11 +1256,10 @@ fi
 # side by side: from the title, in the view from behind, with the player's own collisions and fences.
 opening_play() {
 	local pick t0=$EPOCHREALTIME
-	local -a pids homes picks=(story boars)
+	local -a pids picks=(story boars)
 	for pick in $picks; do
-		# Each its own user folder: two games that start together make the same shader cache folder, and one fails.
-		homes+=($(mktemp -d ${TMPDIR:-/tmp}/opening-play-XXXXXX))
-		XDG_DATA_HOME=$homes[-1] GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
+		# playtest.py gives each game its own user data folder.
+		GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
 		pids+=($!)
 	done
 	local i code
@@ -1263,7 +1274,6 @@ opening_play() {
 			row FAIL "opening-play $pick" $secs "exit $code: ${line:-no verdict line} ($logs/opening-play-$pick.log)"
 		fi
 	done
-	for i in $homes; do python3 -I tools/safe_rm.py --root ${TMPDIR:-/tmp} $i > /dev/null; done
 }
 
 skip_prebuilt() {

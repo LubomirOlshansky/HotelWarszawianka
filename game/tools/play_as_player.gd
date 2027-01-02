@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ## **It only does what a thumb can do.** Every move is a touch on the screen: a tap on a button, the
 ## GAS and BRAKE pedals, the steering strip, the helicopter's pads. It never calls a game function,
-## never moves the car and never sets a value, because a check that skips the game's own gates can be
+## never moves the car or advances gameplay directly, because a check that skips the game's own gates can be
 ## green while the game is broken (Kebabulo's first call, #1838 and #1846). It reads the game to
 ## describe the screen and to find the way by road; that reading is in `_look`, `_probe` and `_route_state`.
 ##
@@ -23,9 +23,10 @@ extends SceneTree
 ##   drive    s [x, z] [kmh]   drive by road to the arrow's goal (or x, z) the way a player follows the line
 ##   fly      s [x, z]         fly to the arrow's goal (or x, z), above the roofs, and stop over it
 ##   quit
-## Every move may carry "shot": true for a screenshot after it.
+## Every move may carry "shot": true for a screenshot after it. Drives and holds can request
+## "frames": N for a consecutive sequence while the controls are still down.
 ##
-##   godot --path game --resolution 1266x585 --fixed-fps 60 --script res://tools/play_as_player.gd \
+##   godot --path game --resolution 1266x585 --fixed-fps 60 --quit-after 216000 --script res://tools/play_as_player.gd \
 ##       -- --nosave --prebuilt --play-dir=DIR
 
 const PlaytestRoute := preload("res://scripts/playtest_route.gd")
@@ -61,6 +62,8 @@ const IDLE_QUIT_S := 1800.0
 const FRAME := 1.0 / 60.0
 ## Frames drawn before a screenshot is read (the city image, then the HUD over it, then the copy).
 const SHOT_DRAWS := 3
+## A short sequence fits in memory so no PNG is written until the move ends.
+const MAX_MOTION_FRAMES := 12
 
 var dir := ""
 var _n := 0
@@ -82,6 +85,7 @@ var _backing := 0.0
 var _no_pedals := 0.0
 var _back_side := 1.0
 var _loading := true
+var _motion: Array[Dictionary] = []
 
 
 func _initialize() -> void:
@@ -90,6 +94,10 @@ func _initialize() -> void:
 			dir = a.trim_prefix("--play-dir=")
 	if dir == "" or not "--nosave" in OS.get_cmdline_user_args():
 		print("play_as_player: needs --nosave and --play-dir=DIR")
+		quit(2)
+		return
+	if not OS.get_user_data_dir().simplify_path().begins_with(dir.simplify_path().trim_suffix("/") + "/"):
+		print("play_as_player: user data must be inside the playtest run folder (start with tools/playtest.py)")
 		quit(2)
 		return
 	change_scene_to_file("res://main.tscn")
@@ -117,28 +125,32 @@ func _process(dt: float) -> bool:
 		_watch_left = WATCH_S
 		_watch()
 	if not _cmd.is_empty():
+		_motion_frame(m)
 		_step(m, dt)
 	if _cmd.is_empty():
-		return _next()
+		return _next(m)
 	return false
 
 
 # --- moves -----------------------------------------------------------------------------------------
 
 ## Waits for the next move with the game's clock standing still. True: quit.
-func _next() -> bool:
+func _next(m: Node) -> bool:
 	_n += 1
 	var file := dir.path_join("cmd-%d.json" % _n)
-	var since := Time.get_ticks_msec()
+	var since := Time.get_ticks_usec()
 	while not FileAccess.file_exists(file):
 		OS.delay_msec(20)
-		if Time.get_ticks_msec() - since > IDLE_QUIT_S * 1000.0:
+		if Time.get_ticks_usec() - since > IDLE_QUIT_S * 1000000.0:
 			print("play_as_player: no move for %d s, quitting" % int(IDLE_QUIT_S))
 			return true
+	if m != null and m.get("eyes") != null:
+		discount_pause(m.eyes, Time.get_ticks_usec() - since)
 	var got: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
 	_cmd = got if got is Dictionary else {"do": "bad"}
 	_news.clear()
 	_stops.clear()
+	_motion.clear()
 	_left = float(_cmd.get("s", 0.0))
 	_still = 0.0
 	_moved_at = Vector2.INF
@@ -542,15 +554,21 @@ func _card_key(m: Node) -> String:
 # --- the answer ------------------------------------------------------------------------------------
 
 func _answer(why: String) -> void:
+	var since := Time.get_ticks_usec()
 	var out := {"n": _n, "ended": why, "t": snappedf(_t, 0.1), "screen": _look(), "news": _news.duplicate(true),
 			"stuck": _stops.duplicate(true), "game": _probe()}
 	if _cmd.get("shot", false) or why == "ready":
 		out["shot"] = _shot()
+	if not _motion.is_empty():
+		out["motion"] = _save_motion()
 	var path := dir.path_join("reply-%d.json" % _n)
 	var f := FileAccess.open(path + ".part", FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
 	f.close()
 	DirAccess.rename_absolute(path + ".part", path)
+	var m := _main()
+	if m != null and m.get("eyes") != null:
+		discount_pause(m.eyes, Time.get_ticks_usec() - since)
 
 
 ## What the game knows and the player does not see: for telling a cause, never for a verdict.
@@ -562,11 +580,13 @@ func _probe() -> Dictionary:
 	out["title"] = m.title != null
 	out["paused"] = paused
 	out["zl"] = m.wallet.zl
+	out["kebabs_paid"] = int(m.wallet.jobs.get("kebab", 0))
 	out["context"] = Messages.CONTEXT_NAMES[m.hud.messages.context]
 	out["call_may_ring"] = m.hud.call_ok()
 	# The view drawn now, who holds it and the player's own choice: they differ in scenes, tunnels and races.
-	out["camera"] = m._camera_name
-	out["camera_owner"] = m._camera_source
+	var camera := viewed_camera(m)
+	out["camera"] = camera[0]
+	out["camera_owner"] = camera[1]
 	out["camera_set"] = PlayStats.camera_name(m.settings.camera_view)
 	out["pedals"] = _named("gas").has_area()
 	out["physics"] = m.car.is_physics_processing() and m.car.collision_layer != 0 and m.car.collision_mask != 0
@@ -577,6 +597,19 @@ func _probe() -> Dictionary:
 	# The activity that is on ("" when none) and the card that waits for a thumb, with its answers in order.
 	out["activity"] = m.activities.busy_tag() if m.get("activities") != null else ""
 	out["card"] = _card_key(m)
+	# These are reads only. The opening test still has to see the meter and result buttons and touch them.
+	out["tajny_paid"] = int(m.wallet.jobs.get("tajny", 0))
+	var boars: Variant = m.wallet.keep.get("boar_rush")
+	out["boar_runs"] = int(boars.get("runs", 0)) if boars is Dictionary else 0
+	out["horn"] = m.hud.horn_on and _named("nitro").has_area()
+	var panel: Control = m.hud.settings_panel
+	var feedback: Control = panel.get_node_or_null("FeedbackCard") as Control if panel != null else null
+	out["feedback_open"] = feedback != null and feedback.is_visible_in_tree()
+	for scene_name: String in ["KebabStand", "PalmTasting", "KemalWindow"]:
+		var scene := m.get_node_or_null(scene_name)
+		if scene != null and scene.get("inside") == true:
+			out["scene"] = scene_name
+			break
 	var answers := PackedStringArray()
 	if out["card"] != "":
 		var row: BoxContainer = m.hud._invite.buttons if m.hud._invite_up else (m.hud._call_buttons if m.hud._call_mode else m.hud._card_buttons)
@@ -594,7 +627,53 @@ func _probe() -> Dictionary:
 	var status: Dictionary = m.hud.status_now()
 	if not status.is_empty():
 		out["objective"] = str(status.get("objective", ""))
+		var clock := str(status.get("clock", "")).split(":")
+		if out["horn"] and out["activity"] == "boar_rush" and clock.size() == 2:
+			out["boar_clock"] = clock[0].to_int() * 60 + clock[1].to_int()
 	return out
+
+
+## When an opaque screen covers the city, the last street camera describes an older frame.
+static func viewed_camera(m: Node) -> Array[String]:
+	# A ternary of two array literals is untyped and cannot be returned as Array[String].
+	var out: Array[String] = ["covered", "covered"]
+	if not m._pause._covered:
+		out = [str(m._camera_name), str(m._camera_source)]
+	return out
+
+
+## Samples the last frames of one running move, before its touch events are released.
+func _motion_frame(m: Node) -> void:
+	var count := clampi(int(_cmd.get("frames", 0)), 0, MAX_MOTION_FRAMES)
+	if count == 0 or _motion.size() >= count or _left > (float(count) + 0.01) * FRAME:
+		return
+	if m == null or m.get("cam") == null:
+		return
+	var cam: Camera3D = m.cam
+	var pose := cam.get_camera_transform()
+	var since := Time.get_ticks_usec()
+	var img := _image(1)
+	discount_pause(m.eyes, Time.get_ticks_usec() - since)
+	var camera := viewed_camera(m)
+	_motion.append({"frame": Engine.get_process_frames(), "image": img, "camera": camera[0],
+			"camera_owner": camera[1], "position": [pose.origin.x, pose.origin.y, pose.origin.z],
+			"forward": [-pose.basis.z.x, -pose.basis.z.y, -pose.basis.z.z], "fov": cam.fov})
+
+
+func _save_motion() -> Array[Dictionary]:
+	for frame in _motion:
+		var img: Image = frame["image"]
+		var name := "motion-%03d-%06d.png" % [_n, frame["frame"]]
+		frame["shot"] = name if img != null and img.save_png(dir.path_join(name)) == OK else ""
+		frame.erase("image")
+	return _motion
+
+
+## EyeView uses wall time to spot a stale lens. Exclude the time this harness stops the game.
+static func discount_pause(eyes: RefCounted, elapsed_usec: int) -> void:
+	var last := int(eyes.get("_last_driver_us"))
+	if last > 0:
+		eyes.set("_last_driver_us", last + elapsed_usec)
 
 
 ## Switches the drawing of the city and the HUD at the renderer alone (the nodes keep their own state).
@@ -606,10 +685,16 @@ func _draw_views(on: bool) -> void:
 			RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), on)
 
 
-func _shot() -> String:
+func _image(draws: int) -> Image:
 	_draw_views(true)
-	for i in SHOT_DRAWS:
+	for i in draws:
 		RenderingServer.force_draw(false)
 	var img := root.get_texture().get_image()
+	_draw_views(false)
+	return img
+
+
+func _shot() -> String:
+	var img := _image(SHOT_DRAWS)
 	var path := dir.path_join("shot-%03d.png" % _n)
 	return path if img != null and img.save_png(path) == OK else ""

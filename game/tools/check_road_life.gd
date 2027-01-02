@@ -311,6 +311,16 @@ func _check_lines(digest: PackedStringArray) -> void:
 		_want(lines.size() >= 8, "%s needs at least eight bilingual lines" % group)
 		for line: Array in lines:
 			_line_ok(group, line, banned, 29 if group == "boar_crossing" else BUBBLE)
+	var motorcade := {}
+	for line: Array in all["motorcade"]:
+		var tag: String = line[2].get("only", "") if line.size() > 2 else ""
+		var fits: Array = motorcade.get(tag, [false, false])
+		var moving := Dialogue.caption(line, true)
+		for i in 2:
+			fits[i] = fits[i] or str(moving[i]).length() <= Dialogue.Chatter.PASS_CHARS
+		motorcade[tag] = fits
+	for tag: String in motorcade:
+		_want(motorcade[tag].all(func(fits: bool) -> bool: return fits), "LANG-03: motorcade %s needs a short caption in both languages" % tag)
 	var counts := {}
 	for group: String in ["taxi_check", "tow_scene", "road_life", "delivery_scene", "sober_check", "caught_scene"]:
 		var by_tag := {}
@@ -1452,6 +1462,17 @@ func _check_pursuit(map: Node3D, digest: PackedStringArray) -> void:
 	life.graph.e_lanes[0] = 1
 	_want(not life.pursuit.send(false), "pursuit: it set off where nobody can get past the player")
 	life.graph.e_lanes[0] = 2
+	var roaming := traffic.add_crazy(0, 1, 320.0, 3)
+	_want(traffic.birth_visible(roaming.pos, roaming.size.y, roaming.length * 0.5), "pursuit: roaming taxi fixture is out of view")
+	var rng_state := life._rng.state
+	_want(not life.pursuit.send(false), "pursuit: it started while a Pasatini was visible")
+	if not life.pursuit.out.is_empty():
+		_free(bits)
+		return
+	life._rng.state = rng_state
+	traffic.teleport(roaming, 0, 1, 900.0)
+	_want(not traffic.birth_visible(roaming.pos, roaming.size.y, roaming.length * 0.5), "pursuit: roaming taxi fixture is in view")
+	var generation := roaming.generation
 	# A slow town car in their way, which only the siren may move.
 	var town := traffic.add_car(0, 0, 420.0, 0, Color.WHITE)
 	town.speed_factor = 0.6
@@ -1459,6 +1480,12 @@ func _check_pursuit(map: Node3D, digest: PackedStringArray) -> void:
 		problems.append("pursuit: none set off on the test road")
 		_free(bits)
 		return
+	_want(not roaming.active or roaming.generation != generation, "pursuit: it left the unseen Pasatini on the road")
+	var pasats := 0
+	for d: Traffic.Driver in traffic.drivers():
+		if d.kind == Traffic.Kind.TAXI and d.shape == Models.TAXI_PASAT:
+			pasats += 1
+	_want(pasats == 1, "pursuit: more than one Pasatini on the road")
 	var runaway: Traffic.Driver = life.pursuit.out["runaway"]
 	var patrol: Traffic.Driver = life.pursuit.out["patrol"]
 	var paint: Color = life.pursuit.out["paint"]
@@ -1653,11 +1680,24 @@ func _check_boar_crossing(map: Node3D, digest: PackedStringArray) -> void:
 		var stop: float = stops.get(d.edge, INF)
 		_want(d.s > stop and d.v > 1.0, "boars: driver stalled after release at %.1f of %.1f m, %.1f m/s" % [d.s, stop, d.v])
 		traffic.drop_parked(d)
+	traffic.town_manners = false
+	traffic.player_on_road = true
+	_set_boar_player(bits, 340.0, 0.0)
+	var follower := traffic.add_car(0, 0, 323.0, 0, Color.WHITE)
+	follower.v = 5.0
+	traffic.crossing_lines[0] = 370.0
+	traffic._drive(follower, 1.0 / 60.0)
+	_want(follower.lane == 0, "boars: a follower passed the player's car while the crossing was active")
+	traffic.crossing_lines.clear()
+	traffic._drive(follower, 1.0 / 60.0)
+	_want(follower.lane == 1, "boars: a follower could not pass once the crossing cleared")
+	traffic.drop_parked(follower)
 	var arrivals := PackedFloat32Array()
 	for kmh: float in [30.0, 50.0, 70.0]:
 		arrivals.append(_check_boar_approach(bits, kmh))
 	for kmh: float in [30.0, 50.0, 70.0, 90.0]:
 		_check_boar_bolt(bits, kmh)
+	_check_boar_runoff_stop(bits)
 	_check_boar_horns(bits)
 	_check_boar_wait_limit(bits)
 	# A trunk on the line along the kerb: the run swings round it, on that side only.
@@ -1844,10 +1884,46 @@ func _check_boar_bolt(bits: Array, kmh: float) -> void:
 			moved = moved or absf(escape - crossing._cursor[0]) < absf(escape - old)
 		for p in crossing.positions:
 			safe = safe and (not p.is_finite() or p.distance_to(car.position) > 4.0)
+	for i in 120:
+		if traffic.crossing_lines.is_empty():
+			break
+		crossing.run_off(dt)
 	_want(bolted >= 12.0 - speed * dt and moved and safe and traffic.crossing_lines.is_empty(),
 			"boars: %.0f km/h bolt began %.1f m away, moved toward the nearer side %s, bodies safe %s" % [kmh, bolted, moved, safe])
 	if crossing.active():
 		crossing.end()
+
+
+## A fast approach can end the encounter with the family still drawn between the kerbs.
+func _check_boar_runoff_stop(bits: Array) -> void:
+	var crossing: BoarCrossing = bits[0].crossing
+	var traffic: Traffic = bits[1]
+	if not _send_boars(bits, 0.0):
+		problems.append("boars: no family for the emergency run-off")
+		return
+	const DT := 1.0 / 60.0
+	for i in 210:
+		crossing.frame(DT)
+	var plane: float = crossing.site["mid"].x
+	var from: Vector3 = crossing.site["start"]
+	var across: Vector3 = crossing.site["finish"] - from
+	var lines := traffic.crossing_lines.duplicate()
+	_set_boar_player(bits, plane - 5.0, 25.0)
+	crossing.frame(DT)
+	_want(not crossing.active() and crossing.leaving(), "boars: the danger sweep did not start the emergency run-off")
+	var occupied := false
+	var protected := true
+	for i in 120:
+		for slot in crossing._mm.visible_instance_count:
+			var off := slot * 16
+			var at := Vector3(crossing._buf[off + 3], crossing._buf[off + 7], crossing._buf[off + 11])
+			var along := (at - from).dot(across) / across.length_squared()
+			if along > 0.001 and along < 0.999:
+				occupied = true
+				protected = protected and traffic.crossing_lines == lines
+		crossing.run_off(DT)
+	_want(occupied and protected and traffic.crossing_lines.is_empty(),
+			"boars: both stop planes stay up through the rendered run-off and release at the kerbs")
 
 
 func _check_boar_wait_limit(bits: Array) -> void:
