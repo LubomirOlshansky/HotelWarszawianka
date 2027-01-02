@@ -22,7 +22,8 @@ const JZ_HOUSES := [
 	["jerozolimskie_55", [Vector2(540.0, 22.0)], ["lod5161"], []],
 	["jerozolimskie_53", [Vector2(582.0, 26.0), Vector2(604.0, 40.0)], ["lod5198"], [Vector2(592.2, 32.8)]],
 	["jerozolimskie_49", [Vector2(641.0, 40.0)], [], []],
-	["jerozolimskie_47", [Vector2(674.0, 22.0), Vector2(695.0, 40.0), Vector2(666.0, 40.0), Vector2(680.0, 48.0)],
+	["jerozolimskie_47", [Vector2(674.0, 22.0), Vector2(695.0, 40.0), Vector2(666.0, 40.0), Vector2(680.0, 48.0),
+			Vector2(680.5, 16.8), Vector2(700.5, 18.2)],  # the bay over the gate and the corner turret, mapped as their own parts
 			["b8403", "b8404"], [Vector2(682.1, 34.8)]],
 ]
 
@@ -250,6 +251,8 @@ func _jz_display(l: float, r: float, h: float, shell: float, stone: Color, frame
 	var back := -0.78
 	var rail := h - (0.94 if h - step > 3.65 else 0.62)
 	var shade := stone.darkened(0.15)
+	# A room is darker than the wall round it, by day and under the lamps.
+	lining = lining.darkened(0.20)
 	var kit := MeasuredGroundKit.on(self)
 	_kquad(l, r, h, shell, 0.0, stone)
 	_kquad(l, r, _g - 0.8, foot, 0.0, shade)
@@ -262,13 +265,13 @@ func _jz_display(l: float, r: float, h: float, shell: float, stone: Color, frame
 	_kquad(l, r, foot, rail, back, lining, M_STONE_LIT)
 	kit._gf_shelf(l, r, back, sash, rail, 0.0, lining.darkened(0.27), false)
 	_kquad(l + 0.12, r - 0.12, rail - 0.18, rail - 0.105, sash - 0.12, lamp, M_LAMP)
-	_kquad(l, r, rail, h, sash, Color("#536b72"), M_PAVILION + 0.9375)
+	_kquad(l, r, rail, h, sash, Color("#465b63"))
 	_kquad(l + 0.065, r - 0.065, h - 0.20, h - 0.10, sash + 0.03, Color("#84999e"))
 	for i in panes:
 		var a := lerpf(l, r, float(i) / panes) + 0.068
 		var b := lerpf(l, r, float(i + 1) / panes) - 0.068
 		var inset := lerpf(h - 0.24, rail + 0.10, 0.43 + (seed + i) % 3 * 0.15)
-		_ktri(a, h - 0.22, b, h - 0.22, a, inset, sash + 0.03, Color("#61767e"))
+		_ktri(a, h - 0.22, b, h - 0.22, a, inset, sash + 0.03, Color("#556b74"))
 	_kquad(l, r, h - 0.068, h, sash + 0.068, frame)
 	_kquad(l, r, rail - 0.053, rail + 0.025, sash + 0.071, frame)
 	_kquad(l, r, foot, foot + 0.06, sash + 0.064, frame)
@@ -287,7 +290,12 @@ func _jz_display(l: float, r: float, h: float, shell: float, stone: Color, frame
 				_kquad(u + dx - 0.022, u + dx + 0.022, step + 0.88, step + 1.27,
 						sash + 0.108, Color("#bbb3a1"), M_STONE_LIT)
 		elif not trade.is_empty():
-			kit.kit_shop_goods(a + 0.06, b - 0.06, foot + 0.07, minf(rail - 0.19, foot + 1.85),
+			# Small goods stand on a counter, at the height a driver looks at.
+			var stand := foot + (0.07 if trade == "moda" else 0.52)
+			if trade != "moda":
+				_kquad(a + 0.05, b - 0.05, foot + 0.02, stand, sash - 0.02, lining.darkened(0.42))
+				kit._gf_shelf(a + 0.05, b - 0.05, back, sash - 0.02, stand, 0.0, lining.lightened(0.10))
+			kit.kit_shop_goods(a + 0.06, b - 0.06, stand, minf(rail - 0.19, stand + 1.78),
 					back + 0.03, sash - 0.035, trade, seed + i)
 
 
@@ -347,20 +355,21 @@ func _jz_portal(l: float, r: float, spring: float, rise: float, top: float, back
 ## Each block has a broken perimeter and a raised, asymmetric ridge. Its sides close against
 ## the dark mortar plane, so adjacent courses catch light from either direction.
 func _jz_rough_pier(l: float, r: float, bottom: float, top: float, v: float, stone: Color, pitch: float) -> void:
-	_kquad(l, r, bottom, top, v, stone.darkened(0.16))
+	_kquad(l, r, bottom, top, v, stone.darkened(0.30))
 	var count := maxi(1, roundi((top - bottom) / pitch))
-	var across := maxi(1, roundi((r - l) / (pitch * 2.75)))
-	var w := (r - l) / across
 	var h := (top - bottom) / count
 	var gap := minf(0.025, pitch * 0.045)
 	for course in count:
-		for i in across:
-			var left := l + i * w
+		# Long and short blocks change places from course to course, so no joint runs up the pier.
+		var cut := 0.0 if course % 3 == 0 else (0.38 if course % 3 == 1 else 0.63)
+		for i in (1 if cut == 0.0 else 2):
+			var left := l if i == 0 else l + (r - l) * cut
+			var w := (r - l) * (1.0 if cut == 0.0 else (cut if i == 0 else 1.0 - cut))
 			var y := bottom + course * h
 			var seed := posmod(59 * course + 37 * i + roundi(l * 17.0), 13)
 			var relief := pitch * (0.11 + seed * 0.017)
 			var edge := minf(h, w) * (0.07 + seed * 0.015)
-			var col := stone.lightened(0.025 * (seed % 4))
+			var col := stone.lightened([0.0, 0.10, 0.19][seed % 3])
 			var rim := [
 				Vector2(left + gap, y + edge), Vector2(left + edge, y + gap),
 				Vector2(left + w - gap, y + gap * 2.0), Vector2(left + w - edge, y + h - gap),
@@ -379,7 +388,7 @@ func _jz_rough_pier(l: float, r: float, bottom: float, top: float, v: float, sto
 				var p := _jz_point(a.x, a.y, v + 0.006)
 				var q := _jz_point(b.x, b.y, v + 0.006)
 				var normal := (q - p).cross(cap[j] - p).normalized()
-				_quad(p, q, cap[k], cap[j], normal, col.darkened(0.048 * (j % 3)))
+				_quad(p, q, cap[k], cap[j], normal, col.lightened(0.16) if j == 3 else col.darkened(0.08 * (j % 3)))
 			for j in range(1, cap.size() - 1):
 				_tri(cap[0], cap[j], cap[j + 1], Vector3(_b.x, 0, _b.y), col, flat, flat, flat, -1.0)
 
@@ -407,7 +416,7 @@ func _jz_bowed_rail(u: float, y: float, half: float, depth: float, stone: Color)
 	var arc := PackedVector2Array()
 	for i in 7:
 		var a := PI * i / 6.0
-		arc.append(_w(u - half * cos(a), 0.022 + depth * sin(a)))
+		arc.append(_w(u - half * cos(a), _face + 0.022 + depth * sin(a)))
 	_prism(arc, y - 0.18, y, stone, stone, M_STONE, M_STONE)
 	_mode = M_STONE
 	_soffit(arc, y - 0.18, stone.darkened(0.17))
@@ -438,9 +447,9 @@ func _jz_address(word: String, u: float, y: float, v := 0.08) -> void:
 ## Warm ashlar and separate leases follow the surveyed openings on No. 47.
 ## The central span is tied to the preserved upper projection.
 func _jz_47_ground(front: PackedVector2Array, trim: Color) -> void:
-	var stone := Color("#c7bfa9")
+	var stone := Color("#dfcfac")
 	var frame := Color("#323b39")
-	var plinth := Color("#a99c86")
+	var plinth := Color("#b3a080")
 	var head := _g + 3.22
 	var top := _g + 3.9
 	var row := [
@@ -465,6 +474,8 @@ func _jz_47_ground(front: PackedVector2Array, trim: Color) -> void:
 		_jz_course_pier(last, bay[0], top, stone, plinth, 0.51)
 		var lamp := Color("#bdad8e") if i < 4 else Color("#f7b46e")
 		_jz_display(bay[0], bay[1], head, top, stone, frame, Color(bay[5]), lamp, bay[2], bay[3], bay[4], 57 + i)
+		if i == 2 or i == 3:
+			_jz_arched_head(bay[0], bay[1], head, stone)
 		last = bay[1]
 	_jz_course_pier(last, width, top, stone, plinth, 0.51)
 	_jz_address("47", 1.04, _g + 1.77)
@@ -481,6 +492,18 @@ func _jz_47_ground(front: PackedVector2Array, trim: Color) -> void:
 	MeasuredGroundKit.on(self).kit_ground_row(0.0, corner, _g - 0.8, top, levels, {
 		"base": stone, "plinth": plinth, "courses": 0.51, "seed": 47,
 		"units": [{"k": "door", "at": corner * 0.5, "w": corner * 0.55, "paint": "#3d3931"}]})
+
+
+## Two stone corners turn a square opening's head into a low arch.
+func _jz_arched_head(l: float, r: float, head: float, stone: Color) -> void:
+	var half := (r - l) * 0.5
+	for side: float in [-1.0, 1.0]:
+		var corner := Vector2((l + r) * 0.5 + side * half, head)
+		for i in 4:
+			var a := PI * 0.5 * i / 4.0
+			var b := PI * 0.5 * (i + 1) / 4.0
+			_ktri(corner.x, corner.y, corner.x - side * half * (1.0 - cos(a)), head - 0.62 * (1.0 - sin(a)),
+					corner.x - side * half * (1.0 - cos(b)), head - 0.62 * (1.0 - sin(b)), 0.004, stone)
 
 
 ## Slant the shared sign outlines and rake the baseline to suggest the painted café script.
@@ -509,7 +532,7 @@ func _jz_script(word: String, u: float, y: float, width: float) -> void:
 
 ## The small horizontal bosses and fluted strips distinguish the cream wall across the avenue.
 func _jz_47_relief(width: float, trim: Color) -> void:
-	for u: float in [0.5, 4.30, 8.80, 16.60, 20.37, 28.54, width - 0.40]:
+	for u: float in [0.5, 4.30, 8.80, 28.54, width - 0.40]:
 		_kbox(u - 0.22, u + 0.22, 0.039, 0.135, _g + 4.3, _g + 10.46, trim.darkened(0.10))
 		for dx: float in [-0.15, -0.05, 0.05, 0.15]:
 			_kquad(u + dx - 0.029, u + dx + 0.029, _g + 4.38, _g + 10.42, 0.175, trim)
@@ -528,14 +551,14 @@ func _jz_47_relief(width: float, trim: Color) -> void:
 		# Pale high transoms and a stone apron bring out the first tier's cross windows.
 		_kquad(row.x - row.y + 0.10, row.x + row.y - 0.10, _g + 6.31, _g + 6.39, 0.254, trim)
 		kit_ledge(row.x - row.y - 0.13, row.x + row.y + 0.13, _g + 4.96, 0.12, trim, 0.22)
-		_kquad(row.x - row.y + 0.03, row.x + row.y - 0.03, _g + 7.55, _g + 8.32, 0.063, trim.darkened(0.09))
-		_kquad(row.x - row.y + 0.11, row.x + row.y - 0.11, _g + 7.63, _g + 8.24, 0.101, trim)
+		_kquad(row.x - row.y + 0.03, row.x + row.y - 0.03, _g + 7.55, _g + 8.32, 0.075, trim.darkened(0.09))
+		_kquad(row.x - row.y + 0.11, row.x + row.y - 0.11, _g + 7.63, _g + 8.24, 0.113, trim)
 
 
 ## Measured clothes, passage, boot and pottery sequence. The pair of plain displays
 ## still belongs to the clothes frontage even though only one carries the fascia.
 func _jz_49_ground(width: float) -> void:
-	var stone := Color("#d2d0c2")
+	var stone := Color("#dccabb")
 	var skirting := Color("#806659")
 	var frame := Color("#343839")
 	var top := _g + 4.06
@@ -561,13 +584,19 @@ func _jz_49_ground(width: float) -> void:
 	_jz_word("SZARY WILCZEK", 6.74, _g + 3.08, 0.083, 4.12, 0.40, Color("#fff4df"), M_LAMP)
 	_kquad(17.15, 18.95, _g + 2.03, _g + 3.68, 0.045, Color("#e4d9bd"))
 	var green := Color("#35594a")
-	_jz_word("BUTY", 18.05, _g + 3.28, 0.083, 1.55, 0.31, green)
-	_jz_word("NA BRUK", 18.05, _g + 2.14, 0.083, 1.55, 0.30, green)
-	_kquad(17.83, 18.27, _g + 2.76, _g + 3.23, 0.088, green)
-	_kquad(17.62, 18.26, _g + 2.52, _g + 2.76, 0.089, green)
-	_kquad(17.57, 18.32, _g + 2.47, _g + 2.55, 0.116, Color("#283730"))
+	# One tall boot over one word, in the shop's brown wooden frame.
+	_jz_word("BUTY", 18.05, _g + 2.12, 0.083, 1.55, 0.36, green)
+	_kquad(17.94, 18.42, _g + 2.84, _g + 3.60, 0.088, green)
+	_kquad(17.50, 18.42, _g + 2.60, _g + 2.86, 0.089, green)
+	_kquad(17.46, 18.50, _g + 2.52, _g + 2.61, 0.116, Color("#283730"))
 	for i in 3:
-		_kquad(18.10, 18.28, _g + 2.78 + i * 0.12, _g + 2.82 + i * 0.12, 0.124, Color("#c9bb9e"))
+		_kquad(18.02, 18.34, _g + 2.90 + i * 0.20, _g + 2.97 + i * 0.20, 0.124, Color("#c9bb9e"))
+	var wood := Color("#7b5138")
+	for x: float in [17.08, 18.90]:
+		for y: Vector2 in [Vector2(0.05, 1.97), Vector2(2.07, 3.66)]:
+			_kquad(x, x + 0.12, _g + y.x, _g + y.y, 0.135, wood)
+	_kquad(17.08, 19.02, _g + 3.66, _g + 3.82, 0.135, wood)
+	_kquad(17.08, 19.02, _g + 1.97, _g + 2.07, 0.135, wood)
 	_kquad(20.03, 23.21, _g + 2.75, _g + 3.76, 0.052, Color("#f1eadb"), M_STONE_LIT)
 	_jz_word("BOLEK", 21.62, _g + 3.28, 0.089, 2.91, 0.34, Color("#263c84"))
 	_jz_word("W KROPKI", 21.62, _g + 2.88, 0.089, 2.91, 0.31, Color("#993b38"))
@@ -607,7 +636,6 @@ func _jz_fan_bay(u: float, wall: Color, trim: Color) -> void:
 	slab.append(_w(u + half + 0.12, 0.015))
 	slab.append(_w(u - half - 0.12, 0.015))
 	_prism(slab, low - 0.74, low, wall, trim, M_STONE, M_STONE)
-	kit_ledge(u - half - 0.04, u + half + 0.04, high + 0.06, 0.12, trim, 0.1)
 	# The low relief follows the curve, with narrow ribs between the two edges.
 	for i in range(1, sill.size()):
 		var a := sill[i - 1]
@@ -619,6 +647,12 @@ func _jz_fan_bay(u: float, wall: Color, trim: Color) -> void:
 			var p := a.lerp(b, j) + n * 0.05
 			var t := (b - a).normalized() * 0.034
 			_wall(p - t, p + t, low - 0.57, low - 0.12, n, trim.lightened(0.08))
+	var head := PackedVector2Array()
+	for p: Vector2 in curve:
+		head.append(_w(p.x, p.y + 0.06))
+	head.append(_w(u + half, 0.015))
+	head.append(_w(u - half, 0.015))
+	_prism(head, high, high + 0.16, trim, trim, M_STONE, M_STONE)
 	_disc(_jz_point(u, low - 0.35, 1.075), Vector3(_b.x, 0, _b.y), 0.22, 9, trim.darkened(0.1))
 	_mode = M_STONE
 	for i in range(1, curve.size()):
@@ -670,7 +704,7 @@ func _jz_51_ground(width: float, stone: Color, pale: Color, trim: Color) -> void
 	var frame := Color("#525e60")
 	var piers := [[0.0, 1.07], [5.91, 7.22], [11.92, 13.42], [16.52, 18.36], [22.87, 24.38], [28.52, width]]
 	for pier: Array in piers:
-		_jz_rough_pier(pier[0], pier[1], base, g + 10.5, 0.137, stone, 0.48)
+		_jz_rough_pier(pier[0], pier[1], base, g + 10.5, 0.137, stone, 0.66)
 		var l: float = pier[0]
 		var r: float = pier[1]
 		_mode = M_STONE
@@ -716,14 +750,15 @@ func _jz_crown(l: float, r: float, y: float, rise: float, stone: Color) -> void:
 
 ## The voussoirs lead up to the pale shield and its flanking scrolls.
 func _jz_crest(u: float, y: float, stone: Color) -> void:
-	_kbox(u - 0.71, u + 0.71, 0.07, 0.23, y + 0.48, y + 0.59, stone)
+	_kbox(u - 1.42, u + 1.42, 0.07, 0.23, y + 0.48, y + 0.59, stone)
 	_ktrap(u - 0.29, y + 0.14, y + 0.48, u + 0.29, y + 0.14, y + 0.48, 0.25, stone)
 	_ktri(u - 0.29, y + 0.14, u + 0.29, y + 0.14, u, y - 0.10, 0.25, stone)
 	_ktri(u - 0.18, y + 0.34, u + 0.18, y + 0.34, u, y - 0.005, 0.29, stone.darkened(0.22))
 	for side: float in [-1, 1]:
 		_mode = M_STONE
-		_disc(_jz_point(u + side * 0.49, y + 0.30, 0.27), Vector3(_b.x, 0, _b.y), 0.19, 8, stone)
-		_disc(_jz_point(u + side * 0.50, y + 0.30, 0.304), Vector3(_b.x, 0, _b.y), 0.072, 7, stone.darkened(0.22))
+		_disc(_jz_point(u + side * 0.62, y + 0.28, 0.27), Vector3(_b.x, 0, _b.y), 0.24, 8, stone)
+		_disc(_jz_point(u + side * 1.12, y + 0.20, 0.25), Vector3(_b.x, 0, _b.y), 0.20, 7, stone)
+		_disc(_jz_point(u + side * 0.63, y + 0.28, 0.304), Vector3(_b.x, 0, _b.y), 0.072, 7, stone.darkened(0.22))
 
 
 ## Two folded ribbons make the flag visible from the two approaches.
@@ -740,7 +775,6 @@ func _jz_flag(u: float, y: float) -> void:
 			var col := Color("#eee6d6") if stripe == 0 else Color("#ae313d")
 			var n := (q - p).cross(Vector3.DOWN).normalized()
 			_quad(p, q, q + Vector3.DOWN * 0.19, p + Vector3.DOWN * 0.19, n, col)
-			_quad(p, q, q + Vector3.DOWN * 0.19, p + Vector3.DOWN * 0.19, -n, col)
 
 
 ## Two shallow bows and a grouped first tier, with columns standing clear of the dark shafts.
@@ -781,7 +815,7 @@ func _jz_53_ground(width: float, trim: Color) -> void:
 	# The chain row dresses its surveyed wall with a sign. Match its low glass
 	# line and put a leaf below the chain door position at u 6.04.
 	var last_frog := 2.14
-	for shop: Vector3 in [Vector3(5.29, 6.79, 0), Vector3(7.13, 9.42, -1)]:
+	for shop: Vector3 in [Vector3(2.75, 4.75, -1), Vector3(5.29, 6.79, 0), Vector3(7.13, 9.42, -1)]:
 		_jz_53_pier(last_frog, shop.x, top, ochre, base)
 		_jz_display(shop.x, shop.y, g + 2.66, top, ochre, frame, Color("#788978"),
 				Color("#b5bf99"), 1, int(shop.z), "spozywczy", 95)
@@ -807,27 +841,42 @@ func _jz_53_ground(width: float, trim: Color) -> void:
 			_jz_packs(bay, _jz_threshold(bay.x, bay.y) + 0.27, i)
 		var width_sign := bay.y - bay.x - 0.14
 		_kquad(bay.x + 0.045, bay.y - 0.045, g + 1.96, g + 3.18, -0.034, Color("#242b31"))
-		_jz_ridge_logo(u, g + 2.88, width_sign * 0.40, -0.005)
-		_jz_word("SZCZYT", u, g + 2.35, 0.012, width_sign, 0.32, Color("#e8e8d9"))
-		_jz_word("I SPÓŁKA", u, g + 2.01, 0.012, width_sign, 0.30, Color("#e8e8d9"))
+		if i == 2:
+			_jz_word("SZCZYT", u, g + 2.64, 0.012, width_sign, 0.42, Color("#f2f2e6"))
+			_jz_word("I SPÓŁKA", u, g + 2.11, 0.012, width_sign, 0.34, Color("#d8dc62"))
+		elif i % 2 == 0:
+			_jz_ridge_logo(u, g + 2.52, width_sign * 0.48, -0.005, 2.1)
+		else:
+			for line in 3:
+				_kquad(bay.x + 0.20, bay.x + 0.20 + width_sign * (0.72 - 0.16 * line), g + 2.86 - line * 0.24,
+						g + 2.94 - line * 0.24, -0.005, Color("#f2f2e6") if line > 0 else Color("#d8dc62"))
 		last = bay.y
 	_jz_53_pier(last, width, top, ochre, base)
+	_kbox(25.28, 25.40, 0.03, 0.15, g + 0.1, g + 10.4, Color("#9aa0a2"))  # the zinc downpipe before the last bay
 	kit_balcony_run(9.94, 14.06, g + 4.51, Rail.STONE_BALUSTERS, trim, trim, 1.01)
 	for u: float in [10.36, 13.63]:
 		_jz_console(u, g + 4.32, 0.36, 0.79, 0.54, trim, 3)
 
 
-## Keep the mortar subdued as on the honey-coloured side of the street.
+## Low rock-faced courses in two close ochres, each stone its own length and a few centimetres proud.
 func _jz_53_pier(l: float, r: float, top: float, stone: Color, plinth: Color) -> void:
 	var low := _jz_threshold(l, r) + 0.32
 	_kquad(l, r, _g - 0.8, low, 0.0, plinth)
-	kit_face(0.002)
-	kit_faceted_ashlar(l, r, low, top, 0.43, stone)
-	kit_face(0.0)
-	var bed := top - 0.52
-	while bed > low + 0.05:
-		_kquad(l, r, bed - 0.018, bed, 0.056, stone.lightened(0.23))
-		bed -= 0.52
+	_kquad(l, r, low, top, 0.002, stone.darkened(0.17))
+	var courses := maxi(1, roundi((top - low) / 0.37))
+	var h := (top - low) / courses
+	for row in courses:
+		var u := l
+		var i := 0
+		while u < r - 0.01:
+			var seed := posmod(41 * row + 23 * i + roundi(l * 13.0), 11)
+			var end := minf(r, u + 0.52 + seed * 0.07)
+			if r - end < 0.30:
+				end = r
+			var col := stone.darkened([0.0, 0.055, 0.02, 0.085][seed % 4])
+			_kquad(u + 0.014, end - 0.014, low + row * h + 0.014, low + (row + 1) * h - 0.014, 0.022 + 0.001 * (seed % 5), col)
+			u = end
+			i += 1
 
 
 ## A shelf of angular walking packs and their compression straps fills the lower black bays.
@@ -847,11 +896,11 @@ func _jz_packs(span: Vector2, y: float, seed: int) -> void:
 
 
 ## Two broken ridges make an original mountain mark above the small shop name.
-func _jz_ridge_logo(u: float, y: float, w: float, v: float) -> void:
+func _jz_ridge_logo(u: float, y: float, w: float, v: float, tall := 1.0) -> void:
 	var ink := Color("#eeeadd")
 	for side: float in [-1.0, 1.0]:
-		_ktri(u, y - 0.13, u + side * w, y + 0.16, u + side * w * 0.40, y - 0.10, v, ink)
-	_ktri(u - w * 0.32, y + 0.02, u, y + 0.22, u + w * 0.32, y + 0.02, v, ink)
+		_ktri(u, y - 0.13 * tall, u + side * w, y + 0.16 * tall, u + side * w * 0.40, y - 0.10 * tall, v, ink)
+	_ktri(u - w * 0.32, y + 0.02 * tall, u, y + 0.22 * tall, u + w * 0.32, y + 0.02 * tall, v, ink)
 
 
 # --- numbers 63 and 61, round one glazed court ----------------------------------------------------
@@ -1238,7 +1287,7 @@ func _build_jerozolimskie_55(_site: Dictionary) -> void:
 # --- number 53: cream, six floors, a zinc belt under a dark red roof ------------------------------
 
 func _build_jerozolimskie_53(_site: Dictionary) -> void:
-	var cream := Color("#e5dfc8")
+	var cream := Color("#eee2c0")
 	var stone := Color("#f0ecdd")
 	var foot := Color("#dfc083")
 	var ring := PackedVector2Array([_jz(607.7, 16.5), _jz(607.7, 47.8), _jz(575.7, 47.8), _jz(575.7, 19.0),
@@ -1267,8 +1316,9 @@ func _build_jerozolimskie_53(_site: Dictionary) -> void:
 		_jz_boxes([[583.4, t, 0.45, 1.0, 25.2, 27.5]], stone.darkened(0.08))
 	# The avenue: ten windows a floor, the balconies in three columns, a stone one over the gate.
 	var width := _jz_street(578.1, 607.7, 16.5)
+	_lamp_uv = true
 	_jz_53_ground(width, stone)
-	_kquad(0.0, width, g + 4.0, g + 10.48, 0.0, Color("#dad8be"))
+	_kquad(0.0, width, g + 4.0, g + 10.48, 0.0, Color("#eadfbc"))
 	var cols := _spread(0.6, width - 0.6, 10)
 	_jz_upper_joints(width, g + 4.63, 0.50, 6, cols, 0.87, Color("#b3b29d"))
 	kit_ledge(0.0, width, g + 4.0, 0.3, stone, 0.2)
@@ -1288,8 +1338,14 @@ func _build_jerozolimskie_53(_site: Dictionary) -> void:
 	kit_face((a - ring[3]).dot(out) + 0.02)
 	for y: float in [4.7, 8.5, 12.2, 15.9, 19.1]:
 		kit_casement(width * 0.5, g + y, 1.9, 0.55, JZ_SASH, JZ_GLASS, Bars.TEE, true, stone)
-		kit_balcony(width * 0.5, g + y, 1.5, Balcony.IRON if y > 5.0 else Balcony.ROUND, JZ_IRON if y > 5.0 else stone, stone, 1.0)
+		if y > 5.0:
+			kit_curved_balcony_run(width * 0.5, g + y, 1.45, 0.95, JZ_IRON, stone)
+		else:
+			_jz_bowed_rail(width * 0.5, g + y, 1.5, 1.05, stone)
+	_kquad(width * 0.5 - 0.72, width * 0.5 + 0.72, g + 0.55, g + 3.15, _face + 0.03, Color("#252c2c"))
+	_kquad(width * 0.5 - 0.62, width * 0.5 + 0.62, g + 0.66, g + 3.04, _face + 0.058, Color("#3d4b4c"))
 	kit_face(0.0)
+	_lamp_uv = false
 	# Pankiewicza.
 	width = _jz_flank(575.7, 19.0, 47.8, -1)
 	kit_bands(0.0, width, g + 0.6, g + 3.9, 0.6, foot)
@@ -1316,8 +1372,8 @@ func _jz_53_floors(cols: Array, cream: Color, stone: Color) -> void:
 # --- number 49: two round bays, a wide gable and a green copper roof ------------------------------
 
 func _build_jerozolimskie_49(_site: Dictionary) -> void:
-	var wall := Color("#d9d5cc")
-	var trim := Color("#e8e4db")
+	var wall := Color("#dfcfc2")
+	var trim := Color("#efe4d8")
 	var copper := Color("#7fae9d")
 	var deep := Color("#4d8278")
 	var whole := _jz_box(637.9, 663.0, 17.2, 71.8)
@@ -1360,8 +1416,9 @@ func _build_jerozolimskie_49(_site: Dictionary) -> void:
 	# The front: shops, wide mezzanine glass, then two bays between three columns of balconies.
 	var single := [2.1, width * 0.5, width - 2.1]
 	var bays := [7.3, width - 7.3]
+	_lamp_uv = true
 	_jz_49_ground(width)
-	_kquad(0.0, width, g + 4.06, g + 7.72, 0.0, Color("#d2d0c2"))
+	_kquad(0.0, width, g + 4.06, g + 7.72, 0.0, Color("#dccabb"))
 	_jz_upper_joints(width, g + 4.25, 0.61, 6, single, 1.58, Color("#b6b4a9"))
 	for span: Vector2 in [Vector2(0.0, 5.10), Vector2(9.49, width - 9.49), Vector2(width - 5.10, width)]:
 		kit_ledge(span.x, span.y, g + 7.72, 0.27, trim, 0.31)
@@ -1380,6 +1437,7 @@ func _build_jerozolimskie_49(_site: Dictionary) -> void:
 	for u: float in [0.4, 4.0, 10.5, width - 10.5, width - 4.0, width - 0.4]:
 		kit_pilaster(u, g + 8.1, g + 27.4, trim, 0.55, 0.16)
 	kit_cornice(0.4, width - 0.4, g + 27.7, trim, 0.4, 0.7)
+	_lamp_uv = false
 	for back: Array in [[638.0, 643.4, 71.7], [656.9, 662.9, 71.7], [643.6, 656.8, 61.8]]:
 		_jz_south(back[0], back[1], back[2], [4.7, 8.5, 12.4, 16.3, 20.2, 24.0])
 	_jz_south(645.4, 656.6, 32.0, [4.7, 8.5, 12.4, 16.3, 20.2, 24.0])
@@ -1392,8 +1450,8 @@ func _build_jerozolimskie_49(_site: Dictionary) -> void:
 # --- number 47: the white corner house with the dome ----------------------------------------------
 
 func _build_jerozolimskie_47(_site: Dictionary) -> void:
-	var wall := Color("#e6e2d8")
-	var trim := Color("#f3f0e8")
+	var wall := Color("#eee3c6")
+	var trim := Color("#f6eeda")
 	var sheet := Color("#8d959d")
 	var slate := Color("#566270")
 	var front := PackedVector2Array([_jz(663.2, 17.5), _jz(699.0, 17.6), _jz(701.1, 19.7), _jz(701.1, 31.6), _jz(663.2, 31.6)])
@@ -1437,6 +1495,7 @@ func _build_jerozolimskie_47(_site: Dictionary) -> void:
 	_prism(_circle(c, 1.05, 8), g + 36.6, g + 36.9, slate.lightened(0.2), MH_CLEAR, M_STONE)
 	_pyramid(_circle(c, 1.05, 8), g + 36.9, g + 39.2, slate)
 	# The avenue front.
+	_lamp_uv = true
 	_jz_47_ground(front, trim)
 	var width := _jz_street(663.2, 699.0, 17.55)
 	_jz_47_relief(width, trim)
@@ -1451,15 +1510,20 @@ func _build_jerozolimskie_47(_site: Dictionary) -> void:
 		for y: float in [5.0, 8.9, 12.9, 17.3, 21.0]:
 			kit_casement(wide[0], g + y, 1.8 if y > 17.0 else 2.0, wide[1], JZ_SASH, JZ_GLASS, wide[2], true, trim)
 	for u: float in [narrow[1], narrow[4]]:
-		for y: float in [8.8, 12.8]:
-			kit_balcony(u, g + y, 1.4, Balcony.STONE, trim, trim, 1.0)
-	# The bay over the gateway, its round window and little balcony.
-	_kbox(16.9, 20.1, 0.0, 1.0, g + 4.2, g + 18.8, wall)
-	kit_face(1.0)
+		kit_balcony_run(u - 1.4, u + 1.4, g + 8.8, Rail.STONE_BALUSTERS, trim, trim, 1.0)
+		for dx: float in [-0.98, 0.98]:
+			_jz_console(u + dx, g + 8.60, 0.34, 0.74, 0.48, trim, 0)
+		kit_balcony(u, g + 12.8, 1.4, Balcony.STONE, trim, trim, 1.0)
+	# The bay over the gateway on its corbels, its round window and little balcony.
+	_kbox(16.2, 20.8, 0.0, 1.2, g + 4.5, g + 18.8, wall)
+	for u: float in [16.62, 20.38]:
+		_jz_console(u, g + 4.5, 0.55, 1.05, 0.72, trim, 3)
+		_kbox(u - 0.20, u + 0.20, 1.2, 1.28, g + 4.7, g + 16.3, trim.darkened(0.05))
+	kit_face(1.2)
 	for y: float in [5.0, 8.9]:
-		kit_casement(18.5, g + y, 2.1, 1.0, JZ_SASH, JZ_GLASS, Bars.THIRDS, true, trim)
+		kit_casement(18.5, g + y, 2.1, 1.45, JZ_SASH, JZ_GLASS, Bars.THIRDS, true, trim)
 	kit_tenement_window(18.5, g + 13.0, 1.8, 0.95, JZ_SASH, trim, Head.ARCH, JZ_GLASS, Bars.THIRDS)
-	kit_ledge(16.8, 20.2, g + 18.6, 0.3, trim, 0.2)
+	kit_ledge(16.1, 20.9, g + 18.6, 0.3, trim, 0.2)
 	kit_face(0.0)
 	kit_balcony(18.5, g + 18.9, 1.7, Balcony.IRON, JZ_IRON, trim, 1.1)
 	kit_casement(18.5, g + 20.9, 1.9, 0.9, JZ_SASH, JZ_GLASS, Bars.THIRDS, true, trim)
@@ -1468,6 +1532,7 @@ func _build_jerozolimskie_47(_site: Dictionary) -> void:
 	_gable(0.35, -4.4, 0.0, 2.2, g + 24.8, 2.9, trim, sheet, false)
 	width = _jz_street(663.2, 699.0, 17.55)
 	kit_round_window(_w(18.5, 0.36), _a, _b, g + 25.1, g + 25.7, 0.6, trim, JZ_GLASS, 0.12)
+	_lamp_uv = false
 	# The turret on the corner under its small green dome.
 	var corner := _jz(700.3, 18.4)
 	_prism(_circle(corner, 1.75, 8), g + 4.4, g + 17.0, wall.lightened(0.04), trim, M_STONE, M_STONE)
@@ -1505,8 +1570,8 @@ func _build_jerozolimskie_47(_site: Dictionary) -> void:
 # --- number 51, the Hoser house: dark hewn stone between pale bays, a dome over the gate ----------
 
 func _build_hoserow(site: Dictionary) -> void:
-	var stone := Color("#6d6259")
-	var pale := Color("#ddd6c6")
+	var stone := Color("#7d7266")
+	var pale := Color("#e6dcc6")
 	var trim := Color("#e8e2d4")
 	var red := Color("#74413a")
 	var lead := Color("#8f98a1")
@@ -1535,21 +1600,23 @@ func _build_hoserow(site: Dictionary) -> void:
 			[626.6, 27.6, 0.9, 0.45, 25.0, 28.0], [611.0, 38.0, 0.45, 0.9, 22.0, 25.4], [634.8, 38.0, 0.45, 0.9, 22.0, 25.4]])
 	var width := _jz_street(608.0, 637.8, 17.0)
 	var mid := width * 0.5
-	_jz_51_ground(width, Color("#645d55"), pale, trim)
+	_lamp_uv = true
+	_jz_51_ground(width, Color("#80766a"), pale, trim)
 	_jz_51_first(width, pale, trim)
 	# Above the refit, the original stone shafts and bowed bays pick up the old roof rhythm.
-	for pier: Array in [[0.0, 1.1], [5.25, 7.25], [11.2, 12.95], [width - 12.95, width - 11.2], [width - 7.25, width - 5.25], [width - 1.1, width]]:
+	for pier: Array in [[0.0, 1.07], [5.91, 7.22], [11.92, 13.42], [16.52, 18.36], [22.87, 24.38], [28.52, width]]:
 		_kbox(pier[0], pier[1], 0.0, 0.22, g + 10.5, g + 22.3, stone)
 		for k in range(8, 18):
 			_kbox(pier[0] + 0.04, pier[1] - 0.04, 0.0, 0.3, g + maxf(10.5, 0.5 + 1.2 * k), g + 1.05 + 1.2 * k, stone.lightened(0.09 if k % 2 == 0 else 0.02))
 	# Carry the original balcony profile into the storeys above the first tier.
 	for u: float in [3.2, width - 3.2]:
 		_jz_bay(u, 10.1, 17.9, 2.15, 1.0, pale.lightened(0.05), [10.2, 14.4], 2.5, 0.95)
-		for y: float in [10.1, 14.3]:
-			kit_balcony(u, g + y, 2.1, Balcony.STONE, trim, trim, 1.35)
+		_jz_bowed_rail(u, g + 10.1, 2.45, 1.62, trim)
+		kit_balcony(u, g + 14.3, 2.1, Balcony.STONE, trim, trim, 1.35)
 		for off: float in [-1.4, 0.0, 1.4]:
 			kit_tenement_window(u + off, g + 18.7, 1.9, 0.45, JZ_SASH, trim, Head.ARCH, JZ_GLASS)
 		kit_balcony(u, g + 18.5, 2.1, Balcony.STONE, trim, trim, 1.1)
+	_lamp_uv = false
 	# The inner bays: grouped glass, a wide arch on the third floor.
 	for u: float in [9.2, width - 9.2]:
 		kit_casement(u, g + 10.2, 2.6, 1.55, JZ_SASH, JZ_GLASS, Bars.THIRDS, true, trim)
