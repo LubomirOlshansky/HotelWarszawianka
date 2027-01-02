@@ -17,6 +17,7 @@ extends SceneTree
 const DIR := "res://shaders/"
 const Kit := preload("res://scripts/facade_kit.gd")
 const ChunkedSurface := preload("res://scripts/chunked_surface.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const SAVED := "user://check_shader_ids_glass.scn"
 
 ## The old building.gdshader (smooth `style`, int(style.x)): the rule must flag it.
@@ -45,6 +46,7 @@ func _initialize() -> void:
 		for v in _offenders(FileAccess.get_file_as_string(DIR + f)):
 			fails.append("%s: varying `%s` comes from UV2 and goes through int(): declare it `flat`" % [f, v])
 	fails.append_array(_check_ground_lift())
+	fails.append_array(_check_street_tone())
 	fails.append_array(_check_glass_transport())
 	if not fails.is_empty():
 		for line in fails:
@@ -62,11 +64,43 @@ func _check_ground_lift() -> PackedStringArray:
 	var lines := {}
 	for f: String in ["ground.gdshader", "old_adreno/ground.gdshader", "blocks/ground.gdshader"]:
 		var lift := ""
+		var metres := {}
 		for line in FileAccess.get_file_as_string(DIR + f).split("\n"):
-			if line.contains("POSITION.z *=") or line.contains("const float LENS_LIFT"):
+			if line.contains("POSITION.z *=") or line.contains("float above =") or line.contains("const float LENS_"):
 				lift += line.strip_edges()
+			if line.begins_with("const float LENS_"):
+				metres[line.get_slice(" ", 2)] = line.get_slice("= ", 1).to_float()
 		lines[lift] = f
+		if float(metres.get("LENS_CLEAR", 0.0)) < float(metres.get("LENS_LIFT", 1.0)):
+			return PackedStringArray(["%s lifts the road by more than it lowers the whole ground (LENS_LIFT, LENS_CLEAR): the road is drawn over wheels and shoes" % f])
+		var kerb := float(metres.get("LENS_CLEAR_KERB", 0.0))
+		if kerb != MapBuilder.L_ISLAND:
+			return PackedStringArray(["%s: LENS_CLEAR_KERB is %.0f, map_builder.gd L_ISLAND %.0f" % [f, kerb, MapBuilder.L_ISLAND]])
 	return [] if lines.size() == 1 and not lines.has("") else PackedStringArray(["the three ground shaders lift their layers differently under a lens: %s" % [lines.values()]])
+
+
+## The street's tone (pale stone by day, stone and lawns at night) is one rule in both full ground shaders, it is off in
+## the view from above, and it has no branch and no texture read: both shaders stand at the old Adreno's limits.
+func _check_street_tone() -> PackedStringArray:
+	var rules := {}
+	for f: String in ["ground.gdshader", "old_adreno/ground.gdshader"]:
+		var code := FileAccess.get_file_as_string(DIR + f)
+		var from := code.find("float tone = street_tone * (1.0 - PROJECTION_MATRIX[3].w);")
+		var to := code.find("base *= night_stone;", from)
+		if from < 0 or to < 0:
+			return ["%s: the street's tone must start from street_tone and the lens (PROJECTION_MATRIX[3].w)" % f]
+		var rule := code.substr(from, to - from)
+		for line in code.split("\n"):
+			if line.begins_with("const ") and (line.contains(" TONE_") or line.contains(" NIGHT_")):
+				rule += line
+			elif line.contains("glow = pool_glow(") or line.contains("setts = "):
+				rule += line.strip_edges()
+		if not rule.contains("base / night_stone"):
+			return ["%s: a warm lamp must light the stone's own colour, not its night tone" % f]
+		if RegEx.create_from_string("\\b(if|for|while)\\s*\\(|\\?|&&|\\|\\||texture").search(rule) != null:
+			return ["%s: the street's tone may not branch or read a texture" % f]
+		rules[rule] = f
+	return [] if rules.size() == 1 else PackedStringArray(["the two ground shaders tone the street differently"])
 
 
 func _check_glass_transport() -> PackedStringArray:

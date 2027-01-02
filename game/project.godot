@@ -59,6 +59,10 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+street_tone={
+"type": "float",
+"value": 1.0
+}
 glass_mode={
 "type": "int",
 "value": 0

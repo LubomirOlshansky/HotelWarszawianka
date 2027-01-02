@@ -6071,9 +6071,65 @@ func _check_map_clearance(cam: Camera3D, runtime: bool) -> void:
 	_check_ramp(traffic, car)
 	_check_ramp_pass(traffic, car)
 	_check_bridge_tram(traffic, car)
+	_check_wheels_on_road(traffic)
 	traffic.queue_free()
 	map.queue_free()
 	await process_frame
+
+
+## The four wheels of a car and of a long bus, written as the game draws them, against the real map's road: they stood level
+## on every slope, a bus with its back wheels up to 30 cm under the street (2027-01-01).
+func _check_wheels_on_road(traffic: Traffic) -> void:
+	const SUNK := 0.1
+	const SUNK_SHARE := 0.02  # (the road bends within a vehicle's length here and there; level ones had 2.8 and 5.4 %)
+	var g := traffic.graph
+	var was := traffic._active.duplicate()
+	for size: Vector3 in [Vector3(1.8, 1.5, 4.3), Vector3(2.5, 3.0, 12.0)]:
+		var wheels := 0
+		var sunk := 0
+		var level := 0
+		var worst := 0.0
+		var where := Vector3.ZERO
+		for e in range(0, g.e_len.size(), 5):
+			if g.e_len[e] < 30.0 or g.e_dk[e] >= 0 or g.e_tn[e] >= 0:
+				continue
+			var d := Traffic.Driver.new()
+			d.kind = Traffic.Kind.CAR
+			d.slot = 0
+			d.edge = e
+			d.s = g.e_len[e] * 0.5
+			d.size = size
+			d.length = size.z
+			var way := g.direction(e, d.s)
+			var at := g.point_at(e, d.s, g.lane_offset(e, 0))
+			d.pos = Vector3(at.x, g.height(e, d.s), at.y)
+			d.yaw = atan2(-way.x, -way.y)
+			traffic._active.assign([d])
+			traffic._write(0.0)
+			if d.row < 0:
+				continue
+			var b := d.row * 16
+			var buf := traffic._buf[d.kind]
+			var drawn := Transform3D(Vector3(buf[b], buf[b + 4], buf[b + 8]), Vector3(buf[b + 1], buf[b + 5], buf[b + 9]),
+					Vector3(buf[b + 2], buf[b + 6], buf[b + 10]), Vector3(buf[b + 3], buf[b + 7], buf[b + 11]))
+			var flat := Transform3D(Basis(Vector3.UP, d.yaw), d.pos)
+			for x: float in [-0.4, 0.4]:
+				for z: float in [-Traffic.AXLE_REACH, Traffic.AXLE_REACH]:
+					var foot := Vector3(x * size.x, 0.0, z * size.z)
+					var p := drawn * foot
+					var under := traffic.map.terrain_height(p.x, p.z) - p.y as float
+					wheels += 1
+					sunk += int(under > SUNK)
+					level += int(traffic.map.terrain_height(p.x, p.z) - (flat * foot).y > SUNK)
+					if under > worst:
+						worst = under
+						where = p
+		print("traffic wheels, %.0f m long: %d of %d over %.0f cm under the road (level they would be %d), worst %.2f m at %s" % [
+				size.z, sunk, wheels, SUNK * 100.0, level, worst, where])
+		if wheels < 400 or sunk > wheels * SUNK_SHARE:
+			problems.append("wheels: %d of %d of a %.0f m vehicle lie more than %.0f cm under the road" % [sunk, wheels, size.z, SUNK * 100.0])
+	traffic._active.assign(was)
+	traffic._buf[Traffic.Kind.CAR].fill(0.0)
 
 
 ## The car ahead is stopped on the same uphill lane of the real map.

@@ -201,6 +201,7 @@ const SHUT_CLEAR := 2.5
 const END_SLACK := 3.0
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
 var _heights: Array[PackedFloat32Array] = []
+var _banks: Array[PackedFloat32Array] = []
 
 
 ## The optional city index adds road-rule tables. Graph-only tools can build the original topology.
@@ -267,6 +268,7 @@ func _init(graph: Dictionary, map: Node3D, city: Dictionary = {}) -> void:
 		e_stops.append(stops)
 		by_ends[Vector2i(a, b)] = i
 		_heights.append(PackedFloat32Array())
+		_banks.append(PackedFloat32Array())
 		var lk: Array = e.get("lk", [])
 		var step := int(e["n"]) + 1
 		for q in range(0, lk.size() - step + 1, step):
@@ -802,6 +804,30 @@ func height(e: int, s: float) -> float:
 	var s0 := k * HEIGHT_STEP
 	var seg := minf(HEIGHT_STEP, e_len[e] - s0)
 	return lerpf(h[k], h[k + 1], clampf((s - s0) / seg, 0.0, 1.0) if seg > 0.001 else 0.0)
+
+
+## How much the road of edge e rises per metre to the right of its direction at s: a street along a hillside leans, and the
+## vehicles on it lean with it (traffic.gd `road_lie`). A bridge's deck and a tunnel's floor are level across.
+func bank(e: int, s: float) -> float:
+	if e_dk[e] >= 0 or e_tn[e] >= 0:
+		return 0.0
+	if _banks[e].is_empty():
+		_banks[e] = _sample_banks(e)
+	var b := _banks[e]
+	var k := clampi(int(s / HEIGHT_STEP), 0, b.size() - 2)
+	return lerpf(b[k], b[k + 1], clampf(s / HEIGHT_STEP - k, 0.0, 1.0))
+
+
+const BANK_REACH := 1.5
+func _sample_banks(e: int) -> PackedFloat32Array:
+	var b := PackedFloat32Array()
+	b.resize(maxi(2, ceili(e_len[e] / HEIGHT_STEP - 0.001) + 1))
+	var i := e_first[e]
+	for k in b.size():
+		var s := minf(k * HEIGHT_STEP, e_len[e])
+		i = seek(e, s, i)
+		b[k] = (surface(e, point(e, s, BANK_REACH, i)) - surface(e, point(e, s, -BANK_REACH, i))) / (2.0 * BANK_REACH)
+	return b
 
 
 ## Sampled the first time a car uses the edge. Loop 3a (R8): from the edge's own deck

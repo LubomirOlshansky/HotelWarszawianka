@@ -59,7 +59,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "dtc_screen", "script": preload("res://scripts/dtc_screen.gd"), "node": "DtcScreen", "tris": 4, "own": 1},
 	{"key": "spire_motion", "script": preload("res://scripts/spire_motion.gd"), "node": "SpireMotion", "tris": 7300, "own": 2,
 			"solo": ["spire"]},
-	{"key": "street_details", "script": preload("res://scripts/street_details.gd"), "node": "StreetDetails", "tris": 96200, "own": 0},
+	{"key": "street_details", "script": preload("res://scripts/street_details.gd"), "node": "StreetDetails", "tris": 96200 + 30000, "own": 0},  # streetkit checks both allowances
 	{"key": "ratusz_hub", "script": preload("res://scripts/ratusz_hub.gd"), "node": "RatuszHub", "tris": 14000, "own": 0},
 	{"key": "furniture_dressing", "script": preload("res://scripts/furniture_dressing.gd"), "node": "FurnitureDressing", "tris": 900, "own": 0},
 	{"key": "park_details", "script": preload("res://scripts/park_details.gd"), "node": "ParkDetails", "tris": 142000, "own": 0},

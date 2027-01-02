@@ -1,0 +1,162 @@
+{
+  "_about": "Shared street kit exclusion areas in game metres and the 16 existing 256 m cells. wall_omit takes named polygons or rectangles for individual houses.",
+  "cells": [
+    [
+      -6,
+      2
+    ],
+    [
+      -5,
+      -2
+    ],
+    [
+      -5,
+      -1
+    ],
+    [
+      -4,
+      1
+    ],
+    [
+      -4,
+      2
+    ],
+    [
+      -3,
+      -2
+    ],
+    [
+      -3,
+      1
+    ],
+    [
+      -3,
+      2
+    ],
+    [
+      -3,
+      3
+    ],
+    [
+      -3,
+      4
+    ],
+    [
+      -2,
+      -2
+    ],
+    [
+      -2,
+      -1
+    ],
+    [
+      -2,
+      0
+    ],
+    [
+      -2,
+      1
+    ],
+    [
+      -1,
+      0
+    ],
+    [
+      -1,
+      1
+    ]
+  ],
+  "zones": [
+    {
+      "name": "Junior, Sawa, Wars and Pasaż Wiecha",
+      "rect": [
+        -985,
+        0,
+        -840,
+        360
+      ]
+    },
+    {
+      "name": "Marszałkowska 140",
+      "polygon": [
+        -1073.6,
+        -273.7,
+        -1058.6,
+        -279.2,
+        -1062.4,
+        -294.5,
+        -1068.4,
+        -292.5,
+        -1113.1,
+        -429.3,
+        -1129.0,
+        -421.0,
+        -1129.0,
+        -419.2,
+        -1076.6,
+        -275.7
+      ],
+      "buffer": 2
+    },
+    {
+      "name": "Krucza from Hoża to Mercure Warszawa Grand",
+      "line": [
+        -391.9,
+        760.9,
+        -396.2,
+        747.1,
+        -406.9,
+        713.4,
+        -410.3,
+        702.7
+      ],
+      "buffer": 30
+    },
+    {
+      "name": "Warszawa Śródmieście pavilion 1",
+      "polygon": [
+        -1164.31,
+        501.184,
+        -1155.743,
+        498.234,
+        -1141.866,
+        538.532,
+        -1150.432,
+        541.482
+      ],
+      "buffer": 12
+    },
+    {
+      "name": "Warszawa Śródmieście pavilion 2",
+      "polygon": [
+        -1096.494,
+        477.796,
+        -1087.863,
+        474.824,
+        -1073.963,
+        515.186,
+        -1082.594,
+        518.158
+      ],
+      "buffer": 12
+    }
+  ],
+  "wall_omit": [
+    {
+      "name": "Nowy Świat and its side streets: a listed street, no air conditioners on its fronts",
+      "rect": [
+        -430,
+        -330,
+        -235,
+        240
+      ]
+    }
+  ],
+  "historic_addresses": {
+    "Marszałkowska 66": {
+      "year": 1894,
+      "source": "Mazowiecki Wojewódzki Konserwator Zabytków, register entry 1555",
+      "url": "https://mwkz.pl/download/wykaz-zabytkow-wez-i-wpisanych-do-rejestru-pdf?wpdmdl=9041#page=94"
+    }
+  }
+}

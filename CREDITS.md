@@ -16,6 +16,14 @@ names come from OpenStreetMap (via the Overpass API). The baked files that hold 
 (`game/map/centrum.json`, and the parts of `ao.bin`, `lights.bin`, `water.bin` and `city.scn`
 made from it) are derived databases and are offered under the same licence, ODbL 1.0.
 
+## Mapillary
+
+Places of road signs, litter bins and some small objects and houses come from Mapillary's map features,
+<https://www.mapillary.com>, licensed under Creative Commons Attribution-ShareAlike 4.0
+(CC BY-SA 4.0, <https://creativecommons.org/licenses/by-sa/4.0/>). Changed for the game: filtered by date, merged and
+moved to the nearest free kerb. The files that hold them (`game/data/street_kit.json`, `tools/street_kit_seen.json`) are
+offered under the same licence. No photograph is in the game or in this repository.
+
 ## GUGiK (Główny Urząd Geodezji i Kartografii)
 
 Źródło danych / data source: Główny Urząd Geodezji i Kartografii, <https://www.geoportal.gov.pl>.
