@@ -23,13 +23,17 @@ In the order of what they gave per hour on 31 December and 1 January. Start at t
 | 2 | The shared wall drawing (`building.gdshader`, `house_entrances.gd`) | 12 streets never tuned for: 5.6 to 7.5 of 12 |
 | 3 | A shared model or kit: cars, shop fronts, props | `ground_kit.gd`, `models.gd` |
 | 4 | Data along the most driven streets: ground floors, shops, signs | rows of openings per wall, about ten streets at a time |
-| 5 | A house by hand: 3 to 5 hours for 6 to 28 of them | only the first route, stops and turns, famous places, a reel's place |
+| 5 | Real fronts from photos, the first 10.5 m, 4 to 5 houses a piece (skill `real-fronts`) | Sawa, Krucza, Aleje Jerozolimskie |
+| 6 | A whole house by hand: 3 to 5 hours for 6 to 28 of them | only the first route, stops and turns, famous places, a reel's place |
+
+**A driven street that looks dull or generic gets row 5** (F, 2027-01-02). Rows 1 to 4 stay for the rest of the city, and a fault they cause is still fixed in them.
+A better blind score is not enough there: the street has to be known as itself.
 
 ## 3. A stretch or a square starts with a plan from above (F, 2026-12-31)
 
 1. Take the 3D view from above and the map, and draw the plan by squares: which street is where, what stands between the houses, monuments, stops.
 2. Mark every entrance, gate and shop on it, from street photos.
-3. For each house one word: **leave**, **type** (rows 1 to 4) or **model** (row 5), with the reason.
+3. For each house one word: **leave**, **type** (rows 1 to 4), **real** (row 5) or **model** (row 6), with the reason.
 4. List what the street lacks: shops, signs, billboards, trees, stops.
 
 Write it as text, wall by wall, left to right in metres: opening, trade, sign, awning, colours, year of the photo. Then a builder who may not see the pictures
@@ -114,6 +118,8 @@ okrz 814.9,-1935,-53; zura -308.9,527.8,-72; mok -261,1700,-1.
 | 9 | windows in one endless grid (`facade_sections.gd`, `house_relief.gd`) | bays and balconies alone changed 3 views of 16: the camera sees 3 to 10 m of wall. Cutting a 60 m wall into houses with their own plaster, axes and doors changed the street |
 | 10 | empty side walls (`blank_walls.gd`, 15 murals) | they belong to modelled blocks, and only rays from the chase camera find them; a line that ends in mid-air reads as a broken texture, so every joint, flue and pipe ends on something |
 | 11 | what 12 untuned streets still missed: post-war blocks, lost balconies | a balcony needs rails on its sides, a door and a window axis; hand-made houses keep their own colours and fronts |
+| 12 | shops: blank or cut boards, one dark glass, every shop the same (`ordinary_shop_dress.gd`) | a shop's word is judged along the approach, not from one point; a rule that asks every point to see it blanks a third of the boards |
+| 13 | windows and cornices running on from house to house | own axes, storeys and cornices per house help; steps of 25 to 35 cm in the front scored worse (7.2 to 5.4) because the new rows lose shops, so they stayed out |
 
 Blind scores, mean of 20 pairs: the 16 views after batch 5, 6.0 to 7.9; 12 streets picked at random after batch 7, 5.6 to 7.5, all 20 pairs
 better. What is left, by reach: windows stamped in a perfect grid, big blank walls at eye level, thin openings on modelled blocks, era
@@ -123,6 +129,9 @@ Batches 9 to 11, one blind round over 35 views (16 tuned, 12 picked at random, 7
 1.2 % of their pixels, 6.7 to 8.3 on those, 12 better, 3 equal, none worse. The other 20 hold only
 modelled buildings or parks, which these batches leave alone. What is left, by reach: window size, spacing and cornice height
 run on from house to house although the colour changes; painted detail on blank walls has no shadow edge; shops share one dark glass.
+
+Batches 12 and 13, one blind round over 52 pictures (day and night): the 22 that changed went from 6.1 to 8.5 of 12, all 22 better.
+The rest hold mostly hand-built houses. What is left: shops and doors that open onto grass, flat amber panes at night, rows that still read as one building.
 
 ### Blank side walls
 
@@ -170,3 +179,21 @@ The contact sheet rasterizes the same four paint levels onto a flat orthographic
 stays in the reserved wall rectangle, with its bottom at least 2.5 m over the pavement. The site
 survey keeps murals at least 120 m apart and screens known heritage and sacred outlines, hand
 exclusions and baked sign geometry.
+
+### The first drive and Pasaż Wiecha (1 January 2027)
+
+Five rounds on the start's route (Marszałkowska from no. 140 to Aleje, then west) and the passage behind Wars and Sawa,
+each judged from Behind by day and night. A blind critic gave 23 pairs 6.4 of 12 before and 8.3 after, none worse.
+What made the difference, and holds for the next place:
+
+- A tall glass front seen along the street folds into one grey-blue band. Shops need a full-width fascia, two colours each
+  and something that stands out over the pavement: an awning, a square sign, a lit case.
+- Display windows with figures read as a tile chart from the car. Campaign posters 3.6 m wide read as a department store.
+- A name never has two blank neighbours: an empty fascia, panel or advert board looks unfinished at once.
+- A ledge less than a metre deep under a gallery throws a saw-tooth shadow. One flush fascia of 0.40 m has none.
+- Ivy is a closed curtain with a ragged edge, never strings of leaves on a bare mesh.
+- At night every second bay lit is not enough: one dark bay beside the lane looks broken.
+- A name on a low building must face the lane that drives towards it, not only the street it stands on (Śródmieście).
+- The 6 m round the kebab pitch (−1124.5, −272) stay free of trees, benches, parked cars, bollards and people.
+
+Budgets, measured on flat ground: specs `dtc.md`, `wiecha.md`, `marsz140.md`, `scena_relax.md`, `srodmiescie.md`, `jerozolimskie_row.md`.

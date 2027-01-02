@@ -713,7 +713,6 @@ func _ready() -> void:
 	_pause.city_drawn_changed.connect(_draw_city)
 	flags.m = self
 	flags.parse()
-	Models.box_people = flags.box_people
 	barrier_cull = CityBarriers.from_flags(flags) as BarrierCull
 	_trap_start()  # the error trap (TD-14): before anything else can fail
 	Gamepad.install()  # the gamepad loop: the pad's stick and trigger actions
@@ -826,10 +825,9 @@ func _ready() -> void:
 	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	await eyes.prepare(map, fcam.eyed())
 	await eyes.prepare_cabin(cam, car, garage)
-	await LoadYield.draw_kinds(sv, flags)
 	await _view_graphics.warm(view)
 	LoadYield.settle()
-	LoadYield.finish(not flags.no_room)
+	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
 		_pause.release(PauseReasons.LOAD)
@@ -1436,7 +1434,7 @@ func _scene_stats() -> String:
 	var vertices := 0
 	var instances := 0
 	for c in _city_nodes():  # loop 3c: the map's own nodes and the loaded sectors'
-		if c is MeshInstance3D and c.mesh.get_surface_count() > 0:
+		if c is MeshInstance3D and c.mesh != null and c.mesh.get_surface_count() > 0:
 			vertices += c.mesh.surface_get_array_len(0)
 		elif c is MultiMeshInstance3D:
 			instances += c.multimesh.instance_count
@@ -2057,6 +2055,7 @@ func _build_life(data: Dictionary, world: Node3D, promo_script: GDScript) -> voi
 	walkers.weather = weather
 	world.add_child(walkers)
 	await walkers.setup(map, cam, traffic, data, Exposure.place_owner_seed(1611, 11))
+	walkers.reserve(&"kebab_pitch", Crowds.FirstScene.KEBAB_PITCH, Crowds.FirstScene.KEBAB_PITCH_RADIUS)
 	await LoadYield.tick("walkers.setup")
 	if flags.solo_site != "":
 		walkers.visible = false  # a landmark alone (--solo): no people either

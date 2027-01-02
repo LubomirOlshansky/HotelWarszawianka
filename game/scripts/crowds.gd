@@ -83,6 +83,11 @@ const STREET_EXIT := 30.0
 ## The walkers move this often (s), while the dawn crowd is near the view.
 const WALK_TICK := 0.1
 const QUEUE_GAP := 0.7
+## The long kebab queue needs room for each turned figure to read from the driver's view. The other
+## trends keep QUEUE_GAP: a longer line runs into the house (PISTACJA).
+const ZAKWAS_GAP := 0.90
+const TREND_JITTER := 0.12
+const ZAKWAS_JITTER := 0.06
 ## Seconds between two rewrites of a crowd's size (vision 4.5: "rewritten every 20-40 s").
 const REWRITE := Vector2(20.0, 40.0)
 ## The door: one rejection every 30-60 s with a queue of DOOR_MIN or more on screen.
@@ -502,7 +507,9 @@ const PUB_WEEKDAY := [0.45, 0.45, 0.55, 0.75, 1.0, 1.0, 0.4]
 ## First scene item 6 (docs/design/first-scene.md, 2026-11-02): the start's own street life, people at
 ## first_scene.gd's furniture on Marszałkowska by Plac Defilad, so the first frame of play has
 ## people standing on both pavements and not only walkers. id -> [s, t in first_scene.gd's frame
-## (s north along the street, t east of it), most people, radius (m), some sit]. The museum's café
+## (s north along the street, t east of it), most people, radius (m), some sit, optional arcade slots].
+## Arcade slots are (s offset, t offset, facing degrees from glass toward north).
+## The museum's café
 ## tables and the pavilions' under the towers seat a third of theirs; the kiosk and flower stall
 ## and the paving north of the museum have standers (a newspaper, a bunch of tulips, a chat). Same
 ## machinery as CHILL, on the `street` curve (a city centre by day, never empty from 8 to 21).
@@ -516,12 +523,30 @@ const FIRST_SCENE := {
 	"street_wiecha_north": [90.0, 69.0, 8, 8.0, true],
 	# The stores' arcade (F's photos, 2026-11-15): shoppers under the white ceiling, window gazers
 	# and people with bags, along the street face (t 34, 3 m in from the cantilever's edge), from
-	# Junior's north end to the start box's south edge. Standers only: the walkers are busy_bands'.
+	# Junior's north end to the link with Wars. Standers only: the walkers are busy_bands'.
 	"street_arcade_junior_n": [140.0, 34.0, 8, 9.0, false],
 	"street_arcade_junior_s": [100.0, 34.5, 8, 9.0, false],
-	"street_arcade_sawa_n": [30.0, 34.5, 8, 9.0, false],
-	"street_arcade_sawa_s": [-18.0, 34.5, 8, 9.0, false],
-	"street_arcade_wars": [-58.0, 34.5, 6, 8.0, false],
+	"street_arcade_sawa_n": [39.0, 34.5, 4, 2.0, false,
+		[Vector3(-2.20, -0.44, 59), Vector3(-1.24, 0.14, 239),
+		Vector3(1.20, 0.46, 9), Vector3(2.23, -0.10, -20)]],
+	"street_arcade_sawa_s": [-8.5, 34.4, 6, 3.2, false,
+		[Vector3(-3.04, -0.40, 65), Vector3(-1.40, -0.33, -62), Vector3(-2.21, 0.55, 178),
+		Vector3(1.03, 0.24, 17), Vector3(3.20, -0.32, -22), Vector3(2.01, -0.43, 7)]],
+	"street_arcade_sawa_sports": [-43.0, 34.4, 4, 2.0, false,
+		[Vector3(-2.05, 0.39, 18), Vector3(-1.10, -0.46, -10),
+		Vector3(1.15, -0.39, 54), Vector3(2.16, 0.34, 234)]],
+	"street_arcade_sawa_sports_n": [-35.0, 34.35, 4, 2.0, false,
+		[Vector3(-1.72, 0.32, -38), Vector3(-0.76, -0.35, 138),
+		Vector3(0.70, 0.48, 16), Vector3(1.79, -0.27, 231)]],
+	"street_arcade_sawa_link_door": [-63.4, 33.85, 4, 2.1, false,
+		[Vector3(-1.78, 0.21, 12), Vector3(-0.71, -0.32, -46),
+		Vector3(0.80, 0.49, 37), Vector3(1.85, -0.15, 194)]],
+	"street_arcade_sawa_link_glass": [-65.3, 34.2, 4, 5.4, false,
+		[Vector3(-4.40, -1.02, 90), Vector3(-3.04, 0.46, -32),
+		Vector3(-4.05, 0.60, 50), Vector3(-5.27, 0.20, 5)]],
+	"street_arcade_wars": [-58.0, 34.5, 6, 8.0, false,
+		[Vector3(-3.90, -0.36, 63), Vector3(-2.18, -0.43, -60), Vector3(-3.03, 0.50, 180),
+		Vector3(2.33, 0.48, 5), Vector3(4.40, -0.19, -18), Vector3(3.43, -0.41, 14)]],
 }
 ## The Palace of Culture's venues (F, 2026-11-07): Bar Studio's garden (landmarks.gd
 ## pkin_studio_plan, sitters in its deck chairs on the jazz café's curve: a summer evening's
@@ -617,6 +642,7 @@ const CURVES := {
 	# after-work hours fullest, never empty from 8 to 21
 	"street": {7: 0.3, 8: 0.5, 9: 0.6, 10: 0.65, 11: 0.75, 12: 0.9, 13: 1.0, 14: 0.95, 15: 0.9, 16: 0.95, 17: 1.0,
 			18: 1.0, 19: 0.85, 20: 0.7, 21: 0.5, 22: 0.35, 23: 0.2, 0: 0.1},
+	"arcade": {20: 0.95, 21: 0.8, 22: 0.6, 23: 0.35, 0: 0.1},
 	# *guess*: Nowogrodzka's bars (NOWOGRODZKA): a few after work, fullest 22-01, gone by 04
 	"pub": {16: 0.1, 17: 0.15, 18: 0.25, 19: 0.4, 20: 0.55, 21: 0.75, 22: 0.9, 23: 1.0, 0: 1.0, 1: 0.85, 2: 0.55,
 			3: 0.25},
@@ -691,6 +717,9 @@ var amount := 1.0
 ## The Powiśle take fills the stage, terrace and café tables regardless of time or weather.
 var _powisle_reel: bool
 const PowisleTerrace := preload("res://scripts/promo_powisle_terrace.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
+## The people on the city's benches (none in the Powiśle take).
+var bench_folk: BenchFolk
 ## The weather (main.gd's Weather): in the rain every figure carries an umbrella (Models.umbrella_twin).
 var weather: Node
 ## City-life satire #1: the car meet's crowd (main.gd: off with --loud=0).
@@ -1097,8 +1126,11 @@ static func theatre_level(hour: float, weekday: int, rain: bool) -> float:
 
 ## First scene item 6: the start's street level 0..1 (FIRST_SCENE): the `street` curve, winter keeps
 ## 60 % (people still buy papers and coffee), rain RAIN_OUT.
-static func street_level(hour: float, month: int, rain: bool) -> float:
-	return curve_at("street", hour) * maxf(month_factor(month), 0.6) * (RAIN_OUT if rain else 1.0)
+static func street_level(hour: float, month: int, rain: bool, arcade := false) -> float:
+	var level := curve_at("street", hour)
+	if arcade:
+		level = float(CURVES["arcade"].get(posmod(floori(hour), 24), level))
+	return level * maxf(month_factor(month), 0.6) * (RAIN_OUT if rain else 1.0)
 
 
 ## KROWA 2.0's line now: [people, "kolejka"]. Open 8:00-18:00, 26 at lunch (12-15), 10 otherwise.
@@ -1537,8 +1569,11 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 		_add_site({"id": tid, "kind": "chill", "theatre": true, "sit": false, "at": doors[tid], "max": int(THEATRES[tid]), "radius": 10.0})
 	for fid: String in FIRST_SCENE:
 		var fs: Array = FIRST_SCENE[fid]
-		_add_site({"id": fid, "kind": "chill", "street": true, "sit": bool(fs[4]), "at": first_scene_at(float(fs[0]), float(fs[1])),
-				"max": int(fs[2]), "radius": float(fs[3])})
+		var site := {"id": fid, "kind": "chill", "street": true, "sit": bool(fs[4]), "at": first_scene_at(float(fs[0]), float(fs[1])),
+				"max": int(fs[2]), "radius": float(fs[3])}
+		if fs.size() > 5:
+			site["arcade_slots"] = fs[5]
+		_add_site(site)
 	if meet_on:
 		var slots: Array = []
 		var mrng := RandomNumberGenerator.new()
@@ -2057,7 +2092,8 @@ func _place_site(s: Dictionary) -> void:
 					line.append(v - out * maxf(w * 0.5 - 0.45, 0.0))
 			s["door"] = door
 			s["out"] = out
-			s["line"] = _resample(line, QUEUE_GAP, int(s["max"]) * 2 + 2)
+			var gap := ZAKWAS_GAP if s["id"] == ZAKWAS_ID else QUEUE_GAP
+			s["line"] = _resample(line, gap, int(s["max"]) * 2 + 2)
 		"steps":
 			_place_steps(s)
 		"plan_c", "chill", "office":
@@ -2091,8 +2127,9 @@ func _place_gate(s: Dictionary) -> void:
 	if s.has("out"):
 		out = s["out"]  # a gate that says which way is the street (SYRENKA: the along runs the other way)
 	var line := PackedVector2Array()
+	var gap := ZAKWAS_GAP if s["id"] == ZAKWAS_ID else QUEUE_GAP
 	for k in int(s["max"]) * 2 + 2:
-		line.append(gate + out * float(s.get("out_m", SMOLA_OUT)) + along * (float(s.get("start", 2.2)) + k * QUEUE_GAP))
+		line.append(gate + out * float(s.get("out_m", SMOLA_OUT)) + along * (float(s.get("start", 2.2)) + k * gap))
 	s["door"] = gate + out * 0.6
 	s["out"] = out
 	s["line"] = line
@@ -2290,6 +2327,17 @@ func _steps_props(slots: Array) -> Array:
 ## group's middle.
 func _place_square(s: Dictionary) -> void:
 	var at: Vector2 = s["at"]
+	var slots: Array = []
+	if s.has("arcade_slots"):
+		for offset: Vector3 in s["arcade_slots"]:
+			var p := at + FirstScene.FRAME_S * offset.x + FirstScene.FRAME_T * offset.y
+			var angle := deg_to_rad(offset.z)
+			var turn := FirstScene.FRAME_T * cos(angle) + FirstScene.FRAME_S * sin(angle)
+			slots.append({"p": p, "pose": STAND, "yaw": atan2(-turn.x, -turn.y),
+					"shirt": BRIGHT[slots.size() % BRIGHT.size()]})
+		s["slots"] = slots
+		s["door"] = at
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2203
 	var spots: Array = []
@@ -2315,7 +2363,6 @@ func _place_square(s: Dictionary) -> void:
 					spots.append([rng.randf(), p])
 				u += 2.5
 	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	var slots: Array = []
 	for sp: Array in spots:
 		if slots.size() >= cap * 2:
 			break
@@ -2834,6 +2881,7 @@ func _build_drawing() -> void:
 	_walk_mmi.visible = false
 	add_child(_walk_mmi)
 	_walk_umb = Models.umbrella_twin(_walk_mmi)
+	_add_bench_folk()
 	_drawn = true
 
 
@@ -2899,8 +2947,9 @@ func _figures(s: Dictionary) -> Array:
 		"trend":
 			# Loop MW-4: the trend's queue, bright clothes, nobody at the door.
 			var line: PackedVector2Array = s["line"]
+			var loose := ZAKWAS_JITTER if s["id"] == ZAKWAS_ID else TREND_JITTER
 			for k in mini(n, line.size() - 1):
-				var p := line[k] + Vector2(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.12))
+				var p := line[k] + Vector2(rng.randf_range(-loose, loose), rng.randf_range(-loose, loose))
 				var to := (line[maxi(k - 1, 0)] - line[k + 1]).normalized()
 				var shirt := Color(BRIGHT[rng.randi() % BRIGHT.size()])
 				if str(s["id"]) in GELATO and (_month_now >= 11 or _month_now <= 3):
@@ -3053,9 +3102,25 @@ func _redraw() -> void:
 
 # --- the logic -----------------------------------------------------------------------------
 
+## The people on the benches, on this node's clock, car and voice.
+func _add_bench_folk() -> void:
+	if _powisle_reel or map == null:
+		return
+	bench_folk = BenchFolk.new()
+	bench_folk.name = "BenchFolk"
+	bench_folk.map = map
+	bench_folk.dialogue = dialogue
+	bench_folk.amount = amount
+	for hook: StringName in [&"clock", &"calendar", &"focus", &"vehicle", &"on_screen"]:
+		bench_folk.set(hook, get(hook))
+	add_child(bench_folk)
+
+
 ## Refresh every site together on the next process frame after a look or quality change.
 func refresh() -> void:
 	focus_cut()
+	if bench_folk != null:
+		bench_folk.amount = amount
 	for s in sites:
 		s["next"] = 0.0
 
@@ -3146,6 +3211,7 @@ class SiteRound:
 	var stop: float
 	var marsz_stop: float
 	var street: float
+	var arcade: float
 	var chill: float
 	var trends: Dictionary
 	## Whether somebody at a site may speak to the car driving past in this round (one at most).
@@ -3198,6 +3264,7 @@ func _begin_round() -> void:
 	_round.stop = stop_level(hour, weekday, rain, false)
 	_round.marsz_stop = stop_level(hour, weekday, rain, true)
 	_round.street = street_level(hour, month, rain)
+	_round.arcade = street_level(hour, month, rain, true)
 	_round.chill = chill_level(hour, month, rain)
 
 
@@ -3259,6 +3326,8 @@ func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> voi
 						float(s["open"]), float(s["close"]), k)
 			"chill":
 				var lvl := _round.street if bool(s.get("street", false)) else _round.chill
+				if s.has("arcade_slots"):
+					lvl = _round.arcade
 				if bool(s.get("pub", false)):
 					lvl = pub_level(hour, weekday, month, rain)
 				if bool(s.get("club", false)):

@@ -73,14 +73,6 @@ var _tree: SceneTree
 ## RenderingServer outlives this object).
 func hook(tree: SceneTree) -> void:
 	_tree = tree
-	for k: int in 2:
-		var mark := Mark.new()
-		mark.bench = self
-		mark.key = ["first", "last"][k]
-		mark.process_mode = Node.PROCESS_MODE_ALWAYS
-		mark.process_priority = [-1000000, 1000000][k]
-		mark.process_physics_priority = mark.process_priority
-		tree.root.add_child.call_deferred(mark)
 	tree.physics_frame.connect(_on_physics)
 	tree.process_frame.connect(_on_process)
 	RenderingServer.frame_pre_draw.connect(_on_pre_draw)
@@ -127,22 +119,6 @@ func _record_post_draw(post: int) -> void:
 				_observe("physics_ms", phys)
 				_observe("process_ms", proc)
 				_observe("submit_ms", draw)
-				if _mark.size() == 4:
-					var had_tick := _phys0 > _last_post
-					_observe("p1 before the physics scripts", (_mark["phys_first"] - _phys0) / 1000.0 if had_tick else 0.0)
-					_observe("p2 physics scripts", (_mark["phys_last"] - _mark["phys_first"]) / 1000.0 if had_tick else 0.0)
-					_observe("p3 physics engine and deferred calls", (_proc0 - _mark["phys_last"]) / 1000.0 if had_tick else 0.0)
-					_observe("p4 before the process scripts", (_mark["proc_first"] - _proc0) / 1000.0)
-					_observe("p5 process scripts", (_mark["proc_last"] - _mark["proc_first"]) / 1000.0)
-					_observe("p6 deferred calls before the draw", (_pre - _mark["proc_last"]) / 1000.0)
-					_observe("nodes", Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-					_observe("resources", Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
-					_observe("static MB", Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)
-					_observe("video MB", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
-					_observe("canvas pipelines", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS))
-					var pipes := LoadYield.pipeline_counts()
-					for pk: int in pipes.size():
-						_observe("pipelines %d" % pk, pipes[pk])
 		var frame := (post - _last_post) / 1000.0
 		last_ms = frame if _last_post > 0 and not _discard_draw_interval else 0.0
 		_discard_draw_interval = false
@@ -322,42 +298,6 @@ static func _mean_at(values: PackedFloat32Array, at: Array, shift := 0) -> float
 			sum += values[i + shift]
 			n += 1
 	return snappedf(sum / maxi(n, 1), 0.001)
-
-
-## TEST ONLY (stall probe): the longest frames with everything sampled in them. Values of the row before and after
-## are in the line too, as a sample can land one row off.
-func long_frames(count: int) -> Array:
-	var order := range(frames.size())
-	order.sort_custom(func(a: int, b: int) -> bool: return frames[a] > frames[b])
-	var out := []
-	for i: int in order.slice(0, count):
-		var t := 0.0
-		for k: int in i:
-			t += frames[k]
-		var got := {}
-		for key: String in _samples:
-			var v: PackedFloat32Array = _samples[key]
-			var near := []
-			for k: int in [i - 1, i, i + 1]:
-				near.append(snappedf(v[k], 0.1) if k >= 0 and k < v.size() else -1.0)
-			var us := key.begins_with("us:")
-			if (us and near.max() > 1500.0) or (not us and near.max() != near.min() and not key.begins_with("n:traffic")):
-				got[key] = near
-		out.append([i, snappedf(frames[i], 0.1), snappedf(t / 1000.0, 0.01), got])
-	return out
-
-
-## TEST ONLY: marks the first and last script of each phase, so that the engine's own part shows.
-class Mark extends Node:
-	var bench: Object
-	var key := ""
-	func _physics_process(_d: float) -> void:
-		bench._mark["phys_" + key] = Time.get_ticks_usec()
-	func _process(_d: float) -> void:
-		bench._mark["proc_" + key] = Time.get_ticks_usec()
-
-
-var _mark := {}
 
 
 ## Consecutive frames in order, short lines for a phone's log: interval, physics, process, submit, GPU (ms), ticks.

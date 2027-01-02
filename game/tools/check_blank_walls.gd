@@ -118,11 +118,16 @@ func _bays_fixture() -> void:
 		_check_geometry(wall, arrays)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var bevel := false
+		var n := Vector3(wall.normal.x, 0.0, wall.normal.y)
 		for storey in 3:
 			var y := 3.0 + storey * Dress.STOREY
 			var columns: Array[float] = []
 			for i in range(0, vertices.size(), 3):
 				var p := Survey.local(vertices[i], wall.point, wall.normal)
+				if p.y > y and p.y < y + 1.3 and p.z > Dress.TRIM_DEPTH and normals[i].dot(n) < 0.99:
+					bevel = true
 				if absf(p.y - y) < EPS and absf(p.z - Dress.STRIP_DEPTH) < EPS:
 					columns.append(p.x)
 					if tints[i].r > Color.html(row[Dress.COLOURS][0]).r * 0.91:
@@ -135,6 +140,8 @@ func _bays_fixture() -> void:
 				prior = x
 			if 30.0 - prior > 12.0 + EPS:
 				_fail(wall, "opening rhythm leaves a gap at the far corner")
+		if not bevel:
+			_fail(wall, "window openings have no upper or side bevel")
 
 
 ## A material code alone cannot tell a windowed triangle from an otherwise

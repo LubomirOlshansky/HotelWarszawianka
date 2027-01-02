@@ -88,10 +88,11 @@ SECTOR_POINTS = {"trees": 4, "lamps": 2, "signals": 3, "parked": 4, "benches": 3
 # Small whole-map lists every sector's builder reads as they are.
 SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 # Keys only the sectors need (the rest of centrum.json goes to the index). The rails stay in the
-# index too: trains.gd runs on the whole network (docs/design/railway.md T1).
+# index too: trains.gd runs on the whole network (docs/design/railway.md T1). So do the crossings
+# paved over tram beds: rail_feel.gd asks the whole map where the sleepers are covered.
 SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars", "surfaces",
                "steps", "lines", "walls", "garage_doors", "lamps", "lamp_fixtures", "benches", "bins",
-               "bikes", "shelters", "trees", "trees3d_crown", "tram_xings", "asphalt_fills", "tram_noses",
+               "bikes", "shelters", "trees", "trees3d_crown", "asphalt_fills", "tram_noses",
                "citywalls", "lots", "tree_pits", "parked_authored", "furniture", "furniture_heads",
                "furniture_suppressed"}
 
@@ -218,6 +219,8 @@ SITE_AREAS = [
     (-981.9, 552.2, -979.9, 554.2),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
     (-1007.2, 563.9, -1005.2, 565.9),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
     (-995.8, 570.0, -993.8, 572.0),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
+    (-1001.1, 540.0, -999.1, 542.0),  # jerozolimskie_47's bay over the gate (landmarks/jerozolimskie.gd)
+    (-981.8, 534.6, -979.8, 536.6),  # jerozolimskie_47's corner turret (landmarks/jerozolimskie.gd)
     # Towarowa 25A and 25: nameless outlines (daszynski.gd, 2026-12-26)
     (-2862.0, 340.0, -2852.0, 362.0), (-2846.0, 308.0, -2836.0, 324.0),
     # Wronia 31 and the white street fronts by Plac Europejski.

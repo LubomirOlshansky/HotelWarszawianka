@@ -182,8 +182,6 @@ static var _taxi_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _van_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _bus_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _police_bodies: Dictionary[bool, ArrayMesh] = {}
-## Set at debug launch, before the city makes its people.
-static var box_people := false
 
 
 ## Loop 2c: the triangles of a model before they become a mesh, flat-shaded, with each
@@ -3674,7 +3672,7 @@ const LOOK_PACK := 1
 const LOOK_LONG_HAIR := 2
 const LOOK_COAT := 3
 const LOOK_PHONE := 4
-## These looks are for people_models.gd's detailed walkers.
+## These only people_models.gd's figure has (Ultra up); the box one passes them by.
 const LOOK_CAP := 5
 const LOOK_BEANIE := 6
 const LOOK_FAIR := 7
@@ -3811,31 +3809,13 @@ static func person_look(key: int, winter := false) -> int:
 ## own alpha 0..1 rounds to either), leaping and catching his fall (shapes 2, 3; pedestrians.gd
 ## pose_alpha picks them during a dive). The same look as person_mesh by construction.
 static func walker_family() -> ArrayMesh:
-	return figure(family(walker_shapes()), "walker")
-
-
-## The same poses feed the mesh and the dive's ground contact.
-static func walker_shapes() -> Array[Shape]:
-	var poses: Array[Dictionary] = [{}, {}, PERSON_LEAP, PERSON_CATCH]
-	return _person_shapes(poses)
+	return figure(family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)]), "walker")
 
 
 ## Everyone else's figure (crowds, stops, trains, clubs...): the same figure standing; its looks
 ## follow the instance's alpha like the walkers' (none below 16).
 static func person_mesh() -> ArrayMesh:
-	var poses: Array[Dictionary] = [{}]
-	return figure(_person_shapes(poses)[0].mesh(), "person")
-
-
-## The light builder uses Shape and the box rig, so load it after Models has compiled.
-static func _person_shapes(poses: Array[Dictionary]) -> Array[Shape]:
-	if box_people:
-		var boxes: Array[Shape] = []
-		for pose: Dictionary in poses:
-			boxes.append(person_shape(pose))
-		return boxes
-	var light := load("res://scripts/light_people.gd") as GDScript
-	return light.shapes(poses)
+	return figure(person_shape().mesh(), "person")
 
 
 ## Names a light figure's mesh for figure_detail.gd, which draws the detailed one of that name in its

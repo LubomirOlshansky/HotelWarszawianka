@@ -931,7 +931,7 @@ func _check_parked_tiles(sector: Node, expected: Dictionary, allow_legacy := fal
 		if old and not allow_legacy:
 			problems.append("parked %s: tile %s is legacy and needs a refreshed bake" % [sector.name, key])
 		if mm.instance_count != rows.size() or not mm.use_colors or mm.use_custom_data \
-				or (not old and (not tagged or mesh.surface_get_array_index_len(0) != 96)):
+				or (not old and (not tagged or mesh.surface_get_array_index_len(0) != Models.parked_mesh().surface_get_array_index_len(0))):
 			problems.append("parked %s: tile %s changed its instance layout or surface budget" % [sector.name, key])
 			continue
 		# The dummy renderer can drop the buffer. Refreshed bakes require actual readback.
@@ -971,6 +971,8 @@ func _check_parked_tiles(sector: Node, expected: Dictionary, allow_legacy := fal
 func _collect(node: Node, builder: Node3D, out: Dictionary, faces: Dictionary) -> void:
 	for n in node.find_children("*", "", true, false):
 		var mi := n as MeshInstance3D
+		if mi != null and (mi.is_in_group(MapBuilder.TRAM_LOOK_NEW) or mi.is_in_group(MapBuilder.TRAM_LOOK_OLD)) and not mi.visible:
+			continue
 		if mi != null and mi.mesh is ArrayMesh:
 			var arrays := (mi.mesh as ArrayMesh).surface_get_arrays(0)
 			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -978,6 +980,8 @@ func _collect(node: Node, builder: Node3D, out: Dictionary, faces: Dictionary) -
 			var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array([0, 1, 2])
 			var c := (v[ix[0]] + v[ix[1]] + v[ix[2]]) / 3.0
 			var key := "mesh %s tile %d,%d" % [_kind(mi.material_override, builder), floori(c.x / Chunked.TILE), floori(c.z / Chunked.TILE)]
+			if mi.is_in_group(MapBuilder.TRAM_LOOK_NEW) or mi.is_in_group(MapBuilder.TRAM_LOOK_OLD):
+				key += " tram %s" % str(MapBuilder.sector_of(c.x, c.z))
 			out[key] = [v.size(), hash(arrays)]
 			continue
 		var mmi := n as MultiMeshInstance3D

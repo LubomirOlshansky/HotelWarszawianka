@@ -12,7 +12,7 @@ signal pressed(index: int)
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
 const FILM := "res://art/scenes/invite_%s.res"
-const DIALOGUE_PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const GROUP := "invites"
 ## The card's most width and least height, in points (a phone 440 pt tall), and the film's share of the width.
 const WIDTH := 360.0
@@ -54,8 +54,7 @@ var _boxes: Array[Rect2] = []
 ## [pl, en] of `tag`, [] when there is none.
 static func words(tag: String) -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGUE_PATH))
-		for l: Array in (d as Dictionary).get(GROUP, []) if d is Dictionary else []:
+		for l: Array in LinesFile.lines(GROUP):
 			_words[str((l[2] as Dictionary)["only"])] = [str(l[0]), str(l[1])]
 	return _words.get(tag, [])
 

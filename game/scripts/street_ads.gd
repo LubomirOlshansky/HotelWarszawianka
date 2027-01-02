@@ -1,5 +1,5 @@
 extends RefCounted
-## The city's parody ads (F 2026-12-31: "the ads we see"): two kinds Warsaw has, drawn with six posters
+## The city's parody ads (F 2026-12-31: "the ads we see"): two kinds Warsaw has, drawn with twelve posters
 ## of one texture (art/ads/posters.png, tools/ads_atlas.py).
 ##   sheets: a printed cloth over a house's end wall, with a dark frame and lamps on arms;
 ##   cases: a lit two-sided case on a foot by the kerb, and the same posters on the poster end of
@@ -8,21 +8,23 @@ extends RefCounted
 ## are chosen by hand). One MeshInstance3D a sector with any ad and one material: one draw call for a
 ## sector in view. The frames are vertex colour in the same mesh. A case is solid; a sheet hangs on a
 ## wall that already is.
-## map_builder.gd makes `material()` with its other shared resources (`street_ads_material`, also one of
-## its `ghost_extras`) and calls `build(self, shelters)` at the end of `_build_props`, on both city paths.
+## map_builder.gd makes the shared materials for regular ads and Sawa's illuminated campaign,
+## then runs `build(self, shelters)` at the end of `_build_props` for the regular ads.
 
 const PropRoom := preload("res://scripts/prop_room.gd")
 const DATA := "res://data/street_ads.json"
 const CASES_META := &"ad_cases"
 const ATLAS := "res://art/ads/posters.png"
 const SHADER := "res://shaders/street_ads.gdshader"
-## The atlas's cells, in tools/ads_atlas.py's order: three across, two down, in a 1024 texture.
-const POSTERS := 6
-const CELL := Vector2(336.0, 504.0)
-const ATLAS_SIZE := 1024.0
+## The atlas's cells, in tools/ads_atlas.py's order: seven across and three down.
+const POSTERS := 21
+const ACROSS := 7
+const CELL := Vector2(292.0, 438.0)
+const ATLAS_SIZE := Vector2(2048.0, 1320.0)
 ## A sheet is this much taller than it is wide (the cells' shape), and stands this far off its wall.
 const SHEET_SHAPE := 1.5
 const SHEET_PROUD := 0.14
+const SHEET_FRAME := 0.15
 const FRAME := Color("#2b2e33")
 const STEEL := Color("#8d9194")
 const LAMP := Color("#f4f1e8")
@@ -87,7 +89,7 @@ class Tile:
 		return out
 
 
-## game/data/street_ads.json: {"sheets": [{"ad", "a": [x, z], "b": [x, z], "y0", "where"}], "cases": [[x, z, yaw, ad]]}.
+## Sheets can name a hand-built wall whose base replaces the terrain datum.
 static func rows() -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	if not parsed is Dictionary:
@@ -99,7 +101,7 @@ static func rows() -> Dictionary:
 ## Poster `i`'s place in the atlas, a texel and a half in from its edges (the mipmaps).
 static func cell(i: int) -> Rect2:
 	var k := posmod(i, POSTERS)
-	var at := Vector2(k % 3, k / 3) * CELL
+	var at := Vector2(k % ACROSS, k / ACROSS) * CELL
 	return Rect2((at + Vector2(1.5, 1.5)) / ATLAS_SIZE, (CELL - Vector2(3.0, 3.0)) / ATLAS_SIZE)
 
 
@@ -121,7 +123,7 @@ static func sheet(t: Tile, a: Vector2, b: Vector2, ground: float, y0: float, ad:
 	var h := w * SHEET_SHAPE
 	var m := (a + b) * 0.5
 	var mid := Vector3(m.x, ground + y0 + h * 0.5, m.y) + n * SHEET_PROUD
-	t.face(mid - n * 0.03, n, w + 0.3, h + 0.3, Rect2(), Color(FRAME, 1.0))
+	t.face(mid - n * 0.03, n, w + 2.0 * SHEET_FRAME, h + 2.0 * SHEET_FRAME, Rect2(), Color(FRAME, 1.0))
 	t.face(mid, n, w, h, cell(ad))
 	var right := Vector3.UP.cross(n)
 	for k: float in [-0.32, 0.0, 0.32]:
@@ -184,16 +186,17 @@ static func settle(map) -> Array:
 	return out
 
 
-static func material() -> ShaderMaterial:
+static func material(atlas := ATLAS, picture_glow := 0.6) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(SHADER)
-	m.set_shader_parameter("posters", load(ATLAS))
+	m.set_shader_parameter("posters", load(atlas))
+	m.set_shader_parameter("picture_glow", picture_glow)
 	return m
 
 
 ## The ads of what map_builder.gd is building (the whole city, or one sector of the prebuilt one):
 ## `shelters` is the list `_build_props` draws, [x, z, yaw] in a row.
-static func build(map, shelters: Array) -> void:
+static func build(map, shelters: Array, wall_ground := {}) -> void:
 	var tiles := {}
 	var stand := {}  # sector -> its cases as x, z, yaw, for check_prop_room.gd
 	var data := rows()
@@ -225,7 +228,10 @@ static func build(map, shelters: Array) -> void:
 		var m := (a + b) * 0.5
 		if only and sector_of(m.x, m.y) != key:
 			continue
-		var ground: float = minf(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
+		var wall := str(row.get("wall", ""))
+		if not wall.is_empty() and not wall_ground.has(wall):
+			continue
+		var ground: float = float(wall_ground[wall]) if not wall.is_empty() else minf(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
 		sheet(_tile(tiles, sector_of(m.x, m.y)), a, b, ground, float(row["y0"]), int(row["ad"]))
 	if tiles.is_empty():
 		return

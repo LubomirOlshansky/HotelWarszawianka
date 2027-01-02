@@ -22,7 +22,7 @@ extends SceneTree
 ## doorway limits. Automatic openings also check shop headroom and the house's shared floor line.
 ## Legacy, villa and court openings check the survey's maximum burial depth. Shader rows clear
 ## the highest pavement sampled along their wall.
-## Shops on the first turn and Marszałkowska 138 check their thresholds without floor rings.
+## Shops at the start and first turn check their thresholds without floor rings.
 ## ~40 s (the map's heights and the selected sites, no sectors).
 ##   godot --headless --path game --script res://tools/check_site_ground.gd [-- --without=km_]
 ## --without=PREFIX drops the SUNKEN floors whose key starts with it (the before picture: the grid alone).
@@ -32,10 +32,13 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
 const StreetSwietokrzyska := preload("res://scripts/landmarks/street_swietokrzyska.gd")
+const Marsz140 := preload("res://scripts/landmarks/marsz140.gd")
 const FirstRoute := preload("res://scripts/landmarks/first_route.gd")
 const TwardaHouses := preload("res://scripts/landmarks/twarda_houses.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const MeshQuality := preload("res://tools/check_mesh_quality.gd")  # the flights' riser and going ranges
+const SAWA_PAVING_SAMPLES := [Vector2(23.2, 23.05), Vector2(21.6, 25.5), Vector2(17.6, 27.9),
+		Vector2(2.0, 29.0), Vector2(-53.0, 24.5), Vector2(-74.0, 33.0)]
 const MAP_PATH := "res://map/centrum.json"
 const INDEX_PATH := "res://map/index.json"
 const SILL_TOL := 0.05
@@ -106,11 +109,17 @@ func _process(_delta: float) -> bool:
 	if _only.is_empty() or _only == "marsz138":
 		_check_marsz138_sills(marks)
 		checked += 1
+	if _only.is_empty() or _only == "marsz140":
+		_check_marsz140_sills(marks)
+		checked += 1
 	if _only.is_empty() or _only == "marsz136":
 		_check_marsz136_sills(marks)
 		checked += 1
 	if _only.is_empty() or _only == "swietokrzyska_32_34":
 		_check_s32_sills(marks)
+		checked += 1
+	if _only.is_empty() or _only == "dtc":
+		_check_sawa_paving(marks)
 		checked += 1
 	var fronts := _check_street_fronts(marks)
 	checked += fronts
@@ -126,6 +135,58 @@ func _process(_delta: float) -> bool:
 			print("  " + p)
 		quit(1)
 	return true
+
+
+## Trace the production ground triangles across the forecourt. The granite bridges the
+## former grass strip, clears the kerb and stair, and stays just above the drawn terrain.
+func _check_sawa_paving(marks: Landmarks) -> void:
+	var rec := MeshProbe.Recorder.new()
+	map._build_sawa_paving(rec)
+	var scene: GDScript = load("res://scripts/first_scene.gd")
+	for local: Vector2 in SAWA_PAVING_SAMPLES:
+		var p: Vector2 = scene.FRAME_O + scene.FRAME_S * local.x + scene.FRAME_T * local.y
+		var floor_y: float = map._drawn_height(p.x, p.y)
+		var y := _sawa_paving_height(rec.pos, p, floor_y)
+		if not is_finite(y) or y - floor_y < 0.035 or y - floor_y > 0.14:
+			problems.append("dtc: missing or misaligned granite at %s (street s,t)" % local)
+	for p: Vector2 in [Vector2(-931.36, 164.07), Vector2(-922.5, 173.0),
+			Vector2(-917.37, 191.32), Vector2(-916.5, 190.9)]:
+		if is_finite(_sawa_paving_height(rec.pos, p, _h(p))):
+			problems.append("dtc: granite extends over the carriageway or the stair at %s" % p)
+	print("check_site_ground: Sawa granite %d triangles" % (rec.pos.size() / 3))
+	var building := MeshProbe.Recorder.new()
+	var campaign_root := Node3D.new()
+	var saved_out: Node3D = map._out
+	map._out = campaign_root
+	marks.build(building, Rect2(), "dtc")
+	map._out = saved_out
+	var campaign := campaign_root.get_node_or_null("SawaCampaign") as MeshInstance3D
+	if campaign == null:
+		problems.append("dtc: campaign missing when built on real terrain")
+	else:
+		var uvs: PackedVector2Array = campaign.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var fringe := 0
+		for i in range(0, uvs.size(), 3):
+			fringe += int(uvs[i].x < -1.0)
+		var granite := rec.pos.size() / 3
+		var structure := building.pos.size() / 3
+		var prints := uvs.size() / 3 - fringe
+		var total := structure + prints + fringe + granite
+		print("check_site_ground: DTC budget %d building + %d prints + %d fringe + %d granite = %d" %
+				[structure, prints, fringe, granite, total])
+		if total > 52000:
+			problems.append("dtc: building, campaign and granite exceed 52,000 triangles")
+	campaign_root.free()
+
+
+func _sawa_paving_height(faces: PackedVector3Array, p: Vector2, y: float) -> float:
+	var top := Vector3(p.x, y + 4.0, p.y)
+	var base := Vector3(p.x, y - 0.5, p.y)
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(top, base, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null:
+			return (hit as Vector3).y
+	return INF
 
 
 ## Doors and shop glass that a street's own part draws (the look's `own`). They may stand on built
@@ -301,6 +362,35 @@ func _check_marsz138_sills(marks: Landmarks) -> void:
 		# These outline edges run against the kit's text direction.
 		doors.append([row[1], b, a, a.distance_to(b) - distance, row[3], 0.03])
 	_check_street_sills(marks, "marsz138", doors)
+
+
+## Shop glass is set back 0.25 m. Compare its drawn threshold with the pavement
+## outside the original wall line, including the entrance under each portico.
+func _check_marsz140_sills(marks: Landmarks) -> void:
+	var ring := Marsz140.M140_OUTLINE
+	var doors: Array = []
+	for i: int in Marsz140.M140_RUNS.size():
+		var run := Marsz140.M140_RUNS[i]
+		var a := ring[run.x]
+		var b := ring[run.y]
+		var pitch := a.distance_to(b) / run.z
+		for shop: Dictionary in Marsz140.M140_SHOPS[i]:
+			var bay := int(shop.door)
+			doors.append([shop.label, a, b, pitch * (bay + 0.5), Marsz140.m140_bay_width(bay) * 0.5, -0.25])
+	for i: int in Marsz140.M140_PORTICOS.size():
+		var ends := Marsz140.M140_PORTICOS[i]
+		var a := ring[ends.x]
+		var b := ring[ends.y]
+		var w := a.distance_to(b)
+		for f: float in [1.0 / 6.0, 5.0 / 6.0]:
+			doors.append(["portico side door %d" % i, a, b, w * f, 0.69, -0.25])
+		var hw := 0.69 if i == 0 else 2.0
+		var face := -3.0 if i == 1 else -0.25
+		doors.append(["portico centre %d" % i, a, b, w * 0.5, hw, face])
+	var a := ring[27]
+	var b := ring[28]
+	doors.append(["south door", a, b, a.distance_to(b) * 0.5, 1.15, -0.25])
+	_check_street_sills(marks, "marsz140", doors)
 
 
 func _check_marsz136_sills(marks: Landmarks) -> void:

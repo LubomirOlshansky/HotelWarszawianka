@@ -160,6 +160,36 @@ func _check_mesh(row: Dictionary, mesh: ArrayMesh, quality: int) -> void:
 		_errors.append("%s tier %d height differs from the catalogue" % [kind, quality])
 	var faces := _emissive_faces(kind, mesh.surface_get_arrays(0), count)
 	_check_regions(kind, row["front"], Models.head_sockets(kind), faces)
+	if kind.begins_with("lamp.led.") and quality == Tiers.LOW:
+		_check_arm_axes(kind, mesh.surface_get_arrays(0))
+
+
+## Distant LED arms need an axis through each tube ring so the fixture shader can keep them connected.
+func _check_arm_axes(kind: String, arrays: Array) -> void:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var axes: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var rings := {}
+	var missing := 0
+	var arm_start := 9.5 if kind == "lamp.led.double" else 9.1
+	var heads := Models.head_sockets(kind)
+	for i in vertices.size():
+		var v := vertices[i]
+		var arm := colours[i].is_equal_approx(Models.STEEL) and v.y > arm_start
+		var in_head := heads.any(func(head: Vector3) -> bool: return v.distance_squared_to(head) < 0.06 * 0.06)
+		if arm and (uv[i].y == -2.0) == in_head:
+			missing += 1
+		if uv[i].y != -2.0:
+			continue
+		var axis := Vector3(axes[i].x, axes[i].y, 0.0)
+		var radius := axis.distance_to(v)
+		if not colours[i].is_equal_approx(Models.STEEL) or uv[i].x != -1.0 or radius <= 0.0 or radius > 0.10:
+			_errors.append("%s has a tube axis outside its steel ring" % kind)
+			return
+		rings[axes[i]] = true
+	if missing > 0 or rings.size() < 3:
+		_errors.append("%s: %d arm vertices marked incorrectly and %d marked rings" % [kind, missing, rings.size()])
 
 
 func _emissive_faces(kind: String, arrays: Array, count: int) -> Array[PackedVector3Array]:
@@ -181,6 +211,8 @@ func _emissive_faces(kind: String, arrays: Array, count: int) -> Array[PackedVec
 			expected = Vector2.ONE
 		elif kind == "lamp.kp" and (colours[i].is_equal_approx(Models.KP_GLASS) or colours[i].is_equal_approx(Models.KP_GOLD)):
 			expected = Vector2(2, 1)
+		elif kind.begins_with("lamp.led.") and uv[i].y == -2.0:
+			expected.y = -2.0
 		if uv[i] != expected:
 			_errors.append("%s has incorrect fixture UV marking" % kind)
 			return faces

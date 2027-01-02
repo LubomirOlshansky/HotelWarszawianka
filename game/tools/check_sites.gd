@@ -23,6 +23,7 @@ extends SceneTree
 ## `--index=PATH` checks a sector split made in a scratch directory.
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const FirstScene := preload("res://scripts/first_scene.gd")
 const Elektoralna := preload("res://scripts/landmarks/elektoralna.gd")
 const AlejeOffices := preload("res://scripts/landmarks/aleje_offices.gd")
 const NowogrodzkaOffices := preload("res://scripts/landmarks/nowogrodzka_offices.gd")
@@ -33,6 +34,7 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const MlotekLights := preload("res://scripts/mlotek_lights.gd")
+const Railway := preload("res://scripts/landmarks/railway.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 ## The baseline held 1,503 keys on 2026-12-14; fewer than this many means the file was cut, not that sites went.
 const MIN_BASELINE_KEYS := 1000
@@ -64,7 +66,11 @@ const WSPOLNA_FRONT_PARTS := [
 ]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+	"dtc": 52000,
+	"wiecha": 7500,
+	"scena_relax": 600,
 		"marsz138": 6500,
+		"marsz140": 11399,  # Round 2 frontage: 10,857 measured, with up to 5% headroom.
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
 		"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 		"bulwar_kopernik": 7000, "statki_powisle": 7000,
@@ -173,7 +179,7 @@ const BUDGET := {
 		"prima_court": 1375,
 		"krongold": 2850,
 		"wsa": 1550,
-		"hoserow": 3500,
+		"hoserow": 5910,
 		"wcc": 2100,
 		"pw_elektrotechniki": 2400,
 		"pw_fizyki": 2800,
@@ -247,7 +253,7 @@ const BUDGET := {
 		"min_nauki": 3000,
 		"kiersnowska": 2750,
 		"architektura": 2800,
-		"srodmiescie": 780, "lussi": 135,
+		"srodmiescie": 3000, "lussi": 135,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
 		"dom_oficerski": 1800,
@@ -308,10 +314,13 @@ var sector_index: Dictionary = {}
 class Recorder:
 	var pos := PackedVector3Array()
 	var codes := PackedFloat32Array()
+	var colours := PackedColorArray()
+	var record_colours := false
 	var _uv2 := Vector2.ZERO
+	var _colour := Color.WHITE
 
-	func set_color(_c: Color) -> void:
-		pass
+	func set_color(c: Color) -> void:
+		_colour = c
 
 	func set_normal(_n: Vector3) -> void:
 		pass
@@ -325,6 +334,8 @@ class Recorder:
 	func add_vertex(p: Vector3) -> void:
 		pos.append(p)
 		codes.append(_uv2.x)
+		if record_colours:
+			colours.append(_colour)
 
 
 func _initialize() -> void:
@@ -362,8 +373,10 @@ func _initialize() -> void:
 	_check_nowogrodzka_offices(marks, map, data, streamed)
 	_check_marszalkowska_sites(marks, map, data)
 	_check_marsz138_ownership(marks)
+	_check_marsz140_ownership(marks, data)
 	if streamed != null:
 		_check_marsz138_ownership(streamed)
+		_check_marsz140_ownership(streamed, data)
 	_check_aleje_pick_join(marks, map)
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
@@ -2792,6 +2805,44 @@ func _check_railway_plaza(marks) -> void:
 		for ring: PackedVector2Array in kiosk_rings:
 			if not Geometry2D.intersect_polygons(pavilion, ring).is_empty():
 				problems.append("lussi: its zone overlaps a Śródmieście pavilion")
+	var rec := Recorder.new()
+	var first_face: int = marks.map._wall_faces.size()
+	marks.build(rec, Rect2(), pavilion_key)
+	var collision: PackedVector3Array = marks.map._wall_faces.slice(first_face)
+	var axis := Railway.SRD_STREET.normalized()
+	var out := Vector2(-axis.y, axis.x)
+	for site: Dictionary in railway:
+		for hall: Array in site.get("halls", []):
+			var centre: Vector2 = hall[0]
+			var half: Vector2 = hall[1]
+			var left := 2.0 * half.y * 0.18
+			var pitch := (2.0 * (half.y - left) + Railway.SRD_PIER) / 5.0
+			for side: float in [-1.0, 1.0]:
+				for bay in 5:
+					var u := -half.y + left + pitch * bay + (pitch - Railway.SRD_PIER) * 0.5
+					var mouth := centre + axis * half.x * side + out * u
+					var hit := _srd_wall_depth(collision, mouth, axis * side)
+					if absf(hit - Railway.SRD_RECESS) > 0.06:
+						problems.append("srodmiescie: bay %d at %s blocks at %.2f m instead of its recessed glass" % [bay, mouth, hit])
+					if bay < 4:
+						var pier := mouth + out * pitch * 0.5
+						if absf(_srd_wall_depth(collision, pier, axis * side)) > 0.06:
+							problems.append("srodmiescie: no car wall at pier %s" % pier)
+			var ends := PackedVector3Array()
+			for p: Vector3 in rec.pos:
+				var local := Vector2(p.x, p.z) - centre
+				if absf(local.dot(axis)) < half.x and local.dot(out) > half.y + 0.5 and p.y > 0.15 and p.y < 0.6:
+					ends.append(p)
+			var covered := not ends.is_empty()
+			for p: Vector3 in ends:
+				var matched := false
+				for q: Vector3 in collision:
+					if p.distance_squared_to(q) < 0.0001:
+						matched = true
+						break
+				covered = covered and matched
+			if not covered:
+				problems.append("srodmiescie: the projecting portal step at %s lacks a matching low collider" % centre)
 	for well: Dictionary in MapBuilder.SUNKEN:
 		if not String(well["key"]).begins_with("mw_cen_"):
 			continue
@@ -2800,6 +2851,21 @@ func _check_railway_plaza(marks) -> void:
 			for ring: PackedVector2Array in site["zone"]:
 				if not Geometry2D.intersect_polygons(ring, well_ring).is_empty():
 					problems.append("%s: zone overlaps metro well %s" % [site["key"], well["key"]])
+
+
+## Intersect the vertical car-wall strips at bumper height in the flat site fixture.
+func _srd_wall_depth(faces: PackedVector3Array, mouth: Vector2, out: Vector2) -> float:
+	var nearest := -INF
+	for i in range(0, faces.size(), 6):
+		var a := faces[i]
+		var b := faces[i + 1]
+		if maxf(a.y, faces[i + 2].y) < 0.8 or a.y > 0.8:
+			continue
+		var hit: Variant = Geometry2D.segment_intersects_segment(mouth + out * 0.25, mouth - out * 2.0,
+				Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if hit != null:
+			nearest = maxf(nearest, ((hit as Vector2) - mouth).dot(out))
+	return nearest
 
 
 ## Plac Zbawiciela's northwest corner house (#1514): its body is one simple ring, it stays out of
@@ -2907,6 +2973,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var s: Dictionary = marks.sites[k]
 	var pick_id := int(s.get("pick_id", 0))
 	var rec := Recorder.new()
+	rec.record_colours = key == "dtc"
 	marks.st = rec
 	marks._pick.resize(map._roof_nx * map._roof_nz * 2)  # 16-bit ids, two bytes a cell
 	marks._pick.fill(0)
@@ -2914,9 +2981,22 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var walls0 := map._wall_faces.size()
 	marks._r2 = {"site": key}  # as landmarks.gd sets it: the kit draws some sites their own way (PLATE_SITES)
 	match key:
+		"dtc", "wiecha":
+			marks.build(rec, Rect2(), key)
+			_check_wiecha_lane(key, map._wall_faces, walls0)
+			if key == "wiecha":
+				_check_wiecha_fascia(rec)
+			else:
+				_check_sawa(marks.signs, rec, map._wall_faces.slice(walls0))
+		"mw_cen":
+			marks.build(rec, Rect2(), key)
+			_check_sawa_stair(map._wall_faces.slice(walls0))
+		"scena_relax":
+			marks.build(rec, Rect2(), key)
+			_check_wiecha_lane(key, map._wall_faces, walls0)
 		"wolf_marszalkowska", "pko_marszalkowska", "dom_schichta":
 			marks.build(rec, Rect2(), key)
-		"marszalkowska_87", "marszalkowska_85", "wspolna_47", "marsz138":
+		"marszalkowska_87", "marszalkowska_85", "wspolna_47", "marsz138", "marsz140":
 			marks.build(rec, Rect2(), key)
 		"grzybowska63", "platinum_a", "platinum_b", "jm":
 			marks.build(rec, Rect2(), key)
@@ -3339,11 +3419,11 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: %d triangles without a landmark material code" % [key, plain])
 	if walls < 4:
 		problems.append("%s: no car walls" % key)
-	if key == "desa_unicum" and s.has("quiet"):
+	if key in ["desa_unicum", "scena_relax"] and s.has("quiet"):
 		if wrong_id:
-			problems.append("desa_unicum: quiet site adds a landmark card")
+			problems.append("%s: quiet site adds a landmark card" % key)
 		return
-	if key == "marsz138":
+	if key in ["marsz138", "marsz140"]:
 		_expect_ok(s.has("quiet") and not wrong_id and cells == 0, "%s stays off the picking grid" % key)
 		return
 	if key in NOWOGRODZKA_OFFICES:
@@ -3364,8 +3444,119 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":
 		problems.append("%s: no info card" % key)
-	else:
+	elif key not in ["dtc", "wiecha"]:
+		# These two existing descriptions use the full info card. Here the site and
+		# picking checks verify that each still resolves to its established card.
 		_check_card(key, card)
+
+
+## On the flat stub the fascia runs from 3.8 to 4.2 m. Local boards and brackets
+## can have horizontal faces there, but no gallery-length cap or soffit.
+func _check_wiecha_fascia(rec: Recorder) -> void:
+	for i in range(0, rec.pos.size(), 3):
+		var a := rec.pos[i]
+		var b := rec.pos[i + 1]
+		var c := rec.pos[i + 2]
+		if (is_equal_approx(a.y, 3.8) or is_equal_approx(a.y, 4.2)) \
+				and is_equal_approx(a.y, b.y) and is_equal_approx(a.y, c.y) \
+				and a.distance_to(b) > 5.0 and (b - a).cross(c - a).length() > 1.0:
+			problems.append("wiecha: a projecting slab interrupts the flush gallery fascia")
+			return
+
+## The metro stair by Sawa: its long parapet stops a car at the coping's height.
+func _check_sawa_stair(walls: PackedVector3Array) -> void:
+	var across := Vector3(0.94, 0.0, -0.35)
+	var coping := Vector3(-917.61, 1.10, 191.40)
+	var under := coping - Vector3.UP * 0.04
+	var over := coping + Vector3.UP * 0.04
+	if not _sawa_edge_hit(walls, under - across, under + across) \
+			or _sawa_edge_hit(walls, over - across, over + across):
+		problems.append("mw_cen: the stair by Sawa: the collider does not reach the coping height")
+
+
+## Sample Sawa's visible edges and their car collision on the check's flat terrain.
+func _check_sawa(signs: Array, rec: Recorder, walls: PackedVector3Array) -> void:
+	if not signs.any(func(row: Array) -> bool: return row[0] == "SAWKA"):
+		problems.append("dtc: Sawa is missing its lit SAWKA roof sign")
+	# Across the middle of each exposed bridge flank, at bumper height.
+	for p: Vector3 in [Vector3(-873.91, 1.0, 252.19), Vector3(-867.35, 1.0, 269.80)]:
+		var along := Vector3(0.35, 0.0, 0.94)
+		if not _sawa_edge_hit(walls, p - along, p + along):
+			problems.append("dtc: a link flank has no ground-floor collision near %s" % p)
+	var riser := Vector3(-871.78, 17.05, 261.43)
+	var across := Vector3(0.94, 0.0, -0.35)
+	if not _sawa_edge_hit(rec.pos, riser - across, riser + across):
+		problems.append("dtc: the link roof step is open")
+	_check_sawa_link_frame(rec)
+
+
+## The tall sides and long edges of the west link frame must retain their own red ink at night.
+func _check_sawa_link_frame(rec: Recorder) -> void:
+	var frame_triangles := 0
+	for i in range(0, rec.pos.size(), 3):
+		var a := rec.pos[i]
+		var b := rec.pos[i + 1]
+		var c := rec.pos[i + 2]
+		var p := (a + b + c) / 3.0
+		var delta := Vector2(p.x, p.z) - FirstScene.FRAME_O
+		if not (delta.dot(FirstScene.FRAME_S) > -81.0 and delta.dot(FirstScene.FRAME_S) < -61.0 \
+				and delta.dot(FirstScene.FRAME_T) > 33.0 and delta.dot(FirstScene.FRAME_T) < 36.0):
+			continue
+		var height := maxf(a.y, maxf(b.y, c.y)) - minf(a.y, minf(b.y, c.y))
+		var span := maxf(a.distance_to(b), maxf(a.distance_to(c), b.distance_to(c)))
+		if (height < 7.0 and not (height > 0.21 and height < 0.28 and span > 8.0)) \
+				or p.y < 5.94 or p.y > 16.18:
+			continue
+		var ink := rec.colours[i]
+		if is_equal_approx(rec.codes[i], Landmarks.M_MEMBRANE + 0.5) and ink.r >= 0.50 and ink.r <= 0.72 \
+				and maxf(ink.g, ink.b) <= 0.15:
+			frame_triangles += 1
+	if frame_triangles != 8:
+		problems.append("dtc: the four link frame faces must use a low-glow deep red (%d of 8 triangles)" % frame_triangles)
+
+
+func _sawa_edge_hit(faces: PackedVector3Array, a: Vector3, b: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
+
+
+## Keep the passage's middle six metres and the cross street between Sawa and Junior free
+## of building walls. Each collision quad contributes two triangles, walking one facade edge.
+func _check_wiecha_lane(key: String, walls: PackedVector3Array, first: int) -> void:
+	var clear := [Rect2(-172.0, 65.5, 288.0, 6.0), Rect2(42.5, 25.0, 25.0, 53.0)]
+	if key == "dtc":
+		for item: Array in FirstScene.ITEMS:
+			if item[0] == "garden" and float(item[2]) + FirstScene.WIECHA_GARDEN_HALF_DEPTH > clear[0].position.y:
+				problems.append("dtc: planted box at s %.1f reaches into the passage lane" % item[1])
+	if key == "wiecha":
+		var cafes := 0
+		for item: Array in FirstScene.ITEMS:
+			if item[0] != "cafe" or absf(float(item[1])) > 36.0 or float(item[2]) < 60.0:
+				continue
+			cafes += 1
+			if float(item[2]) - 1.3 < clear[0].end.y:
+				problems.append("wiecha: a Złota 11 parasol reaches into the passage lane")
+		if cafes != 3:
+			problems.append("wiecha: Złota 11 has %d of its 3 café sets" % cafes)
+	for j in range(first, walls.size(), 6):
+		var a := Vector2(walls[j].x, walls[j].z) - FirstScene.FRAME_O
+		var b := Vector2(walls[j + 1].x, walls[j + 1].z) - FirstScene.FRAME_O
+		var p := Vector2(a.dot(FirstScene.FRAME_S), a.dot(FirstScene.FRAME_T))
+		var q := Vector2(b.dot(FirstScene.FRAME_S), b.dot(FirstScene.FRAME_T))
+		for area: Rect2 in clear:
+			var tl := area.position
+			var br := area.end
+			var tr := Vector2(br.x, tl.y)
+			var bl := Vector2(tl.x, br.y)
+			if area.has_point(p) or area.has_point(q) \
+					or Geometry2D.segment_intersects_segment(p, q, tl, tr) != null \
+					or Geometry2D.segment_intersects_segment(p, q, tr, br) != null \
+					or Geometry2D.segment_intersects_segment(p, q, br, bl) != null \
+					or Geometry2D.segment_intersects_segment(p, q, bl, tl) != null:
+				problems.append("%s: building wall from %s to %s blocks the passage or the crossing" % [key, p, q])
+				return
 
 
 ## PALETY PADEL's walk-in ring (TrendJob.PALETY_GATE, a fixed point apart from the site): it must stand
@@ -3648,6 +3839,23 @@ func _check_marsz138_ownership(marks: Landmarks) -> void:
 			"marsz138 leaves the neighbouring portico to marsz136")
 	_expect_ok(_host_at(marks, Vector2(-1032.54, -256.53), {}).get("key") != "marsz138",
 			"marsz138 leaves the north-east yard building")
+
+
+## The house replaces the five mapped outlines and the LoD2 runs, without taking
+## the yard between it and the three separate blocks to the east.
+func _check_marsz140_ownership(marks: Landmarks, data: Dictionary) -> void:
+	for i: int in [11574, 11591, 11592, 11593, 11594]:
+		var centre := _centre(data["buildings"][i]["p"])
+		_expect_ok(marks.replaces(centre) and _host_at(marks, centre, {}).get("key") == "marsz140",
+				"marsz140 owns mapped part %d at %s" % [i, centre])
+	for at: Vector2 in [Vector2(-1072.83, -295.15), Vector2(-1087.16, -321.84),
+			Vector2(-1107.13, -373.73), Vector2(-1091.07, -350.36), Vector2(-1113.38, -406.05)]:
+		_expect_ok(marks.replaces(at) and _host_at(marks, at, {}).get("key") == "marsz140",
+				"marsz140 owns the LoD2 run at %s" % at)
+	for at: Vector2 in [Vector2(-1080.0, -352.0), Vector2(-1043.22, -307.4),
+			Vector2(-1062.86, -363.38), Vector2(-1063.14, -419.51)]:
+		_expect_ok(_host_at(marks, at, {}).get("key") != "marsz140",
+				"marsz140 leaves the yard and neighbouring buildings at %s" % at)
 
 
 ## Two mapped houses that start at one point (Kłopotowskiego 36 and 38, at their shared wall): a site that

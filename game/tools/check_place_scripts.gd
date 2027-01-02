@@ -39,6 +39,9 @@ const Fakes := preload("res://tools/fakes.gd")
 const Weather := preload("res://scripts/weather.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
 const Models := preload("res://scripts/models.gd")
+const Towarowa := preload("res://scripts/towarowa22_life.gd")
+const Wilenski := preload("res://scripts/wilenski_square.gd")
+const Blekitny := preload("res://scripts/blekitny_plaza.gd")
 const PLACE_BASE := "extends \"res://scripts/place.gd\""
 ## A script this many places preload has to be held by main.gd (`_shared_scripts_held`).
 const SHARED_BY := 16
@@ -53,7 +56,7 @@ const LOW_SOLID := 0.9
 ## exist today are a ratchet. The check fails when a count goes ABOVE it and says so when it went
 ## below. Measured 2026-11-13.
 const KNOWN := {
-	"first_scene": {"zfight": 885, "float": 24},  # float 24 since 2026-12-31: street plates lie across the 48 m tile edge of this check, which parts them from their poles; 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
+	"first_scene": {"zfight": 885, "float": 49},  # float 49 since 2027-01-02: five flower tubs stand on the slab of Junior's bus stop, which the flat stub omits; float 24 since 2026-12-31: street plates lie across the 48 m tile edge of this check, which parts them from their poles; 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
 	"skwer_zlota": {"zfight": 168, "low": 18},  # low, here and below: 2026-12-23, older than the rule, not yet driven at
 	"aleje_mid_life": {"zfight": 168},  # 2026-12-25: its twelve cafe sets, 14 each, the same coplanar faces as first_scene's
 	"krakowskie_life": {"zfight": 98},  # Seven shared cafe sets, 14 coplanar pairs each.
@@ -72,7 +75,7 @@ const KNOWN := {
 	"arkadia_screen": {"float": 1},  # the screen hangs on the tower's box (landmarks/skyline.gd), off the ground by design
 	"dtc_screen": {"float": 1},  # the screen hangs on Wars's curtain wall over the shop floor (landmarks/centre.gd), off the ground by design
 	"spire_motion": {"float": 271},  # 2026-11-15: the night lines and LED band lie on the tower's glass (landmarks.gd), not on this mesh
-	"street_details": {"zfight": 7510, "float": 12},  # 2026-12-27: 12 more cafe sets and 37 planters by the Palace and on Zlota (marszalkowska_ground.py), the same coplanar faces
+	"street_details": {"zfight": 8691, "float": 276},  # 2027-01-02: the street kit (street_kit.gd): symbols and letters lie 3 to 9 mm on their own plate, strokes of one colour cross in one plane, and its air conditioners hang on walls that this stub map does not have; 2026-12-27: 12 more cafe sets and 37 planters by the Palace and on Zlota (marszalkowska_ground.py), the same coplanar faces
 	"ratusz_hub": {"zfight": 271, "degenerate": 8, "float": 382},
 	"park_details": {"zfight": 2357, "float": 3602},
 	# 2026-12-23: the undersides of the sitting people (inside the chess stools and the lawn), the cafe sets'
@@ -146,8 +149,8 @@ func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, pai
 		mm = body.multimesh if body != null else null
 	if mm == null or mm.instance_count != spots.size() or paints.size() != spots.size() \
 			or not mm.use_custom_data or mm.use_colors != Models.InstanceBuffers.widen \
-			or mesh.get_surface_count() != 1 or mesh.surface_get_array_index_len(0) != 96:
-		problems.append("%s (%s): expected one parked MultiMesh with 32 triangles and one custom paint per bay" % [part, fixture])
+			or mesh.get_surface_count() != 1 or mesh.surface_get_array_index_len(0) != Models.parked_mesh().surface_get_array_index_len(0):
+		problems.append("%s (%s): expected one MultiMesh of the city's own parked car (Models.parked_mesh) and one custom paint per bay" % [part, fixture])
 		soft.free()
 		return
 	var read_slots := not mm.buffer.is_empty()
@@ -215,6 +218,8 @@ func _initialize() -> void:
 	_phone(data, places.facts)
 	_solo(map, ctx)
 	_standing(data["graph"]["edges"])
+	_standing_people(data["roads"])
+	_towarowa_seat()
 	_defects(map, ctx, MeshProbe.new(data))
 	_zbawiciela_patrol(map, ctx, "whole map")
 	map.free()
@@ -229,6 +234,56 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## The hand-placed figures keep their bodies clear of the ground-level road ribbons.
+func _standing_people(roads: Array) -> void:
+	var people := PackedVector2Array()
+	for who: Array in Wilenski.PEOPLE:
+		people.append(Vector2(who[0], who[1]))
+	for who: Array in Blekitny.COMMUTERS:
+		people.append(Blekitny.BL_O + Blekitny.BL_A * float(who[0]) + Blekitny.BL_B * float(who[1]))
+	for road: Dictionary in roads:
+		if road.has("dk") or road.has("tn") or road.get("bridge", false):
+			continue
+		var p: Array = road["p"]
+		var widths: Array = road.get("wv", [])
+		var shifts: Array = road.get("cv", [])
+		for i in range(0, p.size() - 2, 2):
+			var a := Vector2(p[i], p[i + 1])
+			var b := Vector2(p[i + 2], p[i + 3])
+			var along := (b - a).normalized()
+			var side := along.orthogonal()
+			var length := a.distance_to(b)
+			if length < 0.01:
+				continue
+			for at: Vector2 in people:
+				var offset := at - a
+				var t := offset.dot(along) / length
+				if t < 0.0 or t > 1.0:
+					continue
+				var k := i / 2
+				var width := float(road["w"]) if widths.is_empty() else lerpf(widths[k], widths[k + 1], t)
+				var shift := float(road.get("c", 0.0)) if shifts.is_empty() else lerpf(shifts[k], shifts[k + 1], t)
+				var gap := absf(offset.dot(side) - shift) - width * 0.5
+				if gap < 0.4:
+					problems.append("standing person at %s: %.2f m from the edge of %s" % [at, gap, road.get("name", "service road")])
+
+
+## A sitter's thighs rest on the bench. Only the shins should extend below the seat, ahead of it.
+func _towarowa_seat() -> void:
+	var place := Towarowa.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	place._seated(st, Transform3D.IDENTITY, Vector3(0.0, 0.0, -0.05), 18, false)
+	var vertices: PackedVector3Array = st.commit_to_arrays()[Mesh.ARRAY_VERTEX]
+	var through_seat := false
+	for p: Vector3 in vertices:
+		if p.y < 0.479 and p.z > -0.3:
+			through_seat = true
+	if through_seat:
+		problems.append("Towarowa: a sitter's legs go down through the bench seat")
+	place.free()
 
 
 ## Every kiosk, shed and garage on Nowy Świat's data rows stops a car: a box of the place's body

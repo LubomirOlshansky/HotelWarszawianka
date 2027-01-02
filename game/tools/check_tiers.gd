@@ -838,7 +838,7 @@ func _check_first_launch() -> void:
 	if early < main_text.find("LoadYield.warm_start(sv)") or early > main_text.find("LoadYield.tick(\"time of day\")"):
 		problems.append("loading bar: a first launch does not ask for the shaders behind the car beside the build")
 	var settle := main_text.find("LoadYield.settle()")
-	if settle < main_text.find("eyes.prepare_cabin(cam") or settle > main_text.find("LoadYield.finish("):
+	if settle < main_text.find("eyes.prepare_cabin(cam") or settle > main_text.find("LoadYield.finish()"):
 		problems.append("loading bar: the build's end does not wait for the shaders it asked for before the view takes them")
 	# What was asked for is collected after the build, whichever view the player keeps, and when the game goes.
 	LoadYield._late_left = LoadYield.LATE.slice(0, 1)
@@ -863,42 +863,6 @@ func _check_first_launch() -> void:
 	LoadYield.let_go()
 	if not held_back or not LoadYield._settlers.is_empty() or Time.get_ticks_msec() - LoadYield._settle_from > 2000:
 		problems.append("loading bar: the wait for the shaders does not hold, or outlives the game")
-	# A copy of every kind of thing is drawn before the drive: a hidden one too, a second of a kind not again.
-	var things := Node3D.new()
-	var plain := PlaneMesh.new()
-	var arrays := plain.get_mesh_arrays()
-	arrays[Mesh.ARRAY_TEX_UV] = null
-	var bare := ArrayMesh.new()
-	bare.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var full := ArrayMesh.new()
-	full.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, plain.get_mesh_arrays())
-	var poster: Shader = load("res://shaders/poster.gdshader")
-	for mesh: Mesh in [bare, full, full]:
-		var one := MeshInstance3D.new()
-		one.mesh = mesh
-		one.material_override = ShaderMaterial.new()
-		(one.material_override as ShaderMaterial).shader = poster
-		one.visible = mesh == bare
-		things.add_child(one)
-	for coloured: bool in [false, true, true]:
-		var many := MultiMeshInstance3D.new()
-		many.multimesh = MultiMesh.new()
-		many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		many.multimesh.use_colors = coloured
-		many.multimesh.mesh = full
-		many.material_override = (things.get_child(0) as MeshInstance3D).material_override
-		things.add_child(many)
-	var copies := LoadYield.kinds_in(things)
-	if copies.size() != 4:
-		problems.append("loading bar: %d kinds of things are drawn before the drive, not the 4 there are" % copies.size())
-	for copy in copies:
-		if not copy.visible or copy.material_override == null:
-			problems.append("loading bar: a kind's copy is hidden or has lost its material")
-		copy.free()
-	things.free()
-	var kinds_at := main_text.find("LoadYield.draw_kinds(sv")
-	if kinds_at < main_text.find("eyes.prepare_cabin(cam") or kinds_at > settle:
-		problems.append("loading bar: the kinds are not drawn between the build's last step and the wait for their shaders")
 	_check_late_scripts(main_text)
 	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
 	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
@@ -956,10 +920,6 @@ func _check_first_launch() -> void:
 	if not ProjectSettings.has_setting(LoadYield.SAVE_SIZE):
 		problems.append("loading bar: no project setting %s" % LoadYield.SAVE_SIZE)
 	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
-	# The drive's first block of graphics memory is asked for under the bar, and a piece of it stays: an empty block
-	# goes back to the driver, and the drive would stop for it again. No driver here to ask.
-	if not main_text.contains("LoadYield.finish(not flags.no_room)") or not src.contains("_room = held.pop_back()"):
-		problems.append("loading bar: the drive's first graphics memory is not asked for, and kept, under the bar")
 	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
 		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
 	if src.contains("rd.free_rid(") or not src.contains("call_on_render_thread(rd.free_rid"):

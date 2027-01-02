@@ -4,7 +4,7 @@ extends "res://scripts/shop_dress.gd"
 ## `GroundKit.on(self).kit_ground_row(...)`, and the row goes into the same mesh, picking grid and wall list.
 
 ## What a ground kit takes over from the building part it draws for.
-const GF_SHARED: Array[StringName] = [&"map", &"st", &"_pick", &"_id", &"_g", &"_walls", &"_caps", &"_holes", &"site_lights",
+const GF_SHARED: Array[StringName] = [&"_lamp_uv", &"_lamp_floor", &"map", &"st", &"_pick", &"_id", &"_g", &"_walls", &"_caps", &"_holes", &"site_lights",
 	&"_light_count", &"_o", &"_a", &"_b", &"_squeeze", &"_front_w", &"_face", &"_no_roof", &"_night", &"_night_top", &"_night_use",
 	&"_legacy_night_panes", &"_night_site", &"_flood", &"_flood_frac", &"_flood_top", &"_reel", &"_reel_tag"]
 const GF_CANVAS := ["#993e32", "#276055", "#bc8030", "#395579", "#873849"]
@@ -198,6 +198,8 @@ class GroundRow:
 	var second: Color
 	var commercial := false
 	var pair_right := false
+	var street_row := false
+	var wall_paints: Array = []
 
 
 
@@ -337,7 +339,16 @@ func _gf_arch(row: GroundRow, l: float, r: float, spring: float, rise: float, v:
 		var b := Vector2(lerpf(l, r, (1.0 - cos(angle)) * 0.5), spring + rise * sin(angle))
 		if i == parts:
 			b = Vector2(r, spring)
-		if row.split > a.x and row.split < b.x:
+		if not row.wall_paints.is_empty():
+			for paint: Array in row.wall_paints:
+				var lo := maxf(a.x, paint[0])
+				var hi := minf(b.x, paint[1])
+				if hi <= lo:
+					continue
+				var low := lerpf(a.y, b.y, (lo - a.x) / (b.x - a.x))
+				var high := lerpf(a.y, b.y, (hi - a.x) / (b.x - a.x))
+				_ktrap(lo, low, row.top, hi, high, row.top, f, paint[2])
+		elif row.split > a.x and row.split < b.x:
 			var cut := lerpf(a.y, b.y, (row.split - a.x) / (b.x - a.x))
 			_ktrap(a.x, a.y, row.top, row.split, cut, row.top, f, wall)
 			_ktrap(row.split, cut, row.top, b.x, b.y, row.top, f, row.second)
@@ -479,20 +490,26 @@ func _gf_case(row: GroundRow, l: float, r: float, sill: float, rail: float, fram
 	if r - l < 0.1:
 		return
 	var v := row.glass
-	var back := v - 0.45
-	var lining := Color("#8b8173")
 	_kquad(l, r, row.foot, sill, v, frame)
-	_kquad(l, r, sill, rail, back, GF_GLASS, mode)
-	_gf_shelf(l, r, back, v, sill, 0, lining)
-	_gf_shelf(l, r, back, v, rail, 0, lining.darkened(0.23), false)
-	_gf_side(l, back, v, sill, rail, 1, lining)
-	_gf_side(r, back, v, sill, rail, -1, lining)
 	if row.old:
 		var panels := maxi(1, roundi((r - l) / 1.2))
 		for i in panels:
 			var x := lerpf(l, r, float(i) / panels)
 			_kquad(x + 0.11, x + (r - l) / panels - 0.11, sill - 0.37, sill - 0.095, v + 0.035, frame.lightened(0.15))
 		_kquad(l, r, sill - 0.075, sill, v + 0.065, frame.lightened(0.3))
+	kit_shop_display(l, r, sill, rail, v, trade, s, mode)
+
+
+## The case fits inside a measured opening, with a floor and a lit wall behind the goods.
+func kit_shop_display(l: float, r: float, sill: float, rail: float, v: float,
+		trade: String, s: int, mode: float, wall := GF_GLASS) -> void:
+	var back := v - 0.45
+	var lining := Color("#8b8173")
+	_kquad(l, r, sill, rail, back, wall, mode)
+	_gf_shelf(l, r, back, v, sill, 0, lining)
+	_gf_shelf(l, r, back, v, rail, 0, lining.darkened(0.23), false)
+	_gf_side(l, back, v, sill, rail, 1, lining)
+	_gf_side(r, back, v, sill, rail, -1, lining)
 	_gf_goods(l, r, sill, rail, back, v, trade, s)
 
 
@@ -672,8 +689,7 @@ func _gf_grade(units: Array[Dictionary], levels: Array[float], i: int, x: float)
 
 
 ## Narrow highlights on broad roller slats read at a distance without individual corrugations.
-func _gf_shutter(l: float, r: float, y: float, h: float, v: float) -> void:
-	var metal := Color("#889497")
+func _gf_shutter(l: float, r: float, y: float, h: float, v: float, metal := Color("#889497")) -> void:
 	_kquad(l, r, y, h, v, metal)
 	var n := maxi(1, roundi((h - y) / 0.24))
 	for i in n:
@@ -1296,10 +1312,25 @@ const GF_SURVEY_TRADES := {
 const GF_IRON := Color("#302928")
 const GF_CREAM := Color("#fff3dc")
 const GF_DARK := M_PAVILION + 0.96875
+const GF_ROW_BOARDS := ["#773743", "#265e52", "#324a77", "#c7a057", "#5d4267"]
+const GF_ROW_LININGS := ["#ba8862", "#70958b", "#ae777a"]
+const GF_ROW_GLASS := [M_PAVILION + 0.875, M_PAVILION + 0.9375, M_PAVILION + 0.90625]
+const GF_BOARD_MARGIN := 0.25  # each board gives half a metre of clear pier with its neighbour
+
+
+func _gf_wall_paint(row: GroundRow, u: float) -> Color:
+	for paint: Array in row.wall_paints:
+		if u >= float(paint[0]) and u < float(paint[1]):
+			return paint[2]
+	return row.second if u >= row.split else row.stone
 
 
 ## Split the masonry itself so the second paint never covers a reveal or fights the first.
 func _gf_plaster(row: GroundRow, l: float, r: float, y: float, h: float) -> void:
+	if not row.wall_paints.is_empty():
+		for paint: Array in row.wall_paints:
+			_kquad(maxf(l, paint[0]), minf(r, paint[1]), y, h, row.face, paint[2])
+		return
 	if l < row.split:
 		_kquad(l, minf(r, row.split), y, h, row.face, row.stone)
 	if r > row.split:
@@ -1321,12 +1352,12 @@ func _gf_ashlar(row: GroundRow, l: float, r: float, g: float, spec: Dictionary) 
 	var pitch := float(spec.get("courses", 0.0))
 	if pitch < 0.14:
 		return
-	var col := row.second if (l + r) * 0.5 >= row.split else row.stone
+	var col := _gf_wall_paint(row, (l + r) * 0.5)
 	var v := row.face + 0.024
 	var bed := row.head - pitch
 	var i := 0
 	while bed > plinth + 0.06:
-		_kquad(l, r, bed - 0.03, bed, v, col.darkened(0.35))
+		_kquad(l, r, bed - 0.03, bed, v, col.darkened(spec.get("course_shade", 0.35)))
 		if spec.get("blocks", false):
 			var x := l + (0.36 if i % 2 else 0.83)
 			while x < r - 0.06:
@@ -1343,7 +1374,7 @@ func _gf_sill(row: GroundRow, l: float, r: float, y: float, entry: bool, back: f
 	var foot := row.foot if entry else y - 0.1
 	var stone := row.trim if row.framed else row.base.lightened(0.27)
 	if not entry:
-		_kquad(l, r, row.foot, y, row.face, row.base)
+		_kquad(l, r, row.foot, foot if row.street_row else y, row.face, row.base)
 	_kquad(l, r, foot, y, v, stone)
 	_gf_side(l, row.face, v, foot, y, -1, stone)
 	_gf_side(r, row.face, v, foot, y, 1, stone)
@@ -1366,8 +1397,8 @@ func _gf_leaf(row: GroundRow, l: float, r: float, y: float, h: float, unit: Dict
 		_kquad(mid + 0.14, r - 0.14, y + 0.22, minf(rail - 0.05, y + 2.12), v + 0.07, paint.lightened(0.14))
 		_gf_guards(row, l, r, y - 0.12)
 	else:
-		_kquad(l + 0.1, r - 0.1, y + 0.35, rail, v + 0.035,
-				Color("#32414a") if glazed else paint.darkened(0.4), mode if glazed else M_STONE)
+		var pane := Color("#bd9c76") if row.street_row else Color("#32414a")
+		_kquad(l + 0.1, r - 0.1, y + 0.35, rail, v + 0.035, pane if glazed else paint.darkened(0.4), mode if glazed else M_STONE)
 		_kquad(l + 0.1, r - 0.1, y + 0.09, y + 0.26, v + 0.035, paint.lightened(0.14))
 	if glazed and not canopy and mode != GF_DARK:
 		_gf_glint(l + 0.1, r - 0.1, y + 0.35, rail, v + 0.06, mode)
@@ -1398,9 +1429,17 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 	var v := row.glass
 	var mid := (l + r) * 0.5
 	var paint := Color(unit.get("paint", "#302829"))
+	var shut: Variant = unit.get("closed", false)
+	if row.street_row and shut:
+		_gf_shutter(l, r, y, h, v, Color(shut) if shut is String else paint)
+		return
 	var transom: bool = unit.get("transom", s % 2 == 0) or unit.has("band") or unit.has("neon")
 	var rail := h - 0.49 if transom else h
-	if trade.is_empty() and unit.has("poster"):
+	if row.street_row and unit.get("dark", false):
+		_kquad(l, r, y, h, v, Color("#1c191e"), GF_DARK)
+	elif row.street_row:
+		_gf_row_interior(row, l, r, y, rail, h, unit, trade, s, transom)
+	elif trade.is_empty() and unit.has("poster"):
 		_kquad(l - 0.04, r + 0.04, y - 0.04, h + 0.04, v - 0.03, Color(unit.poster))
 		_gf_poster(l + 0.09, r - 0.09, y + 0.05, h - 0.09, v - 0.03, Color(unit.poster), s)
 	elif trade.is_empty() and unit.get("dark", false):
@@ -1433,6 +1472,67 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 			var x := lerpf(l, r, i / 6.0)
 			_kquad(x - 0.03, x + 0.03, y, h, v + 0.15, GF_IRON)
 		_kquad(l, r, y + 1.02, y + 1.09, v + 0.18, GF_IRON)
+
+
+## A single coloured backing and a handful of large shapes read through the opening at driving distance.
+func _gf_row_interior(row: GroundRow, l: float, r: float, y: float, rail: float, head: float,
+		unit: Dictionary, trade: String, seed: int, transom: bool) -> void:
+	var v := row.glass
+	var w := r - l
+	var high := rail - y
+	var variant := int(unit.get("interior", 0))
+	var mode: float = GF_ROW_GLASS[variant % 3]
+	if not trade.is_empty():
+		var back := v - 0.45
+		var lining := Color(GF_ROW_LININGS[variant % 3])
+		_kquad(l, r, y, head, back, lining, mode)
+		_gf_shelf(l, r, back, v, head, 0.0, GF_IRON, false)
+		_gf_goods(l, r, y, rail, back, v, trade, seed)
+		if transom:
+			_kquad(l, r, rail, head, v, lining.darkened(0.33), mode)
+		if unit.has("poster") or variant == 1:
+			# Hang the paper at the back so it can't cover the merchandise.
+			var paper := Color(unit.get("poster", "#e7bd80"))
+			var a := l + w * 0.10
+			var b := l + w * 0.44
+			_kquad(a, b, y + high * 0.50, rail - 0.06, back + 0.025, paper, M_STONE_LIT)
+			_gf_poster(a, b, y + high * 0.50, rail - 0.06, back + 0.025, paper, seed)
+		elif variant == 0:
+			_gf_row_lamp(l + w * 0.72, rail, high, w, v - 0.12)
+		return
+	var paper := Color(unit.get("poster", "#d7af83"))
+	var backdrop := Color(["#9b776b", "#80958d", "#907d8f", "#aa875c"][variant])
+	_kquad(l, r, y, head, v, backdrop, mode)
+	if variant % 2 == 0:
+		var cloth := Color("#f1d6af") if variant == 0 else Color("#dfd9bf")
+		var low := y + high * (0.26 if variant == 0 else 0.53)
+		var a := l + w * 0.08
+		var b := r - w * 0.08
+		_kquad(a, b, low, rail - 0.055, v + 0.035, cloth, M_STONE_LIT)
+		if variant == 0:
+			_kquad(l + w * 0.32, l + w * 0.40, low, rail - 0.055, v + 0.051, cloth.darkened(0.21))
+		else:
+			_kquad(a, b, low, low + 0.075, v + 0.051, cloth.darkened(0.28))
+		var u := l + w * (0.72 if variant == 0 else 0.29)
+		var spread := minf(w * 0.14, 0.19)
+		var pot := y + minf(high * 0.15, 0.18)
+		_kquad(u - spread * 0.55, u + spread * 0.55, y, pot, v + 0.07, Color("#b4573c"))
+		_ktri(u, pot - 0.02, u - spread, pot + 0.28, u + spread * 0.18, pot + 0.23, v + 0.075, Color("#467447"))
+		_ktri(u, pot - 0.02, u + spread, pot + 0.36, u - spread * 0.33, pot + 0.26, v + 0.082, Color("#739451"))
+	elif variant == 1 or unit.has("poster"):
+		var a := l + w * 0.19
+		var b := r - w * 0.16
+		_kquad(a, b, y + high * 0.20, rail - 0.065, v + 0.025, paper, M_STONE_LIT)
+		_gf_poster(a, b, y + high * 0.20, rail - 0.065, v + 0.025, paper, seed)
+	else:
+		_gf_row_lamp(l + w * 0.33, rail, high, w, v + 0.035)
+
+
+func _gf_row_lamp(u: float, top: float, height: float, width: float, v: float) -> void:
+	var drop := minf(height * 0.23, 0.32)
+	var half := minf(width * 0.15, 0.24)
+	_kquad(u - 0.028, u + 0.028, top - drop, top - 0.035, v, GF_IRON)
+	_kquad(u - half, u + half, top - drop, top - drop + 0.10, v + 0.02, GF_CREAM, M_LAMP)
 
 
 ## Fit a short inscription to the glass, enamel or canvas available, including accented capitals.
@@ -1489,7 +1589,7 @@ func _gf_canvas(row: GroundRow, x: float, awning: Dictionary, y: float, ground: 
 	_gf_shelf(l, r, f, v, y, -drop, cloth)
 	_gf_shelf(l, r, f, v, y - 0.035, -drop, cloth.darkened(0.22), false)
 	# Pale letters are lit at night, or they sink into dark cloth.
-	var ink := _gf_contrast(cloth)
+	var ink := _shop_sign_ink(cloth.darkened(0.1), _gf_contrast(cloth))
 	# The valance is as deep as the headroom allows, so that its name reads from the road.
 	var deep := clampf(y - drop - ground - 2.12, 0.28, 0.46)
 	_kquad(l, r, y - drop - deep, y - drop, v, cloth.darkened(0.1))
@@ -1519,7 +1619,7 @@ func _gf_colour(words: String, fallback: Color) -> Color:
 	return fallback
 
 
-## The word fills its surveyed span, even over several shops.
+## Landmark boards can fill an authored span. Ordinary street rows use the separate bay boards below.
 func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: Array[Dictionary], highest: float) -> void:
 	for signboard: Dictionary in spec.get("signs", []):
 		var words := str(signboard.get("style", "")).to_lower()
@@ -1527,7 +1627,7 @@ func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: A
 		if signboard.has("blade"):
 			var y := row.top - 0.76
 			if y >= highest + 3.0:
-				kit_shop_blade(l + signboard.blade, y, "disc", word, _gf_colour(words, GF_IRON), GF_CREAM, true)
+				kit_shop_blade(l + signboard.blade, y, signboard.get("kind", "disc"), word, _gf_colour(words, GF_IRON), GF_CREAM, true)
 			continue
 		var u: float = l + (signboard.over[0] + signboard.over[1]) * 0.5
 		var style := "painted"
@@ -1592,6 +1692,114 @@ func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: A
 			_gf_garland(row, u - half, u + half, highest, y, Color("#d53162"))
 
 
+## A surveyed span identifies a tenancy. Its endpoints never set the size of a drawn board.
+func _gf_row_sign_sources(units: Array[Dictionary], signs: Array) -> Dictionary:
+	var sources := {}
+	for source: Dictionary in signs:
+		if str(source.get("text", "")).is_empty():
+			continue
+		var from := float(source.blade) if source.has("blade") else float(source.over[0])
+		var to := float(source.blade) if source.has("blade") else float(source.over[1])
+		var centre := (from + to) * 0.5
+		var best := -INF
+		var pick := -1
+		for i in units.size():
+			var unit := units[i]
+			if sources.has(i) or unit.k not in ["shop", "window", "door"]:
+				continue
+			var mid := float(unit.at)
+			var half := float(unit.w) * 0.5
+			var overlap := minf(to, mid + half) - maxf(from, mid - half)
+			if overlap < (-0.8 if source.has("blade") else 0.0) or (is_zero_approx(overlap) and from != to):
+				continue
+			var score := overlap + (0.75 if unit.k == "shop" else 0.0) - absf(mid - centre) * 0.15
+			if score > best:
+				best = score
+				pick = i
+		if pick >= 0:
+			sources[pick] = source
+	return sources
+
+
+func _gf_row_board(row: GroundRow, span: Vector2, unit: Dictionary, source: Dictionary, seed: int,
+		previous: Color) -> Dictionary:
+	var trade := str(unit.get("trade", ""))
+	var catalogue := kit_shop_trade(trade)
+	var names: Array = catalogue["names"]
+	var paints: Array = catalogue["paints"]
+	var pair: Array = paints[posmod(seed, paints.size())]
+	var paint := Color(unit.get("paint", pair[0]))
+	var ink := Color(pair[1])
+	var word := str(unit.get("name", ""))
+	if unit.has("band") or unit.has("neon"):
+		var band: Array = unit.get("band", unit.get("neon", []))
+		word = str(band[1])
+		if unit.has("band"):
+			paint = Color(band[0])
+		else:
+			ink = Color(band[0])
+	if not source.is_empty():
+		word = str(source.text)
+		var style := str(source.get("style", "")).to_lower()
+		var phrase := style.get_slice(",", 0)
+		if "letters" in phrase or "neon" in phrase:
+			ink = _gf_colour(phrase, ink)
+		elif not phrase.is_empty():
+			paint = _gf_colour(phrase, paint)
+			ink = _gf_colour(style.get_slice(",", 1), ink)
+	if word.is_empty():
+		var short: Array[String] = []
+		for name: String in names:
+			if name.replace(" ", "").length() <= 12:
+				short.append(name)
+		word = short[posmod(seed, short.size())]
+	if previous.a > 0.0 and _gf_paints_close(previous, paint):
+		for i in GF_ROW_BOARDS.size():
+			paint = Color(GF_ROW_BOARDS[posmod(seed + i, GF_ROW_BOARDS.size())])
+			if not _gf_paints_close(previous, paint):
+				break
+	var v := row.face + 0.045
+	var lo := span.x + GF_BOARD_MARGIN
+	var hi := span.y - GF_BOARD_MARGIN
+	ink = _shop_sign_ink(paint, ink)
+	kit_face(v)
+	kit_shop_sign(lo, hi, row.sign_top - row.sign_h, row.sign_top, word, "band", paint, ink, true)
+	kit_face(row.face)
+	return {"u": Vector2(lo, hi), "paint": paint, "ink": ink, "v": v + 0.055, "text": word}
+
+
+static func _gf_paints_close(a: Color, b: Color) -> bool:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length_squared() < 0.035
+
+
+## Turn the craft silhouette into an enamel badge inside the sash. All of its faces
+## sit behind the common board plane, so a view from either end cannot put it over lettering.
+func _gf_row_emblem(row: GroundRow, rec: Dictionary, unit: Dictionary, source: Dictionary, seed: int) -> void:
+	if not unit.get("blade", false) and not source.has("blade"):
+		return
+	var span: Vector2 = rec.u
+	var width := span.y - span.x
+	if width < 1.4 or rec.spring - rec.sill < 1.05:
+		return
+	var kind := str(unit.get("blade", "disc"))
+	if kind == "true":
+		kind = str(kit_shop_trade(str(unit.get("trade", ""))).get("blade", "disc"))
+	if kind == "board" or kind == "cube":
+		kind = "disc"
+	var side := 1.0 if posmod(seed, 2) == 0 else -1.0
+	var mid := (span.x + span.y) * 0.5 + side * minf(width * 0.27, (width - 1.25) * 0.5)
+	var origin := _o
+	var axis := _a
+	var out := _b
+	_o = _w(mid - 0.625, row.glass + 0.19)
+	_a = -out
+	_b = axis
+	kit_shop_blade(0.0, rec.spring - 0.51, kind, "", Color("#703943"), GF_CREAM, false, true)
+	_o = origin
+	_a = axis
+	_b = out
+
+
 ## Number plates belong to the entrance, never to the shop sign band.
 func _gf_number(row: GroundRow, u: float, y: float, number: String, room: float) -> void:
 	var half := minf(room * 0.5, maxf(0.2, 0.09 * number.length() + 0.04))
@@ -1620,6 +1828,17 @@ func _gf_fittings(row: GroundRow, l: float, r: float, g: float, trade: String, s
 ## A plain wall is pierced at measured centres. Trim and jambs stop at the spring of the arch.
 func _gf_bay(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, head: String, trade: String, s: int) -> Dictionary:
 	var kind: String = unit.get("k", "shop")
+	if kind == "poster_case":
+		var v := row.face + 0.075
+		var y := g + 0.83
+		var h := minf(row.top - 0.3, y + 1.38)
+		_gf_plaster(row, l, r, g + 0.49, row.top)
+		_kquad(l, r, row.foot, g + 0.49, row.face, row.base)
+		_kquad(l, r, y, h, v, GF_IRON)
+		var paper := Color("#e6c699")
+		_kquad(l + 0.07, r - 0.07, y + 0.07, h - 0.07, v + 0.018, paper)
+		_gf_poster(l + 0.07, r - 0.07, y + 0.07, h - 0.07, v + 0.018, paper, s)
+		return {"u": Vector2(l, r), "kind": kind, "threshold": g, "sill": y, "head": h, "clear_head": h, "spring": h}
 	if kind == "garage":
 		var height := minf(row.head, g + 3.15)
 		_gf_garage(row, l, r, g, height)
@@ -1627,7 +1846,7 @@ func _gf_bay(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, hea
 				"clear_head": height, "spring": height}
 	var gate := kind == "gate"
 	var entry := gate or kind == "door"
-	var sill := g if entry else g + 0.59
+	var sill := g if entry else g + float(unit.get("sill", 0.59))
 	var y := g + 0.12 if entry else sill
 	var h := minf(row.head, g + 3.49)
 	var rise := 0.0
@@ -1641,10 +1860,12 @@ func _gf_bay(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, hea
 	if gate and not unit.get("closed", false):
 		_gf_gate(row, l, r, g, spring, rise)
 	else:
-		var wall := row.second if l >= row.split else row.stone
+		var wall := _gf_wall_paint(row, l)
 		var mode := _lit_flat((l + r) * 0.5, y) if trade.is_empty() else kit_shop_glass(trade, s)
 		if unit.get("dark", false) or unit.get("closed", false):
 			mode = GF_DARK
+		elif row.street_row:
+			mode = GF_ROW_GLASS[int(unit.get("interior", 0)) % 3]
 		if rise > 0.0:
 			_gf_arch(row, l, r, spring, rise, row.glass, GF_IRON, mode)
 		else:
@@ -1669,7 +1890,8 @@ func _gf_bay(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, hea
 		if not entry:
 			# The sill slab itself supplies the upper ten centimetres of the lower frame.
 			_kquad(l - 0.14, r + 0.14, sill - 0.14, sill - 0.1, v, row.trim)
-	_gf_inscriptions(row, l, r, spring, h, unit)
+	if not row.street_row:
+		_gf_inscriptions(row, l, r, spring, h, unit)
 	if unit.has("garland"):
 		# On a gate the leaves start over the corner guards, which stand as far out as the petals.
 		_gf_balloons(row, l, r, sill + (0.66 if gate else 0.0), spring, rise, Color(unit.garland))
@@ -1700,6 +1922,8 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 	row.stone = Color(spec.get("base", row.stone))
 	row.second = Color(spec.get("base2", row.stone))
 	row.split = l + float(spec.get("split", INF))
+	row.street_row = spec.get("street_row", false)
+	row.wall_paints = spec.get("wall_paints", [])
 	row.framed = spec.has("frame") or spec.get("white_frames", false)
 	if spec.get("white_frames", false):
 		row.trim = Color("#fff8ea")
@@ -1708,7 +1932,12 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 	row.head = minf(row.top - 0.36, maxf(row.top - 0.94, highest + 2.56))
 	row.sign_h = clampf(row.sign_top - row.head - 0.02, 0.52, 0.69)
 	# Short of both ends, or the lip flickers against a neighbour that stands further out.
-	_gf_lip(l + 0.006, r - 0.006, row.face, row.face + 0.19, row.top - 0.135, row.top, row.stone.lightened(0.32))
+	if row.street_row and not row.wall_paints.is_empty():
+		for paint: Array in row.wall_paints:
+			_gf_lip(maxf(l + 0.006, paint[0]), minf(r - 0.006, paint[1]), row.face, row.face + 0.12,
+					row.top - 0.135, row.top, (paint[2] as Color).lightened(0.14))
+	else:
+		_gf_lip(l + 0.006, r - 0.006, row.face, row.face + 0.19, row.top - 0.135, row.top, row.stone.lightened(0.32))
 	# Carry the top bed across the lintels. The courses below break at each opening.
 	if float(spec.get("courses", 0.0)) >= 0.14:
 		_kquad(l, r, row.head + 0.035, row.head + 0.065, row.face + 0.024, row.stone.darkened(0.31))
@@ -1718,6 +1947,10 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 	var last := l
 	var last_g := highest
 	var number := str(spec.get("number", ""))
+	var sources := _gf_row_sign_sources(units, spec.get("signs", [])) if row.street_row else {}
+	var previous := Color.TRANSPARENT
+	var flat := posmod(seed, 4)
+	var retail := posmod(seed, 3)
 	for i: int in order:
 		var unit := units[i]
 		var g := levels[i] if i < levels.size() else _g
@@ -1729,8 +1962,31 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 		var s := hash([seed, i])
 		var trade := str(unit.get("trade", ""))
 		trade = GF_SURVEY_TRADES.get(trade, trade)
+		if row.street_row:
+			if unit.k == "shop" or (unit.k == "window" and not trade.is_empty()):
+				unit.interior = retail % 3
+				retail += 1
+			elif unit.k == "window":
+				unit.interior = flat % 4
+				flat += 1
+			else:
+				unit.interior = posmod(s, 3)
 		_gf_ashlar(row, last, a, g if last == l else (g + last_g) * 0.5, spec)
 		var rec := _gf_bay(row, a, b, g, unit, spec.get("head", "flat"), trade, s)
+		if row.street_row:
+			var source: Dictionary = sources.get(i, {})
+			if unit.has("venue_sign"):
+				var sign_width := float(unit.venue_sign.w)
+				var sign_height := minf(row.sign_h, row.sign_top - row.head - 0.025)
+				rec.venue_sign = {"id": unit.venue_sign.id,
+						"box": Rect2(u - sign_width * 0.5, row.sign_top - sign_height, sign_width, sign_height)}
+			elif unit.k == "shop" or not source.is_empty():
+				var board := _gf_row_board(row, rec.u, unit, source, s, previous)
+				rec.board = board
+				previous = board.paint
+				_gf_row_emblem(row, rec, unit, source, s)
+			if unit.k in ["shop", "window"]:
+				rec.interior = Vector2i(0 if trade.is_empty() else 1, unit.interior)
 		records.append(rec)
 		var plate := str(unit.get("number", number if rec.kind in ["door", "gate"] else ""))
 		if not plate.is_empty():
@@ -1746,10 +2002,23 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 	_gf_ashlar(row, last, r, last_g, spec)
 	if not number.is_empty():
 		_gf_number(row, (last + r) * 0.5, last_g + 2.12, number, maxf(r - last - 0.05, 0.35))
-	_gf_boards(row, l, r, spec, records, highest)
+	if not row.street_row:
+		_gf_boards(row, l, r, spec, records, highest)
 	_gf_extras(row, l, r, spec, records)
 	# A pair of matching awnings shares the lower rail even when the sign sits over just one.
 	var awnings: Array = spec.get("awnings", [])
+	if row.street_row:
+		for awning: Dictionary in awnings:
+			for rec in records:
+				if rec.kind not in ["window", "shop", "door"]:
+					continue
+				var from := maxf(float(awning.span[0]), rec.u.x - l)
+				var to := minf(float(awning.span[1]), rec.u.y - l)
+				var y := row.sign_top - row.sign_h - 0.06
+				if to - from >= 0.65 and y - highest >= 2.72:
+					var cloth := awning.merged({"span": [from, to], "short": true}, true)
+					_gf_canvas(row, l, cloth, y, highest)
+		awnings = []
 	var lowered := {}
 	for awning: Dictionary in awnings:
 		for board: Dictionary in spec.get("signs", []):

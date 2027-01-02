@@ -89,7 +89,7 @@ func build() -> void:  # a coroutine: frames pass between its parts under the ti
 	if not _sk.has("patelnia"):
 		return
 	# SUNKEN's own order (the ring as built may be turned round): MURALS count in it.
-	var ring := PackedVector2Array(MapBuilderStatic.SUNKEN[0]["ring"])
+	var ring := PackedVector2Array(MapBuilderStatic.sunk_spec("patelnia")["ring"])
 	_ring = ring
 	_rng.seed = 873
 	var st := SurfaceTool.new()

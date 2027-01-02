@@ -13,8 +13,11 @@ extends "res://scripts/place.gd"
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const RoadPosts := preload("res://scripts/road_posts.gd")
+const StreetKit := preload("res://scripts/street_kit.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 const FILE := "res://data/street_details.json"
+const KIT_FILE := "res://data/street_kit.json"
 ## The cell size of one mesh (places.gd CELL: a quarter of a map sector).
 const CELL := 256.0
 ## Footprint halves (x, z) of the pad under a tall prop, and of the car's box for the solid ones.
@@ -39,6 +42,18 @@ static func load_items() -> Array:
 	if parsed is Dictionary and (parsed as Dictionary).has("items"):
 		return parsed["items"]
 	return []
+
+
+## Rows are separate from the older furniture and never enter its collision path.
+static func load_kit() -> Array:
+	if not FileAccess.file_exists(KIT_FILE):
+		return []
+	var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string(KIT_FILE))
+	return rows if rows is Array else []
+
+
+static func cell_of(item: Array) -> Vector2i:
+	return Vector2i(floori(float(item[1]) / CELL), floori(float(item[2]) / CELL))
 
 
 ## Adds one item's pieces to `st` at `xf` (a pad first for the tall kinds).
@@ -84,12 +99,16 @@ func build() -> void:
 	for item: Array in load_items():
 		if RoadPosts.falls_apart(item[0], str(item[4])):
 			continue  # one instance each in the sector, so that it can fall (map_builder.gd)
-		var x := float(item[1])
-		var z := float(item[2])
-		var key := Vector2i(floori(x / CELL), floori(z / CELL))
+		var key := cell_of(item)
 		if not cells.has(key):
 			cells[key] = []
 		(cells[key] as Array).append(item)
+	var kit_cells := {}
+	if bool(Tiers.value(Tiers.HIGH, "street_kit", true)):
+		for item: Array in load_kit():
+			var key := cell_of(item)
+			(kit_cells.get_or_add(key, []) as Array).append(item)
+			cells.get_or_add(key, [])
 	var body := StaticBody3D.new()
 	body.name = "StreetDetailSolids"
 	body.set_meta(&"solid", &"prop")  # the city objects plan's solid class (solidity.gd)
@@ -116,6 +135,19 @@ func build() -> void:
 				shape.transform = Transform3D(xf.basis, xf.origin + Vector3.UP * 1.2)
 				body.add_child(shape)
 			count += 1
-		pour(st, false, "StreetDetails_%d_%d" % [key.x, key.y])
+		# Preserve the existing Places batch even if an addition changes the cell mesh bounds.
+		var anchor := Vector2(key) * CELL + Vector2.ONE * CELL * 0.5
+		if not (cells[key] as Array).is_empty():
+			var centre := st.get_aabb().get_center()
+			anchor = Vector2(centre.x, centre.z)
+		for item: Array in kit_cells.get(key, []):
+			var x := float(item[1])
+			var z := float(item[2])
+			var y: float = float(item[5]) if item.size() == 6 else map.ground_height(x, z)
+			var xf := Transform3D(Basis(Vector3.UP, float(item[3])), Vector3(x, y, z))
+			StreetKit.add_item(st, str(item[0]), xf, item[4])
+		if kit_cells.has(key):
+			st.index()
+		pour(st, false, "StreetDetails_%d_%d" % [key.x, key.y], anchor)
 		meshes += 1
 	part(body)

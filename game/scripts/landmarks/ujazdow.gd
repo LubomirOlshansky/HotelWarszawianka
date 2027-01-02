@@ -1487,6 +1487,8 @@ const FT_BOUNDARY := [
 
 # Rounded OSM footprint centres. Each profile is eave height, roof rise, and roof inset.
 # The LoD2 roof grid and the photo attributions are in the spec's massing table.
+## The flat-roofed houses a driver sees over the fence (Koszykowa, Krzywickiego).
+const FT_BY_THE_FENCE := [Vector2i(-1909, 1177), Vector2i(-1654, 1539)]
 const FT_PROFILES := {
 	Vector2i(-1713, 1545): Vector3(3.5, 0, 0),  # Southeast kiosk
 	Vector2i(-1724, 1518): Vector3(3.45, 0.35, 1.5),  # Southeast service range
@@ -1704,9 +1706,37 @@ func _ft_building(ring: PackedVector2Array, at: Vector2, key: Vector2i, part: Di
 				# The small repeated chambers get one dark leaf facing their service lane.
 				var width := _ft_face(ring, at - FT_SOUTH * 4.0)
 				kit_panes([width * 0.5], [_g + 0.12], 1.35, 1.52, FT_IRON, 0.05, false)
+			elif FT_BY_THE_FENCE.has(key):
+				_ft_flat_house(ring, profile.x)
 			_ft_profile(ring, base, profile)
 	if float(part["mh"]) < 1.0:
 		_collide(ring)
+
+
+## The flat-roofed brick houses by the fence: tall windows along
+## the long walls and an iron door in the longest, so that from the street none is a bare brick cube.
+func _ft_flat_house(ring: PackedVector2Array, eave: float) -> void:
+	var longest := 0.0
+	for i in ring.size():
+		longest = maxf(longest, ring[i].distance_to(ring[(i + 1) % ring.size()]))
+	var door := false
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if a.distance_to(b) < 4.6:
+			continue
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark")
+		var bays := maxi(1, roundi(width / 3.9))
+		for k in bays:
+			var u := (k + 0.5) * width / bays
+			if not door and width > longest - 0.1 and k == bays / 2:
+				door = true
+				kit_panes([u], [_g + 0.12], 1.2, 2.1, FT_IRON, 0.05, false)
+			else:
+				var sill := _g + minf(1.2, eave - 1.6)
+				kit_panes([u], [sill - 0.1], 1.05, 1.35, FT_STONE, 0.03, false)
+				kit_panes([u], [sill], 0.82, 1.15, PAL_GLASS_DARK, 0.06, false)
 
 
 func _ft_profile(ring: PackedVector2Array, base: float, profile: Vector3) -> void:
@@ -7680,7 +7710,7 @@ func _pauza_residential_faces(body: PackedVector2Array, upper: PackedVector2Arra
 		var width := kit_front_out(a, b, _out(upper, a, b))
 		var street := i in [0, 2]
 		var centers: Array = kit_rhythm(0.50, width - 0.50, rhythms[0 if i == 0 else 2]) if street \
-				else _spread(0.50, width - 0.50, maxi(1, roundi(width / 4.4)))
+				else _spread(0.50, width - 0.50, maxi(1, roundi(width / 3.9)))
 		kit_night("flats_warm", 20.3)
 		kit_flat(5.6)
 		kit_casements(centers, [_g + 17.52], 1.94, 0.75, PAUZA_FRAME, PAUZA_GLASS, Bars.NONE, false)

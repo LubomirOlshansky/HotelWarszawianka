@@ -367,9 +367,11 @@ streamquit           smoke
 streamrace           smoke
 streetads            quick
 streetdetails        quick
+streetkit            smoke
 streetmesh           roads
 streetpass           quick
 streetrecords        quick
+streetrows           smoke
 streets              roads
 streetskits          quick
 strikerlift          quick
@@ -401,6 +403,7 @@ trafficbodies        quick
 trafficlevels        smoke
 trafficsounds        quick
 trains               quick
+trambeds             quick
 tramfleet            quick
 tramstops            quick
 treepaths            smoke

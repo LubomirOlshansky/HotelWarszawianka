@@ -152,6 +152,10 @@ func _flooded(mode: float) -> float:
 
 ## Set while a site is built whose drawn low walls all have to stop a car (landmarks/common.gd `_close_low_walls`).
 var _close_low := false
+## On: an upright face without wall coordinates tells the lamps its height too (carved stone is black at night without it).
+var _lamp_uv := false
+## The lowest height stone walls tell the lamps: a pale house burns its shops and signs out to white at the pavement's own.
+var _lamp_floor := 0.0
 var _low_walls := PackedVector3Array()
 
 
@@ -172,6 +176,12 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector
 		uc = tu
 	if _flood and _flood_top > 0.0 and top > 0.0:
 		top = _flood_top
+	var low := _lamp_floor if floorf(_mode) == M_STONE else 0.0
+	if (_lamp_uv and ua == Vector2(-1, -1) and absf(n.y) < 0.75) or (low > 0.0 and ua.x >= 0.0):
+		top = maxf(maxf(top, maxf(a.y, maxf(b.y, c.y)) - _g), low + 0.6 if low > 0.0 else 0.0)
+		ua = Vector2(maxf(ua.x, 0.0), maxf(a.y - _g, low))
+		ub = Vector2(maxf(ub.x, 0.0), maxf(b.y - _g, low))
+		uc = Vector2(maxf(uc.x, 0.0), maxf(c.y - _g, low))
 	var uv2 := Vector2(_flooded(_mode), top)
 	st.set_color(col)
 	st.set_normal(n)
@@ -841,8 +851,7 @@ func kit_rooflight_grid(rect: Rect2, y: float, cells: Vector2i, frame: Color, gl
 	_mode = keep
 
 
-## A hipped roof over a local rectangle: from the eaves at y up `rise` to a ridge along the
-## longer side.
+## A hipped roof over a local rectangle: from the eaves at y up `rise` to a ridge along the longer side.
 func _hip(cu: float, cv: float, hu: float, hv: float, y: float, rise: float, col: Color) -> void:
 	var keep := _mode
 	_mode = M_STONE
@@ -969,10 +978,9 @@ static func unpack_pane(m: float) -> Vector3:
 	return Vector3(cls, (floorf(r) + 0.5) / ranks, (floorf(pick) + 0.5) / pick_bins)
 
 
-## Sets the pane pattern until the next profile or site: one of
-## NIGHT_PROFILES (the spec's "Profile:" line). `top` is the front's top over the ground, for the
-## profiles that treat the top floors apart (panel_estate), or the height of the busy floor's windows
-## (night_shift); 0 = not known. Costs nothing.
+## Sets the pane pattern until the next profile or site: one of NIGHT_PROFILES (the spec's "Profile:" line). `top` is
+## the front's top over the ground, for the profiles that treat the top floors apart (panel_estate), or the height of
+## the busy floor's windows (night_shift); 0 = not known. Costs nothing.
 func kit_night(profile: String, top := 0.0) -> void:
 	assert(profile in NIGHT_PROFILES, "kit_night: no profile %s" % profile)
 	_night = profile
@@ -1358,10 +1366,9 @@ static func kit_glass_mode(profile_id: int) -> float:
 	return M_GLASS + float(profile_id) / 128.0
 
 
-## Tall window bays along a ring's walls: a pane `w` wide every `step` metres (the walls'
-## piers between them), from h0 to h1 over the ground, 0.07 m proud of the wall, in the
-## curtain-wall glass (M_GLASS: a transom every 4 m, some lit at night); none where a bay's
-## foot falls in `skip` (a block standing in front of that wall).
+## Tall window bays along a ring's walls: a pane `w` wide every `step` metres (the walls' piers between them), from h0
+## to h1 over the ground, 0.07 m proud of the wall, in the curtain-wall glass (M_GLASS: a transom every 4 m, some lit at
+## night); none where a bay's foot falls in `skip` (a block standing in front of that wall).
 func _bays(ring: PackedVector2Array, h0: float, h1: float, step: float, w: float, col: Color,
 		skip := PackedVector2Array(), mode := M_GLASS) -> void:
 	var keep := _mode
@@ -1773,10 +1780,9 @@ func kit_bands(u0: float, u1: float, y0: float, y1: float, step: float, col: Col
 		y += step
 
 
-## A string course or sill band from u0 to u1: a box `proud` metres out of the face, `h` tall,
-## its foot at y (absolute). `flash` (alpha > 0) lays a dark metal flashing 7 cm thick on its top,
-## a little proud of its front and ends (the sheet-metal cornice tops of a renovated plaster front,
-## Sobór św. Marii Magdaleny): 10 triangles more.
+## A string course or sill band from u0 to u1: a box `proud` metres out of the face, `h` tall, its foot at y (absolute).
+## `flash` (alpha > 0) lays a dark metal flashing 7 cm thick on its top, a little proud of its front and ends (the
+## sheet-metal cornice tops of a renovated plaster front, Sobór św. Marii Magdaleny): 10 triangles more.
 func kit_ledge(u0: float, u1: float, y: float, h: float, col: Color, proud := 0.08, flash := Color(0, 0, 0, 0)) -> void:
 	_kbox(u0, u1, _face - 0.04, _face + proud, y, y + h, col)
 	if flash.a > 0.0:
@@ -1815,9 +1821,8 @@ func kit_cornice_ring(ring: PackedVector2Array, y: float, col: Color, h := 0.5, 
 	_ring_slab(ring, y, y + h, proud, col)
 
 
-## What stands on the cornice from u0 to u1, foot at y (absolute), `h` tall: `WALL` a plain
-## parapet with a coping; `BALUSTRADE` a plinth, a shaded baluster field, a rail and a pier
-## about every 3 m (two at the ends).
+## What stands on the cornice from u0 to u1, foot at y (absolute), `h` tall: `WALL` a plain parapet with a coping;
+## `BALUSTRADE` a plinth, a shaded baluster field, a rail and a pier about every 3 m (two at the ends).
 func kit_attic(u0: float, u1: float, y: float, col: Color, h := 1.0, kind := Attic.BALUSTRADE) -> void:
 	var vc := _face - 0.02
 	if kind == Attic.WALL:
@@ -1871,23 +1876,20 @@ var kit_flights: Array[Dictionary] = []
 enum StairSide { NONE, CLOSED, PARAPET }
 
 
-## A straight stone flight (Kino Muranów, 2026-12-20: its boxes stacked 0.41 m risers from the
-## ground and its rails floated off the treads). In plan from `foot` (the middle of the first
-## riser's line) up to `top` (the middle of the flight's top end), `width` across, from y0 (the
-## ground at the foot) to y1 (the landing at the top) in `risers` equal risers: riser k stands at
-## k goings from the foot, tread k on it, the last tread is the top landing's first strip (so a
-## ground that ramps from foot to top under it stays under every tread). Each tread is one quad at
-## its level and each riser one quad (no boxes down to the ground). `left` and `right` (seen
-## going up) say what closes each side (StairSide): a PARAPET is a solid wall `cheek_w` thick
-## outside the treads, its top `parapet_h` over the nosing line and level along the landing
-## strip, its foot at `base` (the ground's lowest point beside it less 0.3, by default y0 - 0.3);
-## CLOSED a stone face from `base` up to each tread. `rails` (1 left, 2 right, 4 the middle)
-## adds steel tube rails `rail_h` over the nosing line on posts at most 1.5 m apart, each post
-## standing on a tread. `channel` > 0 lays a pram ramp's concrete channel that far left of the
-## middle (OSM `rp`). `land` is the height the landing beyond the top has (the checks compare).
-## Returns the flight's record (also kept in `kit_flights`): foot, top, dir, width, y0, y1, land,
-## rise, going, risers, treads [[d0, d1, y]], parapets [[d, top]] and rails [[d, y]] at every
-## nosing, posts [[d, foot_y]], and `plan` (its footprint with the parapets) for colliders.
+## A straight stone flight (Kino Muranów, 2026-12-20: its boxes stacked 0.41 m risers from the ground and its rails
+## floated off the treads). In plan from `foot` (the middle of the first riser's line) up to `top` (the middle of the
+## flight's top end), `width` across, from y0 (the ground at the foot) to y1 (the landing at the top) in `risers` equal
+## risers: riser k stands at k goings from the foot, tread k on it, the last tread is the top landing's first strip (so
+## a ground that ramps from foot to top under it stays under every tread). Each tread is one quad at its level and each
+## riser one quad (no boxes down to the ground). `left` and `right` (seen going up) say what closes each side
+## (StairSide): a PARAPET is a solid wall `cheek_w` thick outside the treads, its top `parapet_h` over the nosing line
+## and level along the landing strip, its foot at `base` (the ground's lowest point beside it less 0.3, by default y0 -
+## 0.3); CLOSED a stone face from `base` up to each tread. `rails` (1 left, 2 right, 4 the middle) adds steel tube rails
+## `rail_h` over the nosing line on posts at most 1.5 m apart, each post standing on a tread. `channel` > 0 lays a pram
+## ramp's concrete channel that far left of the middle (OSM `rp`). `land` is the height the landing beyond the top has
+## (the checks compare). Returns the flight's record (also kept in `kit_flights`): foot, top, dir, width, y0, y1, land,
+## rise, going, risers, treads [[d0, d1, y]], parapets [[d, top]] and rails [[d, y]] at every nosing, posts [[d,
+## foot_y]], and `plan` (its footprint with the parapets) for colliders.
 func kit_stair_flight(foot: Vector2, top: Vector2, y0: float, y1: float, width: float, risers: int,
 		stone: Color, left := StairSide.NONE, right := StairSide.NONE, parapet_h := 0.95,
 		parapet_col := Color(0, 0, 0, 0), base := NAN, rails := 0, rail_h := 0.9, cheek_w := 0.35,
@@ -2136,15 +2138,13 @@ func kit_round_sconce(u: float, y: float, radius: float, metal: Color, bulb: Col
 				_face + 0.09, bulb, M_LAMP)
 
 
-## A free column at u, v (local metres), from y0 to y1 (absolute), shaft radius `r`: `TUSCAN` a
-## square plinth, an 8-sided shaft and a square capital; `CORINTHIAN` a 6-sided shaft with a
-## flared capital under a square abacus; `DORIC` no base, an 8-sided fluted shaft tapering to 0.82 r
-## (its faces alternate light and shade, so the flutes read from the camera), a flared echinus and a
-## square abacus (the railway directorate's portico on Targowa, 2026-12-19).
-## FLUTED_CORINTHIAN has a square plinth, a shaded shaft and a pleated capital.
-## ARCADE is a tapered shaft between a step and a slab. BELL_CORINTHIAN has shaded facets and a
-## bell capital that can take a contrasting stone colour (`capital`). ROUND is an eight-sided
-## shaft without a base or capital, between the pavement and a soffit.
+## A free column at u, v (local metres), from y0 to y1 (absolute), shaft radius `r`: `TUSCAN` a square plinth, an
+## 8-sided shaft and a square capital; `CORINTHIAN` a 6-sided shaft with a flared capital under a square abacus; `DORIC`
+## no base, an 8-sided fluted shaft tapering to 0.82 r (its faces alternate light and shade, so the flutes read from the
+## camera), a flared echinus and a square abacus (the railway directorate's portico on Targowa, 2026-12-19).
+## FLUTED_CORINTHIAN has a square plinth, a shaded shaft and a pleated capital. ARCADE is a tapered shaft between a step
+## and a slab. BELL_CORINTHIAN has shaded facets and a bell capital that can take a contrasting stone colour
+## (`capital`). ROUND is an eight-sided shaft without a base or capital, between the pavement and a soffit.
 func kit_column(u: float, v: float, y0: float, y1: float, col: Color, r := 0.4, order := Order.TUSCAN,
 		capital := Color.TRANSPARENT) -> void:
 	if order == Order.ARCADE or order == Order.BELL_CORINTHIAN:
@@ -2283,11 +2283,10 @@ func kit_oculus(u: float, y: float, r: float, trim: Color, proud := 0.06, glass 
 			_ktri(u, y, u + a.x, y + a.y, u + b.x, y + b.y, layer[1], layer[2])
 
 
-## One window at u: sill at y (absolute), the pane `h` tall and 2 * `hw` wide in `glass` (lit by
-## chance at night), `style` (`Win`) the surround in `trim`. Proportions are the kit's:
-## pane 5 cm proud; sill hw + 0.28 half wide, 0.30 deep, 0.16 tall under the pane; head hw + 0.20
-## half wide, 0.17 tall just over it; jambs 0.2 square at hw + 0.08; a hood hw + 0.28 half
-## wide to 0.30 over the pane; a two-step pediment on the head; an arched head of glass and trim.
+## One window at u: sill at y (absolute), the pane `h` tall and 2 * `hw` wide in `glass` (lit by chance at night),
+## `style` (`Win`) the surround in `trim`. Proportions are the kit's: pane 5 cm proud; sill hw + 0.28 half wide, 0.30
+## deep, 0.16 tall under the pane; head hw + 0.20 half wide, 0.17 tall just over it; jambs 0.2 square at hw + 0.08; a
+## hood hw + 0.28 half wide to 0.30 over the pane; a two-step pediment on the head; an arched head of glass and trim.
 func kit_window(u: float, y: float, h: float, style: Win, trim: Color, glass := PAL_GLASS_DARK, hw := 0.7,
 		sash := Color(0, 0, 0, 0)) -> void:
 	var f := _face
@@ -2321,10 +2320,9 @@ func kit_window(u: float, y: float, h: float, style: Win, trim: Color, glass := 
 		_lbox(u, f + 0.08, hw * 0.86, 0.12, top + 0.24, top + 0.50, trim)
 
 
-## A round-headed window anywhere on a wall (plan point `at` its foot's middle, the wall running
-## `along`, facing `out`): a surround in `trim` `band` m wider round the arch, 0.2 m under the sill,
-## and the glass from `y0` to the spring and round the half disc, lit by chance at night; a `mode`
-## (M_GLASS for a hall's big windows) replaces the chance.
+## A round-headed window anywhere on a wall (plan point `at` its foot's middle, the wall running `along`, facing `out`):
+## a surround in `trim` `band` m wider round the arch, 0.2 m under the sill, and the glass from `y0` to the spring and
+## round the half disc, lit by chance at night; a `mode` (M_GLASS for a hall's big windows) replaces the chance.
 func kit_round_window(at: Vector2, along: Vector2, out: Vector2, y0: float, spring: float, hw: float, trim: Color,
 		glass := PAL_GLASS_DARK, band := 0.22, mode := -1.0, segments := 4) -> void:
 	var l := _local(at)
@@ -2352,9 +2350,8 @@ func kit_fanlight(u: float, spring: float, radius: float, trim: Color, frame: Co
 	kit_ledge(u - outer - 0.10, u + outer + 0.10, spring - 0.15, 0.14, trim, 0.27)
 
 
-## A window in every bay (bay centres evenly between u0 and u1) on every sill height in `sills`
-## (absolute); `h` a float or an array with one per sill; `skip` holds `Vector2i(bay, floor)` to
-## leave out. Returns the bay centres.
+## A window in every bay (bay centres evenly between u0 and u1) on every sill height in `sills` (absolute); `h` a float
+## or an array with one per sill; `skip` holds `Vector2i(bay, floor)` to leave out. Returns the bay centres.
 func kit_window_grid(u0: float, u1: float, bays: int, sills: Array, h: Variant, style: Win, trim: Color,
 		glass: Color, hw: float, skip: Array = []) -> Array[float]:
 	var centres: Array[float] = []
@@ -2390,6 +2387,28 @@ func kit_paired_panes(cols: Array, rows: Array, w: float, h: float, glass: Color
 			var mode := _lit_flat(u, y)
 			_kquad(u - w * 0.5, u - 0.04, y, y + h, _face + 0.05, glass, mode)
 			_kquad(u + 0.04, u + w * 0.5, y, y + h, _face + 0.05, glass, mode)
+
+
+## One opening between u0 and u1 filled with `count` equal panes, `gap` apart so that the dark frame behind shows between
+## them, on the face `v` metres out (Warszawa Śródmieście's iron bays).
+func kit_split_panes(u0: float, u1: float, y0: float, y1: float, v: float, count: int, glass: Color, gap: float, mode: float) -> void:
+	var pitch := (u1 - u0 + gap) / count
+	for i in count:
+		var u := u0 + i * pitch
+		_kquad(u, u + pitch - gap, y0, y1, v, glass, mode)
+
+
+## One pane that shows a single sample of the pavilion glass, inside the shader's mullions (`mode`: M_PAVILION and its
+## shares), so a small or coloured pane never has a bar drawn across it (Domy Towarowe Centrum's stair towers).
+func kit_pavilion_pane(u0: float, u1: float, y0: float, y1: float, v: float, colour: Color, mode: float) -> void:
+	var a := _w(u0, v)
+	var b := _w(u1, v)
+	var keep := _mode
+	_mode = mode
+	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
+			Vector3(_b.x, 0.0, _b.y), colour, Vector2(0.24, 0.47), Vector2(0.84, 0.47),
+			Vector2(0.84, 3.7), Vector2(0.24, 3.7), y1 - _g)
+	_mode = keep
 
 
 ## A leaning wall panel (a, b at the foot, c, d at the top) facing `out`, with the facade UVs the
@@ -2429,8 +2448,7 @@ func kit_pier_windows(width: float, rows: Array, h: float, glass: Color, wide :=
 	kit_panes(narrows, rows, narrow, h, glass)
 
 
-## A ground-floor opening at u, 2 * `hw` wide: dark glass from y0 to y1 (absolute) and a lintel
-## band in `trim` over it.
+## A ground-floor opening at u, 2 * `hw` wide: dark glass from y0 to y1 (absolute) and a lintel band in `trim` over it.
 func kit_shop_bay(u: float, y0: float, y1: float, hw: float, trim: Color, glass: Color) -> void:
 	_kbox(u - hw, u + hw, _face - 0.01, _face + 0.05, y0, y1, glass)
 	_kbox(u - hw - 0.12, u + hw + 0.12, _face - 0.03, _face + 0.15, y1, y1 + 0.2, trim)
@@ -2572,12 +2590,11 @@ func kit_door(u: float, y: float, h: float, hw: float, trim: Color, leaf: Color,
 		_arch_panel(at, _a, _b, hw - 0.10, spring + 0.035, spring + 0.035, fanlight, 0.11, M_PAVILION)
 
 
-## A balcony at u on the storey whose sill is at y (absolute), 2 * `hw` wide and `depth` out of
-## the face: `IRON` a slab 0.20 thick, a top rail 0.85 to 0.92 over it on the front and both
-## sides, a bar every 0.42 m or closer; `STONE` a slab 0.28 thick, a solid balustrade 1.0 high
-## and 0.14 thick on the front and both sides, two brackets under it; `PARAPET` a slab and a
-## solid front wall 0.86 high with a coping, no sides; `ROUND` a half-ellipse rim 0.28 thick
-## (`depth` out, 2 * `hw` wide) over a dish 72 % its size and 0.46 deep, and a solid rail 0.96 high round its curve (Niecała 7's
+## A balcony at u on the storey whose sill is at y (absolute), 2 * `hw` wide and `depth` out of the face: `IRON` a slab
+## 0.20 thick, a top rail 0.85 to 0.92 over it on the front and both sides, a bar every 0.42 m or closer; `STONE` a slab
+## 0.28 thick, a solid balustrade 1.0 high and 0.14 thick on the front and both sides, two brackets under it; `PARAPET`
+## a slab and a solid front wall 0.86 high with a coping, no sides; `ROUND` a half-ellipse rim 0.28 thick (`depth` out,
+## 2 * `hw` wide) over a dish 72 % its size and 0.46 deep, and a solid rail 0.96 high round its curve (Niecała 7's
 ## stacks, 2026-11-26). `rail` is the railing, balustrade or wall.
 func kit_balcony(u: float, y: float, hw: float, kind: Balcony, rail: Color, slab: Color, depth := 1.0) -> void:
 	var v0 := _face + 0.01
@@ -2721,12 +2738,11 @@ func kit_lantern(u: float, v: float, y: float, h: float, r: float, wall: Color, 
 	_mode = keep
 
 
-## A dormer standing on a roof slope: a box `out`-ward facing (a unit plan step down the slope), its
-## front on the plan point `at` where the slope is `y` (absolute) high, 1.3 m wide and 1.5 m over the
-## slope at the front, its base 0.8 m under it and 1.8 m deep up the slope, in `body`; a small hip cap
-## over it; and a framed window 0.8 x 1.0 m in `trim` and `glass` (lit by chance at night). Cheeks are
-## the box's sides. `cover` is a GABLE's roof; SEGMENT is a wider cross sash under a low metal hood.
-## Keeps the caller's frame.
+## A dormer standing on a roof slope: a box `out`-ward facing (a unit plan step down the slope), its front on the plan
+## point `at` where the slope is `y` (absolute) high, 1.3 m wide and 1.5 m over the slope at the front, its base 0.8 m
+## under it and 1.8 m deep up the slope, in `body`; a small hip cap over it; and a framed window 0.8 x 1.0 m in `trim`
+## and `glass` (lit by chance at night). Cheeks are the box's sides. `cover` is a GABLE's roof; SEGMENT is a wider cross
+## sash under a low metal hood. Keeps the caller's frame.
 func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, glass := PAL_GLASS_DARK,
 		style := Dormer.HIP, cover := PAL_ROOF_DARK) -> void:
 	var keep_o := _o
@@ -2807,11 +2823,10 @@ func kit_barrel_dormer(at: Vector2, out: Vector2, y: float, width: float, rise: 
 	_mode = keep
 
 
-## A pointed dormer of a copper roof: a vertical triangle `w` wide and `h` tall standing on the
-## slope at the plan point `at` (the slope `y` high there, `out` the plan step down the slope,
-## `pitch` the slope's rise per plan metre), its two roof faces running back into the slope in
-## `roof`, the front in `roof` darkened and a small lit window in `glass`. 6 triangles: the rows of
-## triangular dormers on the Targowa directorate's roofs (2026-12-19). Keeps the caller's frame.
+## A pointed dormer of a copper roof: a vertical triangle `w` wide and `h` tall standing on the slope at the plan point
+## `at` (the slope `y` high there, `out` the plan step down the slope, `pitch` the slope's rise per plan metre), its two
+## roof faces running back into the slope in `roof`, the front in `roof` darkened and a small lit window in `glass`. 6
+## triangles: the rows of triangular dormers on the Targowa directorate's roofs (2026-12-19). Keeps the caller's frame.
 func kit_peak_dormer(at: Vector2, out: Vector2, y: float, w: float, h: float, pitch: float, roof: Color,
 		glass := PAL_GLASS_DARK, face := Color.TRANSPARENT) -> void:
 	var keep := _mode
@@ -2927,9 +2942,8 @@ func kit_small_barrel_dormer(at: Vector2, out: Vector2, y: float, pitch: float,
 # flat quads 2.5 cm apart (never through `_wall`: no coplanar cut, no wall-grid cost),
 # so a whole dressed window costs 6 to 14 triangles (docs/design/facade-kit.md section 3b).
 
-## Glazing bars of `kit_casement`: none; a mullion; a mullion and a transom two thirds up; a
-## transom with a mullion under it; two mullions (three leaves); a 3 by 2 grid of small panes;
-## diagonal leaded lozenges (diamond lattice).
+## Glazing bars of `kit_casement`: none; a mullion; a mullion and a transom two thirds up; a transom with a mullion
+## under it; two mullions (three leaves); a 3 by 2 grid of small panes; diagonal leaded lozenges (diamond lattice).
 enum Bars { NONE, MULLION, CROSS, TEE, THIRDS, GRID, DIAMOND, QUARTERS }
 ## Lean balcony kinds of `kit_balcony_run`: a pale glass balustrade; a solid plaster or panel
 ## parapet; a dark metal screen (bars read as one veil); open iron pickets; a raked wire screen;
@@ -2944,11 +2958,10 @@ var _flat_warm := false
 var _flat_dark := 0.0
 
 
-## Says how wide one flat is along the current front (metres; 0 = every window by itself): the
-## windows of one flat on one floor then share their night light, on or off together in one room
-## colour, as lived-in blocks really light up. Warm flats can use the pale amber tone throughout.
-## `dark` keeps that share of the flats that would light up unlit: a house glazed from wall to wall
-## (19. Dzielnica) otherwise glows as one lamp, since each lit pane is a whole room wide.
+## Says how wide one flat is along the current front (metres; 0 = every window by itself): the windows of one flat on
+## one floor then share their night light, on or off together in one room colour, as lived-in blocks really light up.
+## Warm flats can use the pale amber tone throughout. `dark` keeps that share of the flats that would light up unlit: a
+## house glazed from wall to wall (19. Dzielnica) otherwise glows as one lamp, since each lit pane is a whole room wide.
 ## Costs nothing. `kit_front` resets it.
 func kit_flat(width: float, warm_only := false, dark := 0.0) -> void:
 	_flat = maxf(width, 0.0)
@@ -2967,11 +2980,10 @@ func _lit_flat(u: float, y: float, bay_width := 1.6) -> float:
 	return pack_pane(int(pane.x), lerpf(_flat_dark, 1.0, pane.y), 0.70)
 
 
-## The light table of a filmed building (the Młotek light reel, 2026-12-22). A reel puts a site's key
-## in here before the city builds: `FacadeKit.reel_sites["smolna_10"] = []`. That site's windows,
-## shop glass and sign are then built dark, and each glowing pane is listed in the key's array:
-## {kind ("window", "shop" or "sign"), face, floor, flat, leaf, look (HomeLight), centre,
-## right, up, out, w, h} in world space, on the glass itself, so frames and mullions stay clear.
+## The light table of a filmed building (the Młotek light reel, 2026-12-22). A reel puts a site's key in here before the
+## city builds: `FacadeKit.reel_sites["smolna_10"] = []`. That site's windows, shop glass and sign are then built dark,
+## and each glowing pane is listed in the key's array: {kind ("window", "shop" or "sign"), face, floor, flat, leaf, look
+## (HomeLight), centre, right, up, out, w, h} in world space, on the glass itself, so frames and mullions stay clear.
 ## Empty in the game: nothing is listed and every light is built as always.
 static var reel_sites := {}
 var _reel: Variant = null
@@ -3023,10 +3035,9 @@ func _kquad(u0: float, u1: float, y0: float, y1: float, v: float, col: Color, mo
 	_mode = keep
 
 
-## Bay centres between u0 and u1 from a rhythm of relative widths, so a front keeps its real
-## grouping instead of an even grid: `kit_rhythm(0, 24, [2, 1, 1, 2, 1, 1, 2])` gives seven
-## centres, the wide bays twice the narrow ones. A negative width is a gap with no window (a
-## stairwell, a blind pier): it takes its room and gives no centre.
+## Bay centres between u0 and u1 from a rhythm of relative widths, so a front keeps its real grouping instead of an even
+## grid: `kit_rhythm(0, 24, [2, 1, 1, 2, 1, 1, 2])` gives seven centres, the wide bays twice the narrow ones. A negative
+## width is a gap with no window (a stairwell, a blind pier): it takes its room and gives no centre.
 func kit_rhythm(u0: float, u1: float, widths: Array) -> Array[float]:
 	var total := 0.0
 	for w in widths:
@@ -3043,13 +3054,12 @@ func kit_rhythm(u0: float, u1: float, widths: Array) -> Array[float]:
 	return out
 
 
-## A dressed window in flat layers at u, sill at y (absolute), the glass `h` tall and 2 * `hw`
-## wide: the frame in `frame` (7 cm round the glass: white PVC, dark aluminium, brown wood), a
-## shaded lip under the head and down the left jamb (reads as the reveal), the pane lit by chance
-## at night (by flat after `kit_flat`), glazing `bars` in the frame's colour, a pale sill line when
-## `sill`, and a flat surround band 0.16 m wide in `trim` when it is opaque. Set `lights` false
-## for unoccupied panes that keep their daytime glass. 6 triangles bare,
-## +2 the sill, +2 the surround, +2 to +6 the bars.
+## A dressed window in flat layers at u, sill at y (absolute), the glass `h` tall and 2 * `hw` wide: the frame in
+## `frame` (7 cm round the glass: white PVC, dark aluminium, brown wood), a shaded lip under the head and down the left
+## jamb (reads as the reveal), the pane lit by chance at night (by flat after `kit_flat`), glazing `bars` in the frame's
+## colour, a pale sill line when `sill`, and a flat surround band 0.16 m wide in `trim` when it is opaque. Set `lights`
+## false for unoccupied panes that keep their daytime glass. 6 triangles bare, +2 the sill, +2 the surround, +2 to +6
+## the bars.
 func kit_casement(u: float, y: float, h: float, hw: float, frame: Color, glass := PAL_GLASS_DARK,
 		bars := Bars.CROSS, sill := true, trim := Color(0, 0, 0, 0), lights := true) -> void:
 	var f := _face
@@ -3116,14 +3126,13 @@ func kit_casements(cols: Array, rows: Array, h: float, hw: float, frame: Color, 
 			kit_casement(float(cols[c]), float(rows[r]), h, hw, frame, glass, bars, sill, trim, lights)
 
 
-## Dresses the walls of `ring` that no street photograph shows: rows of ordinary windows on every wall
-## long enough, so a yard side seen from above is never a blank slab. A wall that passes within a metre
-## of a point in `done` is left alone (it has its own front, or a neighbour leans on it). `rows` are the
-## sill heights (absolute). `look` holds `h`, `hw`, `pitch` (metres between windows), `frame`, and if
-## wanted `glass`, `bars`, `sill`, `flat` (`kit_flat`; 0 = by itself), `margin`, `lights`, or `lean`
-## (a frame and a pane only, 4 triangles a window: a big block far from the street); with
-## `every` = n each n-th window is a balcony door behind a `rail` (Rail) in `rail_colour` on a `slab`,
-## `depth` deep, from the row `first` on. The same triangles as the parts it calls.
+## Dresses the walls of `ring` that no street photograph shows: rows of ordinary windows on every wall long enough, so a
+## yard side seen from above is never a blank slab. A wall that passes within a metre of a point in `done` is left alone
+## (it has its own front, or a neighbour leans on it). `rows` are the sill heights (absolute). `look` holds `h`, `hw`,
+## `pitch` (metres between windows), `frame`, and if wanted `glass`, `bars`, `sill`, `flat` (`kit_flat`; 0 = by itself),
+## `margin`, `lights`, or `lean` (a frame and a pane only, 4 triangles a window: a big block far from the street); with
+## `every` = n each n-th window is a balcony door behind a `rail` (Rail) in `rail_colour` on a `slab`, `depth` deep,
+## from the row `first` on. The same triangles as the parts it calls.
 func kit_plain_sides(ring: PackedVector2Array, rows: Array, look: Dictionary, done: Array = []) -> void:
 	var h: float = look["h"]
 	var hw: float = look["hw"]
@@ -3174,16 +3183,14 @@ const HOME_COOL := 0.81
 const HOME_TV := 0.93
 
 
-## A lived-in home's window at u, sill at y (absolute), the opening `h` tall and 2 * `hw` wide, in
-## casements side by side of the relative widths in `sashes` ([1, 1, 1, 1], [1, 2, 1, 2]) (F,
-## 2026-12-22: lit windows must read as homes, not as an office). Each sash is its own pane, all on
-## one night rank, so a room comes on whole. The shader (building.gdshader lived_in_room) draws the room
-## across the sashes: the lamp's pool, a bright ceiling, furniture on the sill, and what `light`
-## (HomeLight, by hash when AUTO) hangs there: nothing, side curtains, drawn ones, a half-lowered
-## blind, a TV, rarely a cool lamp; cloth shows pale by day. `rank` pins when it is lit (0 with the
-## first lamps, 1 never; below 0 by hash) and `seed` (0..1, below 0 by hash) the lamp's warmth and the
-## cloth: pass the same two for the windows of one flat. The frame shows between the sashes.
-## 4 triangles + 2 a sash, + 2 with a `sill`.
+## A lived-in home's window at u, sill at y (absolute), the opening `h` tall and 2 * `hw` wide, in casements side by
+## side of the relative widths in `sashes` ([1, 1, 1, 1], [1, 2, 1, 2]) (F, 2026-12-22: lit windows must read as homes,
+## not as an office). Each sash is its own pane, all on one night rank, so a room comes on whole. The shader
+## (building.gdshader lived_in_room) draws the room across the sashes: the lamp's pool, a bright ceiling, furniture on
+## the sill, and what `light` (HomeLight, by hash when AUTO) hangs there: nothing, side curtains, drawn ones, a
+## half-lowered blind, a TV, rarely a cool lamp; cloth shows pale by day. `rank` pins when it is lit (0 with the first
+## lamps, 1 never; below 0 by hash) and `seed` (0..1, below 0 by hash) the lamp's warmth and the cloth: pass the same
+## two for the windows of one flat. The frame shows between the sashes. 4 triangles + 2 a sash, + 2 with a `sill`.
 func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, frame: Color,
 		glass := PAL_GLASS_DARK, rank := -1.0, light := HomeLight.AUTO, sill := false, seed := -1.0) -> void:
 	var f := _face
@@ -3276,14 +3283,12 @@ func kit_shade(u0: float, u1: float, y: float, h: float, wall: Color, proud := 0
 	_kquad(u0, u1, y - h, y, _face + proud, wall.darkened(0.3))
 
 
-## A balcony run from u0 to u1 on the storey whose floor is at y (absolute), `depth` out of the
-## face: one slab 0.18 thick with its soffit, the shade it throws on the wall under it, and one
-## balustrade 1.05 high on the front and both ends: `GLASS` pale panels under a thin top rail,
-## `SOLID` a plaster or panel parapet with a coping line (bars when it is dark), `SCREEN` a row of dark bars, or `PICKET`
-## open metalwork with individual uprights, or `STONE_BALUSTERS` with shaped stone supports.
-## `rail` is the balustrade's colour, `slab` the slab's
-## edge. 20 triangles, plus up to six and two per upright for `PICKET`. `PICKETS` is open bars
-## at 0.25 m intervals with a thin handrail.
+## A balcony run from u0 to u1 on the storey whose floor is at y (absolute), `depth` out of the face: one slab 0.18
+## thick with its soffit, the shade it throws on the wall under it, and one balustrade 1.05 high on the front and both
+## ends: `GLASS` pale panels under a thin top rail, `SOLID` a plaster or panel parapet with a coping line (bars when it
+## is dark), `SCREEN` a row of dark bars, or `PICKET` open metalwork with individual uprights, or `STONE_BALUSTERS` with
+## shaped stone supports. `rail` is the balustrade's colour, `slab` the slab's edge. 20 triangles, plus up to six and
+## two per upright for `PICKET`. `PICKETS` is open bars at 0.25 m intervals with a thin handrail.
 func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, slab: Color,
 		depth := 1.2, wall := Color(0, 0, 0, 0)) -> void:
 	var v0 := _face + 0.01
@@ -3591,11 +3596,10 @@ func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, b
 	_mode = keep
 
 
-## A warm-lined recessed loggia at u on the storey whose floor is at y (absolute), 2 * `hw` wide
-## and `h` tall: a recess backing in `lining` with a shaded top soffit, floor-to-ceiling glazing in
-## a `frame` split into `panes` leaves (lit by flat after `kit_flat`), and a flush 1.02 m
-## balustrade (`GLASS`, `SOLID` or `SCREEN`) with its top rail. 12 triangles + 2 per mullion
-## (`panes - 1`); flat layers 2.5 cm apart, never cut into the wall (19. Dzielnica, 2026-12-20).
+## A warm-lined recessed loggia at u on the storey whose floor is at y (absolute), 2 * `hw` wide and `h` tall: a recess
+## backing in `lining` with a shaded top soffit, floor-to-ceiling glazing in a `frame` split into `panes` leaves (lit by
+## flat after `kit_flat`), and a flush 1.02 m balustrade (`GLASS`, `SOLID` or `SCREEN`) with its top rail. 12 triangles
+## + 2 per mullion (`panes - 1`); flat layers 2.5 cm apart, never cut into the wall (19. Dzielnica, 2026-12-20).
 func kit_framed_loggia(u: float, y: float, h: float, hw: float, lining: Color, frame: Color,
 		rail: Color, glass := PAL_GLASS_DARK, panes := 2, kind := Rail.GLASS, lights := true) -> void:
 	var f := _face

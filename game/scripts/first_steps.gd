@@ -17,7 +17,7 @@ const IDS := ["kebab", "ride", "race", "rescue", "heli", "police", "garage"]
 const Upgrades := preload("res://scripts/upgrades.gd")
 ## The list's words, the promise and the cards' words live in dialogue.json's group "first_steps"
 ## (TD-19: words go to the dialogue owner), one line per key ({"only": key}): `words(key)`.
-const DIALOGUE_PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const GROUP := "first_steps"
 const TITLE := ["PIERWSZE KROKI", "First steps"]
 const KEY := "fs_"
@@ -56,9 +56,7 @@ static func bought(cars: Dictionary, tune: Dictionary, nitro: bool) -> bool:
 ## (rivals.gd). [key, key] when the line is missing.
 static func words(key: String) -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGUE_PATH)) if FileAccess.file_exists(DIALOGUE_PATH) else null
-		var lines: Variant = d.get(GROUP, []) if d is Dictionary else []
-		for l: Variant in lines:
+		for l: Variant in LinesFile.lines(GROUP):
 			if l is Array and l.size() >= 3 and l[2] is Dictionary and l[2].has("only"):
 				_words[str(l[2]["only"])] = [str(l[0]), str(l[1])]
 	return _words.get(key, [key, key])

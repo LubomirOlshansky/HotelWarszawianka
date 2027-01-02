@@ -10,6 +10,7 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
+const Solidity := preload("res://scripts/solidity.gd")
 
 ## Marszałkowska's frame here: `s` metres north along the street from FRAME_O, `t` metres east
 ## of it (the east carriageway's middle is t 17, its kerb 21.6, the cycle path 26-28, the stores'
@@ -17,6 +18,13 @@ const Models := preload("res://scripts/models.gd")
 const FRAME_O := Vector2(-937.0, 210.1)
 const FRAME_S := Vector2(-0.34917, -0.93706)
 const FRAME_T := Vector2(0.93706, -0.34917)
+## The reserved kebab pitch on the western pavement north of Świętokrzyska.
+const KEBAB_PITCH := Vector2(-1124.5, -272.0)
+const KEBAB_PITCH_RADIUS := 6.0
+## The passage side of the department stores, shared with the Christmas curtains.
+const WIECHA_BACK_GLASS := 60.1
+## Half the oblong planter's depth across the passage.
+const WIECHA_GARDEN_HALF_DEPTH := 0.365
 ## [kind, s, t, extra]: extra is a colour for planters, parasols and the column. Each faces the
 ## street's middle (t 8, the tram tracks). Only where the first frame sees them: the stores'
 ## own fronts hide behind their 17 m boxes from the game's camera, so the first frame's furniture
@@ -68,23 +76,21 @@ const ITEMS := [
 	["plates", -67.5, 68.2, "PASAŻ WIECHA|CHMIELNA"],
 	["plates", -60.4, 73.5, "SKWER BROWNE'A"],
 	["stone", -63.2, 74.1, ""],
-	# Pasaż Wiecha behind the stores (items 4-5, 2026-11-02, the Mac photo report dt_pawilony):
-	# café gardens under white parasols in front of the pavilions (landmarks.gd `wiecha`), planters
-	# and black bollards across both ends. The pasaż runs between the stores' backs (t 62) and the
-	# pavilions' fronts (t 72-77; 93 by the square at Chmielna). Its white Y masts are PASAZ below.
-	["planter", 80.5, 70.2, "#e8a6b8"],
-	["cafe", 84.0, 69.6, "#f4f2ec"], ["cafe", 90.0, 69.6, "#f4f2ec"], ["cafe", 96.0, 69.6, "#f4f2ec"],
-	["planter", 101.0, 70.2, "#ffd23f"],
-	["planter", -1.0, 74.6, "#f4a261"],
-	["cafe", 3.0, 74.0, "#f4f2ec"], ["cafe", 9.0, 74.0, "#f4f2ec"], ["cafe", 15.0, 74.0, "#f4f2ec"],
-	["planter", 20.0, 74.6, "#e63946"],
+	# Pasaż Wiecha. Keep the café tables against the walls, outside the middle six metres.
+	# The eleven low planted boxes share this surface so building cut-away leaves them solid.
+	["garden", -160.0, 64.1, "#d87f88"], ["garden", -155.4, 64.1, "#e8b858"],
+	["garden", -146.0, 64.1, "#e6d9ca"], ["garden", -139.4, 64.1, "#d87f88"],
+	["garden", -130.4, 64.1, "#e8b858"], ["garden", -24.0, 64.1, "#e6d9ca"],
+	["garden", -21.0, 64.1, "#d87f88"], ["garden", -14.0, 64.1, "#e8b858"],
+	["garden", -9.5, 64.1, "#e6d9ca"], ["garden", -5.5, 64.1, "#d87f88"],
+	["garden", 5.0, 64.1, "#e8b858"],
+	["planter", 80.5, 74.1, "#e8a6b8"],
+	["cafe", 84.0, 74.0, "#f4f2ec"], ["cafe", 90.0, 74.0, "#f4f2ec"], ["cafe", 96.0, 74.0, "#f4f2ec"],
+	["planter", 101.0, 74.1, "#ffd23f"],
+	["cafe", -16.5, 73.9, "#f4f2ec"], ["cafe", -10.5, 73.9, "#f4f2ec"], ["cafe", -4.5, 73.9, "#f4f2ec"],
 	["cafe", -57.0, 89.5, "#f4f2ec"], ["cafe", -51.0, 89.5, "#f4f2ec"], ["cafe", -45.5, 89.5, "#f4f2ec"],
 	["planter", -48.0, 85.0, "#9b5de5"],
-	# Widok 26's café terrace on the pasaż (F's photos, 2026-11-19): parasols and planters in front of
-	# the dark-brown fast-food fronts at the corner of Aleje Jerozolimskie.
-	["planter", -132.0, 70.4, "#e07a5f"],
-	["cafe", -137.0, 69.8, "#f4f2ec"], ["cafe", -143.0, 69.8, "#f4f2ec"], ["cafe", -149.0, 69.8, "#f4f2ec"],
-	["planter", -154.0, 70.4, "#ffd23f"], ["planter", -160.0, 70.4, "#9b5de5"],
+	["cafe", -136.0, 73.2, "#f4f2ec"], ["cafe", -143.0, 64.1, "#f4f2ec"], ["cafe", -149.0, 64.1, "#f4f2ec"],
 	["bollards_x", -167.0, 67.5, ""], ["bollards_x", 113.0, 67.5, ""],
 ]
 ## Pasaż Wiecha in the frame above, [s0, s1, t0, t1]: from Aleje Jerozolimskie to the north end
@@ -106,11 +112,10 @@ const PASAZ_MASTS := [[-139.53, 66.57], [-115.47, 67.32], [-106.25, 72.35], [-79
 ## view is on the start (pedestrians.gd set_busy).
 const BUSY_BANDS := [[-200.0, 330.0, -30.0, -13.0], [-200.0, 330.0, 22.0, 37.0]]
 ## The round concrete tubs along the east kerb, the street's signature in every photo of 2024-26
-## (31 Dec 2026), as `s` in the frame at t TUB_T: by Junior and by the towers' pavilions. Left out:
+## (31 Dec 2026), as `s` in the frame: by Junior and by the towers' pavilions. Left out:
 ## the crossings, the kebab ring at s 151 with room to drive up to it, the lamps and the stop.
 const TUBS := [74.6, 79.2, 83.8, 88.4, 97.2, 101.8, 106.4, 111.0, 115.6, 120.2, 129.8,
 		196.0, 200.6, 228.4, 233.0]
-const TUB_T := 23.6
 const TUB_SIZE := Vector2(1.7, 1.45)
 const TUB_FLOWERS := ["#d8475a", "#f2c94c", "#e9e4f0"]
 ## The kinds that stand on a tram island (centrum.json `platforms`): on its top
@@ -124,6 +129,36 @@ const STREET_T := 8.0
 const SOLID := {"kiosk": Vector2(1.45, 1.1), "stall": Vector2(1.2, 0.9), "shelter": Vector2(2.15, 0.98),
 		"stone": Vector2(0.6, 0.4)}
 
+
+
+## The Sawa shop pavement uses the street datum so its exclusion and kerb meet the map.
+static func sawa_pavement() -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for p: Vector2 in [Vector2(-42.1, 20.95), Vector2(-36.0, 22.68), Vector2(80.45, 22.75),
+			Vector2(80.45, 38.6), Vector2(-42.1, 38.6)]:
+		ring.append(FRAME_O - FRAME_S * p.x + FRAME_T * p.y)
+	return ring
+
+
+## Granite from the arcade to the street. Follow the curved kerb at the north corner
+## and leave a joint at the straight kerb south of it.
+static func sawa_granite() -> PackedVector2Array:
+	var near := FRAME_O + FRAME_S * 42.1
+	var far := FRAME_O - FRAME_S * 80.3
+	return PackedVector2Array([near + FRAME_T * 22.0, Vector2(-930.50, 163.865),
+			Vector2(-929.93, 164.715), Vector2(-929.39, 165.575),
+			Vector2(-928.90, 166.455), Vector2(-928.45, 167.355),
+			Vector2(-928.08, 168.275), far + FRAME_T * 22.75,
+			far + FRAME_T * 36.5, near + FRAME_T * 36.7])
+
+
+## Low planting in the two strips of the tram median on the approach to Sawa.
+static func sawa_median() -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for p: Vector2 in [Vector2(102.1, 2.15), Vector2(57.1, 2.15),
+			Vector2(57.1, 13.55), Vector2(102.1, 13.55)]:
+		ring.append(FRAME_O + FRAME_S * p.x + FRAME_T * p.y)
+	return ring
 
 
 ## Builds the mesh and the colliders; `map` gives the ground (map_builder.ground_height).
@@ -157,6 +192,13 @@ func build() -> void:
 				Props.add_cafe_set(st, xf, Color(item[3]))
 			"planter":
 				Props.add_planter(st, xf, Color(item[3]))
+			"garden":
+				Props.add_planter(st, xf, Color("#516e38"), true)
+				var flower := Color(item[3])
+				for u: float in [-0.46, 0.05, 0.47]:
+					var top := 0.73 + 0.03 * absf(u)
+					Props.obox(st, xf * Vector3(u, top, 0.06 * signf(u)), xf.basis,
+							Vector3(0.17, 0.16, 0.18), flower)
 			"column":
 				Props.add_ad_column(st, xf, Color(item[3]))
 			"plates":
@@ -221,13 +263,30 @@ func _pasaz_masts(st: SurfaceTool) -> void:
 		count += 1
 
 
+## The world position of a tub at distance `s` along the street.
+static func tub_at(s: float) -> Vector2:
+	# The widened asphalt by Junior and the bus bay have different kerb lines.
+	# The bus bay also has a yellow stripe on the pavement side of its kerb.
+	var t := 23.6
+	if s < 150.0:
+		t = 24.5
+	elif s > 220.0:
+		t = 25.3
+	return FRAME_O + FRAME_S * s + FRAME_T * t
+
+
+## How far over the paving a tub stands: five are on the slab of Junior's bus stop (a `platform` line of the map).
+static func tub_lift(s: float) -> float:
+	return float(Solidity.type_row(&"platform")["height"]) if s > 100.0 and s < 121.0 else 0.0
+
+
 ## The tubs of TUBS: a bowl, a bush over its rim (each turned and sized a little differently) and
 ## its flowers. Drive-through like the other planters. ~75 triangles each.
 func _kerb_tubs(st: SurfaceTool) -> void:
 	var yaw := atan2(FRAME_S.x, FRAME_S.y) - PI * 0.5
 	for i in TUBS.size():
-		var p := FRAME_O + FRAME_S * float(TUBS[i]) + FRAME_T * TUB_T
-		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y), p.y))
+		var p := tub_at(TUBS[i])
+		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y) + tub_lift(TUBS[i]), p.y))
 		Props.add_planter_bowl(st, xf, TUB_SIZE, Color("#a9a398"))
 		var turned := xf.rotated_local(Vector3.UP, i * 1.9)
 		var high := 0.98 + 0.12 * (i % 3)

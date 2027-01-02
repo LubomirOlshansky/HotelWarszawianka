@@ -28,6 +28,9 @@ extends SceneTree
 ##      row over the walk and every stander on it, inside the deck's widest strip.
 ##  12. Rain: all three walking crowds hide their umbrellas when they end, and pedestrian
 ##      umbrellas receive the current people buffer only while it rains.
+##  13. The people on benches (bench_folk.gd): nobody sits in the rain; a car driven over a bench from
+##      twelve sides at three speeds, straight and swerving, never touches anybody, they run and come
+##      back to their seats once it has gone; a car that only roars past makes them hop.
 ## Prints "check_crowds: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crowds.gd [-- --verbose]
 
@@ -44,6 +47,7 @@ const Models := preload("res://scripts/models.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Weather := preload("res://scripts/weather.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
 const TickTurns := preload("res://scripts/tick_turns.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const CitySounds := preload("res://scripts/city_sounds.gd")
@@ -147,6 +151,7 @@ func _run() -> void:
 	c.weather = null
 	weather.free()
 	await _check_pedestrian_umbrellas()
+	_check_benches()
 	_check_grid_routes()
 	_check_eggs(c, book)
 	_check_street_reach(c)
@@ -166,6 +171,94 @@ func _run() -> void:
 			print("  problem: ", p)
 		print("check_crowds: %d problems" % problems.size())
 		quit(1)
+
+
+## A row of benches in the open and a car sent at them.
+func _check_benches() -> void:
+	_expect(BenchFolk.level(14.0, 7, true) == 0.0, "somebody sits on a wet bench")
+	_expect(BenchFolk.level(14.0, 7, false) > BenchFolk.level(3.0, 7, false), "as many on the benches at 3:00 as at 14:00")
+	var row := Node3D.new()
+	var seats := PackedFloat32Array()
+	for i in 60:
+		seats.append_array([float(i % 10) * 9.0, 0.0, float(i / 10) * 9.0, 0.7 * i])
+		seats.append_array([float(i % 10) * 9.0 + 0.9 * cos(0.7 * i), 0.0, float(i / 10) * 9.0 - 0.9 * sin(0.7 * i), 0.7 * i])  # a second one into its end, as the map has
+	row.set_meta(BenchFolk.MapBuilder.SEATS, seats)
+	row.add_to_group(BenchFolk.MapBuilder.SEATS)
+	root.add_child(row)
+	var f := BenchFolk.new()
+	var car := [Vector3(500.0, 0.0, 0.0), 0.0, false]
+	f.clock = func() -> Dictionary: return {"hour": 14.0, "weekday": 3}
+	f.focus = func() -> Vector3: return Vector3(40.0, 0.0, 25.0)
+	f.vehicle = func() -> Array: return car
+	root.add_child(f)
+	f.set_process(false)
+	f._scan(Vector2(40.0, 25.0))
+	var people := 0
+	var sat: Array[Vector3] = []
+	for b: BenchFolk.Bench in f.benches.values():
+		people += b.folk.size()
+		for p in b.folk:
+			for other in sat:
+				_expect(p.home.distance_to(other) > 0.5, "two people sit %.2f m from each other at %s" % [p.home.distance_to(other), p.home])
+			sat.append(p.home)
+	_expect(people > 20 and people <= BenchFolk.MAX, "%d people on 60 benches (want 21 to %d)" % [people, BenchFolk.MAX])
+	const DT := 1.0 / 30.0
+	var closest := INF
+	for run in 72:
+		var way := Vector2.RIGHT.rotated(TAU * run / 12.0 + 0.1)
+		var kmh: float = [25.0, 60.0, 110.0][(run / 12) % 3]
+		var target: BenchFolk.Bench = f.benches.values()[run % f.benches.size()]
+		var at := Vector2(target.at.x, target.at.z) - way * 70.0
+		var bend := 0.12 if run >= 36 else 0.0
+		for k in ceili(140.0 / (kmh / 3.6 * DT)):
+			way = way.rotated(bend * DT * sin(k * 0.2))
+			at += way * kmh / 3.6 * DT
+			car[0] = Vector3(at.x, 0.0, at.y)
+			car[1] = kmh
+			f.step(DT)
+			var side := Vector2(-way.y, way.x)
+			for b: BenchFolk.Bench in f.benches.values():
+				for p in b.folk:
+					var d := Vector2(p.pos.x, p.pos.z) - at
+					if absf(d.dot(way)) < 2.1:
+						closest = minf(closest, absf(d.dot(side)))
+		car[0] = Vector3(500.0, 0.0, 0.0)
+		car[1] = 0.0
+		for k in 400:
+			f.step(DT)
+		for b: BenchFolk.Bench in f.benches.values():
+			for p in b.folk:
+				_expect(p.act == BenchFolk.Do.SIT and p.pos.is_equal_approx(p.home) and not b.fled, "run %d: somebody isn't back on the bench 13 s after the car left" % run)
+	_expect(closest > 0.9, "a car driven over a bench passes %.2f m from somebody's middle (want 0.9: its own side)" % closest)
+	_expect(f.flights >= 72, "%d benches emptied in 72 runs" % f.flights)
+	# Whoever ran gets a word in once they have looked back and the car has stopped, not before.
+	var talk := Fakes.Dialogue.new()
+	f.dialogue = talk
+	var first: BenchFolk.Bench = f.benches.values()[0]
+	for k in 150:
+		car[0] = first.at + Vector3(minf(-20.0 + k * 0.5, -4.0), 0.0, 0.0)
+		car[1] = 54.0 if k < 32 else 0.0
+		if k == 32:  # the street is quiet while the car drives (say answers []), then it may be heard
+			talk.forget()
+			talk.say_words = ["x", "x"]
+		f.step(DT)
+	_expect(talk.said == ["bench_folk:run"], "a car stopped at a bench hears %s (want one line, tag run)" % [talk.said])
+	f.dialogue = null
+	talk.free()
+	car[0] = Vector3(500.0, 0.0, 0.0)
+	for k in 500:
+		f.step(DT)
+	var before := f.flights
+	var one: BenchFolk.Bench = f.benches.values()[0]
+	f.benches = {one.key: one}
+	for k in 60:
+		car[0] = one.at + Vector3(5.0, 0.0, -30.0 + k)
+		car[1] = 108.0
+		f.step(DT)
+	_expect(f.flights == before and f.hops > 0, "a car 5 m off the bench at 108 km/h: %d ran, %d hops" % [f.flights - before, f.hops])
+	print("  benches: %d people, closest pass %.2f m, %d flights" % [people, closest, f.flights])
+	f.queue_free()
+	row.queue_free()
 
 
 var _rejections := 0
@@ -723,6 +816,14 @@ func _check_sites(c: Crowds) -> void:
 	_expect(Crowds.zakwas_queue(11.0, 2)[0] == 0 and Crowds.zakwas_queue(13.0, 2) == [8, "zakwas"]
 			and Crowds.zakwas_queue(20.0, 5) == [Crowds.ZAKWAS_MAX, "zakwas"]
 			and Crowds.zakwas_queue(20.0, 2) == [14, "zakwas"], "ZAKWAS I ROŻEN: its line by hour")
+	var zakwas: Dictionary = c.sites[c.by_id[Crowds.ZAKWAS_ID]].duplicate()
+	zakwas["n"] = Crowds.ZAKWAS_MAX
+	var diners := c._figures(zakwas)
+	_expect(diners.size() == Crowds.ZAKWAS_MAX, "ZAKWAS I ROŻEN: room for every diner at peak hour")
+	for i in range(1, diners.size()):
+		var at: Vector3 = diners[i][0]
+		var gap := at.distance_to(diners[i - 1][0])
+		_expect(gap >= 0.74, "ZAKWAS I ROŻEN: diners %d and %d are only %.3f m apart" % [i - 1, i, gap])
 	_expect(c.by_id.has(Crowds.PADEL_ID), "no crowd at PADELNIA")
 	_expect(c.by_id.has(Crowds.PISTACJA_ID), "no crowd at PISTACJA")
 	if c.by_id.has(Crowds.PISTACJA_ID):
@@ -960,6 +1061,8 @@ func _check_first_scene(c: Crowds) -> void:
 	cal = {"live": false, "month": 7, "date": 0, "look": "Day", "rain": false, "sunset": 19.5}
 	_run_ticks(c, 2.0)
 	var people := 0
+	var sawa_slots := PackedVector2Array()
+	var sawa_counts := {"street_arcade_sawa_n": 4, "street_arcade_sawa_s": 6, "street_arcade_sawa_sports": 4}
 	for fid: String in Crowds.FIRST_SCENE:
 		if not c.by_id.has(fid):
 			problems.append("first scene: no site %s" % fid)
@@ -969,6 +1072,13 @@ func _check_first_scene(c: Crowds) -> void:
 		_expect(START_BOX.has_point(at), "first scene: %s at %s is outside the start box" % [fid, at])
 		var slots: Array = s["slots"]
 		_expect(slots.size() >= int(s["max"]), "first scene: %s has %d spots for %d people" % [fid, slots.size(), int(s["max"])])
+		if sawa_counts.has(fid):
+			_expect(slots.size() == int(sawa_counts[fid]), "first scene: %s has %d standers" % [fid, slots.size()])
+			for slot: Dictionary in slots:
+				var position: Vector2 = slot["p"]
+				for other: Vector2 in sawa_slots:
+					_expect(position.distance_to(other) >= 0.9, "first scene: Sawa standers under 0.9 m apart at %s" % position)
+				sawa_slots.append(position)
 		var sitters := 0
 		for sl: Dictionary in slots:
 			var p: Vector2 = sl["p"]
@@ -983,6 +1093,7 @@ func _check_first_scene(c: Crowds) -> void:
 		_expect(sitters > 0 if sits else sitters == 0, "first scene: %s has %d sitters (sits: %s)" % [fid, sitters, sits])
 		_expect(int(s["want"]) >= 4, "first scene: %s wants %d people on a July Friday at 14:00 (want 4+)" % [fid, int(s["want"])])
 		people += int(s["want"])
+	_expect(sawa_slots.size() == 14, "first scene: Sawa needs 14 spaced standing slots")
 	if verbose:
 		print("first scene: %d people standing at the start's furniture at 14:00" % people)
 	now = saved_now

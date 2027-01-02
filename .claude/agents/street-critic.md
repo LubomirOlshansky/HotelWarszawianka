@@ -1,6 +1,6 @@
 ---
 name: street-critic
-description: Critic of an Around Warsaw race's streets, read-only. Compares what the driver sees from behind the car with Street View of the same metre, ground floors first, and says which houses a Varsovian would not recognise, what looks dull and what would give the picture a wow. Use after every round on a race street, before a race is shown to F, and for a new course of the race series. Returns a score for each 20 m and at most twelve fixes, ranked. Never edits.
+description: Critic of an Around Warsaw race's streets, read-only. Compares what the driver sees from behind the car with Street View of the same metre, ground floors first, and says which houses a Varsovian would not recognise, what looks dull and what would give the picture a wow. Use after every round on a race street or a piece of real fronts (skill real-fronts), before either is shown to F, and for a new course of the race series. Returns a score for each 20 m and at most twelve fixes, ranked. Never edits.
 tools: Read, Grep, Glob, Skill
 model: opus
 effort: high

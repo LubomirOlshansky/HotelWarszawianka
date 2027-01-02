@@ -1103,7 +1103,7 @@ func _check_street_slot() -> void:
 			"a long live turn replayed stale speech")
 	m.set_nav_turn_busy(false)
 	_expect(m.request(spoken) == Messages.SHOW, "street line refused after the live turn cleared")
-	var catalogue: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Dialogue.PATH))
+	var catalogue: Dictionary = Dialogue.LinesFile.groups()
 	for group: String in ["bus_stop", "traffic", "taxi_rank", "kladka", "dog_walkers", "cyclists", "runners"]:
 		for line: Array in catalogue[group]:
 			var cut := Dialogue.caption(line, true)

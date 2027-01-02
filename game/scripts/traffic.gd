@@ -769,6 +769,10 @@ class Driver extends NearCars.Row:
 	var brake_lamp_hold := 0.0
 	var town_brake_lamp := false
 	var brake_pitch := 0.0
+	## How it lies on the slope of its road (`road_lie`): nose down (x) and right side up (y) in radians, and how
+	## far its middle stands over `pos` (z); then the same it is moving to.
+	var lie := Vector3.ZERO
+	var lie_to := Vector3.ZERO
 	var hard_brake_active := false
 	var skid_ready_at := 0.0
 	var hazard_lamp_until := 0.0
@@ -7908,7 +7912,43 @@ func _place(d: Driver) -> void:
 			var half := Vector3(sin(d.yaw), 0.0, cos(d.yaw)) * d.length * 0.5
 			d.visible = on_screen(d.pos - half, d.size.y) or on_screen(d.pos + half, d.size.y)
 	if d.node != null:
-		d.node.global_transform = Transform3D(Basis(Vector3.UP, d.yaw + d.hit_yaw), d.pos + d.hit_shift)
+		if ((d.generation + _tilt_turn) & LIE_EVERY) == 0:
+			d.lie_to = road_lie(d)
+		d.lie = d.lie.lerp(d.lie_to, minf(1.0, get_process_delta_time() * ROAD_TILT_RATE))
+		d.node.global_transform = Transform3D(Basis(Vector3.UP, d.yaw + d.hit_yaw) * Basis(Vector3.RIGHT, -d.lie.x) * Basis(Vector3.BACK, d.lie.y),
+				d.pos + d.hit_shift + Vector3.UP * d.lie.z)
+
+
+## Every vehicle used to stand level at the height of its middle, so on a slope the wheels at one end went under the
+## road: 8 cm of a car and 30 cm of a bus on a 6 % street (2027-01-01). Now both axles stand on the road. The road is read
+## for an eighth of the vehicles each frame, and they move to it smoothly, or a new edge's slope would show as a knock.
+const ROAD_TILT_MOST := 0.16
+const ROAD_TILT_RATE := 8.0
+const LIE_EVERY := 7
+const AXLE_REACH := 0.32
+
+
+## What puts driver d's wheels on its road: the nose-down angle, the right-side-up angle, the rise over its `pos`.
+func road_lie(d: Driver) -> Vector3:
+	if d.in_conn:
+		return Vector3(clampf((d.conn_y0 - d.conn_y1) / maxf(d.conn_len, 1.0), -ROAD_TILT_MOST, ROAD_TILT_MOST), 0.0, 0.0)
+	if d.edge < 0 or d.parked:
+		return Vector3.ZERO  # (Parked, it stands beside the lane at the height of its own place.)
+	var s := minf(d.s, graph.e_len[d.edge])
+	var front := minf(s + d.length * AXLE_REACH, graph.e_len[d.edge])
+	var rear := maxf(s - d.length * AXLE_REACH, 0.0)
+	if front - rear < 0.5:
+		return d.lie_to
+	var yf := graph.height(d.edge, front)
+	var yr := graph.height(d.edge, rear)
+	var slope := (yf - yr) / (front - rear)
+	# The graph's heights lie under the middle of the road: a lane beside it is higher or lower by the road's own fall.
+	var bank := clampf(graph.bank(d.edge, s), -ROAD_TILT_MOST, ROAD_TILT_MOST)
+	var rise := yr + slope * (s - rear) - graph.height(d.edge, s)
+	if absf(bank) > 0.005:
+		var i := graph.seek(d.edge, s, d.seg if d.line == null else graph.e_first[d.edge])
+		rise += bank * (Vector2(d.pos.x, d.pos.z) - graph.point(d.edge, s, 0.0, i)).dot(graph.nrm[i])
+	return Vector3(clampf(-slope, -ROAD_TILT_MOST, ROAD_TILT_MOST), bank, clampf(rise, -0.5, 0.5))
 
 
 # --- the racing line (LINE_* above) ----------------------------------------------------------------
@@ -8234,7 +8274,10 @@ func _submit(d: Driver) -> bool:
 			and absf(r.dot(_cam_y)) <= z * _tan_y + radius * _plane_y
 
 
+var _tilt_turn := 0
 func _write(dt := 0.0) -> void:
+	_tilt_turn += 1
+	var lie_step := minf(1.0, dt * ROAD_TILT_RATE)
 	# Re-entering the stable layout must clear holes left by the packed rows.
 	if _packed_last and not _compact:
 		for buf in _buf:
@@ -8244,6 +8287,7 @@ func _write(dt := 0.0) -> void:
 		if d.kind >= Kind.NODE or d.slot < 0:
 			continue
 		if profile: costs.active += 1
+		var fresh := d.row < 0
 		d.row = d.slot
 		if _compact:
 			if not _submit(d):
@@ -8305,6 +8349,26 @@ func _write(dt := 0.0) -> void:
 			_lean(d, buf, b, dt)
 		elif d.lorry:
 			Lorries.write(d, buf, b)
+		if fresh:
+			d.lie_to = road_lie(d)
+			d.lie = d.lie_to
+		else:
+			if ((d.generation + _tilt_turn) & LIE_EVERY) == 0:
+				d.lie_to = road_lie(d)
+			d.lie = d.lie.lerp(d.lie_to, lie_step)
+		buf[b + 7] += d.lie.z
+		if absf(d.lie.x) > 0.003:
+			# So small an angle is its own sine. A lorry's row stands at its hitch, off the middle.
+			var tilt := d.lie.x
+			var ahead := (buf[b + 3] - o.x) * buf[b + 8] - (buf[b + 11] - o.z) * buf[b] if d.lorry else 0.0
+			buf[b + 1] += buf[b + 8] * tilt
+			buf[b + 6] = tilt * z
+			buf[b + 7] -= ahead * tilt
+			buf[b + 9] -= buf[b] * tilt
+		if absf(d.lie.y) > 0.003:
+			buf[b + 1] -= buf[b] * d.lie.y
+			buf[b + 4] += d.lie.y
+			buf[b + 9] -= buf[b + 8] * d.lie.y
 		_top[d.kind] = maxi(_top[d.kind], d.row + 1)
 	if bikes != null:
 		bikes.cam = cam
@@ -8357,20 +8421,21 @@ func _write(dt := 0.0) -> void:
 			continue
 		var buf := _buf[d.kind]
 		var b := d.row * 16
-		var sine := sin(d.brake_pitch)
-		var cosine := cos(d.brake_pitch)
+		var angle := d.brake_pitch + d.lie.x
+		var sine := sin(angle)
+		var cosine := cos(angle)
 		var right_x := buf[b]
 		var back_x := -buf[b + 8]
 		# Rotate around the front ground contact. The shared collision body and the
 		# lane pose keep their yaw-only transforms.
 		var pivot := d.length * d.clip * 0.5
-		buf[b + 1] = -back_x * sine
+		buf[b + 1] = -back_x * sine - right_x * d.lie.y
 		buf[b + 2] *= cosine
 		buf[b + 3] += back_x * (cosine - 1.0) * pivot
 		buf[b + 5] = cosine
 		buf[b + 6] = sine * d.clip
-		buf[b + 7] += sine * pivot
-		buf[b + 9] = -right_x * sine
+		buf[b + 7] += (sine - d.lie.x) * pivot
+		buf[b + 9] = -right_x * sine + back_x * d.lie.y
 		buf[b + 10] *= cosine
 		buf[b + 11] += right_x * (cosine - 1.0) * pivot
 	_send_cars()
