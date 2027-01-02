@@ -8,6 +8,22 @@ description: Rebuilds the fronts and ground floors of a driven street of Around 
 F, 2027-01-02: houses and ground floors as in real life, seen from behind the car, the way the reel places were built; low poly stays. A Varsovian driving past
 knows each house. The first streets: Sawa on Marszałkowska, Krucza, Aleje Jerozolimskie. `docs/design/street-rounds.md` says what the camera sees.
 
+## By hand or ordinary
+
+F, 2027-01-02: handwork where people recognise the place, ordinary fronts where they don't. Decide per shop or café before the photos are measured:
+
+| Level | When | What is made |
+|---|---|---|
+| **hand** | over 10,000 Google reviews, or two signs: over 5,000 reviews, each independent guide that names it, over 40 years on the spot, a known neon or board, the same look at several addresses | its own entrance, window, board and the one thing people name it by |
+| **detail** | one such sign, or about 4,000 reviews | an ordinary kit front with one thing of its own: the sign, the colour, the queue |
+| **chain** | a chain known by its colour and mark | one good shared model for all its stores (skill `chain-fronts`) |
+| **ordinary** | none of it: pharmacies, banks, phone shops, hair and beauty salons, most restaurants, also the much praised ones | the kit, with widths and rhythm from the photo |
+
+- It counts only if the door or the sign faces the street and shows from behind the car. A bar in a yard gets its gate; a bar on a roof gets nothing.
+- A house known as a building (a hotel, a department store) is judged as a building; its shops may still be ordinary.
+- Reviews say how many came, not who remembers the front. Look up the evidence and link it, never guess, and check on a dated photo that the place is still there.
+- The first list, by street: https://claude.ai/artifact/ADcoxL7wd862K9TZBfFjxt. Nobody builds from a list before F's yes to it. A new street adds its own rows, both sides shown.
+
 ## A piece
 
 A piece is 4 to 5 neighbouring houses on one side of a street, their street face up to about 10.5 m. Masses, roofs, yards, side streets and everything higher stay
@@ -25,9 +41,11 @@ as they are. One thread and one PR a piece or a few pieces of one street. A batc
    - what must be there per house, and what to remove (invented shops, awnings, balconies);
    - the limits: at most about 2,000 more triangles a house, no new material, texture, node, light, draw call or per-frame code, nothing changed in
      `building.gdshader`, new kit functions only added, no map or chain data, no git, no bake; every removal listed with its reason;
+   - the first-build list below ("What first builds miss"), since each line of it cost a correction round;
    - its own look without a renderer (a small software render of the triangles beside the photo, two corrections), and the checks at the end.
 4. **Correct on the preview, without a bake.** `game/tools/front_stage.gd` (its header has the command) draws only the named houses from behind the car, day and
-   night: 8 houses and 16 pictures took 94 s. It does not show chain signs, ground height or anything in the street, so tell a critic that, or it asks for things
+   night: 8 houses and 16 pictures take about 25 s in the cloud. Never bake only to see today's state or a first try: the office on Poznańska lost about 70 minutes to
+   two such bakes, and its missing doors and sign would have shown here. It does not show chain signs, ground height or anything in the street, so tell a critic that, or it asks for things
    that already exist. A fault that repeats is fixed in the shared part, not in each house.
 5. **Bake once, look and judge.** Bake the batch, then about 11 spots along each piece from behind the car, both directions, by day and with
    `--time=night --clock=20:00` (`--time=night` alone leaves the city clock at midday, and nobody stands at the shops). Count draws and triangles before and after.
@@ -35,7 +53,10 @@ as they are. One thread and one PR a piece or a few pieces of one street. A batc
    The rounds: one fix on the preview, one look in the city, one last fix if needed and a fresh look after it; then stop. Later rounds cost as much and move one
    piece each. Critics differ by a point on near-equal pictures, so work from the list of fixes, not the number. Still under the bar: it goes in only on F's yes,
    with the picture.
-6. **PR** as any map change (change note, crooked check, audit GO). One sheet for F: the real street, ours before, ours now, day and night.
+6. **Evidence once, after the last edit.** Ask the audit for its list when the PR opens, then make it in one go: `tools/turntable.sh KEY` (about 2 minutes),
+   `tools/closeups.sh KEY`, `check_mesh_quality.gd -- --site=KEY` (about 15 s), the sector order split into parts. On Aleje Jerozolimskie 47 to 63 this took as
+   long as all corrections (about 2 hours each), and every later edit would have asked for it again.
+7. **PR** as any map change (change note, crooked check, audit GO). One sheet for F: the real street, ours before, ours now, day and night.
 
 ## What the shops need
 
@@ -47,6 +68,25 @@ as they are. One thread and one PR a piece or a few pieces of one street. A batc
 - Signs are modelled strokes, capitals 0.3 m or more, with our own names (skill `warsaw-tone`, `game/data/brand_denylist.json`). Never a real brand.
 - The kit's measured row (`kit_ground_row` with `at`, `docs/design/shopfronts.md`) where it gives the real thing; a local helper in the site's file where it doesn't.
 - People at the shops belong to `busy_bands`, never to a walker with code of its own.
+
+## What first builds miss
+
+Seen on Aleje Jerozolimskie 11 to 63, Polonia and Poznańska. Go through it on the preview before a critic does:
+
+- Every shop, door and café of the photo is there, with something behind each door, and the sign can be read. Nothing is left empty "for later".
+- Goods differ by trade and from window to window, not the same coat twice and not plain blocks; the rooms' back walls differ too.
+- Each name hangs once: the board drawn by `map_builder.gd` for a chain or a kebab stand is not repeated in the front.
+- Round the corner: the side wall, its cornice and the shop on it; no flat dark face.
+- At night: upper windows are not daytime blue, a pale ground floor does not burn out (`_lamp_floor`), carved stone, rails and consoles are not black (`_lamp_uv`).
+- Frames and stone have the photo's colour, balconies stand over their doors, consoles don't cover windows, rails end on something, no planes overlap.
+
+## What costs the time
+
+- Correction rounds, not building: Sawa's first build took 36 minutes and its rounds about 7 hours. So the second reader (step 2) and the preview come first.
+- Tools that build one site load only the scripts that name it (`only_keys` in `landmarks.gd`, set by `front_stage.gd`, the turntable, the close-ups and
+  `check_mesh_quality.gd --site=`): 2 to 12 s instead of about 75 s. A new tool for one site sets it too, or it pays the 75 s on every run.
+- Not tried yet: SAM 3 to outline windows, doors and signs in a photo from a word, which would save measuring in step 2. It needs an NVIDIA card, or an untested
+  Mac port. It comes after a measured trial, not before.
 
 ## Traps
 

@@ -485,7 +485,7 @@ func _occupied_exit() -> void:
 	_start()
 	_hud.abort_pressed.emit()
 	_ok(_q.phase == Activity.Phase.IDLE and _car.global_position.distance_to(at) <= Main.CarSpot.PLACEMENT_REACH
-			and not _traffic.overlaps_car_box(_car.global_transform, Vector3.ONE),
+			and not _traffic.overlaps_car_box(_car.global_transform, Main.CarSpot.box_size(_car)),
 			"R5 an occupied exit puts the player's car on a clear nearby spot")
 	_traffic.parked = Vector3.INF
 

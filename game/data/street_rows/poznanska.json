@@ -15,33 +15,6 @@
       "note": "Older corner tenement with pale courses and a grey base. The timber terrace and tree hide the left arch below its spring. The blue-lit bakery arch appears near the join with 02 and shifts across the strips. The bakery is drawn once, on this segment."
     },
     {
-      "id": "poznanska_09", "a": [-751.7, 1174.5], "b": [-751.0, 1181.7], "len": 7.2,
-      "kit": "biuro", "seed": 209, "base": "#d9d7ce", "plinth": "#6e7772", "frame": "#4e6059",
-      "units": [
-        {"k": "window", "at": 2.0, "w": 2.8, "paint": "#3d5850"},
-        {"k": "door", "at": 5.4, "w": 2.1, "glazed": true, "paint": "#3d5850"}
-      ],
-      "signs": [{"over": [0.4, 6.8], "text": "POCZTA", "style": "dark red box, white letters"}],
-      "awnings": [],
-      "src": "Poznańska street-level survey; Mapillary 2022-08, strips 13_1–3 show the post office",
-      "sure": "medium",
-      "note": "Modern office frontage with a green-glazed post office and a red fascia. The existing street-level survey locates the service frontage here. Strips 09_1–3 show a different brown façade through parked cars, so the door position comes from the survey."
-    },
-    {
-      "id": "poznanska_13", "a": [-748.7, 1188.8], "b": [-747.7, 1199.4], "len": 10.6,
-      "kit": "biuro", "seed": 211, "base": "#cdd0c9", "plinth": "#737e77", "frame": "#53625d",
-      "units": [
-        {"k": "door", "at": 1.5, "w": 1.65, "glazed": true, "paint": "#46605a"},
-        {"k": "window", "at": 4.1, "w": 2.7, "paint": "#46605a"},
-        {"k": "shop", "at": 8.4, "w": 3.7, "trade": "restauracja", "blade": "cutlery", "paint": "#3e514b"}
-      ],
-      "signs": [{"over": [5.9, 10.35], "text": "OBIADY", "style": "cream letters, lit"}],
-      "awnings": [],
-      "src": "Poznańska street-level survey and map restaurant point; Mapillary 2022-08, strips 13_1–3 for context",
-      "sure": "low",
-      "note": "Modern office with a restaurant recessed behind the columns. The local survey supports glass and an entrance near the left. The map locates the restaurant towards the right. The photographed postal fascia belongs to 09."
-    },
-    {
       "id": "poznanska_16", "a": [-750.5, 1217.7], "b": [-758.1, 1217.3], "len": 7.6,
       "kit": "biuro", "seed": 216, "base": "#dad5ca", "plinth": "#92938d", "frame": "#606a69",
       "units": [

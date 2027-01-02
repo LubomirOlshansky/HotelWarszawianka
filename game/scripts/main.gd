@@ -827,9 +827,10 @@ func _ready() -> void:
 	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	await eyes.prepare(map, fcam.eyed())
 	await eyes.prepare_cabin(cam, car, garage)
+	await LoadYield.draw_kinds(sv, flags)
 	await _view_graphics.warm(view)
 	LoadYield.settle()
-	LoadYield.finish()
+	LoadYield.finish(not flags.no_room)
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
 		_pause.release(PauseReasons.LOAD)

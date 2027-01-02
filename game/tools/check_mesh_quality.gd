@@ -709,6 +709,7 @@ const BUDGET := {
 	"marsz138": 6500,  # Two porticos, the theatre marquee and shops at the first left turn.
 	"marsz140": 11399,  # Round 2 frontage: 10,857 measured, with up to 5% headroom.
 	"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,  # Aleje offices, 2026-12-26
+	"poznanska_office": 2600,  # 2027-01-02: measured with the roof storeys + 20%
 	"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 	"swieto30": 5600,  # Pavilion, totem and street frontage (first_route.gd)
 	"pko_branch": 4000,  # 2026-12-31, was 900: the street-level refit; 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
@@ -1100,6 +1101,28 @@ var problems: Array[String] = []
 var notes: Array[String] = []
 
 
+## Tools that build one site load only the parts that name it (landmarks.gd `only_keys`): a named site, one
+## from a data file and a metro entrance must come out as in the whole city.
+func _only_keys_same(marks, map, data: Dictionary) -> void:
+	var front := ""
+	for s: Dictionary in marks.sites:
+		if s.has("street_front"):
+			front = s["key"]
+			break
+	for key: String in ["rotunda", front, "mw_cen"]:
+		Landmarks.only_keys = [key]
+		var alone = Landmarks.new(map, data)
+		Landmarks.only_keys = []
+		var made: Array = []
+		for m in [marks, alone]:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			m.build(st, Rect2(), key)
+			made.append(st.commit_to_arrays())
+		if made[0][0] == null or hash(made[0]) != hash(made[1]):
+			problems.append("%s built alone (only_keys) is not the city's" % key)
+
+
 ## Count the indexed triangles actually submitted. The toy budget includes
 ## the extra triangles folded into the shell, not just the moving head.
 func _cabins() -> void:
@@ -1162,11 +1185,12 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--era="):
 			preload("res://scripts/landmarks.gd").era = int(a.trim_prefix("--era="))
-	var marks = Landmarks.new(map, data)
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):
 			only = a.trim_prefix("--site=")
+			Landmarks.only_keys = [only]
+	var marks = Landmarks.new(map, data)
 	var part := 1
 	var parts := 1
 	var times := false
@@ -1177,8 +1201,10 @@ func _initialize() -> void:
 			parts = maxi(1, int(pn[1])) if pn.size() > 1 else 1
 		elif a == "--times":
 			times = true
+	Landmarks.only_keys = []
 	if part == 1 and only == "":
 		_cabins()
+		_only_keys_same(marks, map, data)
 	var keys: Array[String] = []
 	for s: Dictionary in marks.sites:
 		# City fabric, not landmarks: no budget of their own (a street-front house's is in its data, judged by check_fronts.gd).
