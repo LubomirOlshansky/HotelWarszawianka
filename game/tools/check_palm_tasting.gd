@@ -268,7 +268,12 @@ func _skip_interruptions() -> void:
 	_expect(not view.tasting.skipped, "Android Back after two seconds starts a new confirmation")
 	view._process(0.1)
 	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	_expect(view.tasting.skipped, "a second Android Back within two seconds skips")
+	_expect(view.tasting.skipped and view.tasting.phase == Tasting.Phase.CARD, "a second Android Back within two seconds skips to the receipt")
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(view.tasting.phase == Tasting.Phase.CARD, "Android Back skipped the receipt's minimum display time")
+	view._process(Tasting.CARD_S + 0.1)
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(view.tasting.done(), "Android Back did not acknowledge the Palm tasting receipt")
 	view.free()
 
 

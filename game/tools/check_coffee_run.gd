@@ -26,6 +26,10 @@ var problems: Array[String] = []
 
 
 func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	_words()
 	var loop := _places()
@@ -157,6 +161,12 @@ func _money() -> void:
 
 func _bike() -> void:
 	var car: CharacterBody3D = Car.new()
+	root.add_child(car)
+	car.hide_body(true)
+	var parked: Node3D = car.parked_copy()
+	if (parked.get_child(0) as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+		problems.append("the car parked before taking the bike is shadows-only in the Inside view")
+	parked.free()
 	var car_top: float = car.top_speed()
 	car.set_model("bike")
 	if not is_equal_approx(car.top_speed(), Car.BIKE_TOP) or Car.BIKE_TOP > car_top / 2.0:

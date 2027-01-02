@@ -101,6 +101,7 @@ func _initialize() -> void:
 	_mended()
 	_previous_game()
 	_museum_kebab()
+	_interrupted_new_game()
 	_android_backup()
 	_settlement()
 	_skip_round_trip()
@@ -1193,6 +1194,18 @@ func _new_game_flush() -> void:
 	_expect(not w.start_over() and w.zl == 150 and _bytes(w.path) == primary and _bytes(w.previous_path()) == prior,
 			"SV11: a failed New Game flush must keep the live balance and both save files")
 	DirAccess.remove_absolute(temp)
+	w.flush()
+	# The active wallet is already flushed. Fail preparation of the fresh save.
+	var prepare := ProjectSettings.globalize_path(w._new_path() + ".tmp")
+	DirAccess.make_dir_absolute(prepare)
+	var still_active := ConfigFile.new()
+	var still_previous := ConfigFile.new()
+	_expect(not w.start_over() and Wallet.read_whole(w.path, still_active) == ""
+			and still_active.get_value("wallet", "zl", 0) == 150
+			and Wallet.read_whole(w.previous_path(), still_previous) == ""
+			and still_previous.get_value("wallet", "zl", 0) == 20,
+			"New Game: failure writing the fresh career must preserve both saved balances")
+	DirAccess.remove_absolute(prepare)
 	_expect(w.start_over() and w.zl == 0, "SV11: New Game works once the save can be written")
 	var kept := ConfigFile.new()
 	_expect(Wallet.read_whole(w.previous_path(), kept) == "" and kept.get_value("wallet", "zl", 0) == 150,
@@ -1280,9 +1293,9 @@ func _flush() -> void:
 	_expect(not w.start_over() and w.zl == 2 and _bytes(_scratch_flush) == before and not FileAccess.file_exists(w.previous_path() + ".tmp"),
 			"NOWA GRA with a failed copy: %s, file changed %s" % [w.summary(), _bytes(_scratch_flush) != before])
 	DirAccess.remove_absolute(prev_dir)
-	var primary_tmp := ProjectSettings.globalize_path(_scratch_flush + ".tmp")
+	var primary_tmp := ProjectSettings.globalize_path(w._new_path() + ".tmp")
 	DirAccess.make_dir_absolute(primary_tmp)
-	_expect(not w.start_over() and w.zl == 2 and _bytes(_scratch_flush) == before and _bytes(w.previous_path()) == before,
+	_expect(not w.start_over() and w.zl == 2 and _bytes(_scratch_flush) == before and not w.previous_ready(),
 			"A21 New Game reports success or clears progress after the replacement write fails")
 	var title := Title.new()
 	root.add_child(title)
@@ -1699,6 +1712,35 @@ func _museum_kebab() -> void:
 	_expect(w.zl == 85 and not w.keep.has(key) and not First10.first_win_due(w), "an older finished save starts again or gets a banner (%s)" % w.summary())
 	w.free()
 	_clean_bad()
+
+
+## Simulate app termination on either side of the fresh candidate's atomic replacement.
+func _interrupted_new_game() -> void:
+	var active := ConfigFile.new()
+	active.set_value("wallet", "zl", 150)
+	var prior := ConfigFile.new()
+	prior.set_value("wallet", "zl", 20)
+	var fresh := ConfigFile.new()
+	fresh.set_value("wallet", "zl", 0)
+	for committed: bool in [false, true]:
+		var w := Wallet.new()
+		w.path = _scratch_bad
+		active.save(w.path)
+		prior.save(w.previous_path())
+		fresh.save(w._new_path())
+		active.save(w._outgoing_path())
+		if committed:
+			DirAccess.rename_absolute(ProjectSettings.globalize_path(w._new_path()), ProjectSettings.globalize_path(w.path))
+		w.free()
+		w = _launch()
+		var kept := ConfigFile.new()
+		_expect(w.zl == (0 if committed else 150) and Wallet.read_whole(w.previous_path(), kept) == ""
+				and kept.get_value("wallet", "zl", -1) == (150 if committed else 20),
+				"New Game interruption: the previous career changes only at the fresh career's commit")
+		_expect(not FileAccess.file_exists(w._outgoing_path()) and not FileAccess.file_exists(w._new_path()),
+				"New Game interruption: launch finishes the pending file operation")
+		w.free()
+		_clean_bad()
 
 
 ## Android safety (ADR-0052): the files Android may back up are the save, the previous game and the

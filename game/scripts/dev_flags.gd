@@ -41,6 +41,8 @@ var view_bench := ""
 var street_report := false
 var street_geometry_only := false
 var traffic_census := false
+## --no-room: the start without load_yield.gd `make_room`, to compare the first seconds of a drive on a phone.
+var no_room := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
@@ -1774,6 +1776,8 @@ func parse_with(args: PackedStringArray) -> void:
 			no_hints = true
 		elif arg == "--map-coach":
 			map_coach = true
+		elif arg == "--no-room":
+			no_room = true
 		elif arg.begins_with("--ladder="):
 			ladder_flag = clampi(int(arg.trim_prefix("--ladder=")), 0, Ladder.FINAL + 1)  # loop 3h slice 3
 		elif arg == "--trzy-mosty" or arg.begins_with("--trzy-mosty="):

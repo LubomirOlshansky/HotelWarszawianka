@@ -24,7 +24,8 @@ What it asks, and nothing about the order, the words, the pay or the length of a
   6. the player is never left with nothing to do for IDLE_S s, never stands still for STALL_S s of driving
      (a new goal or a tap does not reset that, only metres do), and the game prints no error.
 With --pick=story the films play to their end; with --pick=boars they are tapped away, so both ways out of a
-film are walked. Exit 0 with "opening-play: OK ...", else 1 with "opening-play: FAIL ...".
+film are walked. Exit 0 with "opening-play: OK ...". On failure, print "opening-play: FAIL ..." and exit
+with the game's status (128 + signal for a crash) or 1. OPENING_GODOT_LOG retains the engine log on failure.
 """
 import contextlib
 import copy
@@ -32,8 +33,11 @@ import functools
 import io
 import json
 import math
+import os
 import pathlib
 import re
+import shutil
+import signal
 import sys
 import tempfile
 import time
@@ -444,6 +448,7 @@ def play(pick: str) -> int:
     quiet = io.StringIO()
     why = ""
     process = None
+    game_failure = None
     try:
         with contextlib.redirect_stdout(quiet):
             process = playtest.start(run, {}, [])
@@ -458,6 +463,8 @@ def play(pick: str) -> int:
         with contextlib.suppress(SystemExit), contextlib.redirect_stdout(quiet):
             playtest.move(run, {"do": "wait", "s": 0.1, "shot": True})
     except SystemExit as stop:
+        if isinstance(stop, playtest.GameFailure):
+            game_failure = stop
         lines = quiet.getvalue().strip().splitlines()
         why = lines[-1] if lines else f"playtest exited with status {stop.code}"
     finally:
@@ -466,7 +473,9 @@ def play(pick: str) -> int:
             try:
                 with contextlib.redirect_stdout(shutdown):
                     playtest.quit_run(run, process)
-            except SystemExit:
+            except SystemExit as stop:
+                if isinstance(stop, playtest.GameFailure):
+                    game_failure = stop
                 lines = shutdown.getvalue().strip().splitlines()
                 why = why or ("shutdown: " + lines[-1] if lines else "shutdown: the game did not acknowledge quit")
     late = playtest.errors(run)
@@ -474,9 +483,15 @@ def play(pick: str) -> int:
         why = "the game printed an error while closing: " + late[0]
     if why:
         print(f"opening-play: FAIL {pick}: {why}")
+        if (process is not None or game_failure is not None) and (target := os.getenv("OPENING_GODOT_LOG")):
+            try:
+                shutil.copyfile(run / "godot.log", target)
+            except OSError as error:
+                print(f"opening-play: could not retain engine log: {error}", file=sys.stderr)
         with contextlib.suppress(SystemExit):
             playtest.report(run)
-        return 1
+        status = (game_failure.status if game_failure is not None else None) or 1
+        return 128 - status if status < 0 else status
     marks = ", ".join(f"{k} {v:.0f} s" for k, v in player.marks.items())
     print(f"opening-play: OK {pick} ({time.monotonic() - started:.0f} s wall, {moves} moves, {player.metres:.0f} m; {marks})")
     return 0
@@ -673,24 +688,6 @@ def selftest() -> int:
         a["game"].update(camera="classic", camera_owner="mission")
     if "view from behind in only" not in (got := _verdict("story", run)):
         bad.append(f"Behind only while stationary: {got}")
-    for status, reply, expected in ((0, {"ended": "bye"}, 0), (7, {"ended": "bye"}, 1),
-                                    (0, {"ended": "looked"}, 1), (0, SystemExit(2), 1)):
-        run_path = mock.MagicMock()
-        (run_path / "opening-story" / "moves.jsonl").read_text.return_value = '{"answer": {}}'
-        process = mock.Mock()
-        process.wait.return_value = status
-        process.poll.return_value = status
-        with (mock.patch.object(playtest, "RUNS", run_path),
-              mock.patch.object(playtest, "start", return_value=process),
-              mock.patch.object(playtest, "running", return_value=0),
-              mock.patch.object(playtest, "move", return_value=reply,
-                                side_effect=reply if isinstance(reply, SystemExit) else None),
-              mock.patch.object(playtest, "report"), mock.patch.object(playtest, "errors", return_value=[]),
-              mock.patch.object(Player, "read", return_value=None),
-              contextlib.redirect_stdout(io.StringIO())):
-            result = play("story")
-        if result != expected:
-            bad.append(f"shutdown with {reply!r} and exit {status}: expected verdict {expected}, got {result}")
     motion = [{"frame": frame, "shot": f"frame-{frame}.png"} for frame in range(12, 16)]
     with (mock.patch.object(sys, "argv", ["playtest.py", "drive", "2", "--frames=4"]),
           mock.patch.object(playtest, "move", return_value={"ended": "time is up", "motion": motion}) as drive):
@@ -709,6 +706,59 @@ def selftest() -> int:
     scratch.mkdir(exist_ok=True)
     fixture = pathlib.Path(tempfile.mkdtemp(prefix="check-playtest-userdata-", dir=scratch))
     try:
+        crash = "Program crashed\nDumping the backtrace\nfixture frame\nEND OF GDSCRIPT\n"
+        verification = fixture / "verification"
+        verification.mkdir()
+        for status, reply, expected in ((0, {"ended": "bye"}, 0), (7, {"ended": "bye"}, 7),
+                                        (0, {"ended": "looked"}, 1), (0, SystemExit(2), 1),
+                                        (None, SystemExit(2), 1),
+                                        (-signal.SIGABRT, {"ended": "bye"}, 128 + signal.SIGABRT),
+                                        (139, SystemExit(2), 139)):
+            runs = fixture / f"exit-{status}-{type(reply).__name__}-{expected}"
+            route = runs / "opening-story"
+            route.mkdir(parents=True)
+            (route / "moves.jsonl").write_text('{"answer": {}}')
+            (route / "godot.log").write_text(crash)
+            engine_log = verification / f"{runs.name}.log"
+            process = mock.Mock()
+            process.pid = 123
+            process.wait.return_value = -signal.SIGTERM if status is None else status
+            process.poll.return_value = status
+            with (mock.patch.dict(os.environ, {"OPENING_GODOT_LOG": str(engine_log)}),
+                  mock.patch.object(playtest.os, "killpg"),
+                  mock.patch.object(playtest, "RUNS", runs),
+                  mock.patch.object(playtest, "start", return_value=process),
+                  mock.patch.object(playtest, "move", return_value=reply,
+                                    side_effect=reply if isinstance(reply, SystemExit) else None),
+                  mock.patch.object(playtest, "report"), mock.patch.object(Player, "read", return_value=None),
+                  contextlib.redirect_stdout(io.StringIO())):
+                result = play("story")
+            if result != expected:
+                bad.append(f"shutdown exit {status}: expected verdict {expected}, got {result}")
+            if expected and (not engine_log.is_file() or engine_log.read_text() != crash):
+                bad.append(f"shutdown exit {status}: engine log missing from verification logs")
+            if not expected and engine_log.exists():
+                bad.append("successful shutdown published an engine failure log")
+        checkout = fixture / "startup"
+        index = checkout / "game/map/index.res"
+        index.parent.mkdir(parents=True)
+        index.touch()
+        engine_log = verification / "startup.log"
+
+        def crash_at_launch(*args, stdout, **kwargs):
+            stdout.write(crash)
+            process = mock.Mock(pid=123)
+            process.poll.return_value = -signal.SIGABRT
+            return process
+
+        with (mock.patch.dict(os.environ, {"GODOT": "godot", "DISPLAY": ":test", "OPENING_GODOT_LOG": str(engine_log)}),
+              mock.patch.object(playtest, "ROOT", checkout), mock.patch.object(playtest, "RUNS", checkout / "runs"),
+              mock.patch.object(playtest.subprocess, "Popen", side_effect=crash_at_launch),
+              mock.patch.object(playtest, "wait_for", side_effect=SystemExit(2)),
+              mock.patch.object(playtest, "report"), contextlib.redirect_stdout(io.StringIO())):
+            result = play("boars")
+        if result != 128 + signal.SIGABRT or not engine_log.is_file() or engine_log.read_text() != crash:
+            bad.append("startup crash: engine status or verification log was lost")
         report = fixture / "bench_result.txt"
         report.write_text("normal benchmark\n")
         for platform, key in (("linux", "XDG_DATA_HOME"), ("darwin", "HOME")):

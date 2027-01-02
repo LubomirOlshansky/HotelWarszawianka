@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
@@ -296,8 +297,87 @@ def sector_cleanup() -> list[str]:
     return bad
 
 
+def front_strips_checks() -> list[str]:
+    """The photo command publishes only its own current survey under refs/fronts."""
+    import front_strips as strips
+
+    bad = []
+    scratch = ROOT / "build"
+    scratch.mkdir(exist_ok=True)
+    fixture = Path(tempfile.mkdtemp(prefix="check-front-strips-", dir=scratch))
+    try:
+        fronts = fixture / "refs" / "fronts"
+        fronts.mkdir(parents=True)
+        outsider = fixture / "keep"
+        outsider.mkdir()
+        (outsider / "walls.txt").write_text("keep\n")
+        (fronts / "link").symlink_to(outsider, target_is_directory=True)
+        (fronts / "linked-walls").mkdir()
+        (fronts / "linked-walls" / "walls.txt").symlink_to(outsider / "walls.txt")
+        map_dir = fixture / "game" / "map"
+        map_dir.mkdir(parents=True)
+        (map_dir / "centrum.json").write_text('{"buildings": []}')
+        line = [(0, 0), (12.5, 0), (12.5, 12)]
+        hits = [(s, x, z, u, (u[1], -u[0]), (8, 0)) for s, x, z, u in strips.samples(line, 2)]
+        pieces = list(strips.pieces(hits, line))
+        if not (any(p["s"] == 0 and p["end"] == 12.5 and abs(p["left"][1] - p["right"][1]) < 1e-6 for p in pieces)
+                and any(p["s"] == 12.5 and p["end"] == 24.5 and p["left_m"] == 12.5
+                        and abs(p["left"][0] - p["right"][0]) < 1e-6 for p in pieces)):
+            bad.append("front strips must follow both walls at a right-angle turn")
+
+        def run(name: str, dates: str = "2021-06-01") -> int:
+            cmd = ["front_strips.py", name, "0,0", "48,0", "--side=L", f"--since={dates}"]
+
+            def draw(piece, picked, folder, label, cache):
+                if dates == "2026-02-01":
+                    raise OSError("simulated image write failure")
+                (Path(folder) / label[-1] / f"m{piece['s']:03.0f}.jpg").write_text(dates)
+
+            def fetch(photo, cache):
+                path = cache / (photo["id"] + ".jpg")
+                if not path.exists():
+                    path.write_text("source photo")
+
+            with (mock.patch.object(strips, "ROOT", str(fixture)), mock.patch.object(sys, "argv", cmd),
+                  mock.patch.object(strips, "photos_near", return_value=[]),
+                  mock.patch.object(strips, "walls", side_effect=lambda line, *_: [
+                      (s, x, z, u, (u[1], -u[0]), (8, 0)) for s, x, z, u in strips.samples(line, 2)]),
+                  mock.patch.object(strips, "wall_list", return_value=[dates]),
+                  mock.patch.object(strips, "choose", side_effect=lambda p, _: [
+                      {"id": "1"}] if p["s"] == 0 or dates == "2021-06-01" else []),
+                  mock.patch.object(strips, "fetch", side_effect=fetch),
+                  mock.patch.object(strips, "draw", side_effect=draw),
+                  mock.patch("sys.stdout"), mock.patch("sys.stderr")):
+                try:
+                    strips.main()
+                except SystemExit as exc:
+                    return exc.code
+                except OSError:
+                    return 1
+                return 0
+
+        for name in (str(outsider), "link", "linked-walls"):
+            if run(name) == 0 or (outsider / "walls.txt").read_text() != "keep\n":
+                bad.append(f"front strips must refuse {Path(name).name} and preserve the protected file")
+                (outsider / "walls.txt").write_text("keep\n")
+        survey = fronts / "survey"
+        if run("survey") != 0 or not (survey / "L" / "m024.jpg").exists():
+            bad.append("front strips fixture must publish its initial photos")
+        elif (run("survey", "2026-02-01") == 0 or (survey / "L" / "m024.jpg").read_text() != "2021-06-01"
+              or "2021-06-01" not in (survey / "walls.txt").read_text()):
+            bad.append("a failed front strip draw must preserve the previous survey")
+        elif (run("survey", "2026-01-01") != 0 or (survey / "L" / "m024.jpg").exists()
+              or (survey / "L" / "m000.jpg").read_text() != "2026-01-01"
+              or "2026-01-01" not in (survey / "walls.txt").read_text()
+              or (fronts / ".images" / "1.jpg").read_text() != "source photo"):
+            bad.append("front strips refresh must pair the new wall list with only current photos")
+    finally:
+        safe_rmtree(fixture, scratch)
+    return bad
+
+
 def main() -> int:
-    problems = scan() + hook_wired() + selftest() + sector_cleanup()
+    problems = scan() + hook_wired() + selftest() + sector_cleanup() + front_strips_checks()
     for p in problems:
         print(f"check_safe_delete: {p}")
     if problems:
