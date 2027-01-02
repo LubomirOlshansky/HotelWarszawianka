@@ -50,6 +50,7 @@ uniform vec3 ghost_sun_dir = vec3(0.0, 1.0, 0.0);
 // viaduct deck's own surface more than DECK_GHOST_OVER m over it is cut by the occlusion ghost
 // like a building, so the car and the traffic under the Trasa show through it.
 uniform float ghost_car_y = -10000.0;
+global uniform float street_tone;
 global uniform float wetness;
 // Winter (Settings → Pora roku, weather.gd set_season): 0..1 snow cover.
 global uniform float snow_cover;
@@ -428,6 +429,17 @@ vec4 grass_at(vec2 wp, vec3 base) {
 	return vec4(base, 0.97 + 0.06 * hash12(floor(wp * 4.0)));
 }
 
+// Light and colour behind the car (2 January 2027): stone and grass under a street-level lens, by day and night.
+// By day the pale plazas and walks stood near-white beside the shade: stone over TONE_KNEE (linear luma) keeps
+// TONE_KEEP of what it has above it and half of its tint. At night the blue sky light turned stone lavender and the
+// lamps lit the lawns a bright flat green: both give up part of their colour there. Warm lamps light
+// the stone's own colour, or their pools would turn mustard. Under snow the stone keeps its blue. From above, and with `street_tone` 0,
+// nothing changes.
+const float TONE_KNEE = 0.26;
+const float TONE_KEEP = 0.45;
+const vec3 NIGHT_STONE = vec3(0.98, 0.93, 0.76);
+const vec3 NIGHT_GRASS = vec3(0.62, 0.5, 0.5);
+
 // The map builder's road colour, in sRGB.
 const vec3 ASPHALT_LOT = vec3(79.0, 83.0, 90.0) / 255.0;
 // The same grain and repairs on the streets and on the mapped asphalt lots.
@@ -443,6 +455,7 @@ void fragment() {
 	float n1 = value_noise(wp * 0.9);
 	float n2 = value_noise(wp * 3.1);
 	float shade = 0.95 + 0.1 * (n1 * 0.6 + n2 * 0.4);
+	float setts = 0.0;  // 1 where a road is laid in stone
 	float ripple = 0.0;
 	int id = int(round(layer));
 	// map_builder.gd L_TRACK (24) and L_GUTTER (25) are plain road (6) here: no wheel tracks, no new branch.
@@ -556,6 +569,7 @@ void fragment() {
 			stone = mix(stone, vec3(0.63, 0.55, 0.52), step(0.92, pick));
 			stone = mix(stone, vec3(0.44, 0.45, 0.47), gut);
 			base = srgb_to_linear(mix(stone, vec3(0.42, 0.4, 0.37), joint * 0.7));
+			setts = 1.0;
 			shade = 0.9 + mix(0.09, 0.18 * hash12(floor(q) + 5.7), fine) - 0.1 * joint;
 		} else if (any(bvec2(kp_setts_at(wp) > 0.5, pz_dist(wp) < PZ_HALF + 0.35))) {
 			// Granite setts, 0.12 x 0.1 m in rows broken like bricks; each stone its own grey
@@ -567,6 +581,7 @@ void fragment() {
 			float pick = hash12(floor(q));
 			vec3 stone = mix(vec3(0.6, 0.59, 0.57), vec3(0.7, 0.62, 0.58), step(0.7, pick));
 			base = srgb_to_linear(stone);
+			setts = 1.0;
 			shade = 0.9 + 0.2 * hash12(floor(q) + 7.3) - 0.22 * min(joint, 1.0);
 		}
 	} else if (id == 1) {
@@ -812,8 +827,19 @@ void fragment() {
 			}
 		}
 	}
+	// The street's tone: every stone surface (2 plaza, 4 walk, 10 steps, 14 island, bare ground that is no car park, a
+	// road's setts) and grass. Tram slabs, brick lanes and asphalt keep their colour. The yellow tactile pads (20) keep their colour.
+	float tone = street_tone * (1.0 - PROJECTION_MATRIX[3].w);
+	float luma = dot(base, LUMA);
+	float stone = tone * max(float(any(bvec2(any(bvec4(id == 2, id == 4, id == 10, id == 14)), id <= 0))) * (1.0 - asp),
+			setts);
+	float over = max(luma - TONE_KNEE, 0.0) * stone;
+	base = mix(base, vec3(luma), 0.5 * smoothstep(0.0, 0.2, over)) * (1.0 - over * (1.0 - TONE_KEEP) / max(luma, 1e-3));
+	base *= mix(vec3(1.0), NIGHT_GRASS, float(id == 1) * tone * (1.0 - daylight));
 	// The surface's colour before the rain darkens it: what the lamp pools light (below).
 	vec3 lit_base = base;
+	vec3 night_stone = mix(vec3(1.0), NIGHT_STONE, stone * (1.0 - daylight) * step(snow_cover, 0.001));
+	base *= night_stone;
 	// Rain: wet asphalt and paving darken, puddles lie darker still and mirror the sky.
 	// The painted car parks (22, 23) and the asphalt lots on bare ground (asp) wet like a road.
 	bool asphalt = any(bvec3(id == 6, id == 22, id == 23));
@@ -928,7 +954,7 @@ void fragment() {
 			pool.a *= 1.0 - (streaked ? 0.45 : 0.25) * wetness;
 			// The lamp lights the wet surface's own colour half as dark as the wet base: a wet road
 			// catches a lamp's light brighter than its dark albedo says (it was lit like near-black).
-			glow = pool_glow(mix(base, lit_base, 0.5) * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11)));
+			glow = pool_glow(mix(base / night_stone, lit_base, 0.5) * mix(vec3(1.0), night_stone, smoothstep(0.5, 0.95, pool.b)) * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11)));
 		}
 		emit += glow * lights_on;
 	}

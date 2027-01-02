@@ -125,6 +125,7 @@ func apply(m: Object, style: Dictionary) -> void:
 	_filter(view)
 	if m.car != null:
 		m.car.real_lamp = bool(Tiers.value(m.quality, "car_lamp", true))
+	RenderingServer.global_shader_parameter_set("street_tone", clampf(float(Tiers.value(m.quality, "street_tone", 1.0)), 0.0, 1.0))
 	if m.traffic != null:
 		m.traffic.street_view = mode != View.CLASSIC
 	var post: ShaderMaterial = m.post_mat

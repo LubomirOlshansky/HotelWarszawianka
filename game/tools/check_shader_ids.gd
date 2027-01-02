@@ -46,6 +46,7 @@ func _initialize() -> void:
 		for v in _offenders(FileAccess.get_file_as_string(DIR + f)):
 			fails.append("%s: varying `%s` comes from UV2 and goes through int(): declare it `flat`" % [f, v])
 	fails.append_array(_check_ground_lift())
+	fails.append_array(_check_street_tone())
 	fails.append_array(_check_glass_transport())
 	if not fails.is_empty():
 		for line in fails:
@@ -76,6 +77,30 @@ func _check_ground_lift() -> PackedStringArray:
 		if kerb != MapBuilder.L_ISLAND:
 			return PackedStringArray(["%s: LENS_CLEAR_KERB is %.0f, map_builder.gd L_ISLAND %.0f" % [f, kerb, MapBuilder.L_ISLAND]])
 	return [] if lines.size() == 1 and not lines.has("") else PackedStringArray(["the three ground shaders lift their layers differently under a lens: %s" % [lines.values()]])
+
+
+## The street's tone (pale stone by day, stone and lawns at night) is one rule in both full ground shaders, it is off in
+## the view from above, and it has no branch and no texture read: both shaders stand at the old Adreno's limits.
+func _check_street_tone() -> PackedStringArray:
+	var rules := {}
+	for f: String in ["ground.gdshader", "old_adreno/ground.gdshader"]:
+		var code := FileAccess.get_file_as_string(DIR + f)
+		var from := code.find("float tone = street_tone * (1.0 - PROJECTION_MATRIX[3].w);")
+		var to := code.find("base *= night_stone;", from)
+		if from < 0 or to < 0:
+			return ["%s: the street's tone must start from street_tone and the lens (PROJECTION_MATRIX[3].w)" % f]
+		var rule := code.substr(from, to - from)
+		for line in code.split("\n"):
+			if line.begins_with("const ") and (line.contains(" TONE_") or line.contains(" NIGHT_")):
+				rule += line
+			elif line.contains("glow = pool_glow(") or line.contains("setts = "):
+				rule += line.strip_edges()
+		if not rule.contains("base / night_stone"):
+			return ["%s: a warm lamp must light the stone's own colour, not its night tone" % f]
+		if RegEx.create_from_string("\\b(if|for|while)\\s*\\(|\\?|&&|\\|\\||texture").search(rule) != null:
+			return ["%s: the street's tone may not branch or read a texture" % f]
+		rules[rule] = f
+	return [] if rules.size() == 1 else PackedStringArray(["the two ground shaders tone the street differently"])
 
 
 func _check_glass_transport() -> PackedStringArray:
