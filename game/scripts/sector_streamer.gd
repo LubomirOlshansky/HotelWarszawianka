@@ -952,13 +952,13 @@ func _poll_worker(focus: Vector3) -> bool:
 			slot_waits += 1
 			return handed
 		_state[best]["s"] = LOADING
-		var early := _early_root(best)
-		if early != null:
-			return _start_adding(best, early)
 		# streamer race 2026-12-07: Godot 4.7.2's headless renderer allocates mesh and
 		# MultiMesh RIDs without a lock. Load on the thread that also frees the old nodes.
 		if prebuilt and DisplayServer.get_name() == "headless":
 			return _load_for_adding(best)
+		var early := _early_root(best)
+		if early != null:
+			return _start_adding(best, early)
 		_task_key = best
 		_task_ticks.clear()
 		_task_ticks.append(Time.get_ticks_usec())
@@ -1315,11 +1315,13 @@ func _finish(key: Vector2i) -> void:
 				(Time.get_ticks_usec() - int(st.get("t0", Time.get_ticks_usec()))) / 1000.0])
 
 
-## Loads a sector on the main thread and hands its root to the usual adding queue.
+## Hands a sector to the adding queue on the main thread, reusing any packed scene read under the title.
 func _load_for_adding(key: Vector2i, force := false) -> bool:
-	_make(key)
-	var root := _task_root
-	_task_root = null
+	var root := _early_root(key) if prebuilt else null
+	if root == null:
+		_make(key)
+		root = _task_root
+		_task_root = null
 	if root == null:
 		push_error("sectors: can't load %s" % MapBuilder.sector_name(key))
 		_state[key] = {"s": QUEUED}

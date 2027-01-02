@@ -2381,6 +2381,7 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 		for i in 5:
 			roof.step(RoadLife.TICK, driving)
 		_want(bool(roof.out["seen"]) and not roof._watch.rested(StringName("roof_" + kind)), "roof: seen and not remembered")
+		var sighting := Vector2(d.pos.x, d.pos.z)
 		life.honk(d.pos)
 		_want(bool(roof.out["answered"]), "roof: the horn beside it has no answer")
 		for i in ceili((RoofCargo.SHOWN + 1.0) / RoadLife.TICK):
@@ -2392,6 +2393,7 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 		roof.step(RoadLife.TICK, driving)
 		await process_frame
 		_want(not roof.active() and not d.persistent and d.pace().is_equal_approx(Vector2(1.1, 0.9)) and not is_instance_valid(node), "roof: not cleared behind the player")
+		_check_small_beat(life, sighting, "roof")
 		await ready.call()
 		_want(roof._next != kind, "roof: the same load twice in a row")
 		digest.append("roof: %s seen, %d triangles at most" % [kind, most])
@@ -2468,6 +2470,7 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 				it.step(RoadLife.TICK, driving)
 			_want((int(it.out["state"]) == 1) == (metres > 28.0), "kamikaze: %.0f m ahead at 50 km/h it %s" % [metres, "acts" if metres < 28.0 else "does nothing"])
 		_want(it.out["act"] == &"stop" and d.speed_factor == 0.0 and d.indicator == Traffic.Indicator.HAZARDS, "kamikaze: it doesn't stand with its hazards on")
+		var sighting := Vector2(d.pos.x, d.pos.z)
 		for i in 240:
 			traffic._drive(d, 1.0 / 60.0)
 		_want(d.v < 0.5, "kamikaze: the hazards flash and it drives on, %.1f m/s" % d.v)
@@ -2477,6 +2480,7 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 		d.pos = car.global_position - Vector3(40.0, 0.0, 0.0)
 		it.step(RoadLife.TICK, driving)
 		_want(not it.active() and not d.persistent and d.speed_factor <= 1.1 and d.manner_base_speed == 1.0, "kamikaze: not let go behind the player")
+		_check_small_beat(life, sighting, "kamikaze")
 		it.forced = ""
 		it._wait = 0.0
 		it.step(RoadLife.TICK, driving)
@@ -2613,6 +2617,18 @@ func _check_street_roof_cleanup(roof: RoofCargo, d: Traffic.Driver, driving: Arr
 	roof.step(RoadLife.TICK, driving)
 	_want(roof.past.is_empty() and not roof.active(), "street placements: load kept outside the clear stretch")
 	life.hushed = Callable()
+
+
+## Once the producer stops holding the street, another owner still waits the configured gap.
+func _check_small_beat(life: RoadLife, at: Vector2, owner: String) -> void:
+	var peer := Rules.Recency.new()
+	peer.vary(1.0)
+	_want(not Rules.site_free(at, false, peer, [life.moment_status()]), owner + ": the sighting site can be reused at once")
+	life._recency.advance(peer.small_gap - 0.01, true)
+	_want(not bool(life.moment_status()["small_waiting"]), owner + ": the temporary hold hides the shared spacing")
+	_want(not Rules.room_for(false, peer, [life.moment_status()]), owner + ": another small scene can start before the full gap")
+	life._recency.advance(0.02, true)
+	_want(Rules.room_for(false, peer, [life.moment_status()]), owner + ": another small scene cannot start after the full gap")
 
 
 ## The Elka: with elka_share 1 the band's cars are Elkas (dressed, slow; none of the crazy ones),

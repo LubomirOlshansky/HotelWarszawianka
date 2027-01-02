@@ -171,6 +171,7 @@ func _init() -> void:
 	_expect(is_equal_approx(Car.NITRO_TOP, 1.15), "the nitro's top is ×1.15 (F 2026-12-05)")
 	_worth()
 	_tyres()
+	_borrowed()
 	_racers()
 	_tune_presets()
 	_snow()
@@ -249,6 +250,27 @@ func _tyres() -> void:
 			car.free()
 		stock.free()
 		worn.free()
+
+
+## Lending and returning a bus uses the garage's tuning-before-model order.
+func _borrowed() -> void:
+	var stock := _tyred("hatch", 0, true)
+	stock.set_model("ogorek")
+	var car := _tyred("paszat", Upgrades.MAX_LEVEL, true)
+	car.set_model("paszat")
+	var turn := car.max_turn(12.0, 1.0)
+	var grip := car.grip
+	car.set_model("ogorek")
+	_expect(is_equal_approx(car.max_turn(12.0, 1.0), stock.max_turn(12.0, 1.0)), "lent bus: the garage changed the turn")
+	_expect(is_equal_approx(car.grip, stock.grip), "lent bus: the garage changed the grip")
+	_expect(is_equal_approx(car._pull(12.0, car.top_speed(), 1.0, 0.1), stock._pull(12.0, stock.top_speed(), 1.0, 0.1)),
+			"lent bus: the garage changed the pull")
+	car.set_tuning(car.top_mult, car.accel_mult, car.grip_mult, car._high_tune, car.turn_mult)
+	car.set_model("paszat")
+	_expect(is_equal_approx(car.max_turn(12.0, 1.0), turn) and is_equal_approx(car.grip, grip),
+			"returning the bus must restore the garage's turn and grip")
+	stock.free()
+	car.free()
 
 
 func _tyred(id: String, level: int, realnie: bool) -> Car:

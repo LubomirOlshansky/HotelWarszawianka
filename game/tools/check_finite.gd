@@ -11,7 +11,7 @@ extends SceneTree
 ##     and every junction curve a car can take (connector, bezier_length and its points).
 ##  3. The car itself (car.gd `_step`) driven by the real map heights with the stick pointed every
 ##     way, full gas and the brake, at a standstill and at speed, and with every input zero; and
-##     the safety net: a NaN written into its stick, steering, pedal or position is
+##     the safety net: a NaN written into its controls, position, velocity or body spring is
 ##     dropped or put back (car.gd `_clean_inputs`, `_keep_finite`) and the car drives on.
 ##
 ## Prints the first findings and `check_finite: OK` when every number is finite, else the count
@@ -178,6 +178,7 @@ func _lanes() -> void:
 const CAR_FRAMES := 90
 ## The NaNs written into a car at frame POISON_AT: where.
 const POISONS := ["target_dir", "steer", "throttle", "position"]
+const MOTION_POISONS := ["vel", "_pitch_v", "_roll_v", "body_rotation"]
 const POISON_AT := 20
 
 
@@ -223,10 +224,8 @@ func _make_cases() -> void:
 					_cases.append([at, speed, d, 0.0, 1.0, brake])
 			_cases.append([at, speed, Vector3.ZERO, 1.0, 0.0, false])
 			_cases.append([at, speed, Vector3.ZERO, -1.0, 1.0, true])
-	# The safety net (car.gd `_clean_inputs`, `_keep_finite`): a NaN written into the car's stick,
-	# steering, pedal or position (as a test driver copying a bad ghost would) is dropped or put
-	# back, and the car drives on with numbers.
-	for poison: String in POISONS:
+	# The safety net drops bad inputs and restores bad motion, then the car drives on.
+	for poison: String in POISONS + MOTION_POISONS:
 		_cases.append([spots[0], 10.0, Vector3.FORWARD, 0.0, 1.0, false, poison])
 
 
@@ -236,6 +235,8 @@ func _start(c: Array) -> Car:
 	car.ground_height = map.drive_height
 	car.water_at = func(_x: float, _z: float, _y: float) -> bool: return false
 	car.kerb_feel = map.kerb_feel
+	if c.size() >= 7 and c[6] in MOTION_POISONS:
+		car.set_character(car.character, true)
 	root.add_child(car)
 	var y: float = map.ground_height(at.x, at.z)
 	if at.y > 0.5:
@@ -265,10 +266,28 @@ func _drive(car: Car, c: Array, frame: int) -> void:
 			car.steer = NAN
 		"throttle": car.throttle = NAN
 		"position": car.global_position = Vector3(NAN, NAN, NAN)
+		"vel", "_pitch_v", "_roll_v", "body_rotation":
+			_poison_motion(car, c[6])
 	if String(c[6]) != "steer":
 		return
 	# A NaN steer is read once (the next frame's _drive writes a number again): hold it there.
 	car.set_meta("nan_steer", true)
+
+
+## Poison each field at the end of a step, before it can spread to the other fields.
+func _poison_motion(car: Car, field: String) -> void:
+	car.nose_load = 0.5
+	car._brake_build = 0.5
+	car._pitch_v = 0.5
+	car._roll_v = 0.5
+	match field:
+		"vel": car.vel = Vector3(NAN, 0.0, NAN)
+		"body_rotation": car._body.rotation.x = NAN
+		_: car.set(field, NAN)
+	car._keep_finite()
+	if car.nose_load != 0.0 or car._brake_build != 0.0 or car._pitch_v != 0.0 or car._roll_v != 0.0 \
+			or not car._body.rotation.is_finite():
+		_bad("GROUNDED recovery from %s kept bad suspension state" % field)
 
 
 func _judge(car: Car, k: int) -> void:

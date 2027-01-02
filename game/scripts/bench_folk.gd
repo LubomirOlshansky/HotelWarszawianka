@@ -81,6 +81,7 @@ const COATS := ["#c8452f", "#2f6fb5", "#e0b23a", "#3b8f5a", "#efe9dc", "#7a4fa8"
 ## One bench with people on it.
 class Bench extends RefCounted:
 	var key := Vector2i.ZERO
+	var source: Node3D
 	var at := Vector3.ZERO
 	var yaw := 0.0
 	var folk: Array[Sitter] = []
@@ -116,7 +117,19 @@ var vehicle: Callable
 var on_screen: Callable
 var dialogue: Node
 ## crowds.gd `amount`: 1, the Low tier's half, 2 for --crowd=2.
-var amount := 1.0
+var amount := 1.0:
+	set(value):
+		var before := _cap()
+		amount = value
+		var cap := _cap()
+		if cap == before:
+			return
+		if cap < before:
+			_trim(cap)
+		_scan_t = 0.0
+
+## A sitter had to get out of the player's way.
+signal person_disturbed
 
 ## Counters (the check, the log).
 var flights := 0
@@ -303,13 +316,32 @@ func measured(frames: int) -> String:
 
 # --- who sits where ------------------------------------------------------------------------
 
+func _cap() -> int:
+	return clampi(roundi(MAX * amount), 0, MAX)
+
+
+## Keep nearby benches and their groups together when the tier cuts the population.
+func _trim(cap: int) -> void:
+	var eye: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
+	var nearest := benches.values()
+	nearest.sort_custom(func(a: Bench, b: Bench) -> bool: return a.at.distance_squared_to(eye) < b.at.distance_squared_to(eye))
+	var used := 0
+	for b: Bench in nearest:
+		var next := used + b.folk.size()
+		if next <= cap:
+			used = next
+		else:
+			benches.erase(b.key)
+			_dirty = true
+
+
 ## Takes in the benches near the view and lets go of the far ones, never in the picture and near.
 func _scan(eye: Vector2) -> void:
 	var now: Dictionary = clock.call()
 	var cal: Dictionary = calendar.call() if calendar.is_valid() else {}
 	var month := int(cal.get("month", 7)) if bool(cal.get("live", false)) else 7
 	var share := level(float(now["hour"]), month, bool(cal.get("rain", false)))
-	var cap := clampi(roundi(MAX * amount), 0, MAX)
+	var cap := _cap()
 	var used := 0
 	for key: Vector2i in benches.keys():
 		var b := benches[key]
@@ -323,8 +355,10 @@ func _scan(eye: Vector2) -> void:
 	if share <= 0.0 or used > cap - 2 or not is_inside_tree():
 		return
 	var found: Array = []
-	for n: Node in get_tree().get_nodes_in_group(MapBuilder.SEATS):
-		var list := _places(n as Node3D)
+	for n: Node3D in get_tree().get_nodes_in_group(MapBuilder.SEATS):
+		if not n.is_visible_in_tree():
+			continue
+		var list := _places(n)
 		if not (n.get_meta(BOUNDS, Rect2()) as Rect2).has_point(eye):
 			continue
 		for i in range(0, list.size(), 4):
@@ -339,13 +373,26 @@ func _scan(eye: Vector2) -> void:
 			var far := sqrt(dx * dx + dz * dz)
 			var at := Vector3(list[i], list[i + 1], list[i + 2])
 			if many > 0 and far < REACH and _unseen(at, far):
-				found.append([far, key, at, list[i + 3], many])
+				found.append([far, key, at, list[i + 3], many, n])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for f: Array in found:
 		if used + int(f[4]) > cap:
 			break
-		if _seat(f[1], f[2], f[3], f[4]):
+		if _seat(f[1], f[2], f[3], f[4], f[5]):
 			used += int(f[4])
+
+
+## A batch owns its occupants. Culling or streaming it out also retires their poses and slots.
+func _batch_visibility(source: Node3D) -> void:
+	if not source.is_visible_in_tree():
+		_drop_batch(source)
+
+
+func _drop_batch(source: Node3D) -> void:
+	for key: Vector2i in benches.keys():
+		if benches[key].source == source:
+			benches.erase(key)
+			_dirty = true
 
 
 ## The places of a node of SEATS in the world.
@@ -383,9 +430,10 @@ func _taken(at: Vector3, home: Vector3) -> bool:
 
 
 ## False where the place is taken already.
-func _seat(key: Vector2i, at: Vector3, yaw: float, many: int) -> bool:
+func _seat(key: Vector2i, at: Vector3, yaw: float, many: int, source: Node3D) -> bool:
 	var b := Bench.new()
 	b.key = key
+	b.source = source
 	b.at = at
 	b.yaw = yaw
 	var h := absi(hash(key * 31 + Vector2i(7, 3)))
@@ -403,6 +451,10 @@ func _seat(key: Vector2i, at: Vector3, yaw: float, many: int) -> bool:
 		p.size = 0.94 + 0.03 * float((h / 11 + i * 2) % 5)
 		b.folk.append(p)
 	benches[key] = b
+	var drop := _drop_batch.bind(source)
+	if not source.tree_exiting.is_connected(drop):
+		source.tree_exiting.connect(drop)
+		source.visibility_changed.connect(_batch_visibility.bind(source))
 	_dirty = true
 	return true
 
@@ -426,6 +478,7 @@ func _watch(b: Bench) -> void:
 	if far < NEAR or (speed * 3.6 >= Walkers.DIVE_KMH
 			and Walkers.in_the_way(ahead, lat, speed * LOOK_AHEAD + AHEAD_MORE, HALF_W + WIDE - Walkers.DIVE_PAD)):
 		_flee(b, fwd)
+		person_disturbed.emit()
 	elif not b.passed and speed * 3.6 > PASS_KMH and ahead > -1.0 and ahead < 7.0 and absf(lat) < PASS_NEAR:
 		b.passed = true
 		hops += 1
@@ -449,6 +502,7 @@ func _keep_clear(b: Bench, speed: float) -> void:
 		var d := Vector2(p.pos.x - _car.x, p.pos.z - _car.z)
 		if Walkers.in_the_way(d.dot(fwd), d.dot(side), speed * Walkers.DIVE_LOOK + 2.5, HALF_W):
 			_send(p, _way_out(p.pos, fwd), 0.0)
+			person_disturbed.emit()
 
 
 func _flee(b: Bench, fwd: Vector2) -> void:
