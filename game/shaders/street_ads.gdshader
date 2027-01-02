@@ -11,6 +11,7 @@ shader_type spatial;
 uniform sampler2D posters : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float clouds = 0.18;
 uniform float picture_glow = 0.6;
+uniform bool soft_highlights = false;
 uniform bool fairy_lights = true;
 uniform float fade_radius = 7.5;
 uniform float ghost_keep = 0.0;
@@ -40,6 +41,8 @@ void fragment() {
 	if (threshold < max(hole * 0.92, ghost)) {
 		discard;
 	}
-	// The pictures glow, the frames don't.
-	EMISSION = c * lights_on * (fairy ? 2.4 : picture_glow * (1.0 - COLOR.a));
+	// Two bright knots on the same opaque drop. Sawa's white ink keeps headroom at night.
+	float knots = max(step(0.47, UV.y) * step(UV.y, 0.63), step(0.82, UV.y));
+	float headroom = 1.0 - 0.5 * float(soft_highlights) * dot(c, vec3(0.2126, 0.7152, 0.0722));
+	EMISSION = c * lights_on * (fairy ? mix(0.95, 2.4, knots) : picture_glow * headroom * (1.0 - COLOR.a));
 }

@@ -119,7 +119,7 @@ func _process(_delta: float) -> bool:
 		_check_s32_sills(marks)
 		checked += 1
 	if _only.is_empty() or _only == "dtc":
-		_check_sawa_paving()
+		_check_sawa_paving(marks)
 		checked += 1
 	var fronts := _check_street_fronts(marks)
 	checked += fronts
@@ -139,7 +139,7 @@ func _process(_delta: float) -> bool:
 
 ## Trace the production ground triangles across the forecourt. The granite bridges the
 ## former grass strip, clears the kerb and stair, and stays just above the drawn terrain.
-func _check_sawa_paving() -> void:
+func _check_sawa_paving(marks: Landmarks) -> void:
 	var rec := MeshProbe.Recorder.new()
 	map._build_sawa_paving(rec)
 	var scene: GDScript = load("res://scripts/first_scene.gd")
@@ -154,6 +154,29 @@ func _check_sawa_paving() -> void:
 		if is_finite(_sawa_paving_height(rec.pos, p, _h(p))):
 			problems.append("dtc: granite extends over the carriageway or the stair at %s" % p)
 	print("check_site_ground: Sawa granite %d triangles" % (rec.pos.size() / 3))
+	var building := MeshProbe.Recorder.new()
+	var campaign_root := Node3D.new()
+	var saved_out: Node3D = map._out
+	map._out = campaign_root
+	marks.build(building, Rect2(), "dtc")
+	map._out = saved_out
+	var campaign := campaign_root.get_node_or_null("SawaCampaign") as MeshInstance3D
+	if campaign == null:
+		problems.append("dtc: campaign missing when built on real terrain")
+	else:
+		var uvs: PackedVector2Array = campaign.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var fringe := 0
+		for i in range(0, uvs.size(), 3):
+			fringe += int(uvs[i].x < -1.0)
+		var granite := rec.pos.size() / 3
+		var structure := building.pos.size() / 3
+		var prints := uvs.size() / 3 - fringe
+		var total := structure + prints + fringe + granite
+		print("check_site_ground: DTC budget %d building + %d prints + %d fringe + %d granite = %d" %
+				[structure, prints, fringe, granite, total])
+		if total > 52000:
+			problems.append("dtc: building, campaign and granite exceed 52,000 triangles")
+	campaign_root.free()
 
 
 func _sawa_paving_height(faces: PackedVector3Array, p: Vector2, y: float) -> float:

@@ -1793,7 +1793,7 @@ func _add_mesh(st, material: Material, shadows: bool, group := &"") -> void:
 		_out.add_child(mi)
 
 
-## Both Sawa prints belong to the sector containing their midpoint and share one draw.
+## Sawa's prints and fringe belong to one sector and share one draw.
 func add_sawa_campaign(mesh: ArrayMesh) -> void:
 	if not _owns(Vector2(-898.0, 222.0)):
 		return
@@ -18744,6 +18744,7 @@ func _make_shared(from_bake := false) -> void:
 	_shared["chain_front"] = chain_front_material
 	_shared["street_ads"] = StreetAds.material()
 	_campaign_material = StreetAds.material("res://art/ads/sawa_campaign.png", 1.35)
+	_campaign_material.set_shader_parameter("soft_highlights", true)
 	_campaign_material.set_shader_parameter("fairy_lights", xmas_shown)
 	_shared["sawa_campaign"] = _campaign_material
 	_ghost_extras.assign([chain_front_material, _shared["street_ads"], _campaign_material])

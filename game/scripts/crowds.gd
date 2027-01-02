@@ -502,7 +502,8 @@ const PUB_WEEKDAY := [0.45, 0.45, 0.55, 0.75, 1.0, 1.0, 0.4]
 ## First scene item 6 (docs/design/first-scene.md, 2026-11-02): the start's own street life, people at
 ## first_scene.gd's furniture on Marszałkowska by Plac Defilad, so the first frame of play has
 ## people standing on both pavements and not only walkers. id -> [s, t in first_scene.gd's frame
-## (s north along the street, t east of it), most people, radius (m), some sit]. The museum's café
+## (s north along the street, t east of it), most people, radius (m), some sit, optional slot offsets].
+## The museum's café
 ## tables and the pavilions' under the towers seat a third of theirs; the kiosk and flower stall
 ## and the paving north of the museum have standers (a newspaper, a bunch of tulips, a chat). Same
 ## machinery as CHILL, on the `street` curve (a city centre by day, never empty from 8 to 21).
@@ -519,8 +520,13 @@ const FIRST_SCENE := {
 	# Junior's north end to the start box's south edge. Standers only: the walkers are busy_bands'.
 	"street_arcade_junior_n": [140.0, 34.0, 8, 9.0, false],
 	"street_arcade_junior_s": [100.0, 34.5, 8, 9.0, false],
-	"street_arcade_sawa_n": [37.9, 34.2, 4, 1.2, false],
-	"street_arcade_sawa_s": [-8.2, 34.4, 4, 1.2, false],
+	"street_arcade_sawa_n": [39.0, 34.5, 4, 2.0, false,
+		[Vector2(-1.58, -0.09), Vector2(-0.46, 0.48), Vector2(0.43, -0.44), Vector2(1.58, 0.06)]],
+	"street_arcade_sawa_s": [-8.5, 34.4, 6, 3.2, false,
+		[Vector2(-2.88, 0.39), Vector2(-1.78, -0.18), Vector2(-0.68, 0.59),
+		Vector2(0.61, 0.31), Vector2(1.70, -0.37), Vector2(2.83, 0.20)]],
+	"street_arcade_sawa_sports": [-43.0, 34.4, 4, 2.0, false,
+		[Vector2(-1.67, 0.40), Vector2(-0.54, -0.20), Vector2(0.66, 0.39), Vector2(1.75, -0.33)]],
 	"street_arcade_wars": [-58.0, 34.5, 6, 8.0, false],
 }
 ## The Palace of Culture's venues (F, 2026-11-07): Bar Studio's garden (landmarks.gd
@@ -1537,8 +1543,11 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 		_add_site({"id": tid, "kind": "chill", "theatre": true, "sit": false, "at": doors[tid], "max": int(THEATRES[tid]), "radius": 10.0})
 	for fid: String in FIRST_SCENE:
 		var fs: Array = FIRST_SCENE[fid]
-		_add_site({"id": fid, "kind": "chill", "street": true, "sit": bool(fs[4]), "at": first_scene_at(float(fs[0]), float(fs[1])),
-				"max": int(fs[2]), "radius": float(fs[3])})
+		var site := {"id": fid, "kind": "chill", "street": true, "sit": bool(fs[4]), "at": first_scene_at(float(fs[0]), float(fs[1])),
+				"max": int(fs[2]), "radius": float(fs[3])}
+		if fs.size() > 5:
+			site["street_offsets"] = fs[5]
+		_add_site(site)
 	if meet_on:
 		var slots: Array = []
 		var mrng := RandomNumberGenerator.new()
@@ -2290,6 +2299,16 @@ func _steps_props(slots: Array) -> Array:
 ## group's middle.
 func _place_square(s: Dictionary) -> void:
 	var at: Vector2 = s["at"]
+	var slots: Array = []
+	if s.has("street_offsets"):
+		for offset: Vector2 in s["street_offsets"]:
+			var p := at + FirstScene.FRAME_S * offset.x + FirstScene.FRAME_T * offset.y
+			var turn := p.direction_to(at)
+			slots.append({"p": p, "pose": STAND, "yaw": atan2(-turn.x, -turn.y),
+					"shirt": BRIGHT[slots.size() % BRIGHT.size()]})
+		s["slots"] = slots
+		s["door"] = at
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2203
 	var spots: Array = []
@@ -2315,7 +2334,6 @@ func _place_square(s: Dictionary) -> void:
 					spots.append([rng.randf(), p])
 				u += 2.5
 	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	var slots: Array = []
 	for sp: Array in spots:
 		if slots.size() >= cap * 2:
 			break

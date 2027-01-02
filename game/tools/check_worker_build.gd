@@ -108,7 +108,7 @@ func _initialize() -> void:
 			campaign_batches += 1
 			if not _sawa_campaign_ok(campaign):
 				_built.free()
-				print("check_worker_build: Sawa's two prints must share one opaque ad surface")
+				print("check_worker_build: Sawa's prints and full-size fringe must share one opaque ad surface")
 				quit(1)
 				return
 			if not _sawa_ground_ok(_built):
@@ -143,7 +143,8 @@ func _sawa_campaign_ok(campaign: MeshInstance3D) -> bool:
 		return false
 	if material.shader.resource_path != "res://shaders/street_ads.gdshader":
 		return false
-	var uvs: PackedVector2Array = campaign.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	var arrays := campaign.mesh.surface_get_arrays(0)
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var prints := [false, false]
 	for uv in uvs:
 		if uv.x >= 0.0:
@@ -152,7 +153,40 @@ func _sawa_campaign_ok(campaign: MeshInstance3D) -> bool:
 	var dark: bool = material.get_shader_parameter("fairy_lights") == false
 	map.show_xmas(true)
 	return prints.all(func(present: bool) -> bool: return present) and dark \
-			and material.get_shader_parameter("fairy_lights") == true
+			and material.get_shader_parameter("fairy_lights") == true \
+			and material.get_shader_parameter("soft_highlights") == true and _sawa_fringe_ok(arrays)
+
+
+## Measure the built drops, including the set-back canopy over the link.
+func _sawa_fringe_ok(arrays: Array) -> bool:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var drops := 0
+	var covered := 0.0
+	var setbacks := 0
+	var last := Vector3.INF
+	for i in range(0, vertices.size(), 6):
+		if uvs[i].x >= -1.0:
+			continue
+		var a := vertices[i]
+		var bottom_right := vertices[i + 2]
+		var top_left := vertices[i + 4]
+		var width := a.distance_to(bottom_right)
+		var height := top_left.y - a.y
+		if absf(width - 0.07) > 0.001 or height < 0.149 or height > 0.451:
+			return false
+		var at := (a + bottom_right) * 0.5
+		if last.is_finite():
+			var gap := Vector2(at.x - last.x, at.z - last.z).length()
+			if gap <= 0.35:
+				if gap < 0.25:
+					return false
+				covered += gap
+			else:
+				setbacks += 1
+		last = at
+		drops += 1
+	return covered >= 119.0 and setbacks == 1 and drops * 2 <= 1500
 
 
 ## Probe the middle of the former grass patch in the real sector's ground mesh.

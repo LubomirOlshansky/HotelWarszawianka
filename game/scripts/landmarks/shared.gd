@@ -326,6 +326,8 @@ const RAMP_COPING := Color("#d8cdc4")
 ## round the wells in the lawn and the forecourt, steel canopies over the pavement flights
 ## (Śródmieście's green ones on the south side, a dark one on the north).
 const PARAPET_FACE := Color("#8e8a83")
+const SAWA_STAIR_GRANITE := Color("#b6aaa6")
+const SAWA_NORTH_STAIR := "mw_cen_1"
 
 
 const PARAPET_TOP := Color("#a8a49c")
@@ -355,13 +357,14 @@ func _sunk_edges(sk: Dictionary) -> void:
 	# low parapet a canopy's frame stands on.
 	var style := str(sk.get("style", "rail"))
 	var rise := 0.12
-	var sawa: bool = sk["key"] == "sawa_stair"
+	var north_stair: bool = sk["key"] == SAWA_NORTH_STAIR
+	var sawa: bool = sk["key"] == "sawa_stair" or north_stair
 	var face_col := SUNK_CONCRETE
 	var top_col := SUNK_COPING.lightened(0.05)
 	if style == "parapet":
-		rise = 1.1
-		face_col = Color("#b9bbb8") if sawa else PARAPET_FACE
-		top_col = Color("#cbd0cc") if sawa else PARAPET_TOP
+		rise = 0.52 if north_stair else 1.1
+		face_col = SAWA_STAIR_GRANITE if sawa else PARAPET_FACE
+		top_col = SAWA_STAIR_GRANITE.lightened(0.18) if sawa else PARAPET_TOP
 	elif style.begins_with("canopy"):
 		rise = 0.9
 		face_col = PARAPET_FACE
@@ -387,7 +390,7 @@ func _sunk_edges(sk: Dictionary) -> void:
 	# A well's own inner walls (SUNKEN `tile`: Metro Centrum's pink marble, Politechnika's rough
 	# stone); the parapet's street side stays `face_col`.
 	var inner_col := face_col
-	if style != "ramp" and (sk.get("tile", Color(0, 0, 0, 0)) as Color).a > 0.0:
+	if not sawa and style != "ramp" and (sk.get("tile", Color(0, 0, 0, 0)) as Color).a > 0.0:
 		inner_col = sk["tile"]
 	var run := 0.0
 	# A stair's band lies over the square's where they meet: 0.1 m higher (no flicker).
