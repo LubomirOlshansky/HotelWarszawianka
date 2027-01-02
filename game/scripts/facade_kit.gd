@@ -187,6 +187,8 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector
 		ua.y = maxf(ua.y, _lamp_floor)
 		ub.y = maxf(ub.y, _lamp_floor)
 		uc.y = maxf(uc.y, _lamp_floor)
+		if top > 0.0:  # the stone's bright top edge is counted from here too
+			top = maxf(top, _lamp_floor + 0.6)
 	var uv2 := Vector2(_flooded(_mode), top)
 	st.set_color(col)
 	st.set_normal(n)

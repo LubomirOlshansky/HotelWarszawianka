@@ -179,7 +179,7 @@ const BUDGET := {
 		"prima_court": 1375,
 		"krongold": 2850,
 		"wsa": 1550,
-		"hoserow": 6360,
+		"hoserow": 5910,
 		"wcc": 2100,
 		"pw_elektrotechniki": 2400,
 		"pw_fizyki": 2800,
