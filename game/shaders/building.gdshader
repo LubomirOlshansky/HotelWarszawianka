@@ -148,7 +148,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + min(0.18 * bias, 0.14 * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;  // over the footway's own lift (ground.gdshader LENS_LIFT)
+	POSITION.z *= 1.0 + min(0.18 * bias, (0.14 * (1.0 - exp(-5.0 * bias)) - 0.09 * step(0.001, bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;  // over the footway's own lift (ground.gdshader LENS_LIFT, LENS_CLEAR)
 }
 
 // Stable floor and run ranks. Taking the lower threshold gives the union
