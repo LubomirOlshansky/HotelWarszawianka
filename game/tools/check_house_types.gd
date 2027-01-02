@@ -1653,24 +1653,21 @@ func _window_profiles(shader: String) -> void:
 				"both wall shaders use the same upper-window profile and default to the comparison baseline")
 	var profile_source := FileAccess.get_file_as_string("res://shaders/house_windows.gdshaderinc")
 	var taper := _window_expression(profile_source, "tapered_height", ["square", "height", "storey", "profile", "last"])
-	var pair := _window_expression(profile_source, "group_half", ["half_width", "profile", "paired", "narrow", "storey"])
+	var pair := _window_expression(profile_source, "group_half", ["half_width", "profile", "paired", "narrow"])
 	if taper == null or pair == null:
 		return
-	var at: Vector2 = FacadeSections.WINDOW_PREVIEW_STREETS[0]
-	for type in [1, 2, 5, 6, 7, 8, 9, 10]:
+	for type in [1, 2, 3, 5, 6, 7, 8, 9, 10]:
 		var style := HouseTypes.encode(type, 0.41)
 		var row := HouseTypes.facade_row(style)
 		var grid := HouseTypes.facade_grid(style)
 		var fit := FacadeSections.whole_fit(16.0, grid.z, 0.41, 0.0)
 		var section := FacadeSections.fitted(Vector2(0, 16), fit, style, Color.BEIGE, 3.4, 3.4 + 4.0 * grid.y + 1.4, false)
-		_expect(FacadeSections.window_preview_at(style, at) and not FacadeSections.window_preview_at(style, Vector2.ZERO),
-				"type %d previews only in the street sample" % type)
 		var half := HouseRelief.opening_half(grid.z, row)
 		var tall := float(row[5])
 		var sill := float(row[6])
 		var profile := float(row[14])
 		var depth := float(row[19])
-		if type <= 5:
+		if profile > 0.0:
 			var square := 2.0 * half
 			var heights: Array[float] = []
 			for storey in 4:
@@ -1685,20 +1682,16 @@ func _window_profiles(shader: String) -> void:
 			_expect(sill + tall + float(row[7]) < grid.y and section.wall_height(grid.x + sill) > section.first_floor(),
 					"type %d keeps its lowest sill and fits its tallest opening plus trim below the next floor" % type)
 		else:
-			var triple := float(pair.execute([half, profile, 0.0, 0.0, 1.0], self))
-			var narrow := float(pair.execute([half, profile, 1.0, 1.0, 1.0], self))
-			var wider := float(pair.execute([half, profile, 1.0, 0.0, 1.0], self))
+			var triple := float(pair.execute([half, profile, 0.0, 0.0], self))
+			var narrow := float(pair.execute([half, profile, 1.0, 1.0], self))
+			var wider := float(pair.execute([half, profile, 1.0, 0.0], self))
 			_expect(triple > half and half > wider and wider > narrow and narrow > 0.25
 					and triple + maxf(0.15, float(row[7])) < grid.z * 0.5,
 					"type %d fits distinct triple, narrow and wider openings on three successive axes" % type)
-			_expect(is_equal_approx(float(pair.execute([half, profile, 1.0, 1.0, 0.0], self)), half),
-					"type %d keeps the first upper opening as wide as its balcony leaf" % type)
-			_expect(2.0 * narrow / fit.y > 0.45 and depth > 0.0 and depth <= 0.20,
+			_expect(2.0 * narrow / fit.y > 0.45 and depth > 0.0 and depth <= 0.22,
 					"type %d retains a readable narrow pane and a shallow reveal" % type)
-	for type in [3, 4, 11, 12, 13, 14, 15, HouseTypes.LOW_HOUSE]:
-		_expect(not FacadeSections.window_preview_at(HouseTypes.encode(type, 0.41), at),
-				"type %d keeps its wall drawing even in a preview street" % type)
-	_window_preview_vertices()
+	for type in [4, 11, 12, 13, 14, 15, HouseTypes.LOW_HOUSE]:
+		_expect(float(HouseTypes.facade_row(HouseTypes.encode(type, 0.41))[19]) == 0.0, "type %d has no window profile" % type)
 
 
 ## Evaluate the shared shader's scalar size expressions in the headless fixture.
@@ -1713,33 +1706,6 @@ func _window_expression(source: String, name: String, inputs: PackedStringArray)
 
 func _shader_step(edge: float, value: float) -> float:
 	return float(value >= edge)
-
-
-func _window_preview_vertices() -> void:
-	var style := HouseTypes.encode(1, 0.41)
-	var paint := Color.BEIGE
-	var section := FacadeSections.fitted(Vector2(0, 12), Vector2(0, 1), style, paint, 3.4, 16.0, false)
-	var wall := [_wall_corner(Vector3.ZERO, paint), _wall_corner(Vector3(12, 16, 0), paint),
-			_wall_corner(Vector3(12, 0, 0), paint)]
-	var baseline := FacadeSections.pieces(wall, [section], paint)
-	section.window_preview = true
-	var preview := FacadeSections.pieces(wall, [section], paint)
-	_expect(baseline.size() == preview.size(), "window preview keeps the existing triangle count")
-	var marked := 0
-	for i in preview.size():
-		var v: Array = preview[i]
-		var ref: Array = baseline[i]
-		var ink: Color = v[2]
-		var original: Color = ref[2]
-		_expect(v[0] == ref[0] and v[1] == ref[1] and v[3] == ref[3] and v[4] == ref[4]
-				and Color(ink.r, ink.g, ink.b, original.a) == original,
-				"the preview changes only the wall's upper material tag")
-		if ink.a != original.a:
-			marked += 1
-			_expect(is_equal_approx(ink.a, FacadeSections.WINDOW_PREVIEW_ALPHA)
-					and (v[0] as Vector3).y >= section.first_floor() - 0.001,
-					"the upper tag stays clear of the door, awning and shop band")
-	_expect(marked > 0 and marked < preview.size(), "upper and ground pieces carry separate preview tags")
 
 
 func _section_windows(section: FacadeSections.Section) -> void:

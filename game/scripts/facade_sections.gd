@@ -19,13 +19,6 @@ const MIN_HEIGHT := 2.7
 const MIN_DETAIL_LENGTH := 6.0
 const MAX_DETAIL_BEND := 0.28
 const MIN_PITCH_CHANGE := 0.12
-## Reserved alpha on fitted upper walls with positive UV2.y. Ground-floor trade tags
-## use negative UV2.y. The normal wall shader only uses this alpha as an opacity class.
-const WINDOW_PREVIEW_ALPHA := 224.0 / 255.0
-const WINDOW_PREVIEW_RADIUS := 145.0
-const WINDOW_PREVIEW_STREETS := [Vector2(-448.2, 969.4), Vector2(814.9, -1935.0),
-		Vector2(-261.0, 1700.0), Vector2(1523.9, -2292.9), Vector2(-2602.5, -990.1),
-		Vector2(-868.0, 1113.0), Vector2(-623.1, 842.4), Vector2(-617.9, 1082.5)]
 const MUTED_PLASTERS := [
 	Color("#c4ac8a"), Color("#ba995e"), Color("#b88c84"),
 	Color("#a0aa94"), Color("#9daab5"), Color("#e6dfd0"),
@@ -43,7 +36,6 @@ class Section:
 	var cap := INF
 	var eave := 0.0
 	var backed_eave := true
-	var window_preview := false
 
 	func _init(span_: Vector2, fit_: Vector2, style_: float, paint_: Color) -> void:
 		span = span_
@@ -186,16 +178,6 @@ class WallVertex:
 static func place_seed(at: Vector2) -> float:
 	var key := Vector2i(roundi(at.x * 10.0), roundi(at.y * 10.0))
 	return float(hash(key) & 0xffff) / 65536.0
-
-
-## Enrol whole fitted sections so a preview boundary can never cut one window in half.
-static func window_preview_at(style: float, at: Vector2) -> bool:
-	if HouseTypes.decode(style) not in [1, 2, 5, 6, 7, 8, 9, 10]:
-		return false
-	for street: Vector2 in WINDOW_PREVIEW_STREETS:
-		if at.distance_squared_to(street) <= WINDOW_PREVIEW_RADIUS * WINDOW_PREVIEW_RADIUS:
-			return true
-	return false
 
 
 static func full(length: float, fit: Vector2, style: float, paint: Color) -> Section:
@@ -365,21 +347,20 @@ static func pieces(tri: Array, sections: Array, base: Color, shop_band := -INF) 
 			var floors: Array[WallVertex] = []
 			var attic: Array[WallVertex] = []
 			_split(upper, section.cap, true, floors, attic)
-			_append_polygon(out, floors, section, base, section.window_preview)
-			_append_polygon(out, attic, section, base, section.window_preview)
+			_append_polygon(out, floors, section, base)
+			_append_polygon(out, attic, section, base)
 		else:
 			_append_polygon(out, left, section, base)
 	return out
 
 
-static func _append_polygon(out: Array[Array], poly: Array, section: Section, base: Color, window_preview := false) -> void:
+static func _append_polygon(out: Array[Array], poly: Array, section: Section, base: Color) -> void:
 	for j in range(1, poly.size() - 1):
 		if not _has_area(poly[0], poly[j], poly[j + 1]):
 			continue
 		for corner: WallVertex in [poly[0], poly[j], poly[j + 1]]:
 			var shade := clampf(corner.col.v / maxf(base.v, 0.001), 0.0, 1.0)
-			var alpha := WINDOW_PREVIEW_ALPHA if window_preview else corner.col.a
-			var tint := Color(section.paint.r * shade, section.paint.g * shade, section.paint.b * shade, alpha)
+			var tint := Color(section.paint.r * shade, section.paint.g * shade, section.paint.b * shade, corner.col.a)
 			var u := section.fit.x + (corner.along - section.span.x) * section.fit.y
 			var v := corner.uv.y
 			var top := corner.uv2.y

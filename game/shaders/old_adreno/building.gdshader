@@ -428,7 +428,7 @@ void ordinary_shop(vec2 m, float g, float sp, float px, float bay, float seed, f
 }
 #endif
 
-vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, float shop_kind, vec2 slant, bool preview, out vec3 glow) {
+vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, float shop_kind, vec2 slant, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
 	vec4 pc = HOUSE_C[t];
@@ -492,9 +492,12 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 #ifdef HOUSE_WINDOW_PREVIEW
 	float triple;
 	float pair_field;
+	float trim;
+	float sill_course;
+	bool preview = pn.w > 0.0;  // the house types with a window profile of their own
 	house_window_profile(preview, cell.y, fh, top - g - max(0.5, pa.w + 0.3), wb, pd.z,
-			bay, run_i * run_n, sp, dx, wy, pn.w,
-			hw, window_height, surround, deep, triple, pair_field);
+			bay, run_i * run_n, sp, dx, wy, pn.w, s,
+			hw, window_height, surround, deep, triple, pair_field, trim, sill_course);
 	wt = wb + window_height;
 #endif
 	float loggia = step(hash12(vec2(bay, s * 19.0)), pc.w) * (1.0 - postwar * door_axis);
@@ -525,6 +528,11 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	upper = mix(upper, col * 0.72, panel_joint);                                               // panel joints
 	float frame = step(0.01, surround) * step(ax, hw + surround) * step(wb - surround, wy) * step(wy, wt + surround);
 	upper = mix(upper, mix(col * 1.07, frame_col, white), frame);                                                     // the surround
+#ifdef HOUSE_WINDOW_PREVIEW
+	// Cream trim on a coloured wall, stone trim on a pale one: each has to read against its own plaster.
+	vec3 trim_col = mix(vec3(0.66, 0.61, 0.50), col * 0.64, smoothstep(0.36, 0.44, dot(col, vec3(0.3, 0.6, 0.1))));
+	upper = mix(upper, mix(col * 1.07, trim_col, max(0.68 * trim, 0.5 * sill_course)), max(frame, sill_course) * float(preview));
+#endif
 	// The sill's shadow, and under one window in three the streak that rain leaves below it.
 	float below = wb - 0.03 - wy;
 	upper = mix(upper, col * 0.62, step(ax, hw + 0.15) * step(0.0, below) * step(below, 0.15));
@@ -538,7 +546,10 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float recess = loggia * step(ax, sp * 0.47) * step(0.95, wy);                              // a loggia over its parapet
 	upper = mix(upper, col * 0.5, recess);
 #ifdef HOUSE_WINDOW_PREVIEW
-	upper *= mix(vec3(1.0), vec3(1.02, 0.76, 0.67), pair_field * (1.0 - stair));
+	float field_pick = fract(s * 33.1);
+	vec3 field_col = mix(vec3(0.80, 0.65, 0.57), mix(vec3(0.62, 0.72, 0.82), vec3(0.66), step(0.7, field_pick)), step(0.4, field_pick));
+	field_col = mix(field_col, vec3(0.72), float(t == 3));  // plain grey plaster on an interwar house
+	upper *= mix(vec3(1.0), field_col, pair_field * (1.0 - stair) * (1.0 - loggia));
 #endif
 	upper = mix(upper, reveal_col, reveal);
 	// The lintel and one jamb shade the pane.
@@ -1831,12 +1842,7 @@ void fragment() {
 			float overlay = step(style.y, -5.0);
 			float shop_schedule = step(style.y, -512.0);
 			float shop_kind = round((1.0 - COLOR.a) * mix(64.0, 128.0, shop_schedule)) * overlay - 1.0;
-			bool preview = false;
-#ifdef HOUSE_WINDOW_PREVIEW
-			// FacadeSections tags only the upper polygons of fitted street samples.
-			preview = all(bvec2(style.y > 0.0, abs(COLOR.a - 224.0 / 255.0) < 0.5 / 255.0));
-#endif
-			col = house_facade(t, col, UV.x, UV.y, sd, mix(style.y, -style.y - 512.0 * shop_schedule, overlay), px, sf, shop_kind, slant, preview, glow);
+			col = house_facade(t, col, UV.x, UV.y, sd, mix(style.y, -style.y - 512.0 * shop_schedule, overlay), px, sf, shop_kind, slant, glow);
 		}
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, glow);
