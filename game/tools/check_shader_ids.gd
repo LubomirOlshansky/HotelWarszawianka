@@ -17,6 +17,7 @@ extends SceneTree
 const DIR := "res://shaders/"
 const Kit := preload("res://scripts/facade_kit.gd")
 const ChunkedSurface := preload("res://scripts/chunked_surface.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const SAVED := "user://check_shader_ids_glass.scn"
 
 ## The old building.gdshader (smooth `style`, int(style.x)): the rule must flag it.
@@ -62,10 +63,18 @@ func _check_ground_lift() -> PackedStringArray:
 	var lines := {}
 	for f: String in ["ground.gdshader", "old_adreno/ground.gdshader", "blocks/ground.gdshader"]:
 		var lift := ""
+		var metres := {}
 		for line in FileAccess.get_file_as_string(DIR + f).split("\n"):
-			if line.contains("POSITION.z *=") or line.contains("const float LENS_LIFT"):
+			if line.contains("POSITION.z *=") or line.contains("float above =") or line.contains("const float LENS_"):
 				lift += line.strip_edges()
+			if line.begins_with("const float LENS_"):
+				metres[line.get_slice(" ", 2)] = line.get_slice("= ", 1).to_float()
 		lines[lift] = f
+		if float(metres.get("LENS_CLEAR", 0.0)) < float(metres.get("LENS_LIFT", 1.0)):
+			return PackedStringArray(["%s lifts the road by more than it lowers the whole ground (LENS_LIFT, LENS_CLEAR): the road is drawn over wheels and shoes" % f])
+		var kerb := float(metres.get("LENS_CLEAR_KERB", 0.0))
+		if kerb != MapBuilder.L_ISLAND:
+			return PackedStringArray(["%s: LENS_CLEAR_KERB is %.0f, map_builder.gd L_ISLAND %.0f" % [f, kerb, MapBuilder.L_ISLAND]])
 	return [] if lines.size() == 1 and not lines.has("") else PackedStringArray(["the three ground shaders lift their layers differently under a lens: %s" % [lines.values()]])
 
 

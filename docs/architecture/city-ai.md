@@ -71,6 +71,7 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 | `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records manoeuvre starts, lateral steps, lane commits and horn requests from their owners. |
 | `traffic_manners.gd` | Town driver profiles, headway, obstruction episodes and lateral manoeuvres. Traffic supplies the lane cursor, driving gaps and reservation hooks. Crash scenes publish a directed lane span for early slowing, a safe return and occasional glances. |
 | `near_cars.gd` | Builds three cabin families from the street-car bodies and draws up to twelve cars through the street-view lens. Traffic supplies the final body rows and submits its flat headlight pools before the detailed bodies take over. |
+| `lens_fleet.gd`, `street_taxis.gd`, `street_vans.gd`, `street_buses.gd`, `street_services.gd` | The street lens's bodies for taxis, vans, buses and services: one maker script per kind. The nearest few of a kind wear them (`traffic.gd` `_near_fleet`, tiers.gd `lens_fleet`), each kind in one batch that hides when empty. |
 | `lane_move.gd` | What a lane move is doing and why (`Move`, `MoveReason`), named by traffic.gd's Driver and traffic_manners.gd alike, so neither holds the other ([ADR-0054](decisions/0054-no-script-rings.md)). |
 | `racer.gd`, `race_pace.gd` | One car in a race and its pace memory: the records race_session.gd keeps. |
 | `lap_sketch.gd` | The lap drawn on a closed race's offer card (closed_race.gd). |

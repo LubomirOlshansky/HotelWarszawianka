@@ -16,6 +16,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_tram_fleet.gd
 
 const Models := preload("res://scripts/models.gd")
+const StreetBus := preload("res://scripts/street_buses.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Fleet := preload("res://scripts/tram_fleet.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -104,6 +105,19 @@ func _check_meshes(digest: PackedStringArray) -> void:
 			_check_sign(m, Vector3.FORWARD, "24" if cab else "", id)
 			_check_sign(m, Vector3.BACK, "", id)
 		vs.append("%s %d×%d" % [Fleet.label(kind), meshes.size(), most])
+	for solo: bool in [true, false]:
+		for night: bool in [false, true]:
+			var bus := StreetBus._city_bus(solo, night).mesh()
+			var line := "N" if night else ("180" if solo else "175")
+			var length := 12.0 if solo else 18.0
+			for view: Vector3 in [Vector3.LEFT, Vector3.RIGHT]:
+				var area := Rect2(-length * 0.5, StreetBus.WINDOW, length, StreetBus.EAVE - StreetBus.WINDOW)
+				var lit := _glass_share(bus, view, area, 1.19, true)
+				min_lit = minf(min_lit, lit)
+				if lit < 0.25:
+					problems.append("city bus %s facing %s: %.1f%% lit side glass, want 25%%" % [line, view, lit * 100.0])
+			for view: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+				_check_sign(bus, view, line, "city bus " + line)
 	digest.append("cars of 1 surface (%s vertices)" % ", ".join(vs))
 	digest.append("at least %.1f%% end glass and %.1f%% lit side glass, route signs read outwards" %
 			[min_glass * 100.0, min_lit * 100.0])

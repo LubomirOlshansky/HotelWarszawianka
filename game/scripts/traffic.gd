@@ -54,6 +54,7 @@ const MotoModels := preload("res://scripts/moto_models.gd")
 const SirenWay := preload("res://scripts/siren_way.gd")
 const Lorries := preload("res://scripts/lorries.gd")
 const NearCars := preload("res://scripts/near_cars.gd")
+const LensFleet := preload("res://scripts/lens_fleet.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
 ## Direction from the driver's seat. Hazards request both sides on the same local beat.
@@ -771,6 +772,10 @@ class Driver extends NearCars.Row:
 	var brake_lamp_hold := 0.0
 	var town_brake_lamp := false
 	var brake_pitch := 0.0
+	## How it lies on the slope of its road (`road_lie`): nose down (x) and right side up (y) in radians, and how
+	## far its middle stands over `pos` (z); then the same it is moving to.
+	var lie := Vector3.ZERO
+	var lie_to := Vector3.ZERO
 	var hard_brake_active := false
 	var skid_ready_at := 0.0
 	var hazard_lamp_until := 0.0
@@ -1279,6 +1284,9 @@ var _beam_mm: Array[MultiMesh] = []
 var _beam_mmi: Array[MultiMeshInstance3D] = []
 var _buf: Array[PackedFloat32Array] = []
 var _near_cars := NearCars.new()
+## The nearest of the other kinds wear its bodies (the street lens; the level's `lens_fleet`).
+var _near_fleet := LensFleet.new()
+var _far_nodes: Array[MultiMeshInstance3D] = []
 var _brake_visuals: Array[Driver] = []
 var _free_slots: Array[PackedInt32Array] = []
 var _scene_police_driver: Driver
@@ -1604,8 +1612,10 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		add_child(mmi)
 		_mm.append(mm)
 		_buf.append(buf)
+		_far_nodes.append(mmi)
 		if k == Kind.CAR:
 			await _near_cars.setup(self, mmi, cars_box)
+			_near_cars.bind_parking(get_node_or_null(^"../SoftThings") as NearCars.SoftThings)
 		var slots := PackedInt32Array()
 		var shared: int = POLICE_SCENE_SLOT if k == Kind.POLICE else POOL[k]
 		for i in range(shared - 1, -1, -1):
@@ -1673,12 +1683,25 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	bikes.way_clear = bike_way_clear
 	bikes.bike_cleared.connect(_on_bike_cleared)
 	add_child(bikes)
+	for k: int in LensFleet.MAKERS:
+		await LoadYield.tick("street fleet %d" % k)
+		_near_fleet.add(self, k, _far_nodes[k], cars_box)
+		if k == Kind.BUS:
+			await LoadYield.tick("street fleet night bus")
+			LensFleet.mesh(k, true)
 	await LoadYield.tick("traffic bodies")
 	_build_lamps(data.get("signals", []))
 	if night_sign:
 		_apply_bus_sign()
 	_ready_done = true
 	refresh_body_detail(true)
+
+
+## What a kind wears, except for the nearest ones through the street lens (`_near_cars`, `_near_fleet`).
+func _body_mesh(kind: int) -> ArrayMesh:
+	if kind == Kind.BUS and night_sign:
+		return night_bus_mesh(_rich_bodies)
+	return _pilot_mesh(kind, _rich_bodies)
 
 
 static func _pilot_mesh(kind: int, rich: bool) -> ArrayMesh:
@@ -1722,8 +1745,9 @@ func refresh_body_detail(stopped: bool) -> void:
 			# Warm both signs on a stopped upgrade, even if the clock currently wants day.
 			night_bus_mesh(_rich_bodies)
 			_apply_bus_sign()
-		else:
-			_mm[k].mesh = _pilot_mesh(k, _rich_bodies)
+		elif k != Kind.BIKE:
+			# FigureDetail owns the bike mesh, including when a richer car body waits for a stop.
+			_mm[k].mesh = _body_mesh(k)
 	for id: int in _fixed_body_builders.keys():
 		var body := instance_from_id(id) as MeshInstance3D
 		if body == null:
@@ -2914,6 +2938,8 @@ var _spawn_generation := 0
 func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, relocating := false) -> void:
 	if d.active and d.kind == Kind.CAR:
 		_near_cars.drop(d)
+	elif d.active:
+		_near_fleet.drop(d)
 	d.width_scale = 1.0
 	_clear_hit(d)
 	_lane_moves.detach(d)
@@ -3056,6 +3082,8 @@ func _release(d: Driver) -> void:
 	d.active = false
 	if d.kind == Kind.CAR:
 		_near_cars.drop(d)
+	else:
+		_near_fleet.drop(d)
 	if d.loud:
 		d.loud = false
 		loud_count -= 1
@@ -4125,6 +4153,7 @@ static func _boxes_overlap(p: Driver, q: Driver, rel: Vector2) -> bool:
 
 
 func _exit_tree() -> void:
+	_near_cars.bind_parking(null)
 	if _hit_probe.is_valid():
 		PhysicsServer3D.free_rid(_hit_probe)
 		_hit_probe = RID()
@@ -7919,7 +7948,43 @@ func _place(d: Driver) -> void:
 			var half := Vector3(sin(d.yaw), 0.0, cos(d.yaw)) * d.length * 0.5
 			d.visible = on_screen(d.pos - half, d.size.y) or on_screen(d.pos + half, d.size.y)
 	if d.node != null:
-		d.node.global_transform = Transform3D(Basis(Vector3.UP, d.yaw + d.hit_yaw), d.pos + d.hit_shift)
+		if ((d.generation + _tilt_turn) & LIE_EVERY) == 0:
+			d.lie_to = road_lie(d)
+		d.lie = d.lie.lerp(d.lie_to, minf(1.0, get_process_delta_time() * ROAD_TILT_RATE))
+		d.node.global_transform = Transform3D(Basis(Vector3.UP, d.yaw + d.hit_yaw) * Basis(Vector3.RIGHT, -d.lie.x) * Basis(Vector3.BACK, d.lie.y),
+				d.pos + d.hit_shift + Vector3.UP * d.lie.z)
+
+
+## Every vehicle used to stand level at the height of its middle, so on a slope the wheels at one end went under the
+## road: 8 cm of a car and 30 cm of a bus on a 6 % street (2027-01-01). Now both axles stand on the road. The road is read
+## for an eighth of the vehicles each frame, and they move to it smoothly, or a new edge's slope would show as a knock.
+const ROAD_TILT_MOST := 0.16
+const ROAD_TILT_RATE := 8.0
+const LIE_EVERY := 7
+const AXLE_REACH := 0.32
+
+
+## What puts driver d's wheels on its road: the nose-down angle, the right-side-up angle, the rise over its `pos`.
+func road_lie(d: Driver) -> Vector3:
+	if d.in_conn:
+		return Vector3(clampf((d.conn_y0 - d.conn_y1) / maxf(d.conn_len, 1.0), -ROAD_TILT_MOST, ROAD_TILT_MOST), 0.0, 0.0)
+	if d.edge < 0 or d.parked:
+		return Vector3.ZERO  # (Parked, it stands beside the lane at the height of its own place.)
+	var s := minf(d.s, graph.e_len[d.edge])
+	var front := minf(s + d.length * AXLE_REACH, graph.e_len[d.edge])
+	var rear := maxf(s - d.length * AXLE_REACH, 0.0)
+	if front - rear < 0.5:
+		return d.lie_to
+	var yf := graph.height(d.edge, front)
+	var yr := graph.height(d.edge, rear)
+	var slope := (yf - yr) / (front - rear)
+	# The graph's heights lie under the middle of the road: a lane beside it is higher or lower by the road's own fall.
+	var bank := clampf(graph.bank(d.edge, s), -ROAD_TILT_MOST, ROAD_TILT_MOST)
+	var rise := yr + slope * (s - rear) - graph.height(d.edge, s)
+	if absf(bank) > 0.005:
+		var i := graph.seek(d.edge, s, d.seg if d.line == null else graph.e_first[d.edge])
+		rise += bank * (Vector2(d.pos.x, d.pos.z) - graph.point(d.edge, s, 0.0, i)).dot(graph.nrm[i])
+	return Vector3(clampf(-slope, -ROAD_TILT_MOST, ROAD_TILT_MOST), bank, clampf(rise, -0.5, 0.5))
 
 
 # --- the racing line (LINE_* above) ----------------------------------------------------------------
@@ -8245,7 +8310,10 @@ func _submit(d: Driver) -> bool:
 			and absf(r.dot(_cam_y)) <= z * _tan_y + radius * _plane_y
 
 
+var _tilt_turn := 0
 func _write(dt := 0.0) -> void:
+	_tilt_turn += 1
+	var lie_step := minf(1.0, dt * ROAD_TILT_RATE)
 	# Re-entering the stable layout must clear holes left by the packed rows.
 	if _packed_last and not _compact:
 		for buf in _buf:
@@ -8255,6 +8323,7 @@ func _write(dt := 0.0) -> void:
 		if d.kind >= Kind.NODE or d.slot < 0:
 			continue
 		if profile: costs.active += 1
+		var fresh := d.row < 0
 		d.row = d.slot
 		if _compact:
 			if not _submit(d):
@@ -8316,6 +8385,26 @@ func _write(dt := 0.0) -> void:
 			_lean(d, buf, b, dt)
 		elif d.lorry:
 			Lorries.write(d, buf, b)
+		if fresh:
+			d.lie_to = road_lie(d)
+			d.lie = d.lie_to
+		else:
+			if ((d.generation + _tilt_turn) & LIE_EVERY) == 0:
+				d.lie_to = road_lie(d)
+			d.lie = d.lie.lerp(d.lie_to, lie_step)
+		buf[b + 7] += d.lie.z
+		if absf(d.lie.x) > 0.003:
+			# So small an angle is its own sine. A lorry's row stands at its hitch, off the middle.
+			var tilt := d.lie.x
+			var ahead := (buf[b + 3] - o.x) * buf[b + 8] - (buf[b + 11] - o.z) * buf[b] if d.lorry else 0.0
+			buf[b + 1] += buf[b + 8] * tilt
+			buf[b + 6] = tilt * z
+			buf[b + 7] -= ahead * tilt
+			buf[b + 9] -= buf[b] * tilt
+		if absf(d.lie.y) > 0.003:
+			buf[b + 1] -= buf[b] * d.lie.y
+			buf[b + 4] += d.lie.y
+			buf[b + 9] -= buf[b + 8] * d.lie.y
 		_top[d.kind] = maxi(_top[d.kind], d.row + 1)
 	if bikes != null:
 		bikes.cam = cam
@@ -8355,38 +8444,48 @@ func _write(dt := 0.0) -> void:
 				costs.beams += _drawn[k]
 		if _drawn[k] == 0:
 			continue
-		if not pitched and k != Kind.CAR:
-			_send(_mm[k], k)
 		if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
 			# The pool material reads the flat transform, shape and lifted-car flag.
 			_send(_beam_mm[k], k)
 	if not pitched:
-		_send_cars()
+		_send_bodies()
 		return
 	for d in _brake_visuals:
 		if d.row < 0 or d.brake_pitch == 0.0 or d.lorry:
 			continue
 		var buf := _buf[d.kind]
 		var b := d.row * 16
-		var sine := sin(d.brake_pitch)
-		var cosine := cos(d.brake_pitch)
+		var angle := d.brake_pitch + d.lie.x
+		var sine := sin(angle)
+		var cosine := cos(angle)
 		var right_x := buf[b]
 		var back_x := -buf[b + 8]
 		# Rotate around the front ground contact. The shared collision body and the
 		# lane pose keep their yaw-only transforms.
 		var pivot := d.length * d.clip * 0.5
-		buf[b + 1] = -back_x * sine
+		buf[b + 1] = -back_x * sine - right_x * d.lie.y
 		buf[b + 2] *= cosine
 		buf[b + 3] += back_x * (cosine - 1.0) * pivot
 		buf[b + 5] = cosine
 		buf[b + 6] = sine * d.clip
-		buf[b + 7] += sine * pivot
-		buf[b + 9] = -right_x * sine
+		buf[b + 7] += (sine - d.lie.x) * pivot
+		buf[b + 9] = -right_x * sine + back_x * d.lie.y
 		buf[b + 10] *= cosine
 		buf[b + 11] += right_x * (cosine - 1.0) * pivot
-	_send_cars()
+	_send_bodies()
+
+
+## The beam pools have already received the real rows. Only the far bodies can be folded now.
+func _send_bodies() -> void:
+	for d in carriers:
+		if d.row >= 0:
+			_keep_pose(d)
+	var detailed := int(Tiers.value(Tiers.level, "lens_cars", NearCars.LIMIT)) if street_view and _lens and not Tiers.blocks else 0
+	var parked := int(Tiers.value(Tiers.level, "lens_parked_near", NearCars.PARKED_LIMIT)) if detailed > 0 else 0
+	_near_cars.upload(detailed, _active, cam, _buf[Kind.CAR], parked)
+	_near_fleet.upload(int(Tiers.value(Tiers.level, "lens_fleet", LensFleet.LIMIT)) if detailed > 0 and not NearCars.off else 0, _active, cam, _buf)
 	for k in POOL.size():
-		if k != Kind.CAR and _drawn[k] > 0:
+		if _drawn[k] > 0:
 			_send(_mm[k], k)
 
 
@@ -8414,16 +8513,6 @@ func roof_height(d: Driver) -> float:
 ## A pickup's roof ends before the middle of the car: nothing stands on it.
 func short_roof(d: Driver) -> bool:
 	return d.kind == Kind.CAR and Vector2i(d.shape, int(d.upload_paint.r * 0.5)) == NearCars.PICKUP
-
-
-## The CAR beam pool has already received the real row. Only the far body can be folded now.
-func _send_cars() -> void:
-	for d in carriers:
-		if d.row >= 0:
-			_keep_pose(d)
-	_near_cars.upload(int(Tiers.value(Tiers.level, "lens_cars", NearCars.LIMIT)) if street_view and _lens and not Tiers.blocks else 0, _active, cam, _buf[Kind.CAR])
-	if _drawn[Kind.CAR] > 0:
-		_send(_mm[Kind.CAR], Kind.CAR)
 
 
 ## Both the body and the flat beam send the full family allocation.
@@ -8468,8 +8557,8 @@ static func body_alpha(kind: int, shape: int, lights := false, dress := DRESS_NO
 
 ## Apply the requested sign once the bus mesh exists, including requests made during setup.
 func _apply_bus_sign() -> void:
-	var day := Models.bus_mesh(_rich_bodies)
-	_mm[Kind.BUS].mesh = night_bus_mesh(_rich_bodies) if night_sign else day
+	_mm[Kind.BUS].mesh = _body_mesh(Kind.BUS)
+	_near_fleet.set_night(night_sign)
 
 
 ## The four-by-five N, with contiguous pixels merged into two vertical bars.

@@ -188,6 +188,7 @@ lanedrive-grounded   local     slow
 lanelines            quick
 laneworks            quick
 language             smoke
+lensfleet            quick
 life                 quick
 life-soak            local     slow
 limbridge            smoke

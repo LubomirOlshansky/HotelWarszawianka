@@ -336,6 +336,9 @@
 # the player's car standing at Książęca x Kruczkowskiego (17 cars within 40 m): the 12 collision bodies
 # are always the 12 nearest cars', each where its car is, and a car keeps its body while it stays among
 # them; centrum.json only (CI too).
+# The street lens's other vehicles (2027-01-01): `lensfleet` runs game/tools/check_lens_fleet.gd: every
+# taxi, van, bus and service fits its collider, stands on its wheels, shows its lamps and
+# keeps its triangle budget (CI too).
 # The vintage-tram loop: `oldtram` runs game/tools/check_old_tram.gd: the old set's window (weekends
 # 09-19, Live Jun-Sep) and one run an hour, the follow count and its reset, the look's draw-call
 # budget (2 car meshes, no node added), a run on the real tracks finding E39 once; centrum.json only
@@ -2469,6 +2472,7 @@ for s in $want; do
 		crazy) check crazy '^check_crazy_drivers:' --script res://tools/check_crazy_drivers.gd ;;
 		oldtram) check oldtram '^check_old_tram:' --script res://tools/check_old_tram.gd ;;
 		# The University guards' cart (F 2026-11-15): its ring, its rules, its look, a held run, the words.
+		lensfleet) check lensfleet '^check_lens_fleet:' --script res://tools/check_lens_fleet.gd ;;
 		campus) check campus '^check_campus:' --script res://tools/check_campus.gd ;;
 		# The tram fleet: the newest tram, the old pairs and today's, on the real tracks.
 		tramfleet) check tramfleet '^check_tram_fleet:' --script res://tools/check_tram_fleet.gd ;;

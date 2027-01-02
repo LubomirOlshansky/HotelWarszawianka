@@ -1078,35 +1078,51 @@ func _p6_bay() -> void:
 	var mesh := Models.parked_mesh()
 	var paint := Models.parked_paint(at.x, at.z, 3)
 	paint.a = (255.0 - paint.a) / 255.0
-	var mmi := MultiMeshInstance3D.new()
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/foliage.gdshader")
+	material.set_shader_parameter("sway", 0.0)
 	var builder := MapBuilder.new()
-	mmi.multimesh = builder._tile_multimesh(mesh, [Transform3D(Basis.IDENTITY, other), bay], [Color.WHITE, paint], [], [0, 1])
+	var mmi := builder._tree_multimesh(mesh, material, [Transform3D(Basis.IDENTITY, other), bay],
+			[Color.WHITE, paint], [], sec, MapBuilder.PARKED_TILE)[0]
 	builder.free()
-	mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
 	var cached := mmi.multimesh
-	sec.add_child(mmi)
+	var original: PackedFloat32Array = mmi.get_meta(MapBuilder.PARKED_ROWS)
+	mmi.owner = sec
+	var packed := PackedScene.new()
+	_expect(packed.pack(sec) == OK, "P6 the parked tile can be packed into a sector")
+	_soft.remove_sector(Vector2i.ZERO)
+	_soft.add_sector(sec)
 	_expect(not mmi.is_physics_interpolated(), "P6 the tile inherits the streamer's interpolation mode")
+	var tile := _soft.parked_tiles[0]
+	_soft.read_parked_rows(tile)
+	_soft.set_parked_detail(tile, 1, true)
+	_soft.flush_parked_tiles()
 	_drive_to_hit(velocity, 120)
 	_settle(240)
 	var p := _parked(at.x, at.z)
 	var rest := p.xf
 	_expect(p.state == SoftThings.MOVED and not rest.is_equal_approx(bay), "P6 settled away from its bay")
 	_p6_slot(p, cached, paint, "after the shove")
+	var row := MapBuilder.PARKED_ROW_SIZE
+	_expect(tile.draw[row + 5] == 0.0 and MapBuilder.parked_pose(tile.rows, row).is_equal_approx(rest),
+			"P6 a shove updates the lens pose without bringing back the far body")
+	_soft.set_parked_detail(tile, 1, false)
+	_soft.flush_parked_tiles()
+	_expect(MapBuilder.parked_pose(tile.draw, row).is_equal_approx(rest) and original[row + 5] == 1.0,
+			"P6 releasing the lens shows the shove and preserves the authored row")
+	_soft.set_parked_detail(tile, 1, true)
+	_soft.flush_parked_tiles()
 	# The sector leaves and comes in again: the car lies where it was left.
-	var meta: Dictionary = sec.get_meta(&"soft_cars")
 	sec.free()
 	_expect(_soft.car_count() == 0, "P6 the sector left with its cars (%d)" % _soft.car_count())
-	_expect(p.xf.is_equal_approx(bay), "P6 unload puts the cached car back at its bay")
+	_expect(p.xf.is_equal_approx(bay) and tile.draw == original,
+			"P6 unload restores the cached car's full authored row and removes the lens mask")
 	_p6_slot(p, cached, paint, "after unload")
-	var again := Node3D.new()
-	again.name = "s_0_0"
-	again.set_meta(&"soft_cars", meta)
-	var reload_mmi := MultiMeshInstance3D.new()
-	reload_mmi.multimesh = cached
-	reload_mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
-	again.add_child(reload_mmi)
+	var again := packed.instantiate() as Node3D
 	sectors.add_child(again)
 	_soft.add_sector(again)
+	_expect(_soft.parked_tiles.size() == 1 and _soft.parked_tiles[0].base == original,
+			"P6 reloading a packed scene keeps the CPU paint and slope rows")
 	p = _parked(at.x, at.z)
 	_expect(p != null and p.xf.is_equal_approx(rest) and p.state == SoftThings.MOVED, "P6 loaded again: where it was left (%s)" % (p.xf.origin if p != null else Vector3.INF))
 	if p == null:

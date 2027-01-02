@@ -87,6 +87,10 @@ signal impact(sound: String, kind: StringName, at: Vector3, gain_db: float, buzz
 ## and one went back to its bay (rule B).
 signal pushed(id: String, at: Vector3, dir: Vector3, speed: float)
 signal car_returned(id: String)
+## Drop a lens row in the same update that takes its underlying car or tile away.
+signal parked_slot_removed(tile: ParkedTile, slot: int)
+signal parked_tile_leaving(tile: ParkedTile)
+
 
 const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
@@ -237,6 +241,30 @@ class Parked:
 	var near: Array = []
 	var near_rect := Rect2()
 	var ground_gone := -INF
+## The city tile's paint rows double as the lens index. Only a tile whose slots change
+## needs a writable copy. The submitted buffer differs only while it has masked slots.
+class ParkedTile extends RefCounted:
+	var root: Node3D
+	var node: MultiMeshInstance3D
+	var mm: MultiMesh
+	var ready := false
+	var world: Transform3D
+	var bounds: AABB
+	var base: PackedFloat32Array
+	var rows: PackedFloat32Array
+	var draw: PackedFloat32Array
+	var masked: PackedByteArray
+	var read := false
+	var moved := false
+	var dirty := false
+	var next_dirty: ParkedTile
+
+
+var parked_tiles: Array[ParkedTile] = []
+var parked_revision := 0
+var _parked_by_mesh: Dictionary[MultiMesh, ParkedTile] = {}
+var _parked_dirty: ParkedTile
+
 
 var _clock := 0.0
 var _dawns := 0
@@ -315,14 +343,17 @@ func add_sector(root: Node3D) -> void:
 		return
 	if posts != null:
 		posts.add_sector(root)
-	if not (root.has_meta(&"soft") or root.has_meta(&"soft_cars")):
-		return
 	var key := _key_of(root)
 	if _roots.has(key) and is_same(_roots[key], root):
+		_ready_parked_tiles(root)
+		return
+	var have_tiles := _watch_parked_tiles(root)
+	if not have_tiles and not (root.has_meta(&"soft") or root.has_meta(&"soft_cars")):
 		return
 	_roots[key] = root
-	if not root.tree_exiting.is_connected(_on_root_gone):
-		root.tree_exiting.connect(_on_root_gone.bind(root), CONNECT_ONE_SHOT)
+	var on_exit := _on_root_gone.bind(root)
+	if not root.tree_exiting.is_connected(on_exit):
+		root.tree_exiting.connect(on_exit, CONNECT_ONE_SHOT)
 	if no_soft:
 		_harden_root(key, root)
 	else:
@@ -493,8 +524,9 @@ func _clear_list(root: Node3D, list: PackedFloat64Array) -> bool:
 		var mm := _multimesh(stand)
 		var slot := int(list[o + 7])
 		if mm != null and slot >= 0 and slot < mm.instance_count:
-			(_cleared["slots"] as Array).append([mm, slot, bay_of(list, o)])
-			_set_parked_slot_transform(mm, slot, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), bay_of(list, o).origin - Vector3(0, 20.0, 0)))
+			var bay := _parked_bay_pose(mm, slot, bay_of(list, o))
+			(_cleared["slots"] as Array).append([mm, slot, bay])
+			_set_parked_slot_transform(mm, slot, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), bay.origin - Vector3(0, 20.0, 0)))
 	return found
 
 
@@ -544,11 +576,14 @@ func _harden_root(key: Vector2i, root: Node3D) -> void:
 
 ## The sector's soft list is gone with its root (an unload).
 func remove_sector(key: Vector2i) -> void:
+	var root: Variant = _roots.get(key)
 	if posts != null:
-		var root: Variant = _roots.get(key)
 		posts.remove_sector(root.name if is_instance_valid(root) else StringName(MapBuilder.sector_name(key)))
 	_unsweep(key)
 	_unwatch_cars(key)
+	if is_instance_valid(root):
+		_unwatch_parked_tiles(root)
+	_roots.erase(key)
 
 
 ## Stop sweeping sector `key`: its tiered lines leave `_tiered_ids` with it, so `has_tier` answers only
@@ -573,6 +608,7 @@ func _on_root_gone(root: Node3D) -> void:
 		_unsweep(key)
 	if _car_sectors.has(key) and is_same(_car_sectors[key]["root"], root):
 		_unwatch_cars(key)
+	_unwatch_parked_tiles(root)
 	if _roots.has(key) and is_same(_roots[key], root):
 		_roots.erase(key)
 	_placed_parked_keys.erase(key)
@@ -1230,13 +1266,163 @@ func _show(p: Parked) -> void:
 	var xf := p.xf
 	if p.hidden:
 		xf = Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), p.bay.origin - Vector3(0, 20.0, 0))
-	elif p.state == BAY and ground_at.is_valid():
-		xf = MapBuilder.parked_draw_pose(p.bay, ground_at)
+	elif p.state == BAY:
+		xf = _parked_bay_pose(mm, p.slot, MapBuilder.parked_draw_pose(p.bay, ground_at) if ground_at.is_valid() else xf)
 	_set_parked_slot_transform(mm, p.slot, xf)
 
 
+## The collider's bay is level, but the mesh starts on the slope. Returns and
+## cached tiles need the original draw pose, including its pitch and roll.
+func _parked_bay_pose(mm: MultiMesh, slot: int, fallback: Transform3D) -> Transform3D:
+	var tile: ParkedTile = _parked_by_mesh.get(mm)
+	if tile != null and read_parked_rows(tile):
+		return MapBuilder.parked_pose(tile.base, slot * MapBuilder.PARKED_ROW_SIZE)
+	return fallback
+
+
+## Both gameplay moves and lens swaps go through the tile owner, including a tow or clear.
 func _set_parked_slot_transform(mm: MultiMesh, slot: int, xf: Transform3D) -> void:
-	mm.set_instance_transform(slot, xf)
+	var tile: ParkedTile = _parked_by_mesh.get(mm)
+	if tile == null or not read_parked_rows(tile):
+		mm.set_instance_transform(slot, xf)
+		return
+	var b := slot * MapBuilder.PARKED_ROW_SIZE
+	var was_removed := tile.rows[b + 5] < 0.01
+	if not tile.moved:
+		tile.rows = tile.base.duplicate()
+		tile.moved = true
+	MapBuilder.write_parked_pose(tile.rows, b, xf)
+	var removed := xf.basis.y.y < 0.01
+	if not removed:
+		tile.bounds = tile.bounds.expand(tile.world * xf.origin)
+	if was_removed != removed:
+		parked_revision += 1
+	if tile.draw.is_empty():
+		mm.set_instance_transform(slot, xf)
+		return
+	if tile.masked[slot] != 0:
+		if removed:
+			set_parked_detail(tile, slot, false)
+			parked_slot_removed.emit(tile, slot)
+			flush_parked_tiles()
+		return
+	MapBuilder.write_parked_pose(tile.draw, b, xf)
+	RenderingServer.multimesh_set_buffer(mm.get_rid(), tile.draw)
+
+
+## The map uses a coloured foliage MultiMesh with sway off. Places can tag their own
+## parked batches for physics, so leave those authored materials and dressings alone.
+func _watch_parked_tiles(root: Node3D) -> bool:
+	var found := false
+	for child in root.get_children():
+		var node := child as MultiMeshInstance3D
+		if node == null or not node.has_meta(MapBuilder.PARKED_TILE):
+			continue
+		var mm := node.multimesh
+		var mat := node.material_override as ShaderMaterial
+		if mm == null or not mm.use_colors or mm.use_custom_data or mat == null or mat.shader == null \
+				or mat.shader.resource_path != "res://shaders/foliage.gdshader" or mat.get_shader_parameter("sway") != 0.0:
+			continue
+		var tile := ParkedTile.new()
+		tile.root = root
+		tile.node = node
+		tile.mm = mm
+		tile.ready = root.is_inside_tree()
+		tile.world = node.global_transform if tile.ready else root.transform * node.transform
+		tile.bounds = tile.world * mm.custom_aabb
+		parked_tiles.append(tile)
+		_parked_by_mesh[mm] = tile
+		found = true
+	if found and root.is_inside_tree():
+		parked_revision += 1
+	return found
+
+
+## The first sector_ready arrives before the streamer queues the children. Track writes
+## from that point, and lend rows only after the second signal has put the tile in the tree.
+func _ready_parked_tiles(root: Node3D) -> void:
+	if not root.is_inside_tree():
+		return
+	for tile in parked_tiles:
+		if tile.root != root or tile.ready or not is_instance_valid(tile.node) or not tile.node.is_inside_tree():
+			continue
+		var world := tile.node.global_transform
+		if world != tile.world:
+			tile.bounds = (world * tile.world.affine_inverse()) * tile.bounds
+			tile.world = world
+		tile.ready = true
+		parked_revision += 1
+
+
+func _unwatch_parked_tiles(root: Node3D) -> void:
+	for i in range(parked_tiles.size() - 1, -1, -1):
+		var tile := parked_tiles[i]
+		if tile.root != root:
+			continue
+		parked_tile_leaving.emit(tile)
+		for slot in tile.masked.size():
+			if tile.masked[slot] != 0:
+				set_parked_detail(tile, slot, false)
+		_parked_by_mesh.erase(tile.mm)
+		parked_tiles.remove_at(i)
+		parked_revision += 1
+	flush_parked_tiles()
+
+
+## Older bakes have no CPU rows saved on the node. Take their buffer once, before
+## this owner starts bulk writes, and keep it for the rest of the tile's lifetime.
+func read_parked_rows(tile: ParkedTile) -> bool:
+	if not tile.read:
+		tile.read = true
+		if not is_instance_valid(tile.node):
+			return false
+		tile.base = tile.node.get_meta(MapBuilder.PARKED_ROWS, PackedFloat32Array())
+		if tile.base.is_empty():
+			tile.base = tile.mm.buffer
+		if tile.base.size() != tile.mm.instance_count * MapBuilder.PARKED_ROW_SIZE:
+			return false
+		tile.rows = tile.base
+	return not tile.rows.is_empty()
+
+
+## Mask just the basis. The translation and paint stay in place and the unmasked
+## pose, including any shove, stays in rows. Queue one upload per changed tile.
+func set_parked_detail(tile: ParkedTile, slot: int, detailed: bool) -> void:
+	if tile.draw.is_empty():
+		tile.draw = tile.rows.duplicate()
+		tile.masked.resize(tile.mm.instance_count)
+	if tile.masked[slot] == int(detailed):
+		return
+	tile.masked[slot] = int(detailed)
+	var b := slot * MapBuilder.PARKED_ROW_SIZE
+	var draw := tile.draw
+	var rows := tile.rows
+	if detailed:
+		draw[b] = 0.0
+		draw[b + 1] = 0.0
+		draw[b + 2] = 0.0
+		draw[b + 4] = 0.0
+		draw[b + 5] = 0.0
+		draw[b + 6] = 0.0
+		draw[b + 8] = 0.0
+		draw[b + 9] = 0.0
+		draw[b + 10] = 0.0
+	else:
+		for i in 12:
+			draw[b + i] = rows[b + i]
+	if not tile.dirty:
+		tile.dirty = true
+		tile.next_dirty = _parked_dirty
+		_parked_dirty = tile
+
+
+func flush_parked_tiles() -> void:
+	while _parked_dirty != null:
+		var tile := _parked_dirty
+		_parked_dirty = tile.next_dirty
+		tile.next_dirty = null
+		tile.dirty = false
+		RenderingServer.multimesh_set_buffer(tile.mm.get_rid(), tile.draw)
 
 
 ## The MultiMesh drawing `p` (its tile's, under its sector root; null when there is none).

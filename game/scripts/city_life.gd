@@ -41,7 +41,6 @@ const Exposure := preload("res://scripts/street_exposure.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Models := preload("res://scripts/models.gd")
 const RiderModels := preload("res://scripts/rider_models.gd")
-const FigureDetail := preload("res://scripts/figure_detail.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Crowds := preload("res://scripts/crowds.gd")
@@ -1881,7 +1880,6 @@ func _sign_mesh(lines: Array, px: float, ink: Color, board: Color, posts := 0) -
 
 
 func _build_drawing() -> void:
-	add_child(FigureDetail.new())  # the whole city's people, bikes and riders by the quality level
 	_dog_mm = _new_mm(dog_mesh(), DOG_BUFFER)
 	_dog_buf.resize(DOG_BUFFER * 16)
 	_dog_buf.fill(0.0)

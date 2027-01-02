@@ -2397,6 +2397,8 @@ static func parked_shape_plain(outline: int) -> Shape:
 	return s
 
 
+## The far parked car stays at 32 triangles: a shaped one of 72 to 174 on all 5,811 kerbside cars cost the Nothing Phone 3 to
+## 4 ms at p95 and the A56 0.6 ms at the median (2 January 2027). The nearest few get street bodies instead (near_cars.gd).
 static func _parked_saloon(profile: Array) -> Shape:
 	var s := Shape.new()
 	var body := fin(Color.WHITE, PARKED_BODY)
@@ -3194,7 +3196,7 @@ const PASSENGER_SKIN := ["#e2b48c", "#c99a74", "#a77452", "#f0c9a5"]
 const PASSENGER_HAIR := ["#2a1f18", "#4a3426", "#8a6a3c", "#bdbab2", "#141414"]
 
 
-static func passengers(s: Shape, face: Array, u0: float, u1: float, v0: float, v1: float, seed: int) -> void:
+static func passengers(s: Shape, face: Array, u0: float, u1: float, v0: float, v1: float, seed: int, hair_gap := 0.002) -> void:
 	var c0: Vector3 = face[0]
 	var c1: Vector3 = face[1]
 	var c3: Vector3 = face[3]
@@ -3217,7 +3219,7 @@ static func passengers(s: Shape, face: Array, u0: float, u1: float, v0: float, v
 		s.pane(face, u - hu, u + hu, v0, v0 + 0.1 * dv + stand, shirt, 0.022)
 		var hh := 0.11 / length
 		s.pane(face, u - hh, u + hh, v0 + 0.1 * dv + stand, v0 + 0.2 * dv + stand, skin, 0.022)
-		s.pane(face, u - hh * 1.1, u + hh * 1.1, v0 + 0.18 * dv + stand, v0 + 0.225 * dv + stand, hair, 0.024)
+		s.pane(face, u - hh * 1.1, u + hh * 1.1, v0 + 0.18 * dv + stand, v0 + 0.225 * dv + stand, hair, 0.022 + hair_gap)
 
 
 ## The black mask frames blue-black glass. Fixed windscreen vertices carry a marker for the check.
@@ -3838,8 +3840,7 @@ static func _person_shapes(poses: Array[Dictionary]) -> Array[Shape]:
 	return light.shapes(poses)
 
 
-## Names a light figure's mesh for figure_detail.gd, which draws the detailed one of that name in its
-## place from High up.
+## Names the figure so figure_detail.gd can swap its mesh when the quality changes.
 static func figure(mesh: ArrayMesh, what: String) -> ArrayMesh:
 	mesh.set_meta("figure", what)
 	return mesh
