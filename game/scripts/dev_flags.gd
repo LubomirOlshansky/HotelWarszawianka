@@ -38,6 +38,8 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 
 ## Moving wall-clock diagnostic. "live" leaves input, physics and city events alone.
 var view_bench := ""
+## --no-room: the start without load_yield.gd `make_room`, to compare the first seconds of a drive on a phone.
+var no_room := false
 var street_report := false
 var street_geometry_only := false
 var traffic_census := false
@@ -1732,6 +1734,8 @@ func parse_with(args: PackedStringArray) -> void:
 			first_race_flag = true
 		elif arg.begins_with("--hint="):
 			hint_flag = arg.trim_prefix("--hint=")
+		elif arg == "--no-room":
+			no_room = true
 		elif arg == "--no-hints":
 			no_hints = true
 		elif arg == "--map-coach":

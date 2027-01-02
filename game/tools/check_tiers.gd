@@ -838,7 +838,7 @@ func _check_first_launch() -> void:
 	if early < main_text.find("LoadYield.warm_start(sv)") or early > main_text.find("LoadYield.tick(\"time of day\")"):
 		problems.append("loading bar: a first launch does not ask for the shaders behind the car beside the build")
 	var settle := main_text.find("LoadYield.settle()")
-	if settle < main_text.find("eyes.prepare_cabin(cam") or settle > main_text.find("LoadYield.finish()"):
+	if settle < main_text.find("eyes.prepare_cabin(cam") or settle > main_text.find("LoadYield.finish("):
 		problems.append("loading bar: the build's end does not wait for the shaders it asked for before the view takes them")
 	# What was asked for is collected after the build, whichever view the player keeps, and when the game goes.
 	LoadYield._late_left = LoadYield.LATE.slice(0, 1)
@@ -920,6 +920,10 @@ func _check_first_launch() -> void:
 	if not ProjectSettings.has_setting(LoadYield.SAVE_SIZE):
 		problems.append("loading bar: no project setting %s" % LoadYield.SAVE_SIZE)
 	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
+	# The drive's first block of graphics memory is asked for under the bar, and a piece of it stays: an empty block
+	# goes back to the driver, and the drive would stop for it again. No driver here to ask.
+	if not main_text.contains("LoadYield.finish(not flags.no_room)") or not src.contains("_room = held.pop_back()"):
+		problems.append("loading bar: the drive's first graphics memory is not asked for, and kept, under the bar")
 	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
 		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
 	if src.contains("rd.free_rid(") or not src.contains("call_on_render_thread(rd.free_rid"):
