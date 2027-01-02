@@ -86,6 +86,7 @@ var _time_left := 0.0
 var _limit := 0.0
 var _hold := 0.0
 var _pickup: Node3D
+var wet := false
 var _dropoff: Node3D
 ## Loop 2e: seconds until the next call comes in (counted only while nothing else runs).
 var _call_in := -1.0
@@ -255,7 +256,7 @@ func _begin() -> void:
 	_dropoff.visible = false
 	_pickup.waving = true
 	_pickup.recolour(target_colour())
-	_pickup.place(_mission["pos"], HELI_REACH if _mission["heli"] else CAR_REACH)
+	_pickup.place(_mission["pos"], HELI_REACH if _mission["heli"] else _reach())
 	if _flying or _mission["heli"]:
 		_run_tick(0.0)
 	hud.toast("Jedziemy! " + ("Tylko helikopterem." if _mission["heli"] else "Autem albo helikopterem."),
@@ -557,9 +558,20 @@ func needs_heli() -> bool:
 ## line's old place in its frame; it runs the kit's frame (`_idle_tick`, `_run_tick`).
 func tick(dt: float, pos: Vector3, speed: float, flying: bool) -> void:
 	player = pos
+	var changed := flying != _flying
 	_flying = flying
 	_speed = speed
+	if changed and has_target():
+		if state == State.PICKUP:
+			_pickup.place(_mission["pos"], HELI_REACH if _mission["heli"] else _reach())
+		else:
+			_dropoff.place(_mission["hospital"]["pos"], _reach())
 	_process(dt)
+
+
+## The target ring follows the reach of the vehicle that has to stop in it.
+func _reach() -> float:
+	return HELI_REACH if _flying else CAR_REACH
 
 
 ## The countdown to the next call (CLOSED), while nothing holds it.
@@ -623,7 +635,7 @@ func _run_tick(dt: float) -> void:
 		elif d > HELI_REACH:
 			hint = ["Leć nad krąg", "Move over the ring"]
 	else:
-		ok = d <= CAR_REACH and speed < CAR_STOPPED and absf(dy) < 2.5
+		ok = not wet and d <= CAR_REACH and speed < CAR_STOPPED and absf(dy) < 2.5
 		if d > CAR_REACH:
 			hint = ["Stań w kręgu", "Stop inside the ring"]
 		elif speed >= CAR_STOPPED:
@@ -655,7 +667,7 @@ func _picked_up() -> void:
 	state = State.DROPOFF
 	_pickup.visible = false
 	var h: Dictionary = _mission["hospital"]
-	_dropoff.place(h["pos"], CAR_REACH)
+	_dropoff.place(h["pos"], _reach())
 	hud.toast("Zabrani! Teraz: " + h["name"], "Picked up! Now to " + h["name"])
 	Access.buzz(60, 0.6)
 	if dialogue != null and vehicle_anchor.is_valid():

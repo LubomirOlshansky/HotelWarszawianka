@@ -89,6 +89,26 @@ func _pad() -> void:
 	view._input(lob)
 	if view._hit_press <= 0.0 or view._lob_press <= 0.0:
 		_fail("E14: Padel A and X did not swing and lob")
+	var first := InputEventScreenTouch.new()
+	first.position = Vector2(160.0, 530.0)
+	first.pressed = true
+	view._input(first)
+	var drag := InputEventScreenDrag.new()
+	drag.position = first.position + Vector2(20.0, 0.0)
+	view._input(drag)
+	var second := InputEventScreenTouch.new()
+	second.index = 1
+	second.position = first.position + Vector2(40.0, 0.0)
+	second.pressed = true
+	view._input(second)
+	second.pressed = false
+	view._input(second)
+	drag.position = first.position + Vector2(10.0, 0.0)
+	view._input(drag)
+	if not view._stick_on or view._stick_base != first.position or view._stick_knob != drag.position:
+		_fail("IN-08 padel must keep the first steering touch when another finger lifts")
+	first.pressed = false
+	view._input(first)
 	var motion := InputEventJoypadMotion.new()
 	preload("res://scripts/gamepad.gd").install()
 	motion.axis = JOY_AXIS_LEFT_X

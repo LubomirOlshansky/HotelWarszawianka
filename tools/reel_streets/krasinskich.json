@@ -8,5 +8,7 @@
   "Świętojerska": {"bus": []},
   "Nowiniarska": {"bus": [], "contraflow": ["bike", "scooter"]},
   "Leona Schillera": {"bus": []}
- }
+ },
+ "on_foot": {"push0": "pushes the stuck car", "push1": "pushes the stuck car", "push2": "pushes the stuck car", "push3": "pushes the stuck car", "push4": "pushes the stuck car"},
+ "rocking": {"maluch": "stuck in the snow, rocks to and fro, then drives on the right way"}
 }

@@ -134,7 +134,9 @@ func _initialize() -> void:
 	# The friends' napkin lines: written once, from chapter 2, every chapter has one.
 	var nap := {}
 	_expect(not StoryArc.write_napkin(nap, "tajny") and nap.is_empty(), "the opening's line is Kebabulo's own: no write")
+	nap["qnap_due"] = "padel"
 	_expect(StoryArc.write_napkin(nap, "padel") and nap.has(StoryArc.NAPKIN_KEY + "padel"), "padel's line is written once")
+	_expect(not nap.has("qnap_due"), "CH-08 writing the napkin clears the pending note")
 	_expect(not StoryArc.write_napkin(nap, "padel"), "and never twice")
 	_expect(not StoryArc.write_napkin(nap, "nope") and nap.size() == 1, "a non-chapter writes nothing")
 	for r: Dictionary in StoryArc.rows(intro, jobs):

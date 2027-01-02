@@ -107,6 +107,8 @@ var scene: Node3D               ## rave_scene.gd while it plays
 var _night_now: Callable
 var _live_up: Callable
 var _scene_script: GDScript
+var _asked := {}
+var _in := {}
 var _art: RavePartyArt
 var _rig: Node3D
 var _mati: MeshInstance3D
@@ -288,11 +290,33 @@ func _can_abort() -> bool:
 
 # --- the run --------------------------------------------------------------------------------------
 
+## Keep the art and scene requests serial. A retry still owns the previous request until it is taken.
+func _ask(path: String) -> void:
+	if _asked.is_empty() and ThreadedArt.on_worker() and ResourceLoader.load_threaded_request(path) == OK:
+		_asked[path] = true
+
+
+func _take(path: String) -> Resource:
+	_in.erase(path)
+	if _asked.erase(path):
+		return ResourceLoader.load_threaded_get(path)
+	return load(path)
+
+
+## Wait one frame after completion so the worker can release its token (TD-22).
+func _ready_to_take(path: String) -> bool:
+	if not _asked.has(path):
+		return false
+	if _in.has(path):
+		return true
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_in[path] = true
+	return false
+
+
 func _begin() -> void:
 	_put_away()
-	if ThreadedArt.on_worker():
-		ResourceLoader.load_threaded_request(ART)
-	_scene_script = load(SCENE)  # now, not in the cut to the scene: it takes a tenth of a second to read
+	_ask(ART)
 	_at = Vector3(HOME.x, _ground(HOME), HOME.y)
 	_yaw = HOME_YAW
 	stage = Stage.FLY
@@ -317,8 +341,13 @@ func _begin() -> void:
 
 
 ## The stack, Mati and the people at the ring, once their meshes are in.
-func _build() -> void:
-	_art = (ResourceLoader.load_threaded_get(ART) if ThreadedArt.on_worker() else load(ART)) as RavePartyArt
+func _build() -> bool:
+	_art = _take(ART) as RavePartyArt
+	if _art == null:
+		drop(false)
+		return false
+	if _scene_script == null:
+		_ask(SCENE)
 	var world := _beacon.get_parent()
 	_rig = Node3D.new()
 	_rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # moved every frame (its children too)
@@ -358,6 +387,7 @@ func _build() -> void:
 	air.top_level = true
 	air.visible = false
 	_rig.add_child(air)
+	return true
 
 
 ## One flat ring, a metre across its middle, soft at both edges.
@@ -416,12 +446,19 @@ func _beats() -> float:
 
 ## Every frame, whatever the phase: the pose, the rope, the music, and the last minute at the ring.
 func _tick(dt: float) -> void:
+	if _ready_to_take(SCENE):
+		_scene_script = _take(SCENE) as GDScript
+		if stage == Stage.FLY and _rig == null:
+			_ask(ART)
 	if stage == Stage.NONE:
+		if _ready_to_take(ART):
+			_take(ART)
 		return
 	if _rig == null:
-		if ThreadedArt.on_worker() and ResourceLoader.load_threaded_get_status(ART) != ResourceLoader.THREAD_LOAD_LOADED and stage == Stage.FLY and phase == Phase.RUN:
+		if _asked.has(SCENE) or (_asked.has(ART) and ResourceLoader.load_threaded_get_status(ART) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
 			return
-		_build()
+		if not _build():
+			return
 	_clock += dt
 	_kick_t -= dt
 	(_rig.get_child(-1) as Node3D).visible = _music != null
@@ -500,8 +537,8 @@ func _fly(dt: float) -> void:
 
 ## The rope is tight: the first kick of the music, and up they go.
 func _hook() -> void:
-	if _rig == null:
-		_build()
+	if _rig == null and not _build():
+		return
 	heli.landing = false
 	heli.alt_target = maxf(heli.alt_target, Heli.CRUISE)
 	heli.sling = 1.0
@@ -659,6 +696,11 @@ func _play_scene() -> void:
 	if cam == null or not _live_up.is_valid() or scene != null:
 		_card()
 		return
+	if _scene_script == null:
+		_scene_script = _take(SCENE) as GDScript
+	if _scene_script == null:
+		_card()
+		return
 	scene = _scene_script.new()
 	_beacon.get_parent().add_child(scene)
 	scene.call("setup", _art, cam)
@@ -737,6 +779,8 @@ func _put_away() -> void:
 
 
 func _exit_tree() -> void:
+	for path: String in _asked.keys():
+		_take(path)
 	_stop_music()
 	if scene != null:
 		Sfx.scene_hold("speakers", false)

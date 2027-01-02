@@ -18,6 +18,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const ParkingMoves := preload("res://scripts/parking_moves.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 
 const DT := 1.0 / 60.0
@@ -31,6 +32,11 @@ const ROW := {"e": 0, "l": 0, "s": 607.0, "a": 599.0, "stop": 19.4, "n": 29.82,
 
 
 class FlatMap extends Fakes.FlatMap:
+	var roof_strip := Rect2()
+
+	func roof_height(x: float, z: float) -> float:
+		return 8.0 if roof_strip.has_point(Vector2(x, z)) else super.roof_height(x, z)
+
 	func drive_height(_x: float, _z: float, _near_y: float) -> float:
 		return 0.0
 
@@ -48,6 +54,7 @@ func _run() -> void:
 	await process_frame
 	var map := FlatMap.new()
 	root.add_child(map)
+	await _check_driveway_depth(map)
 	var places := _check_list(map)
 	var out := PackedStringArray()
 	for test: Callable in [_goes_out, _in_a_stream, _player_passes, _player_lets_out, _honked, _blocked, _hushed, _chosen, _walker_waits]:
@@ -64,6 +71,37 @@ func _run() -> void:
 func _want(ok: bool, problem: String) -> void:
 	if not ok:
 		problems.append(problem)
+
+
+## A driveway in the clear part of the lens can still appear behind a building.
+func _check_driveway_depth(map: FlatMap) -> void:
+	var bits := _street(map, false)
+	var traffic: Traffic = bits[1]
+	var cam: Camera3D = bits[2]
+	var moves: ParkingMoves = bits[3]
+	await process_frame
+	var level := Tiers.level
+	Tiers.level = Tiers.HIGH
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.rotation = Vector3(0.0, -PI * 0.5, 0.0)
+	cam.position = Vector3(450.0, 2.0, 27.0)
+	traffic.street_view = true
+	traffic._update_view()
+	_want(not moves._free(0), "driveway: a start 150 m away was free in the open street")
+	map.roof_strip = Rect2(525.0, 20.0, 10.0, 12.0)
+	_want(moves._free(0), "driveway: a building did not cover the start")
+	map.roof_strip = Rect2()
+	Tiers.level = level
+	var neighbor := traffic.add_car(0, 0, 607.0, 0, Color.WHITE)
+	var size := Vector3(1.8, 1.5, 4.4)
+	neighbor.size = size
+	var at := neighbor.pos + Vector3(0.0, 0.0, 2.6)
+	_want(not traffic.body_in(null, at, neighbor.yaw, size), "driveway: the unshifted car overlaps")
+	neighbor.hit_shift = Vector3(0.0, 0.0, 1.2)
+	_want(traffic.body_in(null, at, neighbor.yaw, size), "driveway: a displaced car was missed")
+	traffic.drop_parked(neighbor)
+	_end(bits, "street view")
+	await process_frame
 
 
 func _check_list(map: Node3D) -> int:

@@ -113,7 +113,7 @@ func _run() -> void:
 	_expect(problems, cs, book, "fontanny_podzamcze", NIGHT, "fountain", true)
 	# 4. the bells at the hour; the metro's chimes
 	var rynek := _at(book, "rynek_starego_miasta")
-	# (the cases above moved the clock across hours: let those tolls finish first)
+	# Settle the starting clock and let anything already playing finish.
 	for k in 200:
 		cs.tick(rynek, {"hour": 13.99, "weekday": 5}, 0.5)
 	cs.tick(rynek, {"hour": 13.99, "weekday": 5}, 0.5)
@@ -126,6 +126,7 @@ func _run() -> void:
 	if bells_before != 0 or bells_on < 1 or tolls != 1 or _live_kind(cs, "bells") != 0:
 		problems.append("the bells: %d live before 14:00, %d striking (tolls left %d after the first, want 1), %d after" % [
 				bells_before, bells_on, tolls, _live_kind(cs, "bells")])
+	cs.tick(rynek, {"hour": 12.99, "weekday": 5}, 0.5)
 	cs.tick(rynek, {"hour": 13.0, "weekday": 5}, 0.5)
 	var bell_clip: AudioStream = cs._streams["bells"]
 	var tail_ticks := ceili(bell_clip.get_length() / CitySounds.TICK)
@@ -138,6 +139,14 @@ func _run() -> void:
 	cs.tick(rynek, {"hour": 13.0, "weekday": 5}, CitySounds.TICK)
 	if _live_kind(cs, "bells") != 0:
 		problems.append("D22 the final bell still held its player after the clip")
+	cs.tick(rynek, {"hour": 10.0, "weekday": 5}, 0.5)
+	cs.tick(rynek, {"hour": 14.5, "weekday": 5}, 0.5)
+	if cs._tolls_left != 0 or _live_kind(cs, "bells") != 0:
+		problems.append("a map clock jump to 14:30 rang the bells")
+	cs.tick(rynek, {"hour": 23.99, "weekday": 5}, 0.5)
+	cs.tick(rynek, {"hour": 0.0, "weekday": 6}, 0.5)
+	if cs._tolls_left != 11 or _live_kind(cs, "bells") < 1:
+		problems.append("midnight did not start twelve tolls")
 	var metro: Dictionary = {}
 	for e in cs.emitters:
 		if e["kind"] == "metro":

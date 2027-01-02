@@ -48,10 +48,10 @@ static func yaw_pull(err: float, steer: float, speed: float) -> float:
 ## at `speed` m/s drives in: towards the lane's middle ahead(); or Vector2.ZERO: no lane within
 ## REACH whose direction is within ALIGN of the car's (a plaza, a junction box, crossing the road,
 ## going the wrong way down a one-way street).
-static func lane_heading(graph: LaneGraph, at: Vector2, fwd: Vector2, speed := 14.0) -> Vector2:
+static func lane_heading(graph: LaneGraph, at: Vector2, fwd: Vector2, speed := 14.0, height_at := INF) -> Vector2:
 	if graph == null:
 		return Vector2.ZERO
-	var hit := graph.snap(at, REACH, fwd)
+	var hit := graph.snap(at, REACH, fwd, false, false, false, false, height_at)
 	if hit.is_empty():
 		return Vector2.ZERO
 	var e: int = hit[0]
