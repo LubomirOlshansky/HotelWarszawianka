@@ -787,6 +787,31 @@ func _check_standing_car(life: CityLife, graph: LaneGraph, e: int, s: float) -> 
 					if absf(rel.dot(m.udir)) < half.y and absf(rel.dot(side)) < half.x:
 						inside += 1
 			_expect(inside == 0, "the gang rode through a car at %.1f km/h for %d steps (toward %s)" % [km_h, inside, toward])
+	# No circle beside a car, or before one that comes up the lane; one that has passed is no reason.
+	life._mob.clear()
+	if life._birth_gang(e, s, 5, 4.9, false, true):
+		var last := life._mob[-1]
+		var inward := Vector2(-last.udir.y, last.udir.x) * last.gang_ride.circle_side
+		town.v = 0.0
+		town.yaw = atan2(-last.udir.x, -last.udir.y)
+		life._gang_cars.assign([town])
+		for gap: float in [0.0, -30.0, 12.0]:
+			var q := last.b2 + inward * 1.6 + last.udir * gap
+			town.pos = Vector3(q.x, last.p3.y, q.y)
+			_expect(life._gang_circle_busy(last) == (gap <= 0.0), "a circle with a car %.0f m ahead" % gap)
+		# On a bend each rider looks along his own street.
+		var streets := CityLife.Traffic.new()
+		var was_view: Node = life.view
+		life.view = streets
+		var beside := last.b2 - last.udir * 30.0 + inward * 1.6
+		town.pos = Vector3(beside.x, last.p3.y, beside.y)
+		streets._active.assign([town])
+		life._mob[0].udir = last.udir.rotated(deg_to_rad(40.0))
+		life._find_gang_cars()
+		_expect(life._gang_cars.size() == 1, "the last rider on a bend misses the car behind him")
+		life.view = was_view
+		streets._active.clear()
+		streets.free()
 	life._gang_cars.clear()
 	life._mob.clear()
 	life._car_kmh = was_kmh

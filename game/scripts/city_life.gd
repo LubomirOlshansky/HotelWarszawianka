@@ -138,6 +138,8 @@ const CORN_BOWL_R2 := 16.0
 ## On the ground they keep this far from the side of a car that stands or creeps (m), and step aside this fast (m/s).
 const CORN_CLEAR := 0.5
 const CORN_ASIDE_V := 6.0
+## A circle needs this much empty lane behind it (m).
+const GANG_CIRCLE_ROAD := 50.0
 ## Back on the deck, the gang can be hit again after this long (s).
 const GANG_AGAIN := 0.8
 ## Riders near the view by the hour: [from, to, count], with more in the afternoon and evening.
@@ -5163,6 +5165,8 @@ func _gang_ride_step(m: Mover, dt: float, car2 := Vector2.INF) -> bool:
 	var want := minf(m.v + pulse, sqrt(left * 2.8))
 	if r.brake > 0.0:
 		want = minf(want, 0.9)
+	if r.circle_wait <= r.clock and _gang_circle_busy(m):
+		r.circle_wait = r.clock + 2.0
 	if r.circle_wait <= r.clock and left > 14.0:
 		var tangent := atan2(-m.udir.x, -m.udir.y)
 		if m.pace() < 0.1 and r.velocity.length() < 0.068 and absf(angle_difference(m.byaw, tangent)) < 0.04:
@@ -5200,7 +5204,9 @@ func _gang_ride_step(m: Mover, dt: float, car2 := Vector2.INF) -> bool:
 		_place_mover(m)
 	var side := Vector2(-m.udir.y, m.udir.x)
 	var target := (dir + m.udir).normalized() * m.go + side * side_v
-	target += (m.p2 - m.b2 - target * dt).limit_length(1.2) * 1.5
+	# Apart, so that a rider who is far behind his place still keeps to his line.
+	var miss := m.p2 - m.b2 - target * dt
+	target += (m.udir * clampf(miss.dot(m.udir), -1.2, 1.2) + side * clampf(miss.dot(side), -1.2, 1.2)) * 1.5
 	var next_velocity := r.velocity.move_toward(target, GANG_ACC * dt)
 	m.b2 += (r.velocity + next_velocity) * (0.5 * dt)
 	r.velocity = next_velocity
@@ -5242,6 +5248,8 @@ func _gang_lean(m: Mover, at: Vector2, velocity: Vector2, half: Vector2, clear: 
 	var need := (at - m.p2 + side * was_off).dot(side) * out + half.x + clear - m.off * out
 	if need <= 0.0 or need > GANG_LEAN_OUT:
 		return 0.0
+	# He rides a little inside his line on a bend: that much more.
+	need += clampf((m.p2 - m.b2).dot(side) * out, 0.0, 0.6)
 	return need * smoothstep(look, 2.0 + closing * 0.7, ahead)
 
 
@@ -5251,11 +5259,15 @@ func _find_gang_cars() -> void:
 	if _mob.is_empty() or _mob[0].gang_ride == null or not is_instance_valid(view) or view is not Traffic:
 		return
 	var town: Traffic = view
-	var lead := _mob[0]
 	for d in town.cars_out():
-		var rel := Vector2(d.pos.x, d.pos.z) - lead.b2
-		if absf(rel.x) < GANG_CARS_R and absf(rel.y) < GANG_CARS_R and absf(rel.cross(lead.udir)) < 8.0 and not d.ghost:
-			_gang_cars.append(d)
+		if d.ghost:
+			continue
+		# Seen from each rider: on a bend the first one's straight ahead misses the cars beside the last.
+		for m in _mob:
+			var rel := Vector2(d.pos.x, d.pos.z) - m.b2
+			if absf(rel.x) < GANG_CARS_R and absf(rel.y) < GANG_CARS_R and absf(rel.cross(m.udir)) < 8.0:
+				_gang_cars.append(d)
+				break
 
 
 ## Traffic brakes for a rider who is still in a car's way (one in his circle, one on the ground).
@@ -5324,6 +5336,21 @@ func _gang_queue_end(m: Mover) -> float:
 	for other in _mob:
 		ahead += int(other.s > m.s and other.s < _gang_stop + GANG_WORKS_ROOM)
 	return _gang_stop - ahead * GANG_SPACING * 0.7
+
+
+## A town car stands where he would circle, or would come by before he is done.
+func _gang_circle_busy(m: Mover) -> bool:
+	var side := Vector2(-m.udir.y, m.udir.x)
+	var middle := m.b2 + side * m.gang_ride.circle_side * GANG_CIRCLE_R
+	for d in _gang_cars:
+		if absf(m.p3.y - d.pos.y) > Pedestrians.DIVE_LEVEL:
+			continue
+		var way := Vector2(-sin(d.yaw), -cos(d.yaw))
+		var rel := middle - Vector2(d.pos.x, d.pos.z)
+		var along := rel.dot(way)
+		if absf(rel.cross(way)) < d.size.x * 0.5 + GANG_CIRCLE_R + 0.9 and along > -d.length * 0.5 - 2.5 and along < GANG_CIRCLE_ROAD:
+			return true
+	return false
 
 
 ## Room inward from the kerb for the full circle, including the scooter's nose.
