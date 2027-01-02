@@ -964,6 +964,7 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
 	var count := 0
 	var elapsed := 0.0
+	var laid := {}
 	while elapsed < 2.0:
 		elapsed += CityLife.MOVE_TICK
 		life.t += CityLife.MOVE_TICK
@@ -971,13 +972,37 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 		var down := 0
 		for m in life._mob:
 			down += int(m.corn_crash != null)
+			if m.corn_crash != null:
+				laid[m.corn_crash] = m.base == CityLife.SC_DUO
 		count = maxi(count, down)
 	_expect(count >= 3 and life.bumps == bumps0 + 1, "bowling hit %d of 5 after only the last scooter met the car" % count)
 	for k in 90:
 		life.t += CityLife.MOVE_TICK
 		life._move(CityLife.MOVE_TICK)
 	_expect(life._corn_crashes == 0 and life._sc_mm.visible_instance_count == 5, "the bowling cast did not all remount")
-	metrics.append("bowling %d/5 in 2 s" % count)
+	# Each person and each scooter comes to rest clear of all the others.
+	var rest := PackedVector3Array()
+	for fell: CityLife.CornCrash in laid:
+		rest.append_array([fell.slide, fell.bike])
+		if laid[fell]:
+			rest.append(fell.slide2)
+	var tight := INF
+	for a in rest.size():
+		for b in a:
+			tight = minf(tight, rest[a].distance_to(rest[b]))
+	_expect(tight >= CityLife.CORN_ROOM - 0.01, "two of the fallen gang lie %.2f m apart" % tight)
+	# A fence along the flight: the plan's ray ahead passes beside it, and the scooter's bar must not reach through.
+	var fence := StaticBody3D.new()
+	var box := CollisionShape3D.new()
+	box.shape = BoxShape3D.new()
+	(box.shape as BoxShape3D).size = Vector3(0.1, 2.0, 40.0)
+	fence.add_child(box)
+	fence.position = Vector3(1.0, 1.0, 0.0)
+	root.add_child(fence)
+	var beside := life._corn_spot(Vector3(0.7, 0, 0), Vector2(0, -3.0), 0.52, PackedVector3Array(), Vector3.RIGHT * CityLife.CORN_BAR)
+	_expect(beside.x <= 0.95 - CityLife.CORN_BAR + 0.02 and beside.z < -1.5, "a scooter's bar reaches through a fence, its middle at %s" % beside)
+	fence.free()
+	metrics.append("bowling %d/5 in 2 s, %.2f m apart" % [count, tight])
 	_summary["flights"] = " · ".join(metrics)
 	life.map = null
 	map.queue_free()

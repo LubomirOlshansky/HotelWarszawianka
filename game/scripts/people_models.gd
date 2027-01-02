@@ -341,7 +341,9 @@ static func _corn_crash_body(b: Body, shape: int, legs: Array, shoe: Array, coat
 			hands = [Vector3(0.69, 1.46, -0.02), Vector3(-0.69, 1.43, -0.03)]
 		1:
 			hips = Vector3(0, 0.19, 0.10)
-			feet = [Vector3(0.16, 0.112, -0.65), Vector3(-0.13, 0.112, -0.63)]
+			# The light figure's straight legs show their whole length, or he looks sunk to the waist.
+			var reach := 0.82 if b.lite else 0.65
+			feet = [Vector3(0.19, 0.112, -reach), Vector3(-0.17, 0.112, 0.03 - reach)]
 			hands = [Vector3(0.33, 0.28, -0.15), Vector3(-0.31, 0.30, -0.14)]
 			knee = Vector3.UP
 		2:

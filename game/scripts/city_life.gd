@@ -137,6 +137,12 @@ const CORN_BOWL_DELAY := 0.26
 const CORN_BOWL_R2 := 16.0
 ## On the ground they keep this far from the side of a car that stands or creeps (m), and step aside this fast (m/s).
 const CORN_CLEAR := 0.5
+## The gang's people and scooters come to rest this far from each other, and a scooter on its side
+## reaches CORN_BAR m from its middle to its wheels and to its bar.
+const CORN_ROOM := 1.05
+const CORN_BAR := 0.78
+## Turns of the flight (radians) tried until the place is free.
+const CORN_TURNS := [0.0, 0.4, -0.4, 0.8, -0.8]
 const CORN_ASIDE_V := 6.0
 ## A circle needs this much empty lane behind it (m).
 const GANG_CIRCLE_ROAD := 50.0
@@ -5811,6 +5817,45 @@ func _corn_end(from: Vector3, delta: Vector2, reach: float) -> Vector3:
 	return from
 
 
+## Where the others of the gang lie, sit or will land.
+func _corn_taken(m: Mover) -> PackedVector3Array:
+	var taken := PackedVector3Array()
+	for other in _mob:
+		var c := other.corn_crash
+		if other == m or c == null:
+			continue
+		taken.append(c.slide)
+		taken.append(c.bike)
+		if other.base == SC_DUO:
+			taken.append(c.slide2)
+	return taken
+
+
+## The end of a flight where nobody lies yet, else the roomiest one tried; it joins `taken`. A scooter
+## (`bar`: from its middle to its wheels' end) also keeps both its ends out of a wall or a fence beside it:
+## the flight's own wall test looks only ahead.
+func _corn_spot(from: Vector3, delta: Vector2, reach: float, taken: PackedVector3Array, bar := Vector3.ZERO) -> Vector3:
+	var best := from
+	var room := -1.0
+	for turn: float in CORN_TURNS:
+		var at := _corn_end(from, delta.rotated(turn), reach)
+		if bar != Vector3.ZERO and map != null and is_inside_tree():
+			for out: Vector3 in [bar, -bar]:
+				var hit := BikeRiders.wall_hit(get_world_3d().direct_space_state, at + Vector3.UP * 0.45, at + out + Vector3.UP * 0.45, 0.0)
+				if not hit.is_empty():
+					at -= out * (1.0 - Vector2(hit.position.x - at.x, hit.position.z - at.z).length() / CORN_BAR)
+		var near := INF
+		for other in taken:
+			near = minf(near, Vector2(other.x - at.x, other.z - at.z).length())
+		if near > room:
+			best = at
+			room = near
+		if near >= CORN_ROOM:
+			break
+	taken.append(best)
+	return best
+
+
 func _corn_route_clear(from: Vector3, to: Vector3, reach: float) -> bool:
 	return Pedestrians.dive_clear(map, from, to, reach) \
 			and (map == null or not is_inside_tree() or from.distance_squared_to(to) < 0.0001
@@ -5869,10 +5914,11 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 	c.deck = Basis(Vector3.UP, c.yaw)
 	c.fallen = c.deck * Basis(Vector3.BACK, 1.42)
 	c.fallen_shift = _corn_deck_shift(c.fallen, 0.0)
-	c.slide = _corn_end(c.from, way * dist, 0.64)
+	var taken := _corn_taken(m)
+	c.slide = _corn_spot(c.from, way * dist, 0.64, taken)
 	c.rider = c.from.lerp(c.slide, 0.91)
 	var bike_way := (right - forward * 0.40).normalized()
-	c.bike = _corn_end(c.bike_from, bike_way * maxf(2.02, 0.92 * dist), 0.52)
+	c.bike = _corn_spot(c.bike_from, bike_way * maxf(2.02, 0.92 * dist), 0.52, taken, c.side.normalized() * CORN_BAR)
 	c.rider_goal = c.bike - c.side
 	if not _corn_route_clear(c.bike, c.rider_goal, 0.28):
 		c.rider_goal = c.bike
@@ -5887,7 +5933,7 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 			other = _corn_ground(Vector3(before.passenger_at.x, before.from.y, before.passenger_at.z))
 		c.from2 = other
 		c.corner2 = other
-		c.slide2 = _corn_end(other, (right + forward * 0.73).normalized() * dist, 0.64)
+		c.slide2 = _corn_spot(other, (right + forward * 0.73).normalized() * dist, 0.64, taken)
 		c.pillion = other.lerp(c.slide2, 0.91)
 		c.passenger_goal = c.bike + c.side
 		if not _corn_route_clear(c.bike, c.passenger_goal, 0.28):
@@ -5903,7 +5949,7 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 	c.say_at = c.air + CORN_SLIDE + 0.15
 	c.come = c.bike.distance_to(c.home) / CORN_RUN_V
 	# Around a wall they use the launch point as a waypoint and hurry on the longer return.
-	c.run = clampf(far / CORN_RUN_V, 0.20, maxf(0.20, 7.8 - c.stand_at - CORN_FIST_T - c.come))
+	c.run = clampf(far / CORN_RUN_V, 0.20, maxf(0.20, 7.6 - c.stand_at - CORN_FIST_T - c.come))
 	_corn_times(c)
 	m.go = 0.0
 	if m.gang_ride != null:
