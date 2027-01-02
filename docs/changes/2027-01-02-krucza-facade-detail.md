@@ -1,1 +1,0 @@
-- Long charcoal awnings, deep loggias and a lit café sign give the two corners at Krucza and Hoża a more familiar look from the road.

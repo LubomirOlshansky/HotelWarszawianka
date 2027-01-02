@@ -1,1 +1,0 @@
-- Krucza’s furniture displays now vary from shop to shop, beneath taller office windows and facing a cream balcony block with long green screens.
