@@ -380,12 +380,13 @@ const TOTAL := 43589
 ## dress is solid. `--record` on a fresh bake.
 ## 2027-01-01 (map batch 4, #2341): 42985, `--record` on a fresh bake of the join. The branches' changes above overlap
 ## (the same parked cars), and the street ads' cases (#2309) add 8 faces each.
-## 2027-01-01 (the cubes, second pass): 42922 (-63): garages, substations and judged sheds stand as one box on their
+## 2027-01-01 (the cubes, second pass): 42969 (-16): garages, substations and judged sheds stand as one box on their
 ## own outline instead of LoD2's many-sided one; the garage ramps' hoods add a few faces. Measured on the join with main.
-## 2027-01-01 (map batch 5's join): 46300 (+3378), `check_solids` on a fresh full bake of the join, both paths equal. By class against
-## batch 4's bake: parked +2938, the kerbside cars that come back (street_cars.json); landmark +440 in (-2, 0), Wars', Sawa's and
-## Junior's fronts and Pasaż Wiecha's stair towers stand out and are solid; the rest is the cubes' boxes for LoD2 walls.
-const TOTAL_TYPED := 46300
+## 2027-01-02 (map batch 5, #2375): +2938 (42969 -> 45907), the kerbside cars of street_cars.json are written again
+## (batch 3 foresaw about 2950). `--record` on a fresh bake of the join.
+## 2027-01-02 (street rows, PR 2378, joined with #2375): +440 (45907 -> 46347), landmark faces in (-2, 0): the fronts of Wars, Sawa
+## and Junior and Pasaż Wiecha's stair towers stand out and are solid. By class on a fresh full bake, both paths equal.
+const TOTAL_TYPED := 46347
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
@@ -473,8 +474,9 @@ func _initialize() -> void:
 		problems.append("S1 the sectors' baseline faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [baseline_total, want, name])
 	# S6 (PR 1799 audit): the small uses LoD2 covers that map_builder.gd draws from OSM instead
 	# (SMALL_OVER_USES): each override drops exactly one LoD2 run (0 leaves the box beside the pavilion,
-	# 2 would drop a neighbour). Looked at in the kiosk's sector (the kiosk by Park Odkrywców, OSM 10290) and in one full of garages.
-	for at: Vector2 in [Vector2(441.0, -729.0), Vector2(1887.0, -251.0)]:
+	# 2 would drop a neighbour). Looked at in the kiosk's sector (the kiosk by Park Odkrywców, OSM 10290), in one full of garages
+	# and in one where three slanting garages stand against a house that must stay.
+	for at: Vector2 in [Vector2(441.0, -729.0), Vector2(1887.0, -251.0), Vector2(-976.0, 1020.0)]:
 		var over_sector := MapBuilder.sector_of(at.x, at.y)
 		var over_built: Node3D = runtime.build_sector(over_sector)
 		over_built.free()

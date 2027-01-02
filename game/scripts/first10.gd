@@ -1835,6 +1835,8 @@ func _pick_delivery(index: int) -> void:
 		pick = DeliveryPick.STORY
 	elif index == 1 and _boars.start_from_choice():
 		pick = DeliveryPick.BOARS
+	else:
+		_tajny.drive_picked()
 	_keep(Wallet.DELIVERY_CHOICE_KEY, pick)
 	wallet.release_save()
 	var how := "story" if pick == DeliveryPick.STORY else ("boars" if pick == DeliveryPick.BOARS else "drive")

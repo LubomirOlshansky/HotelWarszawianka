@@ -363,6 +363,12 @@ beside the museum (-2150, -1700) counts 114 draw calls before and 116 after, 45 
 s_-3_-2 2930565 (from 2645609, +11 %). Most of it was in main already, unrecorded because it stayed under 10 %:
 main at fd2b3aae bakes to 5424528 and 2820344. The houses add 3.8 % and 3.9 % to that: windows, doors and roofs
 of their own in the sectors' landmark tiles (about 10k triangles more in s_-2_-3).
+
+2027-01-02, map batch 5 (PR #2375), 25 figures in 17 sectors over the record by 10 to 23 %, nearly all own pieces: 7137
+in the city (6764 on record, 7036 with the facades of #2371 alone). What is new is the kerbside cars and benches that
+batch 3 had written empty: sectors that had no parked car or street bench now carry a batch of each, and the cars'
+bodies. Seen from behind the car +0 to +3 draw calls (Hoza 132 to 135, Wilcza 133 to 132) and up to 20 % more
+triangles on streets lined with cars; the phones' numbers are in the PR.
 """
 import json
 import os
