@@ -1477,6 +1477,13 @@ func _due_kind(major: bool) -> String:
 		if not Skits.entry(queued).is_empty() and skits.enabled(queued) and Skits.open(queued, now):
 			return queued
 		_next_kind[major] = ""
+	# The night's first sobriety check has its chance before the draw (a test run with works alone skips it).
+	if major and works_share < 1.0 and _no_room != _exposure_family("sober") and sobers == 0 \
+			and is_night(float(hour.call()) if hour.is_valid() else 12.0) and _rng.randf() < sober_share:
+		_no_room = ""
+		_major_misses = 0
+		_next_kind[true] = "sober"
+		return "sober"
 	var shares := _small_shares()
 	if major:
 		var crash_share := maxf(0.0, 1.0 - taxi_share - tow_share - delivery_share - minor_share)
@@ -1489,9 +1496,6 @@ func _due_kind(major: bool) -> String:
 		_no_room = ""
 		_major_misses = 0
 	var picked := _draw_family(shares, shares.keys())
-	if major and picked != WORKS and sobers == 0 and is_night(float(hour.call()) if hour.is_valid() else 12.0) \
-			and _rng.randf() < sober_share:
-		picked = "sober"
 	if picked == "crash" and _rng.randf() < wreck_tow_share:
 		picked = "crash_tow"
 	if not major:
