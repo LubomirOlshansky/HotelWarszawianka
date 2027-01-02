@@ -10,6 +10,9 @@ shader_type spatial;
 
 uniform sampler2D posters : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float clouds = 0.18;
+uniform float picture_glow = 0.6;
+uniform bool soft_highlights = false;
+uniform bool fairy_lights = true;
 uniform float fade_radius = 7.5;
 uniform float ghost_keep = 0.0;
 varying vec3 world_pos;
@@ -21,6 +24,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Only Sawa's flat-colour Christmas drops use a negative UV.
+	bool fairy = UV.x < -1.0;
+	if (fairy && (!fairy_lights || lights_on < 0.001)) {
+		discard;
+	}
 	vec3 c = mix(texture(posters, UV).rgb, srgb_to_linear(COLOR.rgb), COLOR.a);
 	ALBEDO = c * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
 	ROUGHNESS = 0.85;
@@ -36,6 +44,16 @@ void fragment() {
 	if (threshold < max(hole * 0.92, ghost)) {
 		discard;
 	}
-	// The pictures glow, the frames don't.
-	EMISSION = c * 0.6 * lights_on * (1.0 - COLOR.a);
+	// Two bright knots on the same opaque Christmas drop.
+	float knots = max(step(0.47, UV.y) * step(UV.y, 0.63), step(0.82, UV.y));
+	float headroom = 1.0;
+	if (soft_highlights && !fairy) {
+		// Protect flat white ink. The cream and blue coat highlights roll off before white.
+		float peak = max(c.r, max(c.g, c.b));
+		float floor_rgb = min(c.r, min(c.g, c.b));
+		float white_ink = smoothstep(0.84, 0.97, floor_rgb) * (1.0 - smoothstep(0.015, 0.06, peak - floor_rgb));
+		float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		headroom = 1.0 / (1.0 + 1.65 * (1.0 - white_ink) * luma);
+	}
+	EMISSION = c * lights_on * (fairy ? mix(0.95, 2.4, knots) : picture_glow * headroom * (1.0 - COLOR.a));
 }

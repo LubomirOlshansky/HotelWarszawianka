@@ -21,7 +21,7 @@ const SHEET_WIDEST := 13.5
 const TRIANGLES_MOST := 20000
 const WALL_CLEAR := 0.4
 const WALL_PLANE_TOL := 0.06
-const SHEET_SITES := {"central_point": "central_point", "Junior": "dtc", "Sawa": "dtc", "Wars": "dtc"}
+const SHEET_SITES := {"central_point": "central_point", "Junior": "dtc", "Wars": "dtc"}
 
 
 class AdsMap extends Fakes.FlatMap:

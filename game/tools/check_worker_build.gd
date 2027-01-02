@@ -92,6 +92,7 @@ func _initialize() -> void:
 		print("check_worker_build: none of %s in the map" % [sites])
 		quit(1)
 		return
+	var campaign_batches := 0
 	for key in keys:
 		var ms := _build_on_worker(key)
 		if ms < 0:
@@ -102,15 +103,114 @@ func _initialize() -> void:
 			return
 		print("check_worker_build: %s built on the worker in %d ms" % [MapBuilder.sector_name(key), ms])
 		var wide := _wide_batches(_built)
+		var campaign := _built.get_node_or_null("SawaCampaign") as MeshInstance3D
+		if campaign != null:
+			campaign_batches += 1
+			if not _sawa_campaign_ok(campaign):
+				_built.free()
+				print("check_worker_build: Sawa's prints and full-size fringe must share one opaque ad surface")
+				quit(1)
+				return
+			if not _sawa_ground_ok(_built):
+				_built.free()
+				print("check_worker_build: Sawa's granite must be in the existing flat city batch")
+				quit(1)
+				return
 		_built.free()
 		if not wide.is_empty():
 			print("check_worker_build: %s sends the graphics chip what the view doesn't show (ADR-0053):\n  %s" % [
 					MapBuilder.sector_name(key), "\n  ".join(wide)])
 			quit(1)
 			return
+	if "dtc" in sites and campaign_batches != 1:
+		print("check_worker_build: Sawa's campaign is missing or built in several sectors")
+		quit(1)
+		return
 	var ok := _blocks_join(keys[0])
 	print("check_worker_build: " + ("OK" if ok else "FAIL (Blocks worker handoff)"))
 	quit(0 if ok else 1)
+
+
+## On the main thread, verify the worker emitted both atlas cells on the cached ad material.
+func _sawa_campaign_ok(campaign: MeshInstance3D) -> bool:
+	var material := campaign.material_override as ShaderMaterial
+	if material == null or material != map._shared.get("sawa_campaign"):
+		return false
+	if campaign.mesh == null or campaign.mesh.get_surface_count() != 1 or material.shader == null:
+		return false
+	var atlas := material.get_shader_parameter("posters") as Texture2D
+	if atlas == null or atlas.resource_path != "res://art/ads/sawa_campaign.png":
+		return false
+	if material.shader.resource_path != "res://shaders/street_ads.gdshader":
+		return false
+	var arrays := campaign.mesh.surface_get_arrays(0)
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var prints := [false, false]
+	for uv in uvs:
+		if uv.x >= 0.0:
+			prints[int(uv.y >= 0.5)] = true
+	map.show_xmas(false)
+	var dark: bool = material.get_shader_parameter("fairy_lights") == false
+	map.show_xmas(true)
+	return prints.all(func(present: bool) -> bool: return present) and dark \
+			and material.get_shader_parameter("fairy_lights") == true \
+			and material.get_shader_parameter("soft_highlights") == true and _sawa_fringe_ok(arrays)
+
+
+## Measure the built drops, including the set-back canopy over the link.
+func _sawa_fringe_ok(arrays: Array) -> bool:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var drops := 0
+	var covered := 0.0
+	var setbacks := 0
+	var last := Vector3.INF
+	for i in range(0, vertices.size(), 6):
+		if uvs[i].x >= -1.0:
+			continue
+		var a := vertices[i]
+		var bottom_right := vertices[i + 2]
+		var top_left := vertices[i + 4]
+		var width := a.distance_to(bottom_right)
+		var height := top_left.y - a.y
+		if absf(width - 0.07) > 0.001 or height < 0.149 or height > 0.451:
+			return false
+		var at := (a + bottom_right) * 0.5
+		if last.is_finite():
+			var gap := Vector2(at.x - last.x, at.z - last.z).length()
+			if gap <= 0.35:
+				if gap < 0.25:
+					return false
+				covered += gap
+			else:
+				setbacks += 1
+		last = at
+		drops += 1
+	return covered >= 119.0 and setbacks == 1 and drops * 2 <= 1500
+
+
+## Probe the middle of the former grass patch in the real sector's ground mesh.
+func _sawa_ground_ok(sector: Node3D) -> bool:
+	var p := Vector2(-920.7, 181.6)
+	var grade: float = map.terrain_height(p.x, p.y)
+	var base := Vector3(p.x, grade + 0.035, p.y)
+	var top := Vector3(p.x, grade + 0.14, p.y)
+	for node in sector.get_children():
+		var ground := node as MeshInstance3D
+		if ground == null or ground.material_override != map.flat_material:
+			continue
+		if not ground.get_aabb().grow(0.1).has_point(base):
+			continue
+		var arrays := ground.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, indices.size(), 3):
+			var a := indices[i]
+			if uv[a].y == MapBuilder.L_PLAZA and Geometry3D.segment_intersects_triangle(top, base,
+					vertices[a], vertices[indices[i + 1]], vertices[indices[i + 2]]) != null:
+				return true
+	return false
 
 
 ## Headless may let a worker read meshes without blocking. Require that only the main-thread

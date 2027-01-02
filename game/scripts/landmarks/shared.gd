@@ -326,6 +326,9 @@ const RAMP_COPING := Color("#d8cdc4")
 ## round the wells in the lawn and the forecourt, steel canopies over the pavement flights
 ## (Śródmieście's green ones on the south side, a dark one on the north).
 const PARAPET_FACE := Color("#8e8a83")
+const SAWA_STAIR_GRANITE := Color("#b6aaa6")
+const SAWA_NORTH_STAIR := "mw_cen_1"
+const SAWA_SOUTH_STAIR := "mw_cen_3"
 
 
 const PARAPET_TOP := Color("#a8a49c")
@@ -355,12 +358,14 @@ func _sunk_edges(sk: Dictionary) -> void:
 	# low parapet a canopy's frame stands on.
 	var style := str(sk.get("style", "rail"))
 	var rise := 0.12
+	var north_stair: bool = sk["key"] == SAWA_NORTH_STAIR
+	var sawa: bool = sk["key"] == SAWA_SOUTH_STAIR or north_stair
 	var face_col := SUNK_CONCRETE
 	var top_col := SUNK_COPING.lightened(0.05)
 	if style == "parapet":
-		rise = 1.1
-		face_col = PARAPET_FACE
-		top_col = PARAPET_TOP
+		rise = 0.52 if north_stair else 1.1
+		face_col = SAWA_STAIR_GRANITE if sawa else PARAPET_FACE
+		top_col = SAWA_STAIR_GRANITE.lightened(0.18) if sawa else PARAPET_TOP
 	elif style.begins_with("canopy"):
 		rise = 0.9
 		face_col = PARAPET_FACE
@@ -386,7 +391,7 @@ func _sunk_edges(sk: Dictionary) -> void:
 	# A well's own inner walls (SUNKEN `tile`: Metro Centrum's pink marble, Politechnika's rough
 	# stone); the parapet's street side stays `face_col`.
 	var inner_col := face_col
-	if style != "ramp" and (sk.get("tile", Color(0, 0, 0, 0)) as Color).a > 0.0:
+	if not sawa and style != "ramp" and (sk.get("tile", Color(0, 0, 0, 0)) as Color).a > 0.0:
 		inner_col = sk["tile"]
 	var run := 0.0
 	# A stair's band lies over the square's where they meet: 0.1 m higher (no flicker).
@@ -474,8 +479,9 @@ func _sunk_edges(sk: Dictionary) -> void:
 				_sunk_band(w0 + d * 0.02, w0 + d * 0.08, t0, t0, 0.99, nout)
 			elif style == "glass":
 				_sunk_glass(w0, w1, t0, t1, nout)
-			# The car: from the floor to well over the railing (or the parapet), on the edge.
-			var over := 1.6 if style in ["rail", "shops", "glass", "canopy_glass"] else 0.6
+			# The Sawa parapet stops the car up to its coping. Most other wells also
+			# have a rail or a taller collision guard above the coping.
+			var over := 1.6 if style in ["rail", "shops", "glass", "canopy_glass"] else (0.0 if sawa else 0.6)
 			map._solid(&"landmark", [Vector3(p0.x, f0 - 0.5, p0.y), Vector3(p1.x, f1 - 0.5, p1.y), Vector3(p1.x, t1 + over, p1.y),
 					Vector3(p0.x, f0 - 0.5, p0.y), Vector3(p1.x, t1 + over, p1.y), Vector3(p0.x, t0 + over, p0.y)], _r2)
 

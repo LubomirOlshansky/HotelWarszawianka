@@ -30,6 +30,7 @@ var _tools := {}  # Vector2i -> SurfaceTool
 var _extra := {}  # Vector2i -> Array of mesh arrays added whole
 var _attachments: Dictionary[Vector2i, int] = {}
 var _overlays: Dictionary[Vector2i, Array] = {}  # dress in existing tiles, outside the tile split heuristic
+var _covers: Dictionary[Vector2i, Array] = {}  # as `_overlays`, but drawn before the tile's own triangles
 var vertex_count := 0
 var _colour := Color.WHITE
 var _normal := Vector3.UP
@@ -107,7 +108,7 @@ func add_arrays(key: Vector2i, arrays: Array, attached_vertices := 0) -> void:
 
 ## Keep a wall's dress together in its middle's sector, even when the wall crosses a tile edge.
 ## Only existing tiles can take an overlay. Preserve the original light-block decision in meshes().
-func add_overlay(key: Vector2i, arrays: Array) -> bool:
+func add_overlay(key: Vector2i, arrays: Array, into := _overlays) -> bool:
 	if none or (only.has_area() and not only.has_point(key)):
 		return false
 	var tile := key
@@ -123,9 +124,17 @@ func add_overlay(key: Vector2i, arrays: Array) -> bool:
 					best = distance
 		if best == INF:
 			return false
-	(_overlays.get_or_add(tile, []) as Array).append(arrays)
+	(into.get_or_add(tile, []) as Array).append(arrays)
 	vertex_count += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	return true
+
+
+## Attach a staged triangle surface that covers these tiles' own (it must lie clear above them), without changing
+## their split threshold. It goes first in the mesh, so the depth test throws the covered ground out: drawn
+## last, those pixels ran the ground shader twice, which cost a weak phone under Sawa's forecourt.
+func add_tile_covers(surface: RefCounted) -> void:
+	for key: Vector2i in surface._tools:
+		add_overlay(key, (surface._tools[key] as SurfaceTool).commit_to_arrays(), _covers)
 
 
 static func tile_of(p: Vector3) -> Vector2i:
@@ -137,7 +146,7 @@ func triangle_batches() -> Array[PackedVector3Array]:
 	var batches: Array[PackedVector3Array] = []
 	for st: SurfaceTool in _tools.values():
 		batches.append(st.commit_to_arrays()[Mesh.ARRAY_VERTEX])
-	for tiles in [_extra, _overlays]:
+	for tiles in [_extra, _overlays, _covers]:
 		for parts: Array in tiles.values():
 			for arrays: Array in parts:
 				batches.append(arrays[Mesh.ARRAY_VERTEX])
@@ -164,9 +173,10 @@ func meshes(indexed := false) -> Array[ArrayMesh]:
 		parts.append_array(_extra.get(key, []))
 		var base := _joined(parts)
 		var arrays := base
-		if _overlays.has(key):
-			var with_dress: Array = [base]
-			with_dress.append_array(_overlays[key])
+		if _overlays.has(key) or _covers.has(key):
+			var with_dress: Array = _covers.get(key, []).duplicate()
+			with_dress.append(base)
+			with_dress.append_array(_overlays.get(key, []))
 			arrays = _joined(with_dress)
 		var block := Vector2i(floori(key.x * TILE / WHOLE), floori(key.y * TILE / WHOLE))
 		if not blocks.has(block):
