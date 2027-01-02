@@ -619,6 +619,10 @@ func animate(dt: float, player: Vector3, speed: float, watched: bool) -> void:
 		if _draws:
 			_work_tick = maxf(0.0, fmod(_work_tick + 0.0001, WORKS_TICK) - 0.0001)
 			props.reset_work()
+	elif kind == "tills":
+		# The largest cast: seven people at 30 poses a second, as the works' crews.
+		_work_tick += dt
+		_draws = dt == 0.0 or _work_tick + 0.0001 >= WORKS_TICK
 	match kind:
 		"scooter_stop":
 			_play_stop()
@@ -627,7 +631,9 @@ func animate(dt: float, player: Vector3, speed: float, watched: bool) -> void:
 		"dog":
 			_play_dog()
 		"tills":
-			_play_tills(dt)
+			if _draws:
+				_play_tills(_work_tick)
+				_work_tick = 0.0
 		"dig":
 			if _draws:
 				_play_dig(watched)
