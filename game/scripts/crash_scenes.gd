@@ -76,6 +76,7 @@ extends Node
 ## "dig": a hole in the pavement with a small digger, one digs and three direct.
 
 const RouteAhead := preload("res://scripts/route_ahead.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const ParkingMoves := preload("res://scripts/parking_moves.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
@@ -299,6 +300,8 @@ var _next_kind := {true: "", false: ""}
 ## Asked for by a mission (`promise`): the next small scene is one of these, whatever its clock says.
 var _promised: Array = []
 var _promise_seen := Callable()
+## Searches that found no room for a promised scene since the last one asked for: once each has had its try, the van may go too.
+var _promise_misses := 0
 var _retry_at := {true: 0.0, false: 0.0}
 var _prepared_near := {}
 var _road_request := RouteAhead.Request.new()
@@ -499,6 +502,8 @@ func setup(seed_value := -1) -> void:
 	_road_request.before = SPAN * 0.5
 	_road_request.end_room = END_ROOM
 	_road_request.side = RouteAhead.Side.RIGHT
+	if wallet is Tajny.Wallet and bool(wallet.keep.get(Tajny.DRIVE_TREAT_KEY, false)):
+		promise(Tajny.TREAT)
 	_log("first big scene in %.0f s, first small one in %.0f s" % [wait, small_wait])
 
 
@@ -561,13 +566,23 @@ func _tick_van(dt: float) -> void:
 ## One of these small kinds, in a drawn order, comes at the next place on the way with room for it, and is asked for again until the
 ## player has seen one. The beat and the quiet times still hold. `on_seen` is called then, once. An empty list takes the request back.
 func promise(kinds: Array, on_seen := Callable()) -> void:
+	if kinds != Tajny.TREAT:
+		_clear_drive_treat()
 	_promise_seen = on_seen
+	_promise_misses = 0
 	_promised = kinds.filter(func(kind: String) -> bool: return not _is_major(kind))
 	for i in range(_promised.size() - 1, 0, -1):  # another one each game
 		var j := _rng.randi() % (i + 1)
 		var kind: String = _promised[i]
 		_promised[i] = _promised[j]
 		_promised[j] = kind
+
+
+## Just drive keeps its roof scene through a restart, until it is seen or dropped.
+func _clear_drive_treat() -> void:
+	if not _promised.is_empty() and _promised[0] in Tajny.TREAT \
+			and wallet is Tajny.Wallet and wallet.keep.has(Tajny.DRIVE_TREAT_KEY):
+		wallet.keep_set(Tajny.DRIVE_TREAT_KEY, null)
 
 
 ## One tick, `dt` seconds after the last.
@@ -647,6 +662,7 @@ func _observe(visible: bool, dt: float, promised := false) -> void:
 	if _recency.needs_observation():
 		return
 	if kind in _promised:
+		_clear_drive_treat()
 		_promised = []
 		if _promise_seen.is_valid():
 			_promise_seen.call()
@@ -667,7 +683,8 @@ func _observe(visible: bool, dt: float, promised := false) -> void:
 ## Other road owners only ask while considering a consequential placement.
 func moment_status() -> Dictionary:
 	var kind: String = scene.get("kind", "")
-	return _recency.status(kind != "" and _is_major(kind), kind != "" and not _is_major(kind), _prepared_near)
+	return _recency.status(kind != "" and _is_major(kind), kind != "" and not _is_major(kind), _prepared_near, false,
+			not _promised.is_empty())
 
 
 func _quiet() -> bool:
@@ -679,7 +696,7 @@ func _off_entrances(at: Vector3) -> bool:
 
 
 func _schedule(v: Array, moving: bool) -> void:
-	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0 and _promised.is_empty()
+	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0 and _promise_misses >= _promised.size()
 	var big_due: bool = moving and wait <= 0.0 and _clock >= _retry_at[true]
 	var small_due: bool = moving and (small_wait <= 0.0 or not _promised.is_empty()) and _clock >= _retry_at[false]
 	if not van_due and not big_due and not small_due and _pending.is_empty():
@@ -763,6 +780,10 @@ func _schedule(v: Array, moving: bool) -> void:
 			if _slide > 0:
 				return  # the same stretch a few metres on, next tick: a whole search is too long for one frame
 		Exposure.no_room(&"crash_scenes", _exposure_family(kind))
+		if not van_due and kind in _promised:  # the next of them may fit where this one doesn't
+			_promised.erase(kind)
+			_promised.append(kind)
+			_promise_misses += 1
 		_retry(van_due, _is_major(kind))
 		if not van_due:
 			# Most blocks have no spot for a scene, so the road ahead is read without gaps.
@@ -1353,6 +1374,7 @@ func _due_kind(major: bool) -> String:
 		for kind: String in _promised:
 			if float(open.get(kind, 0.0)) > 0.0 and _recency.rested(_exposure_family(kind)):
 				return kind
+		_clear_drive_treat()
 		_promised = []  # seen a moment ago, or not at this hour
 	if major and _clock < _caught_until and _recency.rested(_exposure_family(CAUGHT)):
 		return CAUGHT

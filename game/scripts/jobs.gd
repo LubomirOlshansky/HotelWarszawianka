@@ -2515,6 +2515,7 @@ func _kebab_result() -> void:
 	# Snapshot the phone's visibility before the payment publishes the new eligibility.
 	var was_locked := hud != null and "vehicle_shown" in hud and not bool(hud.vehicle_shown)
 	var zl_before: int = wallet.zl
+	wallet.hold_save()  # the pay and the delivery's time are one save
 	pay_result(total, 10 if hot else 0, "kebab")
 	_trail(zag)
 	# Loop jobs-2: the courier race, if one ran (its +30 zł +30 respect are paid by courier_race.gd).
@@ -2531,6 +2532,7 @@ func _kebab_result() -> void:
 	var key := "kebab:%d:%s" % [_order["stand"], _order["name"]]
 	var best: float = wallet.best_time(key)
 	var record: bool = wallet.record(key, _clock)
+	wallet.release_save()
 	if not first:
 		retire_first()  # round 2 R14: an ordinary kebab delivered: the kept short order is no first one any more
 	var l: Array = dialogue.say(_beacon, _order["customer"], "kebab_hot" if hot else "kebab_cold", "", 5.0,
@@ -2857,9 +2859,11 @@ func _sloik_result() -> void:
 	var intact := _jars
 	var group := "sloik_done" if intact >= 3 else "sloik_broken"
 	var pay := SLOIK_BASE + SLOIK_PER_JAR * intact
+	wallet.hold_save()
 	pay_result(pay, 30 if intact == JARS else 0, "sloik")
 	var best: float = wallet.best_time("sloik")
 	var record: bool = intact == JARS and wallet.record("sloik", _clock)
+	wallet.release_save()
 	var l: Array = dialogue.say(_beacon, _order["customer"], group, "all" if intact == JARS else "some", 5.0,
 			SLOIK_COLOUR if intact >= 3 else FAIL_COLOUR, 3.6)
 	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""

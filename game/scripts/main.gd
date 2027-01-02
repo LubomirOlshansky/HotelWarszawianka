@@ -370,6 +370,7 @@ var _hints_t := 0.0
 ## The beta's anonymous play stats (play_stats.gd, docs/STATS.md): it listens to the systems' signals.
 var play_stats: PlayStats
 var street_records: Node
+var daring: Node
 static var _stats_launch := PlayStats.Launch.new()  # New Game reloads this scene in the same process.
 var _keep := QualityKeep.new()  # perf thread: manual levels kept, Experimental saved (quality_keep.gd)
 var tape: Node3D  # tape.gd, loaded as it is made (TD-55)
@@ -1433,7 +1434,7 @@ func _scene_stats() -> String:
 	var vertices := 0
 	var instances := 0
 	for c in _city_nodes():  # loop 3c: the map's own nodes and the loaded sectors'
-		if c is MeshInstance3D and c.mesh.get_surface_count() > 0:
+		if c is MeshInstance3D and c.mesh != null and c.mesh.get_surface_count() > 0:
 			vertices += c.mesh.surface_get_array_len(0)
 		elif c is MultiMeshInstance3D:
 			instances += c.multimesh.instance_count
@@ -1936,6 +1937,7 @@ func _build_world() -> void:
 	_build_first10()
 	_build_crash_scenes()
 	street_records = preload("res://scripts/street_records.gd").make(self)
+	daring = load("res://scripts/daring.gd").make(self)
 	await LoadYield.tick("_build_crash_scenes")
 	_build_play_stats()
 	await _load_mark(0.99)
@@ -2053,6 +2055,7 @@ func _build_life(data: Dictionary, world: Node3D, promo_script: GDScript) -> voi
 	walkers.weather = weather
 	world.add_child(walkers)
 	await walkers.setup(map, cam, traffic, data, Exposure.place_owner_seed(1611, 11))
+	walkers.reserve(&"kebab_pitch", Crowds.FirstScene.KEBAB_PITCH, Crowds.FirstScene.KEBAB_PITCH_RADIUS)
 	await LoadYield.tick("walkers.setup")
 	if flags.solo_site != "":
 		walkers.visible = false  # a landmark alone (--solo): no people either

@@ -16,6 +16,7 @@ const StreetMeet := preload("res://scripts/street_meet.gd")
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const Police := preload("res://scripts/police.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
 const Access := preload("res://scripts/access.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -1020,6 +1021,15 @@ func _view_frame(dt: float) -> void:
 			elif m.flags.view_bench == "cycle":
 				_switches = [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_NORMAL,
 						GARAGE_SWAP, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_NORMAL]
+			if m.flags.roof_flag + m.flags.kamikaze_flag + m.flags.daring_flag != "" and m.first10 != null:
+				# The free drive's own scenes named, on or off (--roof=now, --kamikaze=0): the first steps' guide, which
+				# this fresh save starts, would hush them, and the pair would compare nothing.
+				m.first10.guide = false
+				m.first10.first_win = false
+				if m.road_life != null:
+					m.road_life.free_drive = Callable()
+				if m.daring != null:
+					m.daring.free_drive = func() -> bool: return true
 		_street_started = true
 		print("view ready ms ", Time.get_ticks_msec(), " ", JSON.stringify(_view_config()))
 		return
@@ -2281,11 +2291,16 @@ func _bench_frame() -> void:
 		return
 	if m.flags.hud_load:
 		_hud_load_frame()
+	var folk: BenchFolk = m.crowds.bench_folk if m.crowds != null else null
+	if folk != null and m.flags.folk_drill:
+		folk.drill(Time.get_ticks_msec() / 1000.0)
 	if m._measure_t0 == 0:
 		if m.frame < m._bench_settle and Time.get_ticks_msec() - m._bench_t0 < Main.SETTLE_SECONDS * 1000.0:
 			return
 		m._measure_t0 = Time.get_ticks_msec()
 		m._stats.start()
+		if folk != null:
+			folk.measure()
 		return
 	m._stats.sample()
 	if m.flags.probe:
@@ -2314,6 +2329,8 @@ func _bench_frame() -> void:
 	for line in text.split("\n"):
 		print("%s detail: %s" % [what, line])
 	m._print_old_late(r)
+	if folk != null:
+		print("%s bench people: %s" % [what, folk.measured(m._stats.frames.size())])
 	if m.flags.probe:
 		_game_loop_usec.sort()
 		var median := (_game_loop_usec[floori((n - 1.0) * 0.5)] + _game_loop_usec[floori(n * 0.5)]) * 0.5

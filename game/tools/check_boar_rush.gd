@@ -137,6 +137,7 @@ func _run() -> void:
 	_flight()
 	_blocked_flight()
 	_towing()
+	_trailer_mesh_contact()
 	await _round_a_lamp()
 	_world.free()
 	if bad.is_empty():
@@ -743,6 +744,32 @@ func _hang(t: Trailer, car: Node3D) -> Vector2:
 	var a := t.global_transform.basis.z
 	var b := car.global_transform.basis.z
 	return Vector2(Vector2(nose.x - hook.x, nose.z - hook.z).length(), absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))))
+
+
+## The visible coupling reaches the starter's bumper and both wheel hubs are mounted on the axle.
+func _trailer_mesh_contact() -> void:
+	var paint := Trailer.Models.fin(Color.WHITE)
+	var body := Trailer.Models.player_meshes(paint, paint, "player", false, false)[0]
+	var trailer := Trailer.mesh()
+	var z := body.get_aabb().end.z + Trailer.GAP
+	var bumper := _mesh_hit(body, Vector3(0, 0.6, z), Vector3(0, 0.6, 0))
+	var coupler := _mesh_hit(trailer, Vector3(0, 0.6, Trailer.NOSE - 1.0), Vector3(0, 0.6, Trailer.NOSE))
+	var gap := z + coupler.z - Trailer.NOSE - bumper.z
+	_ok(bumper.is_finite() and coupler.is_finite() and gap <= 0.01,
+			"trailer: the visible coupling stops %.3f m behind the starter's bumper" % gap)
+	_ok(absf(trailer.get_aabb().position.y) < 0.002, "trailer: the tyres hang %.3f m above the ground" % trailer.get_aabb().position.y)
+	var axle := _mesh_hit(trailer, Vector3(0, 0.25, Trailer.AXLE), Vector3(0, 0.53, Trailer.AXLE))
+	_ok(axle.is_finite(), "trailer: the wheels have no through axle")
+
+
+func _mesh_hit(mesh: Mesh, from: Vector3, to: Vector3) -> Vector3:
+	var faces := mesh.get_faces()
+	var nearest := Vector3.INF
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null and (not nearest.is_finite() or from.distance_squared_to(hit) < from.distance_squared_to(nearest)):
+			nearest = hit
+	return nearest
 
 
 func _towing() -> void:

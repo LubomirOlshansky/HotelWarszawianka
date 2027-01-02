@@ -102,6 +102,7 @@ enum Saved {NONE, TAKEN, BOUGHT, DONE = StoryArc.TAJNY_DONE}
 ##   The payoff (the sticker, the pay, DONE) is one write before CO DALEJ shows (`_window_done`).
 const OWED_KEY := "tajny_owed"
 const WIN_CALL_KEY := "tajny_win_call"
+const DRIVE_TREAT_KEY := "tajny_drive_treat"
 const INVITATION_KEY := "tajny_invitation"
 const CP_KEY := "tajny_cp"
 const GRADE_KEY := "tajny_grade"
@@ -694,11 +695,14 @@ func map_closed() -> void:
 func drive_picked() -> void:
 	if not idle() or _win_ring_at == INF:
 		return
+	wallet.hold_save()
 	map_closed()
 	var key := StoryArc.RERING_KEY + StoryArc.TAJNY_KEY
 	var state: Variant = wallet.keep.get(key)
 	if state is Dictionary:
 		wallet.keep_set(key, {"left": state.left, "n": int(Pacer.num("story", "rering_max")) - 1})
+	wallet.keep_set(DRIVE_TREAT_KEY, true)
+	wallet.release_save()
 	if is_inside_tree():
 		get_tree().call_group("street_scenes", "promise", TREAT)
 
@@ -1304,9 +1308,11 @@ func _run_tick(dt: float) -> void:
 			if _arrived(dt, at, kmh, v[2], _target, _shop_other, SHOP_R):
 				_counter()
 		Stage.TO_PALM:
-			_bag_t += dt
-			if _bag_t >= PALM_TREAT_AT and _bag_t - dt < PALM_TREAT_AT:
-				get_tree().call_group("street_scenes", "promise", PALM_TREAT)
+			if jobs == null or not jobs.heat_frozen:
+				var before_treat := _bag_t < PALM_TREAT_AT
+				_bag_t += dt
+				if before_treat and _bag_t >= PALM_TREAT_AT:
+					get_tree().call_group("street_scenes", "promise", PALM_TREAT)
 			var r: Vector3 = _palm_kerb["ring"]
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
 			_palm_said = _drive_lines(PALM_LINES, _palm_said, _palm_from, Vector2(at.x - r.x, at.z - r.z).length())

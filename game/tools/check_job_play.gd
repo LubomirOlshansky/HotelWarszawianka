@@ -5006,7 +5006,10 @@ func _s_o_guided() -> void:
 	q.phase = Activity.Phase.RUN
 	q._order = {"first": true, "stand": fs, "name": "Kępa", "customer": "Ania", "road": 900.0}
 	q._result_shown("done")
+	r.wallet.recorded_held = false
+	r.wallet.best.clear()
 	q._kebab_result()
+	_ok(r.wallet.recorded_held and r.wallet.held == 0, "G: the delivery's pay and time are one save")
 	_f(roundi((Jobs.FIRST_RECEIPT_LIFE - 1.0) * 60.0))
 	_ok(not q.idle() and not r.hud.body_en.contains("wallet") and not r.hud.body_en.contains("city is yours"),
 			"G: the receipt before WHAT NEXT? is short and stays long enough to read: %s" % r.hud.body_en)

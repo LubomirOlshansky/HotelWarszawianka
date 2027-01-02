@@ -245,6 +245,7 @@ func _go() -> void:
 	_story_results()
 	await _resume()
 	_resume_kinds()
+	_resume_plain_job()
 	_cards()
 	_run_card_modal()
 	_target_and_end()
@@ -514,6 +515,11 @@ func _closed_story() -> void:
 	_fly = false
 	_run(a, a.first_call + a.call_cool + 30.0)
 	_expect(a.idle(), "a finished questline's friend does not phone by the clock")
+	a._waited = a._session
+	_expect(not a.call_waits(), "a fresh wait from before the questline closed holds nobody")
+	a.resume_due = true
+	_expect(a.call_waits(), "a closed questline's pending resume still counts as a waiting call")
+	a.resume_due = false
 	_expect(a.ring() and a.phase == Activity.Phase.RING, "ring() (the QUESTS screen's PHONE) still rings it")
 	hud.press(1)
 	a.start()
@@ -833,6 +839,30 @@ func _resume_kinds() -> void:
 	# Every story chapter's QUESTS call is wired as its resume (main.gd).
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main_src.contains("act.resume_rings[str(d[\"id\"])] = d[\"call\"]"), "main.gd wires each chapter's call as its resume ring")
+	a.queue_free()
+
+
+func _resume_plain_job() -> void:
+	var intro := {}
+	QuestBook.mark_run(intro, "padel", true)
+	var hud := _hud()
+	var a := _probe(hud, "chapter and plain job")
+	a.is_job = true
+	a.resume_rings["padel"] = a.ring
+	a.story_cut = func(id: String) -> bool: return QuestBook.cut_short(intro, id)
+	var marked: Array[String] = []
+	a.story_mark = func(id: String, on: bool) -> void:
+		marked.append(id)
+		QuestBook.mark_run(intro, id, on)
+	_run(a, STEP)
+	_expect(a.resume_due and a.cut_short() and a._resume_free > 0.0, "the cut chapter is settling while idle")
+	var plain := a.ring() and not a.cut_short()
+	hud.press(1)
+	_expect(plain and marked.is_empty() and QuestBook.cut_short(intro, "padel"),
+			"a plain call is not a resume, and refusing it leaves the chapter's mark alone")
+	_expect(a.meet() and a.resume_due and a._resume_free == 0.0,
+			"starting a plain job leaves the chapter pending with a fresh settle timer")
+	a.finish()
 	a.queue_free()
 
 
@@ -1559,7 +1589,7 @@ func _napkin_reload() -> void:
 	story.wallet = save
 	story.mark_result("padel", false)
 	reboot.intro = save.intro.duplicate(true)
-	_expect(reboot.intro.get("qnap_due") == "padel", "CH-08 a banked result saves the pending napkin note")
+	_expect(StoryArc.napkin_due(reboot.intro) == "padel" and reboot.intro.get("qnap_due") is int, "CH-08 a banked result saves the pending napkin note")
 	var hud := _hud()
 	var d := Activities.new()
 	d.wallet = reboot
@@ -1850,6 +1880,10 @@ func _better_first(d: Activities, a: Activity, r: Activity) -> void:
 	a._next_call = a.first_call
 	d._last = a
 	_expect(not r.better_first.call() and a._next_call == a.first_call, "better first: a great mission rang last, so 112 is not put off again")
+	d._last = null
+	_expect(bool(r.better_first.call()) and a.meet() and not a.came_forward,
+			"better first: starting the mission in person clears its early call")
+	a.finish()
 	d._last = r
 	a.invites = was[0]
 	a.flown = was[1]
@@ -1914,6 +1948,12 @@ func _offer_slot() -> void:
 	# A roadside offer (a rival's challenge, a trend fare) gives way to a waiting call of a kind before its own.
 	_expect(d.outranked(b) and not d.outranked(c), "slot: a waiting friend's or chapter's call outranks a request from the road, not a chapter's call")
 	_expect(b.outranked.call(-1), "slot: the director wires `outranked` into every activity")
+	hud.far = true
+	_expect(not d.outranked(b), "slot: a call held for minutes by the gap after a no keeps the rides away too")
+	a.resume_due = true
+	_expect(d.outranked(b), "slot: a cut mission's call back gives way to a ride")
+	a.resume_due = false
+	hud.far = false
 	a._waited = -INF
 	b._waited = -INF
 	c._waited = -INF
