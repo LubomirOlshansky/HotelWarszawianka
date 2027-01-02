@@ -12,6 +12,7 @@
 - fixed: a street scene asked for by Kebabulo's chapter and not seen was owed to the next drive (check_tajny)
 - fixed: Pause said "No tip" on the first kebab, which stays hot and is tipped (check_pause)
 - fixed: a lost player whom Borys had walked to meet could still be told "straight on to the museum" (check_job_play)
+- note: the STEER lesson needs a turn on the first delivery's road; that road is straight now, so a new player gets GAS, BRAKE and STOP, and the lesson ends with the pay
 - found: the museum's walls are almost white at night, and a lamp burns out its corner (not from this change)
 - found: the near advertising column by metro Świętokrzyska is blank by day and black at night (not from this change)
 

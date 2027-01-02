@@ -501,6 +501,7 @@ func _check_first_route(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> Strin
 	var pickup := jobs.stand_ring(i)
 	_check_first_leg(line, spawn[0], heading, edge, goal, "spawn")
 	var turn := _check_first_leg(line, Vector2(pickup.x, pickup.z), heading, edge, goal, "pickup")
+	_check_left_lane(graph, data)
 	_expect(turn.x < 0, "the first delivery is one straight street, no turn to miss (%d → %d)" % [turn.x, turn.y])
 	return "%s, %.0f m from pickup" % [order["name"], order["road"]]
 
@@ -542,6 +543,50 @@ func _check_first_stop(graph: LaneGraph, edge: int, s: float, goal: Vector2, rea
 	var kerb := graph.point_at(edge, s, graph.lane_offset(edge, graph.e_lanes[edge] - 1))
 	_expect(kerb.distance_to(goal) < reach - StopAssist.INSIDE,
 			"the kerb lane reaches the guided stop and its assist")
+
+
+## The left lane of northbound Marszałkowska lets a driver turn left at Świętokrzyska and go
+## straight on, and is painted so. The first delivery went that way until 2027-01-01; players still do.
+func _check_left_lane(graph: LaneGraph, data: Dictionary) -> void:
+	var seen := 0
+	for e in graph.e_name.size():
+		if graph.e_name[e] != "Marszałkowska" or graph.direction(e, graph.e_s1[e]).y > -0.5:
+			continue
+		for f in graph.node_out[graph.e_b[e]]:
+			var deg := rad_to_deg(graph.direction(e, graph.e_s1[e]).angle_to(graph.direction(f, graph.e_s0[f])))
+			if graph.e_name[f] == "Świętokrzyska" and deg < -RouteTrack.TURN_DEG and deg > -135.0:
+				_check_first_paint(graph, data, e, f)
+				seen += 1
+	_expect(seen == 1, "one way turns left from northbound Marszałkowska into Świętokrzyska (%d)" % seen)
+
+
+func _check_first_paint(graph: LaneGraph, data: Dictionary, approach: int, left: int) -> void:
+	var codes: Array = data["graph"]["edges"][approach].get("tl", [])
+	_expect(not codes.is_empty() and codes[0] == "LT", "the opening approach explicitly marks lane 0 LT in the graph")
+	var heading := graph.direction(approach, graph.e_s1[approach])
+	var straight := -1
+	for f in graph.node_out[graph.e_b[approach]]:
+		if graph.e_name[f] == graph.e_name[approach] and absf(heading.angle_to(graph.direction(f, graph.e_s0[f]))) < 0.6:
+			straight = f
+			break
+	_expect(straight >= 0 and graph.lane_allows(approach, 0, left) and graph.lane_allows(approach, 0, straight),
+			"the leftmost approach lane allows the left and straight exits")
+	var marked := false
+	for symbol: Dictionary in data["symbols"]:
+		if symbol.get("k") != "arrow":
+			continue
+		var at := Vector2(symbol["x"], symbol["z"])
+		if at.distance_to(graph.node_pos[graph.e_b[approach]]) > 60.0:
+			continue
+		var d: Array = symbol["d"]
+		var s := graph.project(approach, at)
+		if s < graph.e_s1[approach] - 50.0 or s > graph.e_s1[approach] + 1.0:
+			continue
+		var lane := graph.point_at(approach, s, graph.lane_offset(approach, 0))
+		if at.distance_to(lane) < 0.6 and Vector2(d[0], d[1]).dot(graph.direction(approach, s)) > 0.9:
+			_expect(symbol.get("t") == "LT", "the leftmost approach lane paints left and straight")
+			marked = true
+	_expect(marked, "the leftmost approach lane has a painted arrow")
 
 
 ## 5b. The new stands' kiosks against the lanes, the buildings and the street solids of the map.
