@@ -230,11 +230,12 @@ class Recency:
 		return clock - float(seen.get(kind, -INF)) >= KIND_GAP
 
 	## What the other owners read. `major_active`: a big one is on. `small_staged`: a small one is on
-	## the street; it holds the others back only until it is seen (then the gap does) or WAITING_SECONDS.
-	func status(major_active: bool, small_staged := false, prepared := {}) -> Dictionary:
+	## the street; it holds the others back only until it is seen (then the gap does) or WAITING_SECONDS. `waiting`: one with its own record says so itself.
+	## `owed`: a mission asked for a small one that has no place yet; only what merely fills a quiet street steps back for it.
+	func status(major_active: bool, small_staged := false, prepared := {}, waiting := false, owed := false) -> Dictionary:
 		var out := {"major_active": major_active, "prepared_near": prepared,
-				"small_waiting": small_staged and not _credited and clock - _staged_at < WAITING_SECONDS,
-				"small_age": moving - _small_at, "major_age": moving - _major_at,
+				"small_waiting": waiting or (small_staged and not _credited and clock - _staged_at < WAITING_SECONDS),
+				"small_owed": owed, "small_age": moving - _small_at, "major_age": moving - _major_at,
 				"small_site": _site(false), "major_site": _site(true)}
 		out.make_read_only()
 		return out
