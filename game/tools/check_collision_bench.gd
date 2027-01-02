@@ -7,6 +7,7 @@ const Car := preload("res://scripts/car.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const BenchStats := preload("res://scripts/bench.gd")
 const DT := 1.0 / 60.0
 const TRAFFIC_SEED := 2026
 const START := Vector3(389.0, 0.0, 431.8)
@@ -34,6 +35,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	if not _phone_script_cost():
+		print("check_collision_bench: FAIL (phone frame log must include physics and process in scripts_ms)")
+		quit(1)
+		return
 	seed(TRAFFIC_SEED)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var map := Fakes.FlatMap.new()
@@ -113,3 +118,41 @@ func _run() -> void:
 		"OK" if ok else "FAIL", traffic.collide, ticks, float(car_us) / ticks, float(bodies_us) / ticks, p99,
 		hit_times.size(), contacts, _pressure, _bumps, _impacts, junction_passes])
 	quit(0 if ok else 1)
+
+
+class PhoneScene extends Node:
+	var _stats := BenchStats.new()
+	var sv: SubViewport
+
+
+## Feed separate physics and process intervals to the game's real frame timer, then read the
+## phone logger's actual output for that frame.
+func _phone_script_cost() -> bool:
+	var path := "user://check-phone-frames-%d-" % Time.get_ticks_usec()
+	var source := ProjectSettings.globalize_path("res://").path_join("../tools/phone_frame_log.gd")
+	var script := GDScript.new()
+	script.source_code = FileAccess.get_file_as_string(source).replace("@FILES@", path)
+	if script.reload() != OK:
+		return false
+	var previous := current_scene
+	var scene := PhoneScene.new()
+	root.add_child(scene)
+	current_scene = scene
+	var stats := scene._stats
+	stats._last_post = 1000
+	stats._phys0 = 2000
+	stats._proc0 = 6500
+	stats._pre = 8000
+	stats._record_post_draw(10000)
+	var logger: Node = script.new()
+	root.add_child(logger)
+	logger._process(0.0)
+	logger._process(0.0)
+	logger._file.flush()
+	logger.free()
+	var file := path + "frames.txt"
+	var row := FileAccess.get_file_as_string(file).strip_edges().split(" ", false)
+	DirAccess.remove_absolute(file)
+	current_scene = previous
+	scene.free()
+	return row.size() == 6 and is_equal_approx(float(row[2]), 6.0)

@@ -63,6 +63,11 @@ func _init() -> void:
 		var code := _strip(_resolve(DIR + f, {}))
 		# The source as the compiler sees it: blocks its defines switch off are not in it.
 		var variants := {f: preprocess(code)}
+		if f == "street_ads.gdshader":
+			var ordered_hole := RegEx.create_from_string(
+					"if\\s*\\(fade_radius > 0\\.0\\)\\s*\\{[^}]*1\\.0\\s*-\\s*smoothstep\\(fade_radius\\s*\\*\\s*0\\.5,\\s*fade_radius,\\s*d\\)")
+			if ordered_hole.search(code) == null:
+				over.append("street_ads.gdshader: the hole must fade outward with ascending edges and a positive radius")
 		if f == "windscreen.gdshader":
 			var simple := preprocess("#define SIMPLE_GLASS\n" + code)
 			variants[f + " (Low / Blocks)"] = simple

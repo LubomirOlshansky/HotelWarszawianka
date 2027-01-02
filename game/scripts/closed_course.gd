@@ -133,7 +133,7 @@ static func _points(flat: Array) -> PackedVector2Array:
 	return out
 
 
-## The middle of the road all the way round, a point every `step` m or so: [[at: Vector2, half the road's
+## The middle of the road along the course, a point every `step` m or so: [[at: Vector2, half the road's
 ## width there (m)], ...]. Both ways of a two-way street are the road; through a junction it bends as a
 ## car does. The rails stand along it.
 func driven(step: float) -> Array:
@@ -149,6 +149,8 @@ func driven(step: float) -> Array:
 		for k in n + 1:
 			var s := lerpf(from, to, float(k) / n)
 			way.append([graph.point_at(e, s, mid), half])
+		if open_way and i == edges.size() - 1:
+			break
 		# On to the next street: a curve that leaves in this one's direction and comes in in that one's.
 		var f := edges[(i + 1) % edges.size()]
 		var next := road_span(f)
@@ -192,11 +194,14 @@ func _run(from: int, to: int) -> bool:
 	return true
 
 
-## The ways off the loop and onto it, and a barrier line across each side street.
+## The ways off the course and onto it, and a barrier line across each side street.
 func _close() -> void:
-	var seen: Dictionary[int, bool] = {}
+	var junctions: Dictionary[int, bool] = {}
 	for e in edges:
-		var n := graph.e_a[e]
+		junctions[graph.e_a[e]] = true
+		junctions[graph.e_b[e]] = true
+	var seen: Dictionary[int, bool] = {}
+	for n: int in junctions:
 		for f: int in graph.node_out[n] + graph.node_in[n]:
 			if not _where.has(f):
 				seen[f] = true
@@ -210,12 +215,11 @@ func _close() -> void:
 		done[f] = true
 		if r >= 0:
 			done[r] = true
-		_bar(f, r if r >= 0 and seen.has(r) else -1)
+		_bar(f, r if r >= 0 and seen.has(r) else -1, junctions.has(graph.e_a[f]))
 
 
-## A barrier line across side street `f` (and its other direction `r`, -1: none).
-func _bar(f: int, r: int) -> void:
-	var off := _where_from(f)
+## A barrier line across side street `f` (and its reverse `r` if any). `off` means `f` starts on the course.
+func _bar(f: int, r: int, off: bool) -> void:
 	var span := _span(f)
 	if r >= 0:
 		var back := _span(r)
@@ -229,14 +233,6 @@ func _bar(f: int, r: int) -> void:
 	var s := walked if off else graph.e_len[f] - walked
 	var out := graph.direction(f, s) * (1.0 if off else -1.0)
 	barriers.append({"at": graph.point_at(f, s, mid), "out": out, "half": half, "y": graph.height(f, s), "edge": f})
-
-
-## Side street `f` starts on the loop (else it ends there).
-func _where_from(f: int) -> bool:
-	for e in graph.node_out[graph.e_a[f]]:
-		if _where.has(e):
-			return true
-	return false
 
 
 ## The lanes' edges to the right of the centreline: (left, right) in metres.

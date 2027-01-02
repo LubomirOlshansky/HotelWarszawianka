@@ -41,6 +41,8 @@ var view_bench := ""
 var street_report := false
 var street_geometry_only := false
 var traffic_census := false
+## --no-room: the start without load_yield.gd `make_room`, to compare the first seconds of a drive on a phone.
+var no_room := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
@@ -287,6 +289,8 @@ var radio_log := false
 var unlock_flag := ""
 var radio_picked := false
 var crowd_flag := 1
+## Phone A/B runs use the original box meshes wherever the light figures draw.
+var box_people := false
 var night_log := false
 ## --folk-drill (with --probe): the benches near the view empty one after another, all the while (bench_folk.gd `drill`).
 var folk_drill := false
@@ -1393,6 +1397,8 @@ func parse_with(args: PackedStringArray) -> void:
 			notes_log = true
 		elif arg.begins_with("--crowd="):
 			crowd_flag = clampi(int(arg.trim_prefix("--crowd=")), 0, 2)
+		elif arg == "--box-people":
+			box_people = true
 		elif arg == "--folk-drill":
 			folk_drill = true
 		elif arg == "--night-log":
@@ -1773,6 +1779,8 @@ func parse_with(args: PackedStringArray) -> void:
 			no_hints = true
 		elif arg == "--map-coach":
 			map_coach = true
+		elif arg == "--no-room":
+			no_room = true
 		elif arg.begins_with("--ladder="):
 			ladder_flag = clampi(int(arg.trim_prefix("--ladder=")), 0, Ladder.FINAL + 1)  # loop 3h slice 3
 		elif arg == "--trzy-mosty" or arg.begins_with("--trzy-mosty="):

@@ -6,6 +6,7 @@ extends Node3D
 
 const ViewGraphics := preload("res://scripts/view_graphics.gd")
 const Models := preload("res://scripts/models.gd")
+const ScenePeople := preload("res://scripts/scene_people.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
@@ -26,8 +27,7 @@ const SHELTERED_ALPHA := 8.0
 ## The night-buses loop: people waiting at the bus stops (buses.gd `set_stop`), after the guests:
 ## +0 draw calls.
 const STOPS := 16
-## The crash scenes (crash_scenes.gd `set_scene`): the people at a crash, after the stop figures:
-## the two drivers, the officer, the paramedic and the onlookers filming. +0 draw calls.
+## Road and pavement casts share a separate batch, hidden between scenes.
 const SCENE := 7
 const CELL := 48.0
 const MARGIN := 20.0
@@ -141,7 +141,7 @@ const KIND_RISE := [1.15, 0.55, 1.0, 0.35]
 ## The pelvis the leap pitches about (feet are the origin).
 const PELVIS := Vector3(0, 0.9, 0)
 ## Every vertex of each walker_family shape (the dive's ground contact: his lowest point as turned).
-static var _pose_points: Array = []
+static var _pose_points: Array[PackedVector3Array] = []
 var _dive_kind := PackedByteArray()
 var _dive_generations := {}
 ## A walker off his footway after a dive walks back onto it at this many m/s sideways.
@@ -168,7 +168,7 @@ var _alive_count := 0
 var _filled := false
 var _full_time := 0.0
 var _mm: MultiMesh
-## Which row of `_buf` each drawn place holds (instance_buffers.gd `living`): 143 slots, about 40 people.
+## Which row of `_buf` each drawn place holds (instance_buffers.gd `living`).
 var _order := PackedInt32Array()
 var _mmi: MultiMeshInstance3D
 ## The people's umbrellas (+1 draw call while it rains).
@@ -182,8 +182,11 @@ var guest_filter := Callable()
 ## The night-buses loop: the stop figures' instances (STOPS × 16), the buffer's tail.
 var _stop_buf := PackedFloat32Array()
 var _stops_new := false
-## The crash scenes: the scene's people (SCENE × 16), after the stop figures.
+## Scene slots keep their own buffer and fill one draw only while the scene stands.
 var _scene_buf := PackedFloat32Array()
+var _scene_order := PackedInt32Array()
+var _scene_mmi: MultiMeshInstance3D
+var _scene_dirty := false
 ## What `reserve` keeps clear of walkers: id -> (x, z, radius), and the footways' stretches in it.
 var _kept := {}
 var _kept_on := {}
@@ -378,10 +381,10 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	InstanceBuffers.prepare(_mm)
 	_mm.mesh = Models.walker_family()
 	pose_low(POSE_STILL, Basis.IDENTITY)  # builds the dive's contact table now, not on the first dive (audit 20 Dec)
-	_mm.instance_count = MAX + FIXED + GUESTS + STOPS + SCENE
+	_mm.instance_count = MAX + FIXED + GUESTS + STOPS
 	# Loop MW-4: the whole demo map (the guests stand at Plac Zbawiciela, z 1600, and beyond).
 	_mm.custom_aabb = AABB(Vector3(-6000, -300, -6000), Vector3(12000, 900, 12000))
-	_buf.resize((MAX + FIXED + GUESTS + STOPS + SCENE) * 16)
+	_buf.resize((MAX + FIXED + GUESTS + STOPS) * 16)
 	_buf.fill(0.0)
 	_stop_buf.resize(STOPS * 16)
 	_stop_buf.fill(0.0)
@@ -396,6 +399,22 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	add_child(mmi)
 	_mmi = mmi
 	_umb = Models.umbrella_twin(mmi)
+	_scene_mmi = MultiMeshInstance3D.new()
+	_scene_mmi.name = "ScenePeople"
+	_scene_mmi.material_override = mat
+	_scene_mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_scene_mmi.hide()
+	# Here, in the load: reading the shared figures back is too much for a driving frame.
+	var scene_mm := MultiMesh.new()
+	scene_mm.transform_format = MultiMesh.TRANSFORM_3D
+	scene_mm.use_custom_data = true
+	InstanceBuffers.prepare(scene_mm)
+	scene_mm.mesh = ScenePeople.mesh(ScenePeople.Family.ROAD)
+	scene_mm.instance_count = SCENE
+	scene_mm.visible_instance_count = 0
+	scene_mm.custom_aabb = _mm.custom_aabb
+	_scene_mmi.multimesh = scene_mm
+	add_child(_scene_mmi)
 
 
 ## Loop 10a: nobody walks footway i: it crosses the water at ground level between its ends,
@@ -660,20 +679,46 @@ func clear_stop(i: int) -> void:
 	_stops_new = true
 
 
-## The crash scenes: scene person `i` (0..SCENE-1) at `at` facing `yaw` (as set_fixed).
+## Scene person `i` (0..SCENE-1) at `at` facing `yaw`. The alpha carries trousers, pose and outfit.
 func set_scene(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) -> void:
 	var c := cos(yaw)
 	var s := sin(yaw)
 	var row := PackedFloat32Array([c, 0.0, s, at.x, 0.0, 1.0, 0.0, at.y, -s, 0.0, c, at.z, shirt.r, shirt.g, shirt.b, trousers])
 	for k in 16:
 		_scene_buf[i * 16 + k] = row[k]
-	_stops_new = true
+	_queue_scene()
 
 
 func clear_scene(i: int) -> void:
+	if _scene_buf[i * 16 + 5] == 0.0:
+		return
 	for k in 12:
 		_scene_buf[i * 16 + k] = 0.0
-	_stops_new = true
+	_queue_scene()
+
+
+## Coalesce a cast's writes, including a clear and a new cast in the same tick.
+func _queue_scene() -> void:
+	if not _scene_dirty:
+		_scene_dirty = true
+		_draw_scene.call_deferred()
+
+
+func _draw_scene() -> void:
+	_scene_dirty = false
+	var drawn := InstanceBuffers.living(_scene_buf, _scene_order)
+	_scene_mmi.visible = not _scene_order.is_empty()
+	var mm := _scene_mmi.multimesh
+	if _scene_order.is_empty():
+		mm.visible_instance_count = 0
+		return
+	InstanceBuffers.send(mm.get_rid(), drawn)
+	mm.visible_instance_count = _scene_order.size()
+	# Only as wide as the cast, so a scene behind the camera is not drawn.
+	var box := AABB(Vector3(drawn[3], drawn[7], drawn[11]), Vector3.ZERO)
+	for i in range(1, _scene_order.size()):
+		box = box.expand(Vector3(drawn[i * 16 + 3], drawn[i * 16 + 7], drawn[i * 16 + 11]))
+	mm.custom_aabb = box.grow(2.5)
 
 
 signal person_disturbed
@@ -804,11 +849,12 @@ static func dive_sample(e: float, kind: int) -> Array:
 
 
 ## Where a diving figure stands over his ground point (feet at the origin): dive_sample's `look`
-## lifted, pitched about his pelvis and facing `yaw`, never through the ground.
-static func dive_place(look: Array, yaw: float) -> Transform3D:
+## lifted, pitched about his pelvis and facing `yaw`, never through the ground. `scene`: a street scene's figure.
+static func dive_place(look: Array, yaw: float, scene := false) -> Transform3D:
 	var bas := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -float(look[2]))
 	var at := Vector3(0.0, float(look[1]), 0.0) + PELVIS - bas * PELVIS
-	at.y = maxf(at.y, pose_low(look[0], bas))
+	at.y = maxf(at.y, ScenePeople.low(ScenePeople.POSES[ScenePeople.Family.PLACE][maxi(0, look[0])], bas)
+			if scene and look[0] >= POSE_LEAP else pose_low(look[0], bas))
 	return Transform3D(bas, at)
 
 
@@ -825,8 +871,8 @@ static func dive_kind(slot: int, path: int, raining: bool) -> int:
 ## (negative: his lowest point is above them).
 static func pose_low(shape: int, bas: Basis) -> float:
 	if _pose_points.is_empty():
-		for pose: Dictionary in [{}, {}, Models.PERSON_LEAP, Models.PERSON_CATCH]:
-			_pose_points.append(Models.person_shape(pose).pos)
+		for points: Models.Shape in Models.walker_shapes():
+			_pose_points.append(points.pos)
 	var low := INF
 	for q: Vector3 in _pose_points[shape]:
 		low = minf(low, (bas * q).y)
@@ -1020,7 +1066,6 @@ func _process(dt: float) -> void:
 		_buf.resize((MAX + FIXED) * 16)
 		_buf.append_array(_guest_buf)
 		_buf.append_array(_stop_buf)
-		_buf.append_array(_scene_buf)
 	var drawn := InstanceBuffers.living(_buf, _order)
 	InstanceBuffers.send(_mm.get_rid(), drawn)
 	_mm.visible_instance_count = _order.size()

@@ -5,6 +5,10 @@ extends SceneTree
 ## a collider for every case. Run: godot --headless --path game --script res://tools/check_street_ads.gd
 
 const StreetAds := preload("res://scripts/street_ads.gd")
+const Builder := preload("res://scripts/map_builder.gd")
+const FurnitureModels := preload("res://scripts/furniture_models.gd")
+const Models := preload("res://scripts/models.gd")
+const Props := preload("res://scripts/props.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const PropRoom := preload("res://scripts/prop_room.gd")
 const Centre := preload("res://scripts/landmarks/centre.gd")
@@ -27,10 +31,14 @@ class AdsMap extends Fakes.FlatMap:
 	var _out: Node3D = self
 	var _prop_room := PropRoom.new()
 	var _ad_cases: Array = []
+	var shelter_offset := Vector3.ZERO
 	var solids := 0
 
 	func platform_top(_x: float, _z: float, _raised_only := false, _group := -1) -> float:
 		return NAN
+
+	func shelter_transform(x: float, z: float, yaw: float) -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), Vector3(x, terrain_height(x, z), z) + shelter_offset)
 
 	func _solid(_cls: StringName, _faces: PackedVector3Array, _drawn := {}) -> void:
 		solids += 1
@@ -87,6 +95,9 @@ func _initialize() -> void:
 	_expect((load(StreetAds.ATLAS) as Texture2D).get_size() == StreetAds.ATLAS_SIZE,
 			"the atlas is not %s" % StreetAds.ATLAS_SIZE)
 	_words()
+	_shelter_faces()
+	_tram_shelter_case()
+	_shelter_placement()
 	var map := AdsMap.new()
 	map._prop_room.post(Vector2(cases[0][0], cases[0][1]), 0.2)
 	_expect(StreetAds.settle(map).size() == cases.size() - 1, "a case in a trunk is left out, the others stand")
@@ -115,6 +126,80 @@ func _initialize() -> void:
 	if _fails == 0:
 		print("check_street_ads: OK (%d cases, %d sheets, %d triangles, %d sectors)" % [cases.size(), sheets.size(), triangles, keys.size()])
 	quit(1 if _fails > 0 else 0)
+
+
+## Both atlas faces must clear and cover all the lit layers of the shared shelter mesh.
+func _shelter_faces() -> void:
+	var arrays := FurnitureModels.shelter(Builder.SHELTER_POSTER).surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var tile := StreetAds.Tile.new()
+	StreetAds.shelter_pictures(tile, Transform3D.IDENTITY)
+	for side: float in [1.0, -1.0]:
+		var lit_edge := -INF
+		var lit_rect := Rect2()
+		for i in vertices.size():
+			if uv[i].x > 0.5:
+				var yz := Vector2(vertices[i].y, vertices[i].z)
+				lit_rect = lit_rect.expand(yz) if is_finite(lit_edge) else Rect2(yz, Vector2.ZERO)
+				lit_edge = maxf(lit_edge, side * vertices[i].x)
+		var nearest := INF
+		var farthest := -INF
+		var picture_rect := Rect2()
+		for i in tile.verts.size():
+			if tile.norms[i].x * side > 0.5:
+				var p := tile.verts[i]
+				var yz := Vector2(p.y, p.z)
+				picture_rect = picture_rect.expand(yz) if is_finite(nearest) else Rect2(yz, Vector2.ZERO)
+				nearest = minf(nearest, side * p.x)
+				farthest = maxf(farthest, side * p.x)
+		var min_gap := nearest - lit_edge
+		var max_gap := farthest - lit_edge
+		_expect(min_gap >= 0.005 and max_gap <= 0.010,
+				"shelter poster side %+.0f clears its lit case by %.1f to %.1f mm (want 5 to 10)" % [side, min_gap * 1000.0, max_gap * 1000.0])
+		_expect(lit_rect.has_area() and picture_rect.encloses(lit_rect),
+				"shelter poster side %+.0f covers its lit face" % side)
+
+
+## The case emitted into the street-prop mesh must glow in its painted colours without an atlas.
+func _tram_shelter_case() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Props.add_tram_shelter(st, Transform3D.IDENTITY)
+	var arrays := st.commit().surface_get_arrays(0)
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var case_vertices := 0
+	var wrong_tag := 0
+	for i in colours.size():
+		for paint: Color in Builder.SHELTER_POSTER:
+			if colours[i].is_equal_approx(paint):
+				case_vertices += 1
+				wrong_tag += int(uv[i].x != Models.LIT_SIGN)
+				break
+	_expect(case_vertices > 0 and wrong_tag == 0,
+			"add_tram_shelter must tag its case LIT_SIGN (%d of %d case vertices have another tag)" % [wrong_tag, case_vertices])
+
+
+## When a shelter is moved onto a platform, its posters follow it even across a sector edge.
+func _shelter_placement() -> void:
+	var map := AdsMap.new()
+	map._in_sector = true
+	map._sector = Vector2i(4, 12)
+	map.shelter_offset = Vector3(2.0, 1.0, -0.5)
+	StreetAds.build(map, [2047.0, 6200.0, 0.7])
+	var ads := map.get_node_or_null("StreetAds") as MeshInstance3D
+	_expect(ads != null, "the destination sector draws posters for a shelter moved onto its platform")
+	if ads != null:
+		var arrays := ads.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var center := map.shelter_transform(2047.0, 6200.0, 0.7) * StreetAds.SHELTER_AT
+		_expect(ads.mesh.get_aabb().get_center().distance_to(center) < 0.001 and vertices.size() == 12,
+				"the moved shelter's two posters are centred on its case")
+		var original := StreetAds.Tile.new()
+		StreetAds.shelter_pictures(original, Transform3D(Basis.IDENTITY, Vector3(2047.0, 0.0, 6200.0)))
+		_expect(arrays[Mesh.ARRAY_TEX_UV] == original.uvs, "a moved shelter keeps its original atlas pictures")
+	map.free()
 
 
 ## Only one real ad made of several posters can waive the spacing: the same `where`,

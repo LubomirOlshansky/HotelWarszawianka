@@ -106,12 +106,29 @@ func _initialize() -> void:
 		_judge(marks, id, s, rec, probe.examine(key, rec))
 		_cover(marks, id, s, data["buildings"])
 	if only == "" and only_set == "" and part == 1:
+		_check_selection()
 		_selftest(marks)
 		_ground_rows(probe)
 	map.free()
-	if only != "" and houses == 0:
-		problems.append("no street-front house %s" % only)
+	var selection_problem := _selection_problem(only, only_set, houses, eligible)
+	if not selection_problem.is_empty():
+		problems.append(selection_problem)
 	_verdict(houses)
+
+
+static func _selection_problem(only: String, only_set: String, houses: int, eligible: int) -> String:
+	if only != "" and houses == 0:
+		return "no street-front house %s" % only
+	if only_set != "" and eligible == 0:
+		return "no eligible street-front houses in set %s" % only_set.trim_prefix("sf_").trim_suffix("_")
+	return ""
+
+
+func _check_selection() -> void:
+	if _selection_problem("", "sf_missing_", 0, 0).is_empty():
+		problems.append("selftest: an explicit set with no eligible houses must fail")
+	if not _selection_problem("", "sf_populated_", 0, 1).is_empty():
+		problems.append("selftest: an empty shard of a populated set must pass")
 
 
 func _verdict(houses: int) -> void:

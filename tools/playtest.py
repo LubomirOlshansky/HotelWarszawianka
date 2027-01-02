@@ -62,6 +62,14 @@ def fail(text: str, code: int = 1) -> None:
     sys.exit(code)
 
 
+class GameFailure(SystemExit):
+    """A playtest error with a game process status observed before cleanup."""
+
+    def __init__(self, stop: SystemExit, status: int | None) -> None:
+        super().__init__(stop.code)
+        self.status = status
+
+
 def running(run: pathlib.Path) -> int:
     """The run's process id while it is alive, else 0."""
     try:
@@ -126,8 +134,11 @@ def start(run: pathlib.Path, options: dict, game_flags: list[str]) -> subprocess
         (run / "flags").write_text(" ".join(game_flags))
         (run / "next").write_text("1")
         show(run, {"do": "start"}, wait_for(run, 0, START_LIMIT))
-    except BaseException:
+    except BaseException as stop:
+        status = process.poll()
         stop_process(process)
+        if isinstance(stop, SystemExit):
+            raise GameFailure(stop, status) from stop
         raise
     return process
 
@@ -186,6 +197,10 @@ def quit_run(run: pathlib.Path, process: subprocess.Popen | None = None) -> None
             if status != 0:
                 fail(f"the game exited with status {status} after acknowledging quit", 2)
             return
+    except SystemExit as stop:
+        if process is not None:
+            raise GameFailure(stop, process.poll()) from stop
+        raise
     finally:
         if process is not None:
             stop_process(process)

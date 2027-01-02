@@ -39,6 +39,7 @@ extends RefCounted
 const Chatter := preload("res://scripts/chatter.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const GameSfx := preload("res://scripts/sfx.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 
 class Hud extends CanvasLayer:
@@ -46,6 +47,8 @@ class Hud extends CanvasLayer:
 	signal card_pressed(index: int)
 	signal abort_pressed
 	signal challenge_pressed
+	## Untyped, so that a check can put its own stand-in here (check_garage.gd RestHud).
+	var messages: Variant = Messages.new()
 	## The context button's tap, with whose button it was (a check emits it).
 	signal context_pressed(who: String)
 	## The rescue line's context button (WEZWANIE) tapped (a check emits it), as hud.gd's.
@@ -524,10 +527,12 @@ class Hud extends CanvasLayer:
 	func hide_banner() -> void:
 		banner = ""
 
-	func show_note(title: String, text: String, _a: Color, _priority := 2, _group := "", _entry := "", _objective_id := "") -> void:
+	func show_note(title: String, text: String, _a: Color, _priority := 2, _group := "", _entry := "", objective_id := "") -> void:
 		notes.append(title + ": " + text)
 		note_titles.append(title)
 		note_texts.append(text)
+		if objective_id != "":
+			messages.caption_displayed.emit({"objective_id": objective_id})
 
 	## hud.gd's `notebook_changed` (the notebook's button gets its mark): how often it was asked for.
 	var notebook_changes := 0

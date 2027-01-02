@@ -25,7 +25,10 @@ float lens_keep(vec3 at, vec3 axis, vec3 car, vec3 up) {
 	vec3 ahead = normalize(vec3(0.0, 0.0, -1.0) + up * up.z);
 	float way = max(dot(car, ahead), 0.1) * LENS_END;
 	float side = abs(foot.x);
-	// How far before the lens this tree starts to be in the way: behind the lens (never) outside LENS_SIDE.
+	if (side > LENS_SIDE) {
+		return 1.0;
+	}
+	// How far before the lens this tree starts to be in the way.
 	float gone = side <= LENS_SIDE_CAR ? way + (LENS_SIDE_CAR - side) * LENS_CLOSE
 			: way * (LENS_SIDE - side) / (LENS_SIDE - LENS_SIDE_CAR);
 	return smoothstep(0.0, LENS_FADE, dot(foot, ahead) - gone);
