@@ -806,6 +806,9 @@ const int M_SKIN = 13;
 const int M_GOTHIC = 14;
 const int M_PANE = 15;
 const int M_ICE = 16;
+// One number of a row by compares: reading a vector at an index worked out per pixel (SPIR-V's
+// OpVectorExtractDynamic) is what some phone drivers don't link.
+#define PICK4(row, at) ((row).x * int((at) == 0) + (row).y * int((at) == 1) + (row).z * int((at) == 2) + (row).w * int((at) == 3))
 const int M_SHOP_SIGN = 17;
 
 // Reserved bridge profiles. check_deck_surface syncs them with landmarks/river.gd.
@@ -2461,14 +2464,16 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			ivec2 dot_at = ivec2(floor((p - vec2(0.15, 0.08)) * vec2(10.0, 8.333333)));
 			int bit = clamp(dot_at.x, 0, 6) + 7 * clamp(dot_at.y, 0, 6);
 			int icon = (trade & 15) - 4 * int(trade == 56); // HERBATY uses the cup
-			int icon_lo = ivec4(183143936, 114073344, 25363968, 59607580)[icon & 3] * int((icon >> 2) == 0) +
-					ivec4(164593664, 251654528, 17109248, 59416320)[icon & 3] * int((icon >> 2) == 1) +
-					ivec4(266800640, 89104128, 236466224, 72327361)[icon & 3] * int((icon >> 2) == 2) +
-					ivec4(266017808, 266798088, 59744028, 196055576)[icon & 3] * int((icon >> 2) == 3);
-			int icon_hi = ivec4(8063, 7742, 7708, 132904)[icon & 3] * int((icon >> 2) == 0) +
-					ivec4(495166, 900087, 891668, 1044)[icon & 3] * int((icon >> 2) == 1) +
-					ivec4(3612, 42, 200505, 3626)[icon & 3] * int((icon >> 2) == 2) +
-					ivec4(16347, 132124, 132124, 4437)[icon & 3] * int((icon >> 2) == 3);
+			ivec4 icon_lo_row = ivec4(183143936, 114073344, 25363968, 59607580) * int((icon >> 2) == 0) +
+					ivec4(164593664, 251654528, 17109248, 59416320) * int((icon >> 2) == 1) +
+					ivec4(266800640, 89104128, 236466224, 72327361) * int((icon >> 2) == 2) +
+					ivec4(266017808, 266798088, 59744028, 196055576) * int((icon >> 2) == 3);
+			int icon_lo = PICK4(icon_lo_row, icon & 3);
+			ivec4 icon_hi_row = ivec4(8063, 7742, 7708, 132904) * int((icon >> 2) == 0) +
+					ivec4(495166, 900087, 891668, 1044) * int((icon >> 2) == 1) +
+					ivec4(3612, 42, 200505, 3626) * int((icon >> 2) == 2) +
+					ivec4(16347, 132124, 132124, 4437) * int((icon >> 2) == 3);
+			int icon_hi = PICK4(icon_hi_row, icon & 3);
 			int mask = int(bit < 28) * icon_lo + int(bit >= 28) * icon_hi;
 			float inside = float(all(bvec4(dot_at.x >= 0, dot_at.x < 7, dot_at.y >= 0, dot_at.y < 7)));
 			ink = inside * float((mask >> (bit % 28)) & 1);
@@ -2476,46 +2481,48 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			// Six 5-bit letters and a seventh if needed, with a 3 by 5 mask per glyph.
 			int group = trade >> 2;
 			int slot = trade & 3;
-			int word = ivec4(2236579, 308577517, 538050, 550541799)[slot] * int(group == 0) +
-					ivec4(48167, 1443178, 141002087, 1623242)[slot] * int(group == 1) +
-					ivec4(41039169, 154714482, 17075945, 204524)[slot] * int(group == 2) +
-					ivec4(535692, 24400406, 545512, 548552427)[slot] * int(group == 3) +
-					ivec4(102602, 546347304, 549489751, 149227)[slot] * int(group == 4) +
-					ivec4(1293351, 252746119, 199881, 729125066)[slot] * int(group == 5) +
-					ivec4(203912, 10199084, 1347305, 417707523)[slot] * int(group == 6) +
-					ivec4(269682729, 17502567, 785424533, 409447564)[slot] * int(group == 7) +
-					ivec4(6529474, 1351823, 217204077, 1432850)[slot] * int(group == 8) +
-					ivec4(149543, 47334453, 140624428, 21010519)[slot] * int(group == 9) +
-					ivec4(217820817, 204520, 35572, 154904617)[slot] * int(group == 10) +
-					ivec4(24350998, 438000993, 548548756, 24387075)[slot] * int(group == 11) +
-					ivec4(440620066, 781638922, 3641900, 440606146)[slot] * int(group == 12) +
-					ivec4(1150710, 373499946, 10203186, 210931143)[slot] * int(group == 13) +
-					ivec4(437333125, 517490018, 41244712, 460675815)[slot] * int(group == 14) +
-					ivec4(729122285, 17158602, 440479468, 545312906)[slot] * int(group == 15) +
-					ivec4(209226794, 12001423, 140617767, 409958)[slot] * int(group == 16) +
-					ivec4(4633640, 7756999, 140775841, 557881431)[slot] * int(group == 17) +
-					ivec4(243750090, 1727842, 224431849, 41158707)[slot] * int(group == 18) +
-					ivec4(46226, 209293591, 373497288, 762599)[slot] * int(group == 19) +
-					ivec4(209770219, 449328162, 208995591, 140772897)[slot] * int(group == 20) +
-					ivec4(24157223, 246559944, 4840807, 43473)[slot] * int(group == 21) +
-					ivec4(383124746, 449555505, 8105681, 548122124)[slot] * int(group == 22) +
-					ivec4(11749511, 326317800, 4474927, 546859)[slot] * int(group == 23) +
-					ivec4(550669762, 43529260, 270148652, 154702194)[slot] * int(group == 24) +
-					ivec4(241239393, 546520809, 243407526, 209074439)[slot] * int(group == 25) +
-					ivec4(1334481, 278956, 709103337, 546512950)[slot] * int(group == 26) +
-					ivec4(51691874, 4400879, 248906947, 245087796)[slot] * int(group == 27) +
-					ivec4(591977844, 546352338, 236608675, 680672296)[slot] * int(group == 28) +
-					ivec4(306545873, 211206691, 319336502, 143373035)[slot] * int(group == 29) +
-					ivec4(289621046, 204519, 43031249, 53996)[slot] * int(group == 30) +
-					ivec4(6532236, 272836647, 211333642, 209017578)[slot] * int(group == 31);
-			int last_group = ivec4(512, 3072, 352, 0)[group & 3] * int((group >> 2) == 0) +
-					ivec4(0, 196800, 0, 0)[group & 3] * int((group >> 2) == 1) +
-					ivec4(7168, 0, 4, 0)[group & 3] * int((group >> 2) == 2) +
-					ivec4(1, 32768, 48, 0)[group & 3] * int((group >> 2) == 3) +
-					ivec4(0, 11264, 6, 0)[group & 3] * int((group >> 2) == 4) +
-					ivec4(7, 192, 16, 0)[group & 3] * int((group >> 2) == 5) +
-					ivec4(16384, 1025, 0, 197632)[group & 3] * int((group >> 2) == 6) +
-					ivec4(38916, 230624, 23, 4224)[group & 3] * int((group >> 2) == 7);
+			ivec4 word_row = ivec4(2236579, 308577517, 538050, 550541799) * int(group == 0) +
+					ivec4(48167, 1443178, 141002087, 1623242) * int(group == 1) +
+					ivec4(41039169, 154714482, 17075945, 204524) * int(group == 2) +
+					ivec4(535692, 24400406, 545512, 548552427) * int(group == 3) +
+					ivec4(102602, 546347304, 549489751, 149227) * int(group == 4) +
+					ivec4(1293351, 252746119, 199881, 729125066) * int(group == 5) +
+					ivec4(203912, 10199084, 1347305, 417707523) * int(group == 6) +
+					ivec4(269682729, 17502567, 785424533, 409447564) * int(group == 7) +
+					ivec4(6529474, 1351823, 217204077, 1432850) * int(group == 8) +
+					ivec4(149543, 47334453, 140624428, 21010519) * int(group == 9) +
+					ivec4(217820817, 204520, 35572, 154904617) * int(group == 10) +
+					ivec4(24350998, 438000993, 548548756, 24387075) * int(group == 11) +
+					ivec4(440620066, 781638922, 3641900, 440606146) * int(group == 12) +
+					ivec4(1150710, 373499946, 10203186, 210931143) * int(group == 13) +
+					ivec4(437333125, 517490018, 41244712, 460675815) * int(group == 14) +
+					ivec4(729122285, 17158602, 440479468, 545312906) * int(group == 15) +
+					ivec4(209226794, 12001423, 140617767, 409958) * int(group == 16) +
+					ivec4(4633640, 7756999, 140775841, 557881431) * int(group == 17) +
+					ivec4(243750090, 1727842, 224431849, 41158707) * int(group == 18) +
+					ivec4(46226, 209293591, 373497288, 762599) * int(group == 19) +
+					ivec4(209770219, 449328162, 208995591, 140772897) * int(group == 20) +
+					ivec4(24157223, 246559944, 4840807, 43473) * int(group == 21) +
+					ivec4(383124746, 449555505, 8105681, 548122124) * int(group == 22) +
+					ivec4(11749511, 326317800, 4474927, 546859) * int(group == 23) +
+					ivec4(550669762, 43529260, 270148652, 154702194) * int(group == 24) +
+					ivec4(241239393, 546520809, 243407526, 209074439) * int(group == 25) +
+					ivec4(1334481, 278956, 709103337, 546512950) * int(group == 26) +
+					ivec4(51691874, 4400879, 248906947, 245087796) * int(group == 27) +
+					ivec4(591977844, 546352338, 236608675, 680672296) * int(group == 28) +
+					ivec4(306545873, 211206691, 319336502, 143373035) * int(group == 29) +
+					ivec4(289621046, 204519, 43031249, 53996) * int(group == 30) +
+					ivec4(6532236, 272836647, 211333642, 209017578) * int(group == 31);
+			int word = PICK4(word_row, slot);
+			ivec4 last_group_row = ivec4(512, 3072, 352, 0) * int((group >> 2) == 0) +
+					ivec4(0, 196800, 0, 0) * int((group >> 2) == 1) +
+					ivec4(7168, 0, 4, 0) * int((group >> 2) == 2) +
+					ivec4(1, 32768, 48, 0) * int((group >> 2) == 3) +
+					ivec4(0, 11264, 6, 0) * int((group >> 2) == 4) +
+					ivec4(7, 192, 16, 0) * int((group >> 2) == 5) +
+					ivec4(16384, 1025, 0, 197632) * int((group >> 2) == 6) +
+					ivec4(38916, 230624, 23, 4224) * int((group >> 2) == 7);
+			int last_group = PICK4(last_group_row, group & 3);
 			int last = (last_group >> (slot * 5)) & 31;
 			float letters = 4.0 + float(word >= 1048576) + float(word >= 33554432) + float(last > 0);
 			float cells = 4.0 * letters - 1.0;
@@ -2525,12 +2532,13 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			int place = clamp(cell.x / 4, 0, 6);
 			int letter = (word >> (min(place, 5) * 5)) & 31;
 			letter = int(place < 6) * letter + int(place == 6) * last;
-			int glyph = ivec4(0, 23530, 15083, 25166)[letter & 3] * int((letter >> 2) == 0) +
-					ivec4(29391, 23533, 29847, 23277)[letter & 3] * int((letter >> 2) == 1) +
-					ivec4(29257, 24573, 4843, 23275)[letter & 3] * int((letter >> 2) == 2) +
-					ivec4(14478, 9367, 31597, 24557)[letter & 3] * int((letter >> 2) == 3) +
-					ivec4(9389, 29351, 4815, 11046)[letter & 3] * int((letter >> 2) == 4) +
-					ivec4(15211, 27470, 23549, 31599)[letter & 3] * int((letter >> 2) == 5);
+			ivec4 glyph_row = ivec4(0, 23530, 15083, 25166) * int((letter >> 2) == 0) +
+					ivec4(29391, 23533, 29847, 23277) * int((letter >> 2) == 1) +
+					ivec4(29257, 24573, 4843, 23275) * int((letter >> 2) == 2) +
+					ivec4(14478, 9367, 31597, 24557) * int((letter >> 2) == 3) +
+					ivec4(9389, 29351, 4815, 11046) * int((letter >> 2) == 4) +
+					ivec4(15211, 27470, 23549, 31599) * int((letter >> 2) == 5);
+			int glyph = PICK4(glyph_row, letter & 3);
 			int column = cell.x & 3;
 			int shift = clamp(cell.y, 0, 4) * 3 + column;
 			float inside = float(all(bvec4(cell.x >= 0, float(cell.x) < cells, column < 3, uint(cell.y) < 5u)));
