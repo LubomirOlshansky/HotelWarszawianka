@@ -375,7 +375,10 @@ static func ready_prebuilt(map: Node3D) -> void:
 ## The whole streamed city at once, for the checks that sweep the map (check_drive, check_water,
 ## check_landmarks): the index and every sector under `parent`, prebuilt (map/index.res and the
 ## sector scenes) or built from the files (the runtime path). `data` is set to the game's data.
-static func open_whole(parent: Node, use_prebuilt: bool) -> Node3D:
+## `solid_only` drops what each built sector draws as soon as it stands: a check that asks only the physics and the
+## grids would otherwise hold all 120 sectors' meshes (8 GB at 88 sectors, 2027-01-02: two such checks side by side
+## took CI's whole machine down).
+static func open_whole(parent: Node, use_prebuilt: bool, solid_only := false) -> Node3D:
 	var map: Node3D
 	var keys: Array[Vector2i] = []
 	if use_prebuilt:
@@ -395,11 +398,23 @@ static func open_whole(parent: Node, use_prebuilt: bool) -> Node3D:
 			root = (load("res://map/sectors/%s.scn" % MapBuilder.sector_name(key)) as PackedScene).instantiate()
 		else:
 			root = map.build_sector(key)
+		if solid_only:
+			_drop_look(root)
+		else:
+			_load_tram_look(root)
 		map.add_child(root)
 	if not use_prebuilt:
 		map.measure_sectors()
 	IndexPack.pack(map.index_data)
 	return map
+
+
+## The nodes stay (a body can hang under one), only what they draw goes.
+static func _drop_look(at: Node) -> void:
+	for node in at.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).mesh = null
+	for node in at.find_children("*", "MultiMeshInstance3D", true, false):
+		(node as MultiMeshInstance3D).multimesh = null
 
 
 ## Quitting: the worker's load or build ends before the map it reads goes, and what is not in
@@ -983,6 +998,8 @@ func _make(key: Vector2i) -> void:
 		var scene := ResourceLoader.load(_scene_path(key), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 		_task_t[1] = Time.get_ticks_usec()
 		_task_root = scene.instantiate() as Node3D if scene != null and not (_abort or _quitting) else null
+		if _task_root != null and MapBuilder.tram_look_old:
+			_load_tram_look(_task_root)
 		_task_t[2] = Time.get_ticks_usec()
 	else:
 		_task_root = map.build_sector(key, false, false)
@@ -1138,6 +1155,16 @@ func _drop_task(need: Variant = null) -> void:
 	_task_root = null
 
 
+## The optional OLD buffers load only for a comparison run. The ordinary worker loads
+## them before handing off the sector. An early-read scene is finished at handover.
+static func _load_tram_look(root: Node3D) -> void:
+	if MapBuilder.tram_look_old:
+		for child: Node in root.get_children():
+			if child.has_meta(MapBuilder.TRAM_LOOK_MESH) and (child as MeshInstance3D).mesh == null:
+				(child as MeshInstance3D).mesh = load(child.get_meta(MapBuilder.TRAM_LOOK_MESH))
+	MapBuilder.show_tram_look_in(root)
+
+
 ## Claims the map slot before a forced load can run, then queues the nodes under a hidden root.
 func _start_adding(key: Vector2i, root: Node3D, force := false) -> bool:
 	var t := Time.get_ticks_usec()
@@ -1152,6 +1179,7 @@ func _start_adding(key: Vector2i, root: Node3D, force := false) -> bool:
 			return false
 	_worked = true
 	root.visible = false
+	_load_tram_look(root)
 	# Runtime meshes (and a prebuilt sector missing a Blocks piece) need renderer readback.
 	# Do it after the join, so a tow or quit can't wait on a worker waiting for this thread.
 	if Tiers.blocks:

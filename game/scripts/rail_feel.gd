@@ -11,19 +11,21 @@ extends Node
 
 const Access := preload("res://scripts/access.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Haptics := preload("res://scripts/haptics.gd")
 
 const CELL := 16.0
 ## A rail from the track's centre line (map_builder.gd _build_trams draws them there).
 const RAIL := 0.72
-## The wheels from the car's middle: along it and across it.
-const AXLE := 1.25
-const WHEEL := 0.7
+## The wheels from the car's middle: the front axle ahead, the back one behind, and across. WHEELS has the
+## lent vehicles whose own are elsewhere (ogorek.gd AXLES, models.gd player_bike_meshes).
+const WHEELS_CAR := Vector3(1.25, 1.25, 0.7)
+const WHEELS := {"ogorek": Vector3(2.35, 2.1, 1.02), "bike": Vector3(0.88, 0.88, 0.02)}
 ## An axle's next rail is the same track's while its centre line lies within SAME_TRACK of the last
 ## one's and the axle has gone less than SAME_WAY since.
 const SAME_TRACK := 1.0
 const SAME_WAY := 8.0
-## A track further than this from the car's middle has no wheel on it.
-const NEAR := RAIL + AXLE + WHEEL + 0.5
+## A track further than this from the car's middle has no wheel on it, for the longest of them (the bus).
+const NEAR := RAIL + 2.35 + 1.02 + 0.5
 const SLOWEST := 1.5
 ## Full strength from this speed (m/s).
 const FULL_V := 14.0
@@ -37,6 +39,9 @@ const LEVEL := 0.8
 const HAND_MS := 45
 const HAND_CROSS := Vector2(0.58, 0.85)
 const HAND_ALONG := 0.55
+## Knocks closer than the phone can play apart (haptics.gd GAP_USEC; a car's two axles over 128 km/h) wait
+## their turn this long at most, then are dropped.
+const PULSE_LATE := 0.2
 const BED_REACH := 1.6
 const BED_GAP := 0.3
 const BED_HAND_S := 1.8
@@ -61,6 +66,13 @@ var _was := PackedVector2Array()
 ## Per axle, the way driven since its last rail and that rail's piece of track.
 var _since := PackedFloat32Array([INF, INF])
 var _last := PackedInt32Array([-1, -1])
+## Per axle, the way its wheels moved over that rail: coming back over it is a new crossing.
+var _way := PackedVector2Array([Vector2.ZERO, Vector2.ZERO])
+## Pulses waiting for the hand: (strength, seconds left to play it).
+var _pulses: Array[Vector2] = []
+## Where a bed's sleepers lie under something smooth, by cell: a road or a footway paved over it
+## (`tram_xings`), grass or slabs.
+var _paved := {}
 var _hit_id := -1
 var _along_wait := 0.0
 var _bed_t := 0.0
@@ -74,9 +86,57 @@ static func build(world: Node, player: CharacterBody3D, city: Node3D, sounds: No
 	feel.car = player
 	feel.map = city
 	feel.sfx = sounds
+	feel.pave(data.get("tram_xings", []))
+	# A stretch laid in grass or slabs (tram_look.gd) has no sleepers under the wheels either.
+	if city is MapBuilder:
+		for s: Dictionary in (load("res://scripts/tram_look.gd") as GDScript).load_table(city)["stretches"]:
+			if s["kind"] in ["GREEN", "SLABS"]:
+				feel.smooth(s["ring"])
 	feel.file(data.get("trams", []))
+	player.relocated.connect(feel.forget)
 	world.add_child(feel)
 	return feel
+
+
+## The car was put somewhere else (a tow, a job's start): its wheels crossed nothing on the way.
+func forget() -> void:
+	_was.clear()
+	_since.fill(INF)
+	_pulses.clear()
+
+
+## Files the paved crossings by cell: as map_builder.gd _build_tram_crossings draws them.
+func pave(crossings: Array) -> void:
+	for x: Dictionary in crossings:
+		var ring := PackedVector2Array()
+		var p: Array = x.get("foot", x["p"])
+		for i in range(0, p.size() - 1, 2):
+			ring.append(Vector2(p[i], p[i + 1]))
+		var rings: Array[PackedVector2Array] = [ring]
+		if not x.has("foot"):
+			rings = Geometry2D.offset_polyline(ring, float(x["w"]) * 0.5, Geometry2D.JOIN_MITER, Geometry2D.END_BUTT)
+		for r in rings:
+			smooth(r)
+
+
+## Files one outline that has no sleepers on top.
+func smooth(ring: PackedVector2Array) -> void:
+	var box := Rect2(ring[0], Vector2.ZERO)
+	for q in ring:
+		box = box.expand(q)
+	for z in range(floori(box.position.y / CELL), floori(box.end.y / CELL) + 1):
+		for x in range(floori(box.position.x / CELL), floori(box.end.x / CELL) + 1):
+			var key := Vector2i(x, z)
+			if not _paved.has(key):
+				_paved[key] = []
+			_paved[key].append(ring)
+
+
+func _on_paving(p: Vector2) -> bool:
+	for r: PackedVector2Array in _paved.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), []):
+		if Geometry2D.is_point_in_polygon(p, r):
+			return true
+	return false
 
 
 ## Files the tracks by cell, cut where a bed begins and ends.
@@ -136,26 +196,31 @@ func step(dt: float) -> void:
 		_bed_t = 0.0
 	var ids: PackedInt32Array = _cells.get(Vector2i(floori(at.x / CELL), floori(at.y / CELL)), PackedInt32Array())
 	ids = _near(ids, at)
+	_play_pulses(dt)
 	if ids.is_empty() or car.parked or car.in_water or not car.visible or car.collision_mask == 0:
 		_was.clear()
+		_since.fill(INF)
 		return
 	var fwd := Vector2(-car.global_transform.basis.z.x, -car.global_transform.basis.z.z).normalized()
 	var side := Vector2(-fwd.y, fwd.x)
-	var now := PackedVector2Array([at + fwd * AXLE - side * WHEEL, at + fwd * AXLE + side * WHEEL,
-			at - fwd * AXLE - side * WHEEL, at - fwd * AXLE + side * WHEEL])
+	var at_wheels: Vector3 = WHEELS.get(car.model, WHEELS_CAR)
+	var front := at + fwd * at_wheels.x
+	var back := at - fwd * at_wheels.y
+	side *= at_wheels.z
+	var now := PackedVector2Array([front - side, front + side, back - side, back + side])
 	var was := _was
 	_was = now
 	if was.size() != 4 or was[0].distance_to(now[0]) > JUMP:
 		_since.fill(INF)
 		return
-	var speed := at.distance_to((was[0] + was[1] + was[2] + was[3]) * 0.25) / dt
+	var speed := (now[0] + now[1]).distance_to(was[0] + was[1]) * 0.5 / dt
 	if speed < SLOWEST:
 		return
 	for axle in 2:
 		var hit := _axle_hit(ids, was, now, axle * 2)
 		_since[axle] += was[axle * 2].distance_to(now[axle * 2])
 		if hit.x > 0.0:
-			_answer(axle, hit, speed)
+			_answer(axle, hit, speed, now[axle * 2] - was[axle * 2])
 	_tremble(ids, at, speed, dt)
 
 
@@ -203,7 +268,7 @@ func _on_level(id: int, p: Vector2) -> bool:
 	return absf(map.deck_height(_dk[id], p.x, p.y) - car.global_position.y) < LEVEL
 
 
-func _answer(axle: int, hit: Vector2, speed: float) -> void:
+func _answer(axle: int, hit: Vector2, speed: float, way: Vector2) -> void:
 	var hard := clampf(speed / FULL_V, 0.25, 1.0)
 	if hit.x < ALONG:
 		if _along_wait <= 0.0:
@@ -212,7 +277,8 @@ func _answer(axle: int, hit: Vector2, speed: float) -> void:
 			car.rail_knock(0.0, hit.y * 0.35 * hard)
 			Access.buzz(HAND_MS, HAND_ALONG)
 		return
-	var same := _since[axle] < SAME_WAY and _same_track(_last[axle], _hit_id)
+	var same := _since[axle] < SAME_WAY and _way[axle].dot(way) > 0.0 and _same_track(_last[axle], _hit_id)
+	_way[axle] = way
 	_since[axle] = 0.0
 	_last[axle] = _hit_id
 	var k := hit.x * hard
@@ -222,9 +288,21 @@ func _answer(axle: int, hit: Vector2, speed: float) -> void:
 		return
 	knocks += 1
 	_bed_wait = BED_GAP
-	Access.buzz(HAND_MS, lerpf(HAND_CROSS.x, HAND_CROSS.y, k) * (1.0 if axle == 0 else 0.9))
+	_pulses.append(Vector2(lerpf(HAND_CROSS.x, HAND_CROSS.y, k) * (1.0 if axle == 0 else 0.9), PULSE_LATE))
+	_play_pulses(0.0)
 	if sfx != null:
 		sfx.play("rail_knock", linear_to_db(clampf(k, 0.3, 1.0)), 1.0 if axle == 0 else 0.92)
+
+
+## The hand's knocks one by one, each when the last has ended. A crash's own buzz goes straight to
+## haptics.gd and wins over them.
+func _play_pulses(dt: float) -> void:
+	for i in range(_pulses.size() - 1, -1, -1):
+		_pulses[i].y -= dt
+		if _pulses[i].y < 0.0:
+			_pulses.remove_at(i)
+	if not _pulses.is_empty() and Haptics.ready():
+		Access.buzz(HAND_MS, _pulses.pop_front().x)
 
 
 func _same_track(one: int, other: int) -> bool:
@@ -243,6 +321,8 @@ func _tremble(ids: PackedInt32Array, at: Vector2, speed: float, dt: float) -> vo
 			continue
 		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, _a[id], _b[id])) > BED_REACH or not _on_level(id, at):
 			continue
+		if _on_paving(at):
+			return
 		_bed_wait = BED_GAP
 		_off_t = 0.0
 		var k := clampf(speed / FULL_V, 0.25, 1.0)
