@@ -163,20 +163,20 @@ func _check_rules() -> void:
 	# The dive (F 20 Dec "they just lie down"): each kind leaves and ends on its feet; the theatrical
 	# one leaps (hips and head at least 0.40 m over standing), lands on its seat, springs up; no
 	# point of the figure ever under the ground; the alpha shows the right shape, keeps the trousers.
+	var shapes := Models.walker_shapes()
 	for kind in 4:
 		_expect(Pedestrians.dive_sample(0.0, kind)[0] == Pedestrians.POSE_STILL and Pedestrians.dive_sample(Pedestrians.DIVE_ALL - 0.01, kind)[0] == Pedestrians.POSE_STILL,
 				"dive kind %d does not start and end standing" % kind)
 		var peak := -INF
 		var stand := -INF
-		for q: Vector3 in Models.person_shape().pos:
+		for q: Vector3 in shapes[0].pos:
 			stand = maxf(stand, q.y)
-		var shapes := [Models.person_shape().pos, Models.person_shape().pos, Models.person_shape(Models.PERSON_LEAP).pos, Models.person_shape(Models.PERSON_CATCH).pos]
 		var at_e := 0.0
 		while at_e < Pedestrians.DIVE_ALL:
 			var look: Array = Pedestrians.dive_sample(at_e, kind)
 			var x := Pedestrians.dive_place(look, 0.7)
 			var low := INF
-			for q: Vector3 in shapes[look[0]]:
+			for q: Vector3 in shapes[look[0]].pos:
 				var w := x * q
 				low = minf(low, w.y)
 				peak = maxf(peak, w.y - stand)
@@ -221,11 +221,11 @@ func _check_rules() -> void:
 		_expect(seen[bit] > 30 and seen[bit] < 700, "look bit %d on %d of 1000 people" % [bit, seen[bit]])
 	# The figure's look rows are marked for the shader (20 + bit, the hanging forearm 40 + phone).
 	var marks := {}
-	for u: Vector2 in Models.person_shape().uv:
+	for u: Vector2 in shapes[0].uv:
 		if u.y > 19.5:
 			marks[int(u.y + 0.5)] = true
 	_expect(marks.size() == 6 and marks.has(int(Models.NOT_LOOK) + Models.LOOK_PHONE), "look marks on the figure: %s" % [marks.keys()])
-	# The walkers' family is the pedestrian figure (one builder): its walking shape is person_mesh's box.
+	# The walking pose and the standing crowd figure have the same bounds.
 	_expect(Models.walker_family().get_aabb().is_equal_approx(Models.person_mesh().get_aabb()), "walker_family's walking figure differs from person_mesh")
 	CityLife.put_scoot(buf, 0, Vector3(3, 1, 4), 0.7, Color.WHITE, CityLife.SC_DUO, false)
 	_expect(absf(buf[7] - 1.0) < 0.001 and absf(buf[15] - CityLife.SC_DUO) < 0.001, "an upright one's height and shape")

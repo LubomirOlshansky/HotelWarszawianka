@@ -1,9 +1,9 @@
 extends RefCounted
-## The street bodies of taxis, vans, buses, services and two-wheelers, for the nearest few of each kind through the street
-## lens; the rest keep the plain ones. Every one of a kind wore them at first, at any distance: 1,300 to 1,600 vertices more
+## The street bodies of taxis, vans, buses and services, for the nearest few of each kind through the street lens; the
+## rest keep the plain ones. Two-wheelers have one body at every distance (figure_detail.gd). Every one of a kind wore them at first, at any distance: 1,300 to 1,600 vertices more
 ## each, +0.4 ms on the Galaxy A56 (2 January 2027). The cars, which share three batches with the parked ones, have near_cars.gd.
 ## A maker is one script per kind with `static func shapes(night: bool) -> Array[Models.Shape]`, in the order
-## of Models.TRAFFIC[kind] (police: Models.police_mesh, two-wheelers: BikeRiders.shapes).
+## of Models.TRAFFIC[kind] (police: Models.police_mesh).
 
 const Models := preload("res://scripts/models.gd")
 const NearCars := preload("res://scripts/near_cars.gd")
@@ -14,11 +14,10 @@ const MAKERS := {
 	2: "res://scripts/street_vans.gd",
 	3: "res://scripts/street_buses.gd",
 	4: "res://scripts/street_services.gd",
-	5: "res://scripts/street_bikes.gd",
 }
 const BUS := 3
 ## Triangles of a whole family after padding.
-const MOST := {1: 1400, 2: 1500, 3: 2600, 4: 1700, 5: 900}
+const MOST := {1: 1400, 2: 1500, 3: 2600, 4: 1700}
 
 static var _made := {}
 
@@ -52,8 +51,6 @@ const EDGE := 7.0
 ## By kind: the batch, its node, its rows, and the drivers that have a body in it with the generation they had when picked.
 var batches: Dictionary[int, MultiMesh] = {}
 var _nodes: Dictionary[int, MultiMeshInstance3D] = {}
-## Traffic's own node of the kind. Hidden by its layers, a film draws the kind itself (film_riders.gd).
-var _far: Dictionary[int, MultiMeshInstance3D] = {}
 var _rows: Dictionary[int, PackedFloat32Array] = {}
 var _picked: Dictionary[int, Array] = {}
 var _stride := 16
@@ -91,7 +88,6 @@ func add(owner: Node3D, kind: int, far: MultiMeshInstance3D, box: AABB) -> void:
 		rows.fill(1.0)
 	batches[kind] = mm
 	_nodes[kind] = node
-	_far[kind] = far
 	_rows[kind] = rows
 	_picked[kind] = []
 
@@ -113,7 +109,7 @@ func upload(most: int, drivers: Array, camera: Camera3D, far: Array[PackedFloat3
 	_tick = (_tick + 1) % PICK_EVERY
 	for kind in batches:
 		var picked := _picked[kind]
-		if picked.is_empty() or _far[kind].layers == 0:
+		if picked.is_empty():
 			_show(kind, 0)
 			continue
 		var rows := _rows[kind]

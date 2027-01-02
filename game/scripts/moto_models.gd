@@ -78,10 +78,10 @@ static func bike_mesh(rider := true) -> ArrayMesh:
 	return RiderModels.mesh("moto" if rider else "bare_moto", bike_shapes.bind(rider))
 
 
-static func bike_shapes(rider: bool) -> Array:
+static func bike_shapes(rider: bool, lite := false) -> Array:
 	var shapes: Array = []
 	for kind in 4:
-		var b := Body.new()
+		var b := Body.new(lite)
 		match kind:
 			SCIGACZ: _sport(b)
 			CHOPPER: _cruiser(b)
@@ -136,7 +136,17 @@ static func _paired(shapes: Array) -> Array:
 
 ## Rings [forward, half width, half height, up] along the bike, forward from `at`, `pitch` degrees up.
 static func _hull(b: Body, at: Vector3, rings: Array, f: Array, cut := 0.0, pitch := 0.0) -> void:
-	b.prism(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(pitch)) * Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), at), rings, f, cut)
+	var xf := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(pitch)) * Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), at)
+	if b.lite and rings.size() > 4:
+		# Keep the broadest part of the bodywork, and the taper at both ends.
+		var broad: Array = rings[2]
+		for i in range(1, rings.size() - 1):
+			var ring: Array = rings[i]
+			if float(ring[1]) * float(ring[2]) > float(broad[1]) * float(broad[2]):
+				broad = ring
+		b.prism(xf, [rings[0], rings[1], broad if broad != rings[1] else rings[-2], rings[-1]], f, cut)
+	else:
+		b.prism(xf, rings, f, cut)
 
 
 ## Local y across the bike, to its right.
@@ -147,6 +157,9 @@ static func _across(at: Vector3) -> Transform3D:
 ## A fat ten-sided tyre with a bright plate in it; the dark bar across the plate shows it turning.
 static func _wheel(b: Body, at: Vector3, r: float, w: float, rim: Color, mark := 0.0) -> void:
 	var h := w * 0.5
+	if b.lite:
+		RiderModels._drum(b, at, r, h, Models.fin(Models.TYRE, Models.FIXED, mark), true)
+		return
 	b.turned(_across(at), [[-h, 0.0, 0.0], [-h, r, r], [h, r, r], [h, 0.0, 0.0]], 10, Models.fin(Models.TYRE, Models.FIXED, mark))
 	b.turned(_across(at), [[-h * 1.15, 0.0, 0.0], [-h * 1.15, r * 0.55, r * 0.55], [h * 1.15, r * 0.55, r * 0.55], [h * 1.15, 0.0, 0.0]], 6, Models.fin(rim, Models.FIXED, mark))
 	b.block(Transform3D(Basis.IDENTITY, at), Vector3.ZERO, Vector3(h * 2.5, r * 0.9, r * 0.2), Models.fin(INK, Models.FIXED, mark))
@@ -154,15 +167,23 @@ static func _wheel(b: Body, at: Vector3, r: float, w: float, rim: Color, mark :=
 
 ## A lamp looking along -z (`back`: +z), half `r` wide and high.
 static func _lamp(b: Body, at: Vector3, r: Vector2, f: Array, back := false) -> void:
-	b.block(Transform3D.IDENTITY, at + Vector3(0, 0, 0.02 if not back else -0.02), Vector3(r.x * 2.0, r.y * 2.0, 0.08), f)
+	if b.lite:
+		var facing := 1.0 if back else -1.0
+		b.panel(Transform3D.IDENTITY, at + Vector3(0, 0, facing * 0.02), Vector3.RIGHT * r.x * facing, Vector3.UP * r.y, f)
+	else:
+		b.block(Transform3D.IDENTITY, at + Vector3(0, 0, 0.02 if not back else -0.02), Vector3(r.x * 2.0, r.y * 2.0, 0.08), f)
 
 
 ## The handlebar with its grips, `x` out from the middle to each side; mirrors `up` above it.
 static func _bars(b: Body, x: float, at: Vector3, up: float) -> void:
 	b.tube(at - Vector3(x, 0, 0), at + Vector3(x, 0, 0), 0.026, Models.fin(INK))
-	for s: float in [-1.0, 1.0]:
-		if up > 0.0:
-			b.block(Transform3D.IDENTITY, at + Vector3(s * x * 0.85, up, -0.02), Vector3(0.12, 0.08, 0.03), Models.fin(INK))
+	if up > 0.0:
+		for s: float in [-1.0, 1.0]:
+			var mirror := at + Vector3(s * x * 0.85, up, -0.02)
+			if b.lite:
+				b.panel(Transform3D.IDENTITY, mirror, Vector3.RIGHT * 0.06, Vector3.UP * 0.04, Models.fin(INK))
+			else:
+				b.block(Transform3D.IDENTITY, mirror, Vector3(0.12, 0.08, 0.03), Models.fin(INK))
 
 
 # --- the bikes ---------------------------------------------------------------------------------
@@ -181,14 +202,16 @@ static func _moped(b: Body, delivery: bool) -> void:
 	_hull(b, front + Vector3(0, 0.2, 0.26), [[0.0, 0.0, 0.0], [0.0, 0.09, 0.07], [0.24, 0.1, 0.09, 0.02], [0.5, 0.06, 0.05, -0.06], [0.5, 0.0, 0.0, -0.06]], paint)
 	var shield := Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, 0.28, -0.4))
 	b.prism(shield, [[0.0, 0.0, 0.0], [0.0, 0.2, 0.05, 0.03], [0.34, 0.29, 0.06], [0.72, 0.13, 0.07, -0.02], [0.72, 0.0, 0.0]], paint)
-	b.prism(shield, [[0.03, 0.225, 0.03, 0.03], [0.34, 0.31, 0.03, 0.0], [0.7, 0.155, 0.03, -0.02]], cream)
+	if not b.lite:
+		b.prism(shield, [[0.03, 0.225, 0.03, 0.03], [0.34, 0.31, 0.03, 0.0], [0.7, 0.155, 0.03, -0.02]], cream)
 	b.block(id, Vector3(0, 0.29, -0.1), Vector3(0.42, 0.07, 0.6), dark)
 	# The tail and its pale side panels, the seat.
 	_hull(b, Vector3(0, 0.55, 0.88), [[0.0, 0.0, 0.0, 0.04], [0.0, 0.1, 0.09, 0.04], [0.3, 0.27, 0.21], [0.56, 0.23, 0.2], [0.75, 0.13, 0.2], [0.75, 0.0, 0.0]], paint, 0.3)
 	b.block(id, Vector3(0, 0.55, 0.55), Vector3(0.56, 0.17, 0.26), cream)
 	var length := 0.5 if delivery else 0.68
 	_hull(b, Vector3(0, 0.79, length), [[0.0, 0.0, 0.0], [0.0, 0.13, 0.05], [length * 0.5, 0.17, 0.065], [length, 0.12, 0.05], [length, 0.0, 0.0]], dark)
-	b.tube(Vector3(-0.19, 0.2, 0.3), Vector3(-0.2, 0.25, 0.84), 0.06, Models.fin(CHROME))
+	if not b.lite:
+		b.tube(Vector3(-0.19, 0.2, 0.3), Vector3(-0.2, 0.25, 0.84), 0.06, Models.fin(CHROME))
 	# The bars in their cowl, the lamps.
 	b.prism(Transform3D(Basis.IDENTITY, Vector3(0, 0.9, -0.5)), [[0.0, 0.07, 0.07], [0.12, 0.15, 0.1], [0.21, 0.11, 0.07], [0.21, 0.0, 0.0]], paint)
 	_bars(b, 0.34, Vector3(0, 1.04, -0.48), 0.0 if delivery else 0.17)
@@ -196,7 +219,7 @@ static func _moped(b: Body, delivery: bool) -> void:
 	_lamp(b, Vector3(0, 0.62, 0.89), Vector2(0.08, 0.045), Models.fin(Models.TAIL, Models.TAIL_LAMP), true)
 	if delivery:
 		b.block(id, Vector3(0, 1.09, 0.65), Vector3(0.62, 0.52, 0.54), Models.fin(TEAL))
-		b.block(id, Vector3(0, 1.1, 0.65), Vector3(0.64, 0.13, 0.56), cream)
+		b.block(id, Vector3(0, 1.1, 0.65), Vector3(0.64, 0.13, 0.56), cream, b.lite)
 		b.block(id, Vector3(0, 1.36, 0.65), Vector3(0.66, 0.07, 0.58), Models.fin(TEAL_DARK))
 
 
@@ -211,14 +234,19 @@ static func _sport(b: Body) -> void:
 	_wheel(b, rear, 0.3, 0.2, CHROME, REAR)
 	for x: float in [-0.1, 0.1]:
 		b.tube(front + Vector3(x, 0, 0), Vector3(x, 0.92, -0.5), 0.03, Models.fin(Color("#b98a4e")))
-		b.tube(Vector3(x * 0.9, 0.42, 0.18), rear + Vector3(x * 1.35, 0, 0), 0.045, metal)
+		if not b.lite:
+			b.tube(Vector3(x * 0.9, 0.42, 0.18), rear + Vector3(x * 1.35, 0, 0), 0.045, metal)
 	_hull(b, front + Vector3(0, 0.3, 0.2), [[0.0, 0.0, 0.0], [0.0, 0.08, 0.04], [0.24, 0.08, 0.05, 0.02], [0.42, 0.05, 0.03, -0.05], [0.42, 0.0, 0.0, -0.05]], paint)
+	if b.lite:
+		b.tube(Vector3(0, 0.42, 0.18), rear, 0.055, metal, 3)
 	# The nose with its dark screen, the side fairing down to the belly.
 	_hull(b, Vector3(0, 0.84, -0.32), [[0.0, 0.0, 0.0], [0.0, 0.21, 0.18], [0.3, 0.22, 0.15, -0.02], [0.64, 0.06, 0.04, -0.1], [0.64, 0.0, 0.0, -0.1]], paint, 0.25)
 	_hull(b, Vector3(0, 0.99, -0.42), [[0.0, 0.0, 0.0], [0.0, 0.15, 0.14], [0.34, 0.08, 0.03, -0.09], [0.34, 0.0, 0.0, -0.09]], Models.fin(Models.GLASS))
 	b.prism(Transform3D(Basis.IDENTITY, Vector3(0, 0.24, -0.16)), [[0.0, 0.0, 0.0], [0.0, 0.14, 0.24, 0.08], [0.26, 0.24, 0.36, 0.0], [0.6, 0.2, 0.22, -0.12], [0.6, 0.0, 0.0]], paint)
-	b.block(Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.55, -0.16)), Vector3.ZERO, Vector3(0.49, 0.09, 0.3), dark)
-	b.block(Transform3D.IDENTITY, Vector3(0, 0.5, 0.24), Vector3(0.24, 0.36, 0.4), metal)
+	if not b.lite:
+		b.block(Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.55, -0.16)), Vector3.ZERO, Vector3(0.49, 0.09, 0.3), dark)
+	if not b.lite:
+		b.block(Transform3D.IDENTITY, Vector3(0, 0.5, 0.24), Vector3(0.24, 0.36, 0.4), metal)
 	# The tank, the seat, the tail.
 	_hull(b, Vector3(0, 0.88, 0.22), [[0.0, 0.0, 0.0], [0.0, 0.12, 0.08, -0.01], [0.34, 0.2, 0.15, 0.01], [0.58, 0.12, 0.08, -0.03], [0.58, 0.0, 0.0]], paint, 0.3)
 	b.block(Transform3D(Basis(Vector3.RIGHT, -0.14), Vector3(0, 0.87, 0.34)), Vector3.ZERO, Vector3(0.26, 0.1, 0.32), dark)
@@ -249,9 +277,11 @@ static func _cruiser(b: Body) -> void:
 	_hull(b, Vector3(0, 0.72, 0.5), [[0.0, 0.0, 0.0], [0.0, 0.17, 0.07, 0.04], [0.28, 0.19, 0.06], [0.5, 0.09, 0.05, 0.02], [0.5, 0.0, 0.0]], dark)
 	b.block(Transform3D.IDENTITY, Vector3(0, 1.0, 0.56), Vector3(0.2, 0.34, 0.07), dark)
 	# The V-twin as two blocks leaning apart on a dark case; two pipes in one low on the right.
-	b.block(Transform3D.IDENTITY, Vector3(0, 0.41, -0.12), Vector3(0.3, 0.26, 0.36), Models.fin(METAL))
+	if not b.lite:
+		b.block(Transform3D.IDENTITY, Vector3(0, 0.41, -0.12), Vector3(0.3, 0.26, 0.36), Models.fin(METAL))
 	for z: float in [-1.0, 1.0]:
-		b.block(Transform3D(Basis(Vector3.RIGHT, z * 0.45), Vector3(0, 0.63, -0.12 + z * 0.13)), Vector3.ZERO, Vector3(0.24, 0.24, 0.17), chrome)
+		var engine := Transform3D(Basis(Vector3.RIGHT, z * 0.45), Vector3(0, 0.63, -0.12 + z * 0.13))
+		b.block(engine, Vector3.ZERO, Vector3(0.24, 0.24, 0.17), chrome, b.lite)
 	b.tube(Vector3(0.22, 0.38, -0.3), Vector3(0.25, 0.42, 0.92), 0.07, chrome)
 	_lamp(b, Vector3(0, 0.98, -0.8), Vector2(0.1, 0.1), Models.fin(Models.HEADLIGHT, Models.HEAD_LAMP))
 	_lamp(b, Vector3(0, 0.6, 1.13), Vector2(0.07, 0.045), Models.fin(Models.TAIL, Models.TAIL_LAMP), true)
@@ -287,8 +317,8 @@ static func _rider(b: Body, kind: int) -> void:
 			RiderModels._arm(b, sh, el, hand * mirror, f, 0.98, f, gloves if f == coats[0] else [], 1.18)
 	RiderModels._pelvis(b, pelvis, trousers)
 	for f: Array in coats:
-		b.prism(chest, RiderModels._trunk(0.53, 1.14, -0.07), f, 0.3)
-		if kind != SKUTER:
+		b.prism(chest, RiderModels._trunk(0.53, 1.14, -0.07, b.lite), f, 0.3)
+		if kind != SKUTER or b.lite:
 			continue
 		# The coat's skirts over the thighs.
 		b.prism(chest, [[-0.18, 0.0, 0.0], [-0.18, 0.25, 0.2, -0.05], [0.0, 0.21, 0.16]], f, 0.3)
@@ -304,7 +334,8 @@ static func _rider(b: Body, kind: int) -> void:
 		_open_helmets(b, top, kind != CHOPPER)
 	if kind == CHOPPER:
 		var grey := Models.fin(Color("#8a7a66"))
-		b.block(top, Vector3(0, 0.09, -0.08), Vector3(0.13, 0.14, 0.09), grey)
+		if not b.lite:
+			b.block(top, Vector3(0, 0.09, -0.08), Vector3(0.13, 0.14, 0.09), grey)
 		RiderModels._shades(b, top, Models.fin(INK))
 
 
@@ -323,7 +354,11 @@ static func _open_helmets(b: Body, top: Transform3D, peak: bool) -> void:
 
 
 static func _full_face(b: Body, top: Transform3D, f: Array, glass: Array) -> void:
-	b.prism(top * Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0.0)), [[0.0, 0.0, 0.0], [0.0, 0.09, 0.11], [0.12, 0.128, 0.15], [0.23, 0.12, 0.142], [0.31, 0.07, 0.09], [0.31, 0.0, 0.0]], f, 0.35)
+	var at := top * Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0.0))
+	if b.lite:
+		b.prism(at, [[0.0, 0.09, 0.11], [0.12, 0.128, 0.15], [0.31, 0.07, 0.09], [0.31, 0.0, 0.0]], f, 0.35)
+	else:
+		b.prism(at, [[0.0, 0.0, 0.0], [0.0, 0.09, 0.11], [0.12, 0.128, 0.15], [0.23, 0.12, 0.142], [0.31, 0.07, 0.09], [0.31, 0.0, 0.0]], f, 0.35)
 	if not glass.is_empty():
 		b.block(top, Vector3(0, 0.205, -0.105), Vector3(0.23, 0.085, 0.145), glass)
 
@@ -334,13 +369,17 @@ static func rider_mesh() -> ArrayMesh:
 	return RiderModels.mesh("thrown", rider_shapes)
 
 
-static func rider_shapes() -> Array:
+static func rider_shapes(lite := false) -> Array:
 	var shapes: Array = []
 	var clothes := Models.fin(Color.WHITE, Models.PAINT)
 	var jeans := Models.fin(JEANS)
 	var boots := Models.fin(Color("#1a1a1c"))
-	for pose: Array in BikeRiders.POSES:
-		var b := Body.new()
+	for k in BikeRiders.POSES.size():
+		var pose: Array = BikeRiders.POSES[k]
+		var b := Body.new(lite)
+		if lite:
+			# Match the box contact height when the rider lands on his back or sits up.
+			b.root.origin = [Vector3(0, 0, -0.01), Vector3(0, 0.02, -0.05), Vector3(0, 0.094, -0.045), Vector3.ZERO][k]
 		var torso: Vector3 = pose[6][0]
 		var face: Vector3 = pose[7][0]
 		for i in 2:
@@ -367,7 +406,7 @@ static func rider_shapes() -> Array:
 		RiderModels._pelvis(b, hips, jeans)
 		var neck := torso + Vector3(0, 0.27, (face.z - torso.z) * 0.6)
 		var spine := Body.along(Vector3.ZERO, neck)
-		b.prism(spine, RiderModels._trunk(neck.length(), 1.14, -0.05), clothes, 0.3)
+		b.prism(spine, RiderModels._trunk(neck.length(), 1.14, -0.05, b.lite), clothes, 0.3)
 		var head := Transform3D(Basis.IDENTITY, neck)
 		RiderModels._head(b, head, Models.fin(RiderModels.SKIN))
 		_open_helmets(b, RiderModels.skull(head), true)

@@ -337,7 +337,7 @@
 # are always the 12 nearest cars', each where its car is, and a car keeps its body while it stays among
 # them; centrum.json only (CI too).
 # The street lens's other vehicles (2027-01-01): `lensfleet` runs game/tools/check_lens_fleet.gd: every
-# taxi, van, bus, service and two-wheeler fits its collider, stands on its wheels, shows its lamps and
+# taxi, van, bus and service fits its collider, stands on its wheels, shows its lamps and
 # keeps its triangle budget (CI too).
 # The vintage-tram loop: `oldtram` runs game/tools/check_old_tram.gd: the old set's window (weekends
 # 09-19, Live Jun-Sep) and one run an hour, the follow count and its reset, the look's draw-call

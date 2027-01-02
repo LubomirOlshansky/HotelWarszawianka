@@ -87,6 +87,7 @@ const Rules := preload("res://scripts/road_rules.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Skits := preload("res://scripts/street_skits.gd")
 const Pavement := preload("res://scripts/pavement_scenes.gd")
+const ScenePeople := preload("res://scripts/scene_people.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 
@@ -96,7 +97,7 @@ const TAXI_SHARE := 0.25
 ## The taxi check along the kerb lane, metres from its rear end: the patrol car, the taxi.
 const AT_TAXI_POLICE := 4.0
 const AT_TAXI := 10.6
-## The taxi check's people: [tag in `taxi_check`, shirt, trousers 0..1]: 0 the officer at the
+## The taxi check's people: [tag in `taxi_check`, shirt paint, trousers 0..1]: 0 the officer at the
 ## window, 1 the officer by the patrol car, 2 the taxi's driver, 3 the passenger, 4 an onlooker.
 const TAXI_PEOPLE := [["officer", "#e8f23a", 0.1], ["officer", "#e8f23a", 0.1], ["driver", "#3a3d42", 0.4],
 		["passenger", "#b0413e", 0.75], ["gawker", "#3b8f5a", 0.9]]
@@ -253,10 +254,10 @@ const RADIO_GROUP := "radio_host"
 const SCENES_GROUP := "street_scenes"
 const RADIO_TAG := "crash"
 const LINES := "crash_scene"
-## The people: [tag in `crash_scene`, shirt, trousers 0..1]. 0-1 the drivers, 2 the officer,
+## The people: [tag in `crash_scene`, shirt paint, trousers 0..1]. 0-1 the drivers, 2 the officer,
 ## 3 the paramedic, 4-6 the onlookers with their phones up.
 const PEOPLE := [["driver", "#2f6fb5", 0.3], ["driver", "#c96b2c", 0.8], ["officer", "#e8f23a", 0.1],
-		["medic", "#e8572a", 0.6], ["gawker", "#7a4fa8", 0.5], ["gawker", "#3b8f5a", 0.9], ["gawker", "#e8e4d8", 0.2]]
+		["medic", "#d3342d", 0.375], ["gawker", "#7a4fa8", 0.5], ["gawker", "#3b8f5a", 0.9], ["gawker", "#e8e4d8", 0.2]]
 ## Who talks, in turn: indices into PEOPLE (the drivers most).
 const TURNS := [0, 1, 2, 0, 4, 1, 3, 5, 0, 1, 2, 6, 3]
 const BUBBLE := Color("#ff6b5a")
@@ -1198,8 +1199,9 @@ func _start_argument() -> void:
 	var axis := bases[1] - bases[0]
 	axis.y = 0.0
 	var gap := axis.length()
+	var cast := people_of(scene["kind"])
 	scene["argument"] = {"bases": bases, "at": bases.duplicate(), "axis": axis.normalized(),
-			"hug_step": clampf(gap * 0.5 - 0.19, 0.0, 0.93),
+			"hug_step": clampf(gap * 0.5 - 0.19, 0.0, 0.93), "clothes": [_scene_clothes(cast[0]), _scene_clothes(cast[1])],
 			"middle": (bases[0] + bases[1]) * 0.5, "time": 0.0, "tick": 0.0, "look": 0.0,
 			"seen": false, "hug": _rng.randf() < 1.0 / 3.0}
 	_pose_argument(scene["argument"])
@@ -1249,15 +1251,15 @@ func _pose_argument(argument: Dictionary) -> void:
 		else:
 			step_in *= 1.0 - 0.55 * smoothstep(1.42, 1.72, t)
 	var axis: Vector3 = argument["axis"]
-	var cast := people_of(scene["kind"])
+	var clothes: Array = argument["clothes"]
 	for i in 2:
 		var face := axis if i == 0 else -axis
 		var base: Vector3 = argument["bases"][i]
 		var at := base + face * step_in + Vector3.UP * hop
-		var trousers := float(cast[i][2])
+		var outfit: float = clothes[i][1]
 		argument["at"][i] = at
-		walkers.set_scene(i, at, atan2(-face.x, -face.z) + turn, Color(cast[i][1]),
-				trousers if pose < 0 else Pedestrians.pose_alpha(trousers, pose))
+		walkers.set_scene(i, at, atan2(-face.x, -face.z) + turn, clothes[i][0],
+				outfit if pose < 0 else Pedestrians.pose_alpha(outfit, pose))
 
 
 ## Where the abandoned car is on its way onto the laweta at `tow` (its position and yaw), `f`
@@ -1276,6 +1278,12 @@ static func load_path(start: Vector3, start_yaw: float, tow: Vector3, tow_yaw: f
 	if f < 0.65:
 		return [foot.lerp(lip, (f - 0.3) / 0.35), tow_yaw]
 	return [lip.lerp(on, smoothstep(0.0, 1.0, (f - 0.65) / 0.35)), tow_yaw]
+
+
+## The speaking tag also selects the outfit. A scene can supply its own shirt colour.
+static func _scene_clothes(row: Array) -> Array:
+	var style := ScenePeople.role(row[0])
+	return [Color(str(row[1])), ScenePeople.outfit(style, float(row[2]))]
 
 
 ## The people of a scene of `kind` ("crash", "crash_tow", "taxi" or "tow"); at a crash_tow the
@@ -1715,7 +1723,8 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 			var p: Vector3 = lay["people"][i][0]
 			p.y = map.ground_height(p.x, p.z) if map != null else 0.0
 			lay["people"][i][0] = p
-			walkers.set_scene(i, p, lay["people"][i][1], Color(who[i][1]), float(who[i][2]))
+			var clothes := _scene_clothes(who[i])
+			walkers.set_scene(i, p, lay["people"][i][1], clothes[0], clothes[1])
 	var street := graph.e_name[e]
 	var life := LIFE if _is_major(kind) else SMALL_LIFE
 	scene = {"e": e, "lane": lane, "s0": s0, "mid": lay["mid"], "drivers": drivers, "people": lay["people"],

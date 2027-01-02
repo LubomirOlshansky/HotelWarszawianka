@@ -81,6 +81,11 @@ func set_pixel_cover(covered: bool) -> void:
 	_update_cover()
 
 
+## Whether something opaque hides the city now.
+func covered() -> bool:
+	return _covered
+
+
 func _update_cover() -> void:
 	var covered := _pixel_cover or held(MAP) or held(GARAGE) or held(SCENE)
 	if covered != _covered:

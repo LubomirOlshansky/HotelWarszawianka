@@ -102,6 +102,7 @@ const CitySounds := preload("res://scripts/city_sounds.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 ## Loop MW-4: everyday life and trends, and the "Na czasie" job.
 const CityLife := preload("res://scripts/city_life.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 const Dziki := preload("res://scripts/dziki.gd")
 ## Loop MW-2: storefronts and parodies (Frogs, the venues' neon, Leżak, the metro entrances).
 const Storefronts := preload("res://scripts/storefronts.gd")
@@ -712,6 +713,7 @@ func _ready() -> void:
 	_pause.city_drawn_changed.connect(_draw_city)
 	flags.m = self
 	flags.parse()
+	Models.box_people = flags.box_people
 	barrier_cull = CityBarriers.from_flags(flags) as BarrierCull
 	_trap_start()  # the error trap (TD-14): before anything else can fail
 	Gamepad.install()  # the gamepad loop: the pad's stick and trigger actions
@@ -832,7 +834,11 @@ func _ready() -> void:
 		_pause.release(PauseReasons.LOAD)
 		_warm_under_title(false)
 		LoadYield.launch_mark = Time.get_ticks_msec()
-	view.visible = true
+	# Without a title a card can open in the build's last frames (--garage): then the city shows when it goes.
+	_city_was_visible = true
+	_city_sv_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	if not _pause.covered():
+		view.visible = true
 	_preloaded.clear()
 	_put_at_resume()
 	print("city built in %d ms, %s" % [Time.get_ticks_msec() - t0, _scene_stats()])
@@ -1822,6 +1828,8 @@ func _build_world() -> void:
 		await _build_police(data, world)
 	await _build_crowds(data, world)
 	await LoadYield.tick("_build_crowds")
+	var figures := FigureDetail.start_loading(world, Tiers.drawn(quality_choice, auto_quality), model_name,
+			flags.life_flag != 0 and notes != null and notes.ready_ok, jobs.courier._rider if jobs != null and not flags.film_riders else null)
 	await _build_city_life(data, world)
 	dziki = await Dziki.build(self, data, world)
 	await _load_mark(0.85)
@@ -1936,6 +1944,7 @@ func _build_world() -> void:
 	_build_play_stats()
 	await _load_mark(0.99)
 	_set_quality(quality_choice)
+	await figures.finish_loading()
 	get_tree().root.size_changed.connect(_apply_style)
 	_apply_style()
 	_show_night_nodes(false)

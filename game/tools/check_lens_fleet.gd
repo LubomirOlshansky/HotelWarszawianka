@@ -7,8 +7,8 @@ extends SceneTree
 const Models := preload("res://scripts/models.gd")
 const LensFleet := preload("res://scripts/lens_fleet.gd")
 const NearCars := preload("res://scripts/near_cars.gd")
-## Room for mirrors, a ladder, a roof sign and the riders' elbows.
-const SPARE := {1: 0.14, 2: 0.3, 3: 0.5, 4: 0.3, 5: 0.35}
+## Room for mirrors, a ladder and a roof sign.
+const SPARE := {1: 0.14, 2: 0.3, 3: 0.5, 4: 0.3}
 
 ## Models.TRAFFIC has no rows for the services: the patrol estate, the guards' wagon, the ambulance, the patrol van.
 const SERVICES := [

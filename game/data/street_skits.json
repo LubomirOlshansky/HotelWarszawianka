@@ -31,6 +31,7 @@
       "cast": [
         {
           "id": "driver",
+          "role": "driver",
           "loop": [[0, 1.19, 0.13, -90, "up", 0.88, 0]],
           "escape": [[2.5, 0]],
           "paint": "#df682e"
@@ -92,6 +93,7 @@
       "cast": [
         {
           "id": "driver",
+          "role": "driver",
           "loop": [[0, 1.94, 0.13, -90, "up", 0, 0]],
           "escape": [[2.5, 0]],
           "paint": "#df682e"
@@ -153,6 +155,7 @@
       "cast": [
         {
           "id": "driver",
+          "role": "driver",
           "loop": [[0, 1.19, 0.13, -90, "up", 0.88, 0]],
           "escape": [[2.5, 0]],
           "paint": "#df682e"
@@ -195,7 +198,7 @@
       "hours": [9, 2],
       "share": 0.24,
       "look": [0, 0, 0.35],
-      "things": "skit_food",
+      "things": "skit_couriers",
       "loop": 4.0,
       "act": 1.95,
       "payoff": 1.68,
@@ -203,6 +206,7 @@
       "cast": [
         {
           "id": "courier_1",
+          "role": "courier",
           "loop": [[0, -0.14, -0.52, 90, "stand", 0, 0]],
           "escape": [[-2.19, 0], [2.19, 0]],
           "paint": "#dc583c"
@@ -218,6 +222,7 @@
         },
         {
           "id": "courier_2",
+          "role": "courier",
           "loop": [[0, 0.2, 0, 90, "stand", 0.12, 0]],
           "escape": [[-2.19, 0], [2.19, 0]],
           "paint": "#259a8d"
@@ -233,6 +238,7 @@
         },
         {
           "id": "courier_3",
+          "role": "courier",
           "loop": [[0, -0.13, 0.52, 90, "stand", 0, 0]],
           "escape": [[-2.19, 0], [2.19, 0]],
           "paint": "#ac61bf"
@@ -248,11 +254,10 @@
         },
         {
           "id": "phone",
-          "thing": "bag",
+          "thing": "phone",
           "loop": [[0, 0, 0, -90, "stand", 0, 0]],
           "held": "courier_2",
           "mount": [0.13, 1.17, -0.44],
-          "stretch": [0.21, 0.28, 0.14],
           "paint": "#35334a"
         }
       ],
@@ -288,7 +293,7 @@
       "hours": [7, 22],
       "share": 0.24,
       "look": [0, 0, 1],
-      "things": "skit_food",
+      "things": "skit_trolley",
       "loop": 4.0,
       "act": 1.95,
       "payoff": 1.1,
@@ -296,76 +301,48 @@
       "cast": [
         {
           "id": "courier",
+          "role": "courier",
           "loop": [[0, 1.69, 0, -90, "stand", 0, 0]],
           "escape": [[2.65, 0]],
           "paint": "#ec9043"
         },
         {
           "id": "tray",
-          "thing": "bag",
-          "loop": [[0, -0.25, 0, 90, "stand", 0.13, 0]],
-          "stretch": [1.13, 0.21, 2.25],
+          "thing": "trolley",
+          "loop": [[0, -0.25, 0, 90, "stand", 0, 0]],
           "paint": "#506b68"
         },
         {
-          "id": "wheel_l",
-          "thing": "bag",
-          "loop": [[0, -0.73, -0.28, 90, "stand", 0, 0]],
-          "stretch": [0.27, 0.27, 0.37],
-          "paint": "#383d48"
-        },
-        {
-          "id": "wheel_r",
-          "thing": "bag",
-          "loop": [[0, 0.2, 0.28, 90, "stand", 0, 0]],
-          "stretch": [0.27, 0.27, 0.37],
-          "paint": "#383d48"
-        },
-        {
-          "id": "handle",
-          "thing": "bag",
-          "loop": [[0, 0.42, 0, 90, "stand", 0.16, 0]],
-          "stretch": [0.08, 1.24, 0.32],
-          "paint": "#819397"
-        },
-        {
-          "id": "grip",
-          "thing": "bag",
-          "loop": [[0, 0.48, 0, 90, "stand", 1.0, 0]],
-          "stretch": [0.74, 0.1, 0.2],
-          "paint": "#52615a"
-        },
-        {
           "id": "box_1",
-          "thing": "bag",
+          "thing": "parcel",
           "loop": [[0, -0.26, 0, 90, "stand", 0.28, 0]],
           "stretch": [0.91, 0.9714285714285715, 1.42],
           "paint": "#dba568"
         },
         {
           "id": "box_2",
-          "thing": "bag",
+          "thing": "parcel",
           "loop": [[0, -0.26, 0, 90, "stand", 0.9600000000000001, 0]],
           "stretch": [0.8500000000000001, 0.9142857142857144, 1.2999999999999998],
           "paint": "#f2c88d"
         },
         {
           "id": "box_3",
-          "thing": "bag",
+          "thing": "parcel",
           "loop": [[0, -0.26, 0, 90, "stand", 1.6, 0]],
           "stretch": [0.79, 0.8428571428571429, 1.18],
           "paint": "#bb824f"
         },
         {
           "id": "box_4",
-          "thing": "bag",
+          "thing": "parcel",
           "loop": [[0, -0.26, 0, 90, "stand", 2.19, 0]],
           "stretch": [0.73, 0.7285714285714286, 1.06],
           "paint": "#e6bf84"
         },
         {
           "id": "last",
-          "thing": "bag",
+          "thing": "parcel",
           "loop": [[0, 1.24, 0, -90, "stand", 1.24, 0]],
           "stretch": [0.64, 0.64, 0.8],
           "paint": "#f5d28e"
@@ -416,6 +393,7 @@
       "cast": [
         {
           "id": "courier",
+          "role": "courier",
           "loop": [[0, -0.2, 0.48, -90, "stand", 0, 0]],
           "escape": [[2.5, 0.09]],
           "paint": "#efac25"
@@ -568,7 +546,7 @@
       "hours": [8, 19],
       "share": 0.24,
       "look": [0, 0, 0.35],
-      "things": "skit_market",
+      "things": "skit_melons",
       "loop": 4.0,
       "act": 1.95,
       "payoff": 1.42,
@@ -576,6 +554,7 @@
       "cast": [
         {
           "id": "seller",
+          "role": "seller",
           "loop": [[0, 2.5, 0, -90, "stand", 0, 0]],
           "escape": [[2.65, 0]],
           "paint": "#ea6539"
@@ -587,10 +566,15 @@
           "stretch": [0.77, 1, 0.69]
         },
         {
+          "id": "crate_base",
+          "thing": "crate",
+          "loop": [[0, 0.33, 0.37, 90, "stand", 0, 0]],
+          "stretch": [0.95, 3.1, 1]
+        },
+        {
           "id": "crate",
-          "thing": "block",
+          "thing": "crate",
           "loop": [[0, 0.33, 0.37, 90, "stand", 0.79, 0]],
-          "stretch": [0.45, 0.26, 1.3],
           "paint": "#bb752f"
         },
         {
@@ -607,7 +591,7 @@
         },
         {
           "id": "melon_3",
-          "thing": "melon",
+          "thing": "half_melon",
           "loop": [[0, -0.27, 0.4, 0, "stand", 1.05, 0]],
           "paint": "#a0b74a"
         }
@@ -656,18 +640,21 @@
       "cast": [
         {
           "id": "left",
+          "role": "guest",
           "loop": [[0, 0.1, -0.4, -90, "point", 0, 0]],
           "escape": [[1.91, 0]],
           "paint": "#58a5c5"
         },
         {
           "id": "right",
+          "role": "guest",
           "loop": [[0, 0.12, 0.4, -90, "point", 0, 0]],
           "escape": [[2.68, 0]],
           "paint": "#c477b5"
         },
         {
           "id": "boss",
+          "role": "boss",
           "loop": [[0, 1.88, 0, -90, "stand", 0, 0]],
           "escape": [[2.64, 0]],
           "paint": "#e9a847"
@@ -680,24 +667,9 @@
           "paint": "#e86a31"
         },
         {
-          "id": "post_l",
-          "thing": "block",
-          "loop": [[0, 0.87, -0.68, -90, "stand", 0, 0]],
-          "stretch": [0.13, 2.2, 0.21],
-          "paint": "#73afa8"
-        },
-        {
-          "id": "post_r",
-          "thing": "block",
-          "loop": [[0, 0.87, 0.68, -90, "stand", 0, 0]],
-          "stretch": [0.13, 2.2, 0.21],
-          "paint": "#73afa8"
-        },
-        {
           "id": "lintel",
-          "thing": "block",
-          "loop": [[0, 0.87, 0, -90, "stand", 2.12, 0]],
-          "stretch": [1.49, 0.14, 0.21],
+          "thing": "arch",
+          "loop": [[0, 0.87, 0, -90, "stand", 0, 0]],
           "paint": "#73afa8"
         }
       ],
@@ -709,9 +681,7 @@
             "left": [[0, 0.1, -0.4, -90, "point", 0, 0], [0.46, 0.42, -0.13, -90, "up", 0, 0], [1.35, 1.37, -0.13, -90, "up", 0, 0]],
             "right": [[0, 0.12, 0.4, -90, "point", 0, 0], [0.49, 0.43, 0.13, -90, "up", 0, 0], [1.4, 1.4, 0.13, -90, "up", 0, 0]],
             "boss": [[0, 1.88, 0, -90, "stand", 0, 0], [0.94, 1.47, 0, -90, "point", 0, 0], [1.38, 0.26, 0, -90, "sit", 0.15, 0], [1.91, 0.26, 0, -90, "sit", 0.15, 0]],
-            "post_l": [[0, 0.87, -0.68, -90, "stand", 0, 0], [0.73, 0.87, -0.68, -90, "stand", 0, 0], [1.41, 1.0, -0.68, -90, "stand", 0, -5]],
-            "post_r": [[0, 0.87, 0.68, -90, "stand", 0, 0], [0.73, 0.87, 0.68, -90, "stand", 0, 0], [1.41, 1.0, 0.68, -90, "stand", 0, -5]],
-            "lintel": [[0, 0.87, 0, -90, "stand", 2.12, 0], [0.73, 0.87, 0, -90, "stand", 2.12, 0], [1.41, 1.0, 0, -90, "stand", 2.12, -5]]
+            "lintel": [[0, 0.87, 0, -90, "stand", 0, 0], [0.73, 0.87, 0, -90, "stand", 0, 0], [1.41, 1.0, 0, -90, "stand", 0, -5]]
           },
           "talk": [[0.18, "boss", "sofa"]]
         },
@@ -722,9 +692,7 @@
             "left": [[0, 0.1, -0.4, -90, "point", 0, 0], [0.46, 0.42, -0.13, -90, "up", 0, 0], [1.35, 1.37, -0.13, -90, "up", 0, 0]],
             "right": [[0, 0.12, 0.4, -90, "point", 0, 0], [0.49, 0.43, 0.13, -90, "up", 0, 0], [1.4, 1.4, 0.13, -90, "up", 0, 0]],
             "boss": [[0, 1.88, 0, -90, "stand", 0, 0], [0.94, 1.47, 0, -90, "point", 0, 0], [1.38, 0.26, 0, -90, "sit", 0.15, 0], [1.91, 0.26, 0, -90, "sit", 0.45, 0]],
-            "post_l": [[0, 0.87, -0.68, -90, "stand", 0, 0], [0.73, 0.87, -0.68, -90, "stand", 0, 0], [1.41, 1.0, -0.68, -90, "stand", 0, -5]],
-            "post_r": [[0, 0.87, 0.68, -90, "stand", 0, 0], [0.73, 0.87, 0.68, -90, "stand", 0, 0], [1.41, 1.0, 0.68, -90, "stand", 0, -5]],
-            "lintel": [[0, 0.87, 0, -90, "stand", 2.12, 0], [0.73, 0.87, 0, -90, "stand", 2.12, 0], [1.41, 1.0, 0, -90, "stand", 2.12, -5]]
+            "lintel": [[0, 0.87, 0, -90, "stand", 0, 0], [0.73, 0.87, 0, -90, "stand", 0, 0], [1.41, 1.0, 0, -90, "stand", 0, -5]]
           },
           "talk": [[0.18, "boss", "sofa_lift"]]
         }
@@ -741,7 +709,7 @@
       "hours": [7, 20],
       "share": 0.48,
       "look": [0, 0, 0.31],
-      "things": "skit_market",
+      "things": "skit_inspector",
       "loop": 4.0,
       "act": 1.95,
       "payoff": 1.45,
@@ -749,114 +717,68 @@
       "cast": [
         {
           "id": "inspector",
+          "role": "inspector",
           "loop": [[0, 0.5, 0, 90, "stand", 0.29, 0]],
           "escape": [[2.4, 0]],
           "paint": "#ecf4ef"
         },
         {
-          "id": "helmet",
-          "thing": "block",
-          "loop": [[0, 0, 0, -90, "stand", 0, 0]],
-          "paint": "#fffbee",
-          "stretch": [0.39, 0.19, 0.39],
-          "held": "inspector",
-          "mount": [0, 1.71, 0]
-        },
-        {
-          "id": "brim",
-          "thing": "block",
-          "loop": [[0, 0, 0, -90, "stand", 0, 0]],
-          "paint": "#fffbee",
-          "stretch": [0.43, 0.05, 0.44],
-          "held": "inspector",
-          "mount": [0, 1.69, -0.04]
-        },
-        {
           "id": "step",
-          "thing": "block",
+          "thing": "works_stage",
           "loop": [[0, 0.5, 0, -90, "stand", 0, 0]],
-          "stretch": [0.55, 0.3, 0.43],
           "paint": "#7d7864"
         },
         {
           "id": "worker_1",
+          "role": "worker",
           "loop": [[0, -0.94, -0.43, -90, "stand", 0, 0]],
           "escape": [[-2.52, 0]],
           "paint": "#f19a34"
         },
         {
           "id": "tool_1",
-          "thing": "block",
+          "thing": "spade",
           "loop": [[0, -0.7, -0.43, -90, "stand", 0, 0]],
-          "stretch": [0.09, 1.14, 0.09],
           "paint": "#73604c"
         },
         {
           "id": "worker_2",
+          "role": "worker",
           "loop": [[0, -0.8, 0.43, -90, "stand", 0, 0]],
           "escape": [[-2.52, 0]],
           "paint": "#d4e853"
         },
         {
           "id": "tool_2",
-          "thing": "block",
+          "thing": "broom",
           "loop": [[0, -0.56, 0.43, -90, "stand", 0, 0]],
-          "stretch": [0.09, 1.14, 0.09],
           "paint": "#73604c"
         },
         {
           "id": "worker_3",
+          "role": "worker",
           "loop": [[0, 1.74, -0.43, -90, "stand", 0, 0]],
           "escape": [[2.47, 0]],
           "paint": "#f28543"
         },
         {
           "id": "tool_3",
-          "thing": "block",
+          "thing": "spade",
           "loop": [[0, 1.98, -0.43, -90, "stand", 0, 0]],
-          "stretch": [0.09, 1.14, 0.09],
           "paint": "#73604c"
         },
         {
           "id": "worker_4",
+          "role": "worker",
           "loop": [[0, 1.94, 0.43, -90, "stand", 0, 0]],
           "escape": [[2.47, 0]],
           "paint": "#f0bc38"
         },
         {
           "id": "tool_4",
-          "thing": "block",
+          "thing": "spade",
           "loop": [[0, 2.1799999999999997, 0.43, -90, "stand", 0, 0]],
-          "stretch": [0.09, 1.14, 0.09],
           "paint": "#73604c"
-        },
-        {
-          "id": "barrier_0",
-          "thing": "block",
-          "loop": [[0, 1.22, -0.65, -90, "stand", 0.47, 0]],
-          "stretch": [0.3, 0.19, 0.16],
-          "paint": "#e35937"
-        },
-        {
-          "id": "stripe_0",
-          "thing": "block",
-          "loop": [[0, 1.22, -0.65, -90, "stand", 0.47, 0]],
-          "stretch": [0.11, 0.19, 0.17],
-          "paint": "#f8e7d0"
-        },
-        {
-          "id": "barrier_1",
-          "thing": "block",
-          "loop": [[0, 1.22, 0.65, -90, "stand", 0.47, 0]],
-          "stretch": [0.3, 0.19, 0.16],
-          "paint": "#e35937"
-        },
-        {
-          "id": "stripe_1",
-          "thing": "block",
-          "loop": [[0, 1.22, 0.65, -90, "stand", 0.47, 0]],
-          "stretch": [0.11, 0.19, 0.17],
-          "paint": "#f8e7d0"
         }
       ],
       "endings": [
@@ -903,7 +825,7 @@
       "hours": [0, 24],
       "share": 0,
       "look": [-1.3, 0.4, 0.6],
-      "things": "skit_food",
+      "things": "skit_tow",
       "loop": 4.0,
       "act": 1.95,
       "payoff": 1.56,
@@ -929,12 +851,14 @@
       "cast": [
         {
           "id": "owner",
+          "role": "owner",
           "paint": "#e75576",
           "escape": [[-3.55, 1.21], [-2.44, 1.21]],
           "loop": [[0, -3.51, 0.86, 90, "run", 0, 0]]
         },
         {
           "id": "operator",
+          "role": "operator",
           "paint": "#e4c139",
           "escape": [[3.55, 1.21], [2.36, 1.21]],
           "loop": [[0, 0.44, 1.1, -90, "point", 0, 0]]
@@ -948,8 +872,7 @@
         {
           "id": "lift",
           "paint": "#505760",
-          "stretch": [2.3, 0.57, 7.6],
-          "thing": "bag",
+          "thing": "tow_deck",
           "loop": [[0, -1.3, -0.66, 90, "stand", 1.27, 0]]
         }
       ],
@@ -988,7 +911,7 @@
       "hours": [7, 21],
       "share": 0.24,
       "look": [-1.05, 0, 0.3],
-      "things": "skit_set",
+      "things": "skit_film",
       "loop": 4.0,
       "act": 1.95,
       "payoff": 1.5,
@@ -996,18 +919,21 @@
       "cast": [
         {
           "id": "director",
+          "role": "director",
           "loop": [[0, -1.21, 0, -90, "sit", 0, 0]],
           "escape": [[-2.29, 0], [1.85, 0]],
           "paint": "#3665bb"
         },
         {
           "id": "actor_a",
-          "loop": [[0, 1.15, -0.29, -90, "stand", 0, 0]],
+          "role": "actor",
+          "loop": [[0, 1.5, -0.29, -90, "stand", 0, 0]],
           "escape": [[-0.01, -0.14], [2.47, 0]],
           "paint": "#ee613c"
         },
         {
           "id": "actor_b",
+          "role": "actor",
           "loop": [[0, 2.24, 0.25, -90, "stand", 0, 0]],
           "escape": [[2.65, 0]],
           "paint": "#ce55b2"
@@ -1020,47 +946,23 @@
         },
         {
           "id": "reflector",
-          "thing": "block",
-          "loop": [[0, 0.98, 0, -90, "stand", 1.12, 0]],
-          "stretch": [1.72, 0.95, 0.08],
+          "thing": "reflector",
+          "loop": [[0, 0.98, 0, -90, "stand", 0, 0]],
           "paint": "#fffdf4"
         },
         {
           "id": "chair_seat",
-          "thing": "block",
-          "loop": [[0, -1.12, 0, -90, "stand", 0.37, 0]],
-          "stretch": [0.59, 0.09, 0.48],
-          "paint": "#bd785d"
-        },
-        {
-          "id": "chair_back",
-          "thing": "block",
-          "loop": [[0, -0.86, 0, -90, "stand", 0.46, 0]],
-          "stretch": [0.58, 0.46, 0.08],
+          "thing": "director_chair",
+          "loop": [[0, -1.12, 0, -90, "stand", 0, 0]],
           "paint": "#bd785d"
         },
         {
           "id": "megaphone",
-          "thing": "block",
+          "thing": "megaphone",
           "loop": [[0, 0, 0, -90, "stand", 0, 0]],
           "paint": "#e37846",
-          "stretch": [0.2, 0.24, 0.31],
           "held": "director",
           "mount": [0.25, 1.14, -0.28]
-        },
-        {
-          "id": "chair_leg_0",
-          "thing": "block",
-          "loop": [[0, -1.12, -0.21, -90, "stand", 0, 0]],
-          "stretch": [0.08, 0.4, 0.09],
-          "paint": "#625451"
-        },
-        {
-          "id": "chair_leg_1",
-          "thing": "block",
-          "loop": [[0, -1.12, 0.21, -90, "stand", 0, 0]],
-          "stretch": [0.08, 0.4, 0.09],
-          "paint": "#625451"
         }
       ],
       "endings": [
@@ -1116,12 +1018,14 @@
       "cast": [
         {
           "id": "left_driver",
+          "role": "driver",
           "loop": [[0, -0.44, -0.25, -90, "point", 0.88, 0]],
           "escape": [[-2.6, 0]],
           "paint": "#447fb2"
         },
         {
           "id": "right_driver",
+          "role": "driver",
           "loop": [[0, -0.32, 0.29, -90, "point", 0.88, 0]],
           "escape": [[2.61, 0]],
           "paint": "#ed8244"

@@ -41,7 +41,7 @@ var _moto_theirs: MultiMeshInstance3D
 var _moto_buf := PackedFloat32Array()
 var _moto_was := PackedVector3Array()
 var _moto_turn := PackedFloat32Array()
-## Every MultiMeshInstance3D in the game, for the box people among them (`_crowds`), and the seated
+## Every MultiMeshInstance3D in the game, for the light people among them (`_crowds`), and the seated
 ## copy of each of their materials.
 var _drawn: Array[MultiMeshInstance3D] = []
 var _seated := {}
@@ -151,9 +151,9 @@ func _clubs() -> void:
 		for j in int(c["n"]):
 			var at: Vector3 = c["pos"][j]
 			if bounces:
-				# The light runner's bounce (packs.gd _place_club): this one's stride has its own.
+				# Remove the box runner's bounce before drawing the reel's stride.
 				at.y -= absf(sin(packs.t * 9.0 + j * 1.7)) * 0.06
-			_put("runner" if run else "roadie", at, c["yaw"][j], c["shirt"][j], float(c["looks"][j]) + float(c["tr"][j]))
+			_put("runner" if run else "roadie", at, c["yaw"][j], c["shirt"][j], c["looks"][j])
 
 
 ## The bikes, scooters and lone runners of city_life.gd.
@@ -278,7 +278,7 @@ func _racer(dt: float) -> void:
 	rider.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
-## The box people of every crowd, club, station and event (models.gd person_mesh()): round ones in
+## The light people of every crowd, club, station and event (models.gd person_mesh()): detailed ones in
 ## the same MultiMesh, and a seat for those crowds.gd squashes to sit.
 func _crowds() -> void:
 	for i in range(_drawn.size() - 1, -1, -1):
