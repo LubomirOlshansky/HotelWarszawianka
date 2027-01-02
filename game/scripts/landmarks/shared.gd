@@ -3747,21 +3747,21 @@ func _roof_plant(poly: PackedVector2Array, y: Callable, seed: int, edge := 2.5, 
 ##   "fans" a long unit with a row of dark fans on it; "sky" a glazed roof light;
 ##   "patch" a darker field of felt, "seam" a pale welt (both flat; the height is how far they stand off).
 ## A row that does not fit inside `poly` is left out. Greys only, no new material.
-func _roof_rows(poly: PackedVector2Array, o: Vector2, along: Vector2, across: Vector2, y: Callable,
-		rows: Array, upper := PackedVector2Array(), lift := 0.0) -> void:
+func _roof_rows(poly: PackedVector2Array, o: Vector2, along: Vector2, across: Vector2, y: Callable, rows: Array) -> void:
 	for r: Array in rows:
 		var c := o + along * float(r[1]) + across * float(r[2])
 		var hu := float(r[3])
 		var hv := float(r[4])
 		var high := float(r[5])
 		var ring := _oriented_box(c, along, across, hu, hv)
-		if not _roof_fits(ring, poly):
+		var inside := true
+		for q in ring:
+			inside = inside and Geometry2D.is_point_in_polygon(q, poly)
+		if not inside:
 			continue
 		if Geometry2D.is_polygon_clockwise(ring):
 			ring.reverse()
 		var foot: float = y.call(c)
-		if upper.size() >= 3 and _roof_fits(ring, upper):
-			foot += lift
 		match str(r[0]):
 			"box":
 				_prism(ring, foot, foot + high, PLANT_STEEL, PLANT_LOUVRE, M_STONE, M_STONE)
@@ -3783,14 +3783,6 @@ func _roof_rows(poly: PackedVector2Array, o: Vector2, along: Vector2, across: Ve
 				_roof_flat(ring, foot + high, PLANT_DARK.lightened(0.08))
 			"seam":
 				_roof_flat(ring, foot + high, PLANT_LOUVRE)
-
-
-## Every corner of a fitting needs a supporting roof.
-func _roof_fits(ring: PackedVector2Array, roof: PackedVector2Array) -> bool:
-	for q in ring:
-		if not Geometry2D.is_point_in_polygon(q, roof):
-			return false
-	return true
 
 
 ## A flat patch lying on a roof, out of the roof grid (nothing lands on paint).

@@ -6867,11 +6867,18 @@ func _dtc_roof(outline: PackedVector2Array, top: PackedVector2Array, y: float, s
 			var ring := _rot_square(q, 1.55)
 			var ly := y + _dtc_lift(q, top, crown_height, ring if store == "Sawa" else PackedVector2Array())
 			_prism(ring, ly + 0.04, ly + 1.7, Color("#a3aaac"), Color("#8d9497"), M_STONE, M_STONE)
+	var rows_o := DTC_SOUTH * (c.dot(DTC_SOUTH) + lo) + DTC_EAST * _dtc_street(outline)
+	var rows: Array = DTC_ROOF_ROWS.get(store, [])
 	var row_y := func(p: Vector2) -> float: return y + _dtc_lift(p, top, crown_height)
 	if store == "Sawa":
+		# A fitting stands on the raised crown only when all its corners do.
+		var on_crown := func(r: Array) -> bool: return _roof_fits(_oriented_box(rows_o + DTC_SOUTH * float(r[1])
+				+ DTC_EAST * float(r[2]), DTC_SOUTH, DTC_EAST, float(r[3]), float(r[4])), top)
+		_roof_rows(top, rows_o, DTC_SOUTH, DTC_EAST, func(_p: Vector2) -> float: return y + crown_height,
+				rows.filter(on_crown))
+		rows = rows.filter(func(r: Array) -> bool: return not on_crown.call(r))
 		row_y = func(_p: Vector2) -> float: return y
-	_roof_rows(inset, DTC_SOUTH * (c.dot(DTC_SOUTH) + lo) + DTC_EAST * _dtc_street(outline), DTC_SOUTH, DTC_EAST,
-			row_y, DTC_ROOF_ROWS.get(store, []), top if store == "Sawa" else PackedVector2Array(), crown_height)
+	_roof_rows(inset, rows_o, DTC_SOUTH, DTC_EAST, row_y, rows)
 	# Junior has compact plant on its north crown; Wars has the dotted/grid roof seen at Widok.
 	if store == "Junior" and top.size() >= 3:
 		var tc := _centre(top)
@@ -6902,6 +6909,14 @@ func _dtc_roof(outline: PackedVector2Array, top: PackedVector2Array, y: float, s
 				_quad(Vector3(dot[0].x, dy, dot[0].y), Vector3(dot[1].x, dy, dot[1].y),
 						Vector3(dot[2].x, dy, dot[2].y), Vector3(dot[3].x, dy, dot[3].y),
 						Vector3.UP, DTC_TOP_ROOF.darkened(0.38))
+
+
+## Every corner of a fitting needs a supporting roof.
+func _roof_fits(ring: PackedVector2Array, roof: PackedVector2Array) -> bool:
+	for q in ring:
+		if roof.size() < 3 or not Geometry2D.is_point_in_polygon(q, roof):
+			return false
+	return true
 
 
 ## A square of half side h with its sides along and across the stores.
