@@ -504,7 +504,6 @@ const PUB_WEEKDAY := [0.45, 0.45, 0.55, 0.75, 1.0, 1.0, 0.4]
 ## people standing on both pavements and not only walkers. id -> [s, t in first_scene.gd's frame
 ## (s north along the street, t east of it), most people, radius (m), some sit, optional arcade slots].
 ## Arcade slots are (s offset, t offset, facing degrees from glass toward north).
-## An optional seventh field is the first slot's walking half-length along the frontage.
 ## The museum's café
 ## tables and the pavilions' under the towers seat a third of theirs; the kiosk and flower stall
 ## and the paving north of the museum have standers (a newspaper, a bunch of tulips, a chat). Same
@@ -519,7 +518,7 @@ const FIRST_SCENE := {
 	"street_wiecha_north": [90.0, 69.0, 8, 8.0, true],
 	# The stores' arcade (F's photos, 2026-11-15): shoppers under the white ceiling, window gazers
 	# and people with bags, along the street face (t 34, 3 m in from the cantilever's edge), from
-	# Junior's north end to the Wars link.
+	# Junior's north end to the link with Wars. Standers only: the walkers are busy_bands'.
 	"street_arcade_junior_n": [140.0, 34.0, 8, 9.0, false],
 	"street_arcade_junior_s": [100.0, 34.5, 8, 9.0, false],
 	"street_arcade_sawa_n": [39.0, 34.5, 4, 2.0, false,
@@ -539,7 +538,7 @@ const FIRST_SCENE := {
 		Vector3(0.80, 0.49, 37), Vector3(1.85, -0.15, 194)]],
 	"street_arcade_sawa_link_glass": [-65.3, 34.2, 4, 5.4, false,
 		[Vector3(-4.40, -1.02, 90), Vector3(-3.04, 0.46, -32),
-		Vector3(-4.05, 0.60, 50), Vector3(-5.27, 0.20, 5)], 2.8],
+		Vector3(-4.05, 0.60, 50), Vector3(-5.27, 0.20, 5)]],
 	"street_arcade_wars": [-58.0, 34.5, 6, 8.0, false,
 		[Vector3(-3.90, -0.36, 63), Vector3(-2.18, -0.43, -60), Vector3(-3.03, 0.50, 180),
 		Vector3(2.33, 0.48, 5), Vector3(4.40, -0.19, -18), Vector3(3.43, -0.41, 14)]],
@@ -768,9 +767,6 @@ var _dawn_bubble := 0.0
 var _mesh: ArrayMesh
 var _still_mat: ShaderMaterial
 var _walk_mat: ShaderMaterial
-var _arcade_walk_cell := Vector2i.MAX
-var _arcade_walk_instance := -1
-var _arcade_walk_path := PackedVector3Array()
 var _walk_mm: MultiMesh
 var _walk_mmi: MultiMeshInstance3D
 ## The figures' umbrellas: one twin per cell (in `_cells`) and the walkers' (Models.umbrella_twin).
@@ -1570,9 +1566,6 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 		if fs.size() > 5:
 			site["arcade_slots"] = fs[5]
 		_add_site(site)
-		if fs.size() > 6:
-			site["arcade_walk"] = float(fs[6])
-			_arcade_walk_cell = site["cell"]
 	if meet_on:
 		var slots: Array = []
 		var mrng := RandomNumberGenerator.new()
@@ -2332,10 +2325,6 @@ func _place_square(s: Dictionary) -> void:
 			var turn := FirstScene.FRAME_T * cos(angle) + FirstScene.FRAME_S * sin(angle)
 			slots.append({"p": p, "pose": STAND, "yaw": atan2(-turn.x, -turn.y),
 					"shirt": BRIGHT[slots.size() % BRIGHT.size()]})
-		if s.has("arcade_walk"):
-			var p: Vector2 = slots[0]["p"]
-			var step := FirstScene.FRAME_S * float(s["arcade_walk"])
-			slots[0]["walk"] = PackedVector3Array([_ground(p - step), _ground(p + step)])
 		s["slots"] = slots
 		s["door"] = at
 		return
@@ -2832,7 +2821,7 @@ func _build_drawing() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Crowd_%d_%d" % [c.x, c.y]
 		mmi.multimesh = mm
-		mmi.material_override = _walk_mat if c == _arcade_walk_cell else _still_mat
+		mmi.material_override = _still_mat
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		mmi.visible = false
@@ -2918,7 +2907,7 @@ static func put(buf: PackedFloat32Array, i: int, at: Vector3, yaw: float, pose: 
 	buf[b + 15] = trousers
 
 
-## A site's figures now: [position, yaw, pose, shirt, trousers], with a path on the arcade walker.
+## A site's figures now: [position, yaw, pose, shirt, trousers] each.
 func _figures(s: Dictionary) -> Array:
 	var out: Array = []
 	var n := int(s["n"])
@@ -2972,12 +2961,7 @@ func _figures(s: Dictionary) -> Array:
 				var sl: Dictionary = slots[k]
 				var p: Vector2 = sl["p"]
 				var y := float(sl["y"]) if sl.has("y") else _ground(p).y
-				var figure := [Vector3(p.x, y, p.y), sl["yaw"], int(sl.get("pose", STAND)), Color(sl["shirt"]), rng.randf() * 0.99]
-				if sl.has("walk"):
-					var path: PackedVector3Array = sl["walk"]
-					figure[0] = _arcade_walk_pose(path).origin
-					figure.append(path)
-				out.append(figure)
+				out.append([Vector3(p.x, y, p.y), sl["yaw"], int(sl.get("pose", STAND)), Color(sl["shirt"]), rng.randf() * 0.99])
 	if s.get("officer", Vector3.INF) != Vector3.INF:
 		out.append([s["officer"], float(s.get("officer_yaw", 0.0)), STAND, OFFICER_SHIRT, OFFICER_TROUSERS])
 	return out
@@ -3085,43 +3069,23 @@ func _redraw() -> void:
 		var buf: PackedFloat32Array = cell["buf"]
 		var n := 0
 		var box := AABB()
-		var arcade := c == _arcade_walk_cell
-		if arcade:
-			_arcade_walk_instance = -1
 		for s: Dictionary in cell["sites"]:
 			if not bool(s["active"]):
 				continue
 			for f: Array in s["inst"]:
 				if n >= int(cell["cap"]):
 					break
-				# The actor shader uses alpha + 2 to keep a figure's legs still.
-				if f.size() > 5:
-					_arcade_walk_instance = n
-					_arcade_walk_path = f[5]
-					var pose := _arcade_walk_pose(_arcade_walk_path)
-					put(buf, n, pose.origin, pose.basis.get_euler().y, f[2], f[3], f[4])
-				else:
-					put(buf, n, f[0], f[1], f[2], f[3], float(f[4]) + (2.0 if arcade else 0.0))
+				put(buf, n, f[0], f[1], f[2], f[3], f[4])
 				box = AABB(f[0], Vector3.ZERO) if n == 0 else box.expand(f[0])
 				n += 1
 		var mm: MultiMesh = cell["mm"]
 		if n > 0:
 			InstanceBuffers.send(mm.get_rid(), buf)
-			if arcade and _arcade_walk_instance >= 0:
-				box = box.expand(_arcade_walk_path[0]).expand(_arcade_walk_path[1])
 			mm.custom_aabb = box.grow(1.0).expand(box.end + Vector3(0, 2.5, 0))
 		mm.visible_instance_count = n
 		(cell["mmi"] as MultiMeshInstance3D).visible = n > 0
 		Models.rain_sync(cell["umb"], cell["mmi"], _raining(), buf if n > 0 else PackedFloat32Array())
 	_dirty_cells.clear()
-
-
-## A short walk along the glass. The walker and umbrella reuse their existing cell instances.
-func _arcade_walk_pose(path: PackedVector3Array) -> Transform3D:
-	var line := path[1] - path[0]
-	var phase := fposmod(t * 1.1 / line.length(), 2.0)
-	var yaw := atan2(-line.x, -line.z) + (PI if phase >= 1.0 else 0.0)
-	return Transform3D(Basis(Vector3.UP, yaw), path[0].lerp(path[1], pingpong(phase, 1.0)))
 
 
 # --- the logic -----------------------------------------------------------------------------
@@ -3183,11 +3147,6 @@ func _process(dt: float) -> void:
 		if _walk_t >= WALK_TICK:
 			_walk_t = 0.0
 			_move_walkers()
-	if _arcade_walk_instance >= 0:
-		var cell: Dictionary = _cells[_arcade_walk_cell]
-		var pose := _arcade_walk_pose(_arcade_walk_path)
-		(cell["mm"] as MultiMesh).set_instance_transform(_arcade_walk_instance, pose)
-		(cell["umb"] as MultiMeshInstance3D).multimesh.set_instance_transform(_arcade_walk_instance, pose)
 	spent_usec += Time.get_ticks_usec() - t0
 
 
@@ -3428,8 +3387,7 @@ func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> voi
 			s["active"] = near
 			s["dirty"] = true
 		_police_site(s, near, step, veh)
-		if bool(s["dirty"]) or _held_sites.has(s["id"]) \
-				or (s.has("arcade_walk") and _cut_corridor.is_valid() and _walker_index != null and _walker_index.wanted):
+		if bool(s["dirty"]) or _held_sites.has(s["id"]):
 			s["dirty"] = false
 			_place_site_figures(s, near)
 			if kind == "steps":
