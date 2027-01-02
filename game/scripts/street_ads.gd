@@ -33,6 +33,7 @@ const CASE_W := 1.2
 const CASE_H := 1.8
 const CASE_FOOT := 0.6
 const CASE_DEPTH := 0.12
+const CASE_SOLID := {"sector_owned": true}
 ## The shelter's poster end (map_builder.gd's shelter mesh): the case's middle and the picture over both faces.
 const SHELTER_AT := Vector3(2.08, 1.32, 0.1)
 const SHELTER_FACE := 0.088
@@ -220,7 +221,7 @@ static func build(map, shelters: Array, wall_ground := {}) -> void:
 		spots.append_array([x, z, float(row[2])])
 		stand[sector_of(x, z)] = spots
 		for faces: Array in case_faces(xf):
-			map._solid(&"prop", faces)
+			map._solid(&"prop", faces, CASE_SOLID)
 	for row: Dictionary in data.get("sheets", []):
 		var a := Vector2(row["a"][0], row["a"][1])
 		var b := Vector2(row["b"][0], row["b"][1])

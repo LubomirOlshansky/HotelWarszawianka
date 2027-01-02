@@ -187,8 +187,9 @@ func upload(most: int, drivers: Array, camera: Camera3D, far: PackedFloat32Array
 			_on = false
 		return
 	_on = true
-	if _tick == 0:
-		_most = mini(most, LIMIT)
+	var cap := mini(most, LIMIT)
+	if _tick == 0 or cap != _most:
+		_most = cap
 		_pick(drivers, camera)
 	_tick = (_tick + 1) % PICK_EVERY
 	_counts.fill(0)

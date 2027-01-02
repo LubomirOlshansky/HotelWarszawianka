@@ -129,14 +129,12 @@ static func _settle_one() -> void:
 static func settled() -> bool:
 	if _settlers.is_empty():
 		return true
-	if _settling > 0:
-		if Time.get_ticks_msec() - _settle_from <= SETTLE_MOST_MS:
-			return false
-		for task in _settlers:
-			if not WorkerThreadPool.is_task_completed(task):
-				return true  # the limit: whoever waits goes on, `after_build` collects them later
+	# The deadline limits how long a worker holds a slot. Shader callers still wait for every task.
 	for task in _settlers:
-		WorkerThreadPool.wait_for_task_completion(task)  # each has only its last 5 ms to go
+		if not WorkerThreadPool.is_task_completed(task):
+			return false
+	for task in _settlers:
+		WorkerThreadPool.wait_for_task_completion(task)
 	_settlers.clear()
 	return true
 

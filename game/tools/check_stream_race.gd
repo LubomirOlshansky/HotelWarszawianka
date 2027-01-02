@@ -36,6 +36,13 @@ class CheckedStreamer extends SectorStreamer:
 		super._make(key)
 
 
+class PreloadedSector extends SectorStreamer:
+	func _make(key: Vector2i) -> void:
+		# Stand-in for the synchronous read of the same sector from disk.
+		_task_root = Node3D.new()
+		_task_root.name = MapBuilder.sector_name(key)
+
+
 func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_stream_race")
 	_run()
@@ -43,6 +50,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	_force_preloaded()
+	if problem != "":
+		print("check_stream_race: FAIL (%s)" % problem)
+		quit(1)
+		return
 	_early_fixture()
 	if problem != "" or "--early-only" in OS.get_cmdline_user_args():
 		if problem == "":
@@ -120,6 +132,49 @@ func _run() -> void:
 	else:
 		print("check_stream_race: FAIL (%s)" % problem)
 		quit(1)
+
+
+## A resume snap can need a queued sector immediately, while the title still holds its packed scene.
+func _force_preloaded() -> void:
+	var streamer := PreloadedSector.new()
+	var map := SectorStreamer.MapBuilder.new()
+	root.add_child(map)
+	root.add_child(streamer)
+	streamer.map = map
+	streamer._sectors = map
+	streamer.prebuilt = true
+	streamer.hurry = true
+	streamer._car = Vector3.ZERO
+	var key := Vector2i.ZERO
+	var far := Vector2i(2, 0)
+	streamer.keys.assign([key, far])
+	streamer._state[key] = {"s": SectorStreamer.QUEUED}
+	streamer._state[far] = {"s": SectorStreamer.IN, "want": true}
+	map.city_maps = CityMaps.new()
+	var grid := Vector4(0.0, 0.0, SectorStreamer.SECTOR, 0.0)
+	map.city_maps.setup(streamer.keys, grid, grid, 1)
+	map.city_maps.reserve(far)
+	var scene := PackedScene.new()
+	var pre_read := Node3D.new()
+	pre_read.name = SectorStreamer.MapBuilder.sector_name(key)
+	pre_read.set_meta("pre_read", true)
+	var side := int(map.city_maps.fine.w)
+	var rgba := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+	var rg := Image.create_empty(side, side, false, Image.FORMAT_RG8)
+	pre_read.set_meta("map_slices", [rgba, rg, rgba])
+	scene.pack(pre_read)
+	pre_read.free()
+	streamer._early_held[key] = [scene]
+	streamer._load_now(key)
+	var state: Dictionary = streamer._state[key]
+	if state["s"] != SectorStreamer.IN or not (state["root"] as Node3D).has_meta("pre_read"):
+		problem = "forced preload: queued sector did not use the held scene"
+	elif not map.city_maps.has(key) or map.city_maps.has(far) or streamer._early_held.has(key):
+		problem = "forced preload: the map slot or the held scene was not released as expected"
+	else:
+		print("forced preload: held scene went IN and took the occupied map slot")
+	streamer.free()
+	map.free()
 
 
 ## The sectors read beside the build under the title: one that is wanted goes in without a worker and lets go of

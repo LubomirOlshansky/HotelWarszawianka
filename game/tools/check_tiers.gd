@@ -863,6 +863,7 @@ func _check_first_launch() -> void:
 	LoadYield.let_go()
 	if not held_back or not LoadYield._settlers.is_empty() or Time.get_ticks_msec() - LoadYield._settle_from > 2000:
 		problems.append("loading bar: the wait for the shaders does not hold, or outlives the game")
+	_shader_deadline()
 	_check_late_scripts(main_text)
 	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
 	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
@@ -940,6 +941,28 @@ func _save_pipes(path: String, mark: int, told: int, more: int, driver: int) -> 
 	file.store_32(driver)
 	file.store_buffer(_zeros(LoadYield.PIPES_HEADER - 20 + told + more))
 	file.close()
+
+
+## A queued worker can outlive the deadline on a slow phone. Hold a real task there without waiting 20 seconds.
+func _shader_deadline() -> void:
+	var hold := Semaphore.new()
+	LoadYield._settling = 1
+	LoadYield._settle_from = Time.get_ticks_msec() - LoadYield.SETTLE_MOST_MS - 1
+	var task := WorkerThreadPool.add_task(hold.wait)
+	LoadYield._settlers.append(task)
+	var pending := not LoadYield.settled()
+	hold.post()
+	var until := Time.get_ticks_msec() + 2000
+	while not WorkerThreadPool.is_task_completed(task) and Time.get_ticks_msec() < until:
+		OS.delay_msec(1)
+	var ready := LoadYield.settled() and LoadYield._settlers.is_empty()
+	LoadYield.let_go()
+	if not pending:
+		problems.append("loading bar: shader readiness opens past the deadline with a worker still pending")
+	if not ready:
+		problems.append("loading bar: shader readiness does not open and collect the worker after completion")
+	if pending and ready:
+		print("loading bar: shader readiness holds past the deadline until the last worker completes")
 
 
 ## Scan main.gd's load calls, including named script paths, so a new startup load needs a LATE entry

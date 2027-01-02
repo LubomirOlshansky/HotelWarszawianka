@@ -1,6 +1,6 @@
 - A New Game that fails half-way no longer overwrites the game you had kept before it.
 - A padel win, a chapter's napkin note and Kebabulo's race hold up when the app closes or you open My Car at the wrong moment.
-- Posters on the stop shelters are on show, people no longer sit on benches that are not drawn, and old leaning trees and posts stay solid.
+- People no longer sit on benches that are not drawn, and old leaning trees and posts stay solid.
 - Back works on the last receipts, the switch into the cabin view is no longer cut short, and quitting a chapter takes its street scene with it.
 
 ## Backlog
