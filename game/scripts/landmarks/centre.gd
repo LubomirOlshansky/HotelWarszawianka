@@ -3704,6 +3704,7 @@ const POWSTANCOW_RAMP_BOX := [Vector2(-729.0, -189.0), Vector2(-711.0, -155.0)]
 const TARASY_PLAZA_BOX := [Vector2(-1436.0, 456.0), Vector2(-1352.0, 499.0)]
 ## Rondo Dmowskiego's twelve stairwells (SUNKEN `rondo_w0`..`rondo_w11`, site `rondo_wells`).
 const RONDO_WELLS_BOX := [Vector2(-890.0, 400.0), Vector2(-772.0, 521.0)]
+const SmallBuildings := preload("res://scripts/small_buildings.gd")
 ## The lifts beside the M2 stairs (OSM's little boxes 3.1-5 m across; street photos 2025-26, 3D Tiles):
 ## a glass box in its station's own colour, steel at every corner, as tall as the shelters' flanks.
 const M2_LIFTS := {

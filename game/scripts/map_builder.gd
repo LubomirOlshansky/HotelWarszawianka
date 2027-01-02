@@ -17716,25 +17716,40 @@ func _small_overrides() -> Array:
 		for q in poly:
 			lo = lo.min(q)
 			hi = hi.max(q)
-		out.append([i, Rect2(lo, hi - lo)])
+		out.append([i, Rect2(lo, hi - lo), poly])
 	_small_over_cache = out
 	return out
 
 
 ## The index of the small building whose outline is what the LoD2 run spanning lo..hi draws
 ## (the run is no bigger than the outline plus 2 m; of several, as in a row of garages, the one it
-## stands on), or -1.
+## stands on), or -1. A slanting outline's box also covers the house beside it, which must stay: the
+## run's middle lies on the outline itself, or the two boxes are the same.
 func _small_override_at(over: Array, lo: Vector2, hi: Vector2) -> int:
 	var found := -1
 	var best := INF
 	for o: Array in over:
 		var r: Rect2 = (o[1] as Rect2).grow(2.0)
 		if r.has_point((lo + hi) * 0.5) and (hi - lo).x <= r.size.x and (hi - lo).y <= r.size.y:
+			var own: Rect2 = o[1]
+			var same := lo.distance_to(own.position) < 1.0 and hi.distance_to(own.end) < 1.0
+			if not same and _poly_gap((lo + hi) * 0.5, o[2]) > 0.6:
+				continue
 			var away := r.get_center().distance_squared_to((lo + hi) * 0.5)
 			if away < best:
 				best = away
 				found = int(o[0])
 	return found
+
+
+## How far `p` is outside `poly` (m), 0 inside it.
+static func _poly_gap(p: Vector2, poly: PackedVector2Array) -> float:
+	if Geometry2D.is_point_in_polygon(p, poly):
+		return 0.0
+	var gap := INF
+	for i in poly.size():
+		gap = minf(gap, p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])))
+	return gap
 
 
 ## Loop 3c: the LoD2 vertex ranges [t0, t1, ...] read from lod2.bin: [vertex count, the
