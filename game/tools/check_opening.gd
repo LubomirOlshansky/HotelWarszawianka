@@ -106,7 +106,8 @@ func _inside_handoff() -> void:
 	game.hud = Hud.new()
 	game.play_stats = Main.PlayStats.new()
 	game.moments = Shots.new()
-	for node: Node in [game.cam, game.car, game.heli, game.sun, game.map, game.hud, game.play_stats, game.moments]:
+	game.tod = Main.TimeOfDay.new()
+	for node: Node in [game.cam, game.car, game.heli, game.sun, game.map, game.hud, game.play_stats, game.moments, game.tod]:
 		world.add_child(node)
 	game.hud.hide()
 	game.moments.setup(game.cam, world)
