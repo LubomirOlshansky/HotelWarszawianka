@@ -317,6 +317,12 @@ var wedding_flag := ""
 ## on the timer), =loop (one after another), =0 (none), =on (on the timer in a test run too).
 var pursuit_flag := ""
 var motorcade_flag := ""
+## Road life (roof_cargo.gd): --roof=now or =<load> (a car with that on its roof at once, out of the beat), =0 (none), =on.
+var roof_flag := ""
+## Road life (kamikaze_taxi.gd): --kamikaze=now, =stop or =turn (one taxi after another, out of the beat), =0 (none), =on.
+var kamikaze_flag := ""
+## The streak for daring driving (daring.gd): --daring=0 (none), =on (in a test run too), =log (on, with a line for each thing).
+var daring_flag := ""
 var boar_crossing_flag := ""
 var elka_flag := -1.0
 var elka_stall := false
@@ -1562,6 +1568,12 @@ func parse_with(args: PackedStringArray) -> void:
 			pursuit_flag = arg.trim_prefix("--pursuit=")
 		elif arg.begins_with("--motorcade="):
 			motorcade_flag = arg.trim_prefix("--motorcade=")
+		elif arg.begins_with("--daring="):
+			daring_flag = arg.trim_prefix("--daring=")
+		elif arg.begins_with("--kamikaze="):
+			kamikaze_flag = arg.trim_prefix("--kamikaze=")
+		elif arg.begins_with("--roof="):
+			roof_flag = arg.trim_prefix("--roof=")
 		elif arg == "--elka=stall":
 			elka_stall = true
 		elif arg.begins_with("--elka="):
