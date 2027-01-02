@@ -217,7 +217,7 @@ func _co_teraz_rules() -> void:
 	_expect(Rules.next_of({"trip": trip}).sub[1].contains("120 m"), "short trip after the shop")
 	# One next step for every screen: the story first, even with a pin; then the job, with its road metres.
 	var told := {"id": "tajny", "n": 1, "of": 7, "title": ["A", "A"], "friend": ["Kebabulo", "Kebabulo"], "action": "call"}
-	_expect(Rules.next_step({"story": told, "trip": trip}).line[1] == "Call Kebabulo", "next step: the story comes first")
+	_expect(Rules.next_step({"story": told, "trip": trip}).line[1] == "Phone: call Kebabulo", "next step: the story comes first")
 	var grounded := Rules.next_step({"story": told.merged({"action": "blocked", "reason_key": "story_land"}, true), "trip": trip})
 	_expect(not grounded.ready and grounded.sub[1] == "Land to call." and grounded.line[1].contains("Land to call."), "next step: a blocked call says why")
 	var land := told.merged({"action": "blocked", "reason_key": "story_land", "resumes": true}, true)
