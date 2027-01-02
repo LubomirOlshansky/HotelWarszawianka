@@ -1435,7 +1435,7 @@ func _scene_stats() -> String:
 	var vertices := 0
 	var instances := 0
 	for c in _city_nodes():  # loop 3c: the map's own nodes and the loaded sectors'
-		if c is MeshInstance3D and c.mesh.get_surface_count() > 0:
+		if c is MeshInstance3D and c.mesh != null and c.mesh.get_surface_count() > 0:
 			vertices += c.mesh.surface_get_array_len(0)
 		elif c is MultiMeshInstance3D:
 			instances += c.multimesh.instance_count
@@ -2056,6 +2056,7 @@ func _build_life(data: Dictionary, world: Node3D, promo_script: GDScript) -> voi
 	walkers.weather = weather
 	world.add_child(walkers)
 	await walkers.setup(map, cam, traffic, data, Exposure.place_owner_seed(1611, 11))
+	walkers.reserve(&"kebab_pitch", Crowds.FirstScene.KEBAB_PITCH, Crowds.FirstScene.KEBAB_PITCH_RADIUS)
 	await LoadYield.tick("walkers.setup")
 	if flags.solo_site != "":
 		walkers.visible = false  # a landmark alone (--solo): no people either

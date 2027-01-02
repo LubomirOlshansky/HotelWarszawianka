@@ -1,0 +1,179 @@
+{
+  "street": "Mokotowska",
+  "walls": [
+    {
+      "id": "mokotowska_02", "a": [-103.7, 800.4], "b": [-106.1, 816.5], "len": 16.3, "kit": "kamienica", "seed": 602,
+      "base": "#c8c5bf", "plinth": "#85827b", "frame": "#333034", "courses": 0.62,
+      "units": [
+        {"k": "gate", "at": 2.45, "w": 3.9, "arch": true, "paint": "#363434", "number": "58"},
+        {"k": "shop", "at": 8.5, "w": 2.9, "trade": "moda", "paint": "#3e3833", "glazed": true, "blade": "dress"},
+        {"k": "shop", "at": 14.6, "w": 2.65, "trade": "moda", "paint": "#30343b", "glazed": true, "blade": "board"}
+      ],
+      "signs": [
+        {"over": [6.7, 10.3], "text": "TKANINY", "style": "gold letters, lit"},
+        {"over": [13.0, 16.0], "text": "DODATKI", "style": "cream letters, lit"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-06, strips 02_1–3; map address",
+      "sure": "medium",
+      "note": "Coursed tenement with a dark arched passage and tall boutique glazing. Strip 2 puts the No. 58 plate between the gate and the warm display. Strip 1 shows dark fasciae and a lit display; the series shifts the bays along the ticks. The No. 56 sashes in strip 3 are beyond this frontage. Fashion is used for the boutique displays."
+    },
+    {
+      "id": "mokotowska_04", "a": [-129.4, 907.6], "b": [-137.8, 927.8], "len": 21.9, "kit": "biuro", "seed": 604,
+      "base": "#b0a097", "plinth": "#786d65", "frame": "#393a3a",
+      "units": [
+        {"k": "door", "at": 3.6, "w": 1.8, "glazed": true, "paint": "#443b38", "number": "52"},
+        {"k": "poster_case", "at": 6.89, "w": 1.1, "sure": "low"},
+        {"k": "shop", "at": 11.9, "w": 5.25, "trade": "restauracja", "paint": "#4a4139", "glazed": true, "blade": "cutlery"},
+        {"k": "shop", "at": 17.7, "w": 3.6, "trade": "piekarnia", "paint": "#605046", "glazed": true, "blade": "pretzel"}
+      ],
+      "signs": [
+        {"over": [9.1, 14.7], "text": "OBIAD", "style": "white box, bronze letters"},
+        {"over": [15.85, 19.55], "text": "NA ZAKWASIE", "style": "bronze box, cream letters"}
+      ],
+      "awnings": [{"span": [8.8, 14.7], "color": "#d4d0c6"}],
+      "src": "Mapillary 2026-06, strips 04_1–3; mapped restaurant and bakery",
+      "sure": "medium",
+      "note": "Tall dark glazing and brown cladding appear by a paler bay near No. 52. The strips show a broad pale terrace canopy, warm fasciae and a dark entrance at different tick positions. The restaurant and bakery follow the map points. The exact split between the glazed bays and the position of the house entrance are approximate."
+    },
+    {
+      "id": "mokotowska_08", "a": [-167.1, 997.0], "b": [-175.3, 1017.0], "len": 21.6, "kit": "interwar", "seed": 608,
+      "base": "#a9a39b", "plinth": "#726f6c", "frame": "#454746",
+      "units": [
+        {"k": "shop", "at": 2.55, "w": 3.45, "trade": "antyki", "paint": "#444747", "glazed": true, "blade": "clock"},
+        {"k": "window", "at": 7.35, "w": 4.7, "paint": "#3d3d3c"},
+        {"k": "door", "at": 11.75, "w": 2.55, "glazed": true, "grille": true, "paint": "#484746", "number": "46A"},
+        {"k": "shop", "at": 15.75, "w": 3.6, "trade": "moda", "paint": "#596166", "glazed": true, "blade": "dress"},
+        {"k": "shop", "at": 19.95, "w": 2.75, "trade": "moda", "paint": "#505454", "glazed": true}
+      ],
+      "signs": [
+        {"over": [0.9, 9.7], "text": "WYSTAWA", "style": "white glass"},
+        {"over": [14.0, 17.5], "text": "UBRANIA", "style": "navy glass"},
+        {"over": [18.45, 21.4], "text": "KRÓJ", "style": "cream glass"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-06, strips 08_1–3 and 09_1; map address",
+      "sure": "medium",
+      "note": "Modernist stone front with projecting upper bays. Two gallery displays share a fascia treatment, with a grille entrance and clothing displays towards No. 46. Antiques supplies the gallery's display kit. The gap and little walled wing in strips 1 and 2 are beyond the frontage; the tree hides much of the entrance in strip 3."
+    },
+    {
+      "id": "mokotowska_09", "a": [-175.3, 1017.0], "b": [-184.0, 1038.3], "len": 23.0, "kit": "interwar", "seed": 609,
+      "base": "#b8a797", "plinth": "#86796d", "frame": "#57453e",
+      "units": [
+        {"k": "shop", "at": 3.0, "w": 3.0, "trade": "moda", "paint": "#72584a", "glazed": true},
+        {"k": "door", "at": 7.7, "w": 3.4, "paint": "#513931", "number": "46"},
+        {"k": "shop", "at": 12.55, "w": 3.25, "trade": "moda", "paint": "#8b6b56", "glazed": true},
+        {"k": "shop", "at": 17.45, "w": 3.2, "trade": "moda", "paint": "#493d3d", "glazed": true},
+        {"k": "window", "at": 21.55, "w": 2.25, "dark": true, "paint": "#5c4f47"}
+      ],
+      "signs": [
+        {"over": [1.4, 4.6], "text": "SUKNIE", "style": "white box, dark red letters"},
+        {"over": [10.85, 14.25], "text": "NITKA", "style": "white box, dark red letters"},
+        {"over": [15.8, 19.1], "text": "RĘKAW", "style": "black box, white letters"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-06, strips 09_1–3; map address",
+      "sure": "medium",
+      "note": "Buff stone frontage at No. 46 with a deep recessed brown entrance. The bays to either side carry boutique fasciae and glimpses of displays. The last glazed bay is clipped and its trade is unclear. The grey bowed shopfronts in the left of strips 1 and 2 belong to the adjoining house."
+    },
+    {
+      "id": "mokotowska_11", "a": [-280.1, 1273.7], "b": [-294.0, 1307.7], "len": 36.7, "kit": "blok", "seed": 611,
+      "base": "#b2b5b8", "plinth": "#777875", "frame": "#42413f",
+      "units": [
+        {"k": "window", "at": 2.2, "w": 3.7, "paint": "#363b3b"},
+        {"k": "shop", "at": 7.8, "w": 4.3, "trade": "cukiernia", "paint": "#747166", "glazed": true, "blade": "cone"},
+        {"k": "shop", "at": 11.55, "w": 2.45, "trade": "moda", "paint": "#424047", "glazed": true, "blade": "dress"},
+        {"k": "door", "at": 13.45, "w": 0.95, "glazed": true, "paint": "#797773"},
+        {"k": "shop", "at": 18.4, "w": 8.0, "trade": "kawa", "paint": "#313332", "glazed": true, "blade": "cup", "dark": true},
+        {"k": "shop", "at": 27.95, "w": 8.65, "trade": "moda", "paint": "#58534b", "glazed": true},
+        {"k": "door", "at": 34.6, "w": 2.1, "glazed": true, "paint": "#685044"}
+      ],
+      "signs": [
+        {"over": [5.55, 10.05], "text": "PTYSIE", "style": "gold neon"},
+        {"over": [10.25, 12.9], "text": "SZEW", "style": "white letters"},
+        {"over": [14.4, 22.2], "text": "CZARNA KAWA", "style": "cream painted"},
+        {"over": [23.6, 32.3], "text": "PRZYMIARKA", "style": "bronze letters"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-06, strips 11_1–3",
+      "sure": "high",
+      "note": "Retail under the continuous pale overhang of a slab apartment building. The views agree on the left glass, two narrow lit displays, a much wider dark shop and paired clothing windows towards the timber corner door. The small bright displays suggest pastry and coffee; the exact uses are approximate."
+    },
+    {
+      "id": "mokotowska_12", "a": [-309.8, 1340.1], "b": [-314.2, 1350.5], "len": 11.3, "kit": "kamienica", "seed": 612,
+      "base": "#bdc2c8", "plinth": "#777e7c", "frame": "#41413e",
+      "units": [
+        {"k": "shop", "at": 1.9, "w": 3.25, "trade": "moda", "paint": "#535452", "glazed": true},
+        {"k": "gate", "at": 7.85, "w": 3.55, "closed": "#343737", "number": "26"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-06, strips 12_1 and 12_2; Mapillary 2023-01, strip 12_3",
+      "sure": "high",
+      "note": "Older frontage with a grey stone retail surround at the left and a white portal with dark double leaves. The garment display and addressed gateway are clear in strip 1. The 2023 view confirms the gateway and looks onward to the adjoining optical shop."
+    },
+    {
+      "id": "mokotowska_26", "a": [-275.5, 1210.9], "b": [-271.2, 1200.0], "len": 11.7, "kit": "kamienica", "seed": 626,
+      "base": "#c2bdba", "plinth": "#8d8983", "frame": "#ddd5cd", "courses": 0.49,
+      "units": [
+        {"k": "shop", "at": 2.65, "w": 2.75, "trade": "piekarnia", "paint": "#734c42", "glazed": true, "blade": "pretzel"},
+        {"k": "gate", "at": 5.85, "w": 1.8, "arch": true, "paint": "#756b63"},
+        {"k": "shop", "at": 9.05, "w": 2.05, "trade": "lody", "paint": "#aa8288", "glazed": true, "blade": "cone"}
+      ],
+      "signs": [
+        {"over": [1.2, 4.1], "text": "RANO CHLEB", "style": "dark red box, cream letters"},
+        {"over": [7.85, 10.25], "text": "GAŁKI", "style": "pink neon"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-06, strips 26_1 and 26_2; mapped bakery and ice-cream points",
+      "sure": "high",
+      "note": "Pale rusticated tenement with burgundy bakery panels, a narrow round-headed passage and an ice-cream shop at the corner. Strip 1 shows their order. The ice-cream map point falls nearer the passage than its frontage. The road signs obscure the oblique second view, and the 2023 strip shows the junction in the other direction."
+    },
+    {
+      "id": "mokotowska_28", "a": [-295.6, 1259.9], "b": [-285.0, 1234.0], "len": 28.0, "kit": "kamienica", "seed": 628,
+      "base": "#aeb8bd", "plinth": "#7f7d78", "frame": "#69767b",
+      "units": [
+        {"k": "shop", "at": 2.15, "w": 2.75, "trade": "piekarnia", "paint": "#705c47", "arch": true, "blade": "pretzel"},
+        {"k": "door", "at": 5.15, "w": 1.25, "paint": "#536168"},
+        {"k": "gate", "at": 7.95, "w": 3.0, "arch": true, "paint": "#566068", "number": "41"},
+        {"k": "window", "at": 11.85, "w": 2.7, "arch": true, "paint": "#6a7a7e"},
+        {"k": "window", "at": 15.55, "w": 2.55, "arch": true, "dark": true, "paint": "#82747b"},
+        {"k": "shop", "at": 19.15, "w": 2.55, "trade": "fryzjer", "paint": "#3e4547", "arch": true, "blade": "comb"},
+        {"k": "door", "at": 22.2, "w": 1.25, "dark": true, "paint": "#59534c"},
+        {"k": "shop", "at": 25.15, "w": 2.85, "trade": "kawa", "paint": "#746552", "arch": true, "blade": "cup"}
+      ],
+      "signs": [
+        {"over": [0.7, 3.75], "text": "SKÓRKA", "style": "white letters, lit"},
+        {"over": [17.75, 20.55], "text": "NOŻYCZKI", "style": "black letters"},
+        {"over": [23.6, 26.75], "text": "ZAPARZMY", "style": "yellow letters, lit"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-06, strips 28_1–3; map address",
+      "sure": "high",
+      "note": "Ornate older tenement with cool stone, an inset carriage arch and separate shop arches under curved balconies. Strip 1 shows the bakery, hairdresser and corner bar signs, with narrow secondary openings and two glazed bays around the gate. Coffee supplies the bar display; its menu is unclear."
+    }
+  ],
+  "skipped": [
+    {"id": "mokotowska_01", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_03", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_05", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_06", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_07", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_10", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_13", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_23", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_24", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_27", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_29", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "mokotowska_25", "why": "the city draws no wall here"},
+    {"id": "mokotowska_14", "why": "Shared edge with the mapped office block for the full length. The gate and No. 62 plate in strip 2 cannot be placed on this party wall."},
+    {"id": "mokotowska_15", "why": "Party wall against the adjoining apartment footprint. Strip 1 looks along the street past the No. 63 entrance, away from this edge of No. 65."},
+    {"id": "mokotowska_16", "why": "Shared edge at No. 58. The cosmetics display and part of the arched doorway are seen along the exposed frontage, beyond this join."},
+    {"id": "mokotowska_17", "why": "Shared edge between No. 58 and the next apartment footprint. Strip 1 shows the neighbouring sash frontage from the street."},
+    {"id": "mokotowska_18", "why": "Party wall behind the No. 55 frontage. Strip 1 shows a wide iron gate on an exposed face; strip 2 is largely trees and neighbouring glass."},
+    {"id": "mokotowska_19", "why": "Party wall against 04. The bakery point is the same point as on 04, projected onto this edge from outside the footprint. The strips show the street face and terrace."},
+    {"id": "mokotowska_20", "why": "Short party wall where the 06 building turns behind 07. The door in strip 1 is in the cool white frontage on 07."},
+    {"id": "mokotowska_21", "why": "Shared edge behind the next apartment footprint. The oblique view shows a street-facing timber entrance and displays beyond this join."},
+    {"id": "mokotowska_22", "why": "Return beside the yard gap at No. 46A. The strips show a low coursed wall at the gap and glass beneath an awning off to one side. No public opening can be placed on this return."}
+  ]
+}
