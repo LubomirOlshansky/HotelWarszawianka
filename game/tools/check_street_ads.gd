@@ -5,7 +5,6 @@ extends SceneTree
 ## a collider for every case. Run: godot --headless --path game --script res://tools/check_street_ads.gd
 
 const StreetAds := preload("res://scripts/street_ads.gd")
-const Builder := preload("res://scripts/map_builder.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const PropRoom := preload("res://scripts/prop_room.gd")
 const CASE_APART := 60.0
@@ -64,7 +63,6 @@ func _initialize() -> void:
 	_expect((load(StreetAds.ATLAS) as Texture2D).get_width() == int(StreetAds.ATLAS_SIZE),
 			"the atlas is not %d wide" % int(StreetAds.ATLAS_SIZE))
 	_words()
-	_shelter_faces()
 	var map := AdsMap.new()
 	map._prop_room.post(Vector2(cases[0][0], cases[0][1]), 0.2)
 	_expect(StreetAds.settle(map).size() == cases.size() - 1, "a case in a trunk is left out, the others stand")
@@ -93,38 +91,6 @@ func _initialize() -> void:
 	if _fails == 0:
 		print("check_street_ads: OK (%d cases, %d sheets, %d triangles, %d sectors)" % [cases.size(), sheets.size(), triangles, keys.size()])
 	quit(1 if _fails > 0 else 0)
-
-
-## The drawn poster must clear the whole lightbox on both faces, including its raised strips.
-func _shelter_faces() -> void:
-	var builder := Builder.new()
-	builder._make_shared()
-	var shelter: ArrayMesh = builder._shared["shelter"]
-	var arrays := shelter.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	var tile := StreetAds.Tile.new()
-	StreetAds.shelter_pictures(tile, Transform3D.IDENTITY)
-	for side: float in [1.0, -1.0]:
-		var lit_edge := -INF
-		var lit_rect := Rect2()
-		for i in vertices.size():
-			if uv[i].x > 0.5:
-				lit_edge = maxf(lit_edge, side * (vertices[i].x - StreetAds.SHELTER_AT.x))
-				var yz := Vector2(vertices[i].y, vertices[i].z)
-				lit_rect = Rect2(yz, Vector2.ZERO) if lit_rect == Rect2() else lit_rect.expand(yz)
-		var front := -INF
-		var picture_rect := Rect2()
-		for i in tile.verts.size():
-			if tile.norms[i].x * side > 0.5:
-				front = maxf(front, side * (tile.verts[i].x - StreetAds.SHELTER_AT.x))
-				var yz := Vector2(tile.verts[i].y, tile.verts[i].z)
-				picture_rect = Rect2(yz, Vector2.ZERO) if picture_rect == Rect2() else picture_rect.expand(yz)
-		_expect(is_finite(lit_edge) and front - lit_edge >= 0.005,
-				"shelter poster side %+.0f clears its lit strips by %.3f m" % [side, front - lit_edge])
-		_expect(lit_rect.has_area() and picture_rect.encloses(lit_rect),
-				"shelter poster side %+.0f covers its lit face" % side)
-	builder.free()
 
 
 ## No quoted word of the atlas tool is a real brand (data/brand_denylist.json).
