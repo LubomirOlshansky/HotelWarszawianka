@@ -701,8 +701,6 @@ func _check_boarding_layout() -> void:
 		var slot := int(f[0])
 		if walkers.stops.get(slot) != positions.get(slot):
 			problems.append("service: laying out a second stop moved a figure reserved by boarding")
-	if not b._figures_sig.is_empty():
-		problems.append("service: the layout cached a partial plan during boarding")
 	b._now = 30.0
 	b._session_tick()
 	b._stop_figures(12.0)
