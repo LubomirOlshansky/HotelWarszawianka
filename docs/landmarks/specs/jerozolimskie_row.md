@@ -24,10 +24,10 @@ sharp from s 415 eastwards; 81 street photos of 21 May 2026 from a tram (`refs/j
    show a hoarding. Round 2 gives the house a reopened ground floor for the first drive.
 5. **55**: the yellow corner house with a turret at each end.
 6. **53**: the cream corner house with black iron balconies and a glazed court.
-7. **51, the Hoser house**: dark hewn stone piers between pale bays, a red arch in the middle, a lead dome
+7. **51, the Hoser house**: dark hewn stone piers between pale bays, an ochre arch in the middle, a lead dome
    with a needle over it, spikes along the eaves.
-8. **49**: the grey house with a green copper roof, one wide gable and two bays.
-9. **47**: the white corner house with a round dome at Pankiewicza's far corner.
+8. **49**: the pale grey house with a green copper roof, one wide gable and two bowed fan windows below the console urns.
+9. **47**: the cream corner house with a round dome at Poznańska, fluted strips and café script.
 
 ## 2. Massing
 
@@ -53,20 +53,27 @@ Kit parts only, axes counted from the street photos.
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| north | Aleje Jerozolimskie, Nos. 47 to 53 | 180 | refs/jer/street/S_0817.jpg, refs/jer/street/S_0863.jpg | yes | dome, copper gable, stone piers, black balconies |
+| north | Aleje Jerozolimskie, Nos. 47 to 53 | 180 | refs/r3/m192.jpg, refs/r3/m216.jpg, refs/r3/m240.jpg, refs/r3/m264.jpg, refs/r3/m288.jpg and refs/r3/m312.jpg | yes | cream corner, two bowed fan windows, hewn piers and ochre arch, black outdoor shop windows |
 | north | Aleje Jerozolimskie, Nos. 55 to 63 | 180 | refs/jer/street/S_0654.jpg, refs/jer/street/S_0630.jpg | yes | the red house between the yellow and the white ones, billboard on 59 |
 | north | the car park before No. 83 | 180 | refs/jer/street/S_0300.jpg, refs/jer/street/S_0277.jpg | yes | grey front, two glazed stair bays, giant advert on the gable of 85 |
 | south | the yards | 0 | none (yards closed to the street; 3D view only) | no | plain rows of small panes |
 
-- **51**: five bays between six hewn piers. The outer bays bow out over three floors behind stone
-  balconies, the inner ones have an arch on the third floor, the gate is a tall arch in the middle.
-- **59**: the billboard is KEBAB FM's; **55** wears a roof sign of the invented 4 KÓŁKA; the gable of 85 advertises
-  the invented series PIEROGI NA ZAWSZE.
-- **First drive, round 2** (`refs/srodm3`, including the open street views `map_1451293455262925.jpg`
-  and `map_517060629421758.jpg`): No. 53 at (-1084, 569) keeps FROGS and the stone entry and gains PARA and OPTYK,
-  No. 55 at (-1133, 587) replaces its repeated dark panes with APTEKA ZYGZAK and ALIBI BANK,
-  and No. 57 at (-1166, 599) opens its hoarded base for OKRUSZEK, DRUK and GUZIK.
-  Each opening has an individual door and display. Letter capitals are 0.56 m. Three canvas awnings project 1.18 m.
+The May 2026 photographs and surveys in `refs/r3/` establish the order of the openings. Some
+photo ticks drift between captures. Read those ticks as approximate street metres increasing
+west. The model uses local u increasing west, fitted to the game wall widths and to the surviving
+bay above No. 47's entry and the chain sign at No. 53.
+
+| Address | Avenue wall centre (x, z) | Photo metres | Width | North front, east to west |
+| --- | --- | --- | --- | --- |
+| 47 | (-999.3, 541.5) | m196–235 | 35.8 m | Chamfer door m196–197, glass m198–200.5, four panes m202.5–207, narrow shops m208.5–214, square passage m216–219.5, glass m220–221.5, café display, entry and display m223–233. White Warszawka na Łyka lettering on both display bays. |
+| 49 | (-1028.3, 551.4) | m235–260 | 25.1 m | Display m235.5–238.5, Szary Wilczek m239.5–244, display m245–248, passage m249.5–252, Buty na Bruk m252–254, Bolek w Kropki m255–258. Bowed fan windows at 4.47–7.17 m and a balcony with ribbed consoles and urns above each. |
+| 51 | (-1054.3, 560.5) | m260–290 | 29.8 m | Outer glass m261–266, crowned inner glass m267.5–272, ochre arch m273.5–276.5 with crest and flag, crowned inner glass m278.5–283, outer glass m284.5–288.5. Four 4.24 m shop heads between rock-faced piers. |
+| 53 | (-1082.8, 570.0) | m290–322 | 29.6 m | FROGS glass and entry m290.5–297.5 with green panel m298.5–300.5, arched door m302–304.5, Szczyt i Spółka glass m305.5–307, 308.5–310, 310.5–312.5, 313.5–315 and 318.5–320. The central shop bay has a glazed double door. |
+
+- **59** has the KEBAB FM billboard. **55** wears the invented 4 KÓŁKA roof sign. The gable of 85
+  advertises PIEROGI NA ZAWSZE.
+- **First-drive leases west of this refit.** No. 55 has APTEKA ZYGZAK and ALIBI BANK. No. 57 has
+  OKRUSZEK, DRUK and GUZIK. See the round 2 street views in `refs/srodm3/`.
 
 ## 4. Roof
 
@@ -76,12 +83,22 @@ Seen first in this game, so each has its own: tile on 57, copper on 49, dark red
 ## 5. Colour and material
 
 One vertex-coloured mesh per site, no new material or light. 83 #a9a398; 61 #e7e4dc; 59 #eceae5; 57 red #a9483f, plaster #e6e1df,
-tile #9f543f; 55 yellow; 53 cream; 51 stone #75695d, plaster #ddd6c6, roof #74413a, lead #8f98a1; 49 grey with copper; 47 white, zinc.
+tile #9f543f; 55 yellow. The four fitted north fronts have distinct palettes and glass heads.
+
+| Address | Ground wall | Joinery | Display head |
+| --- | --- | --- | --- |
+| 47 | Warm limestone #c7bfa9 | Dark green-grey #323b39 | 3.22 m |
+| 49 | Pale grey #d2d0c2 and reddish plinth #806659 | Dark graphite #343839 | 2.00–3.22 m below the individual fascia panels |
+| 51 | Brown-grey #645d55 and pale stone #ddd6c6 | Grey #525e60 | 4.24 m |
+| 53 | Ochre #c5a979 and ivory #dad8be above | Black-green #252c2c | 2.66–3.15 m |
+
 
 ## 6. Ground
 
-Each house stands on `_ground_under` of its own plan and is solid along its walls. The pavement, the stairs to
-Śródmieście and their green frames belong to the site `underpass`.
+Each house stands on `_ground_under` of its plan. Each fitted mouth takes its own
+`map.terrain_height` samples across the pavement. The shop sashes sit 0.18 m in, with side returns
+and an opaque back at 0.78 m. Passage leaves are set back 1.68 m at 47, 2.12 m at 49, 1.92 m at
+51 and 0.56 m at 53. The pavement, Śródmieście stairs and green frames belong to `underpass`.
 
 ## 7. Night and hours
 
@@ -93,16 +110,19 @@ Profile: flats_warm
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| lobby | shop glass along the ground floors | warm white | shop hours, dusk to dawn at the new units | `kit_display_window` and `kit_shopfront` |
-| stairwells | the passage gates | warm | dusk to dawn | kit_gateway |
+| lobby | shop rooms at 47 to 53 | warmest in the café, muted cream at 49, cooler at 51 and 53 | dusk to dawn | `_jz_display` |
+| stairwells | recessed passages at 47, 49 and 51 | amber fixtures and ochre stone inside 51 | dusk to dawn | `_jz_portal` |
+| letters | named leases and the existing FROGS front | white café script and clothes fascia, blue and red pottery lettering, white outdoor lettering and chain green | visible by day and after dark | `_jz_script`, `_jz_word`, chain fascia |
 
-By day and in rain: the fronts face north and stay in shade, so the red house and the copper roof carry the row; the shop glass mirrors in the wet pavement.
+By day and in rain: the north-facing shops show a blue-grey sky strip above a darker opaque display.
+Pale reveals, mid-tone lining and goods can be seen from either approach. Glass and lit fascia are
+the bright surfaces seen over the wet street.
 
 ## 8. Detail level and budget
 
-L2, triangle budget 4600 a site at most, with an exception for the decorated fronts and yard wings. The new doors, displays, letters and canvas
-raise the caps from 4,400 to 4,600 at No. 53 (4,470 measured) and 2,900 to 3,100 at No. 55 (2,935 measured).
-At No. 57 the hoarding and its trim make way for the shops, which fit the 2,600 cap (2,460 measured).
+L2, with a triangle budget exception for the decorated north fronts at 47–53 and the yard wings.
+The added budget for the four fronts together is 9,000 triangles. The per-site measured totals are
+listed in the 2027-01-02 change note. The budgets for No. 55 and No. 57 are 3,100 and 2,600 respectively.
 
 ## 9. Parts table
 
@@ -119,3 +139,7 @@ At No. 57 the hoarding and its trim make way for the shops, which fit the 2,600 
 | gable_ad | box, painted face, letters | 24 x 16 m | east gable of 85 | painted board | 4 |
 | flues | boxes | 1.4 to 3 m | roofs | brick | 2 |
 | collision | outlines | full height | every house | collider | 1 |
+| shop recess | opaque case with returns | 0.78 m from wall face | 47–53 north | painted lining, glass strip, shop goods | 6–9 |
+| passage | rectangle or round arch | 0.56–2.12 m to leaf | 47–53 north | stone reveal, dark leaf | 6–9 |
+| fan window | faceted bow and split mullions | 0.90 m proud | 49 first upper floor | glass and pale joinery | 8 |
+| rough pier | staggered bevels | variable relief | 51 lower shafts | brown-grey stone | 7 |
