@@ -5405,6 +5405,7 @@ func _lane_tick(dt: float) -> void:
 func _on_car_stuck() -> void:
 	if flying or flags.autopilot or car.in_water:
 		return
+	if activities.recover_player(): return  # a run with its own way back
 	_tow_to_lane("car stuck")
 
 

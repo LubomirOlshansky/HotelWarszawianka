@@ -872,12 +872,12 @@ func _clean_inputs() -> void:
 ## NaN at a rescue pickup (not seen again in 55 replays since, nor found by check_finite.gd's sweep
 ## of the map's heights, lanes and the car's step; BACKLOG "From loop 3h slice 4"), and a NaN car
 ## poisons everything that measures from it (every Syrenka "found", the police lookups). If the
-## position, rotation or velocity is not a number after a step, the car goes back to its last good
+## position, rotation, velocity or body springs go non-finite, the car goes back to its last good
 ## transform, stopped, and the event is logged once per occurrence.
 func _keep_finite() -> void:
 	var x := global_transform
 	if x.origin.is_finite() and x.basis.x.is_finite() and x.basis.z.is_finite() and vel.is_finite() \
-			and is_finite(forward_speed):
+			and is_finite(forward_speed) and is_finite(_pitch_v) and is_finite(_roll_v) and _body.rotation.is_finite():
 		_good_xform = x
 		_good_seen = true
 		return
@@ -890,6 +890,10 @@ func _keep_finite() -> void:
 	forward_speed = 0.0
 	steer_now = 0.0
 	yaw_rate = 0.0
+	nose_load = 0.0
+	_brake_build = 0.0
+	_pitch_v = 0.0
+	_roll_v = 0.0
 	_clear_snow_motion()
 	if not _body.rotation.is_finite():
 		_body.rotation = Vector3.ZERO
@@ -1575,7 +1579,7 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 	for k in get_slide_collision_count():
 		var rel := get_slide_collision(k).get_position() - global_position
 		var local := Vector2(rel.dot(right), rel.dot(fwd))
-		for corner: Vector2 in [Vector2(0.9, 2.0), Vector2(-0.9, 2.0)]:
+		for corner: Vector2 in [half, Vector2(-half.x, half.y)]:
 			if local.distance_to(corner) <= CollideRules.PIVOT_REACH:
 				at = get_slide_collision(k).get_position()
 	if at == Vector3.INF:
@@ -2063,11 +2067,12 @@ func _apply_handling() -> void:
 	drift_grip *= _tyres()
 	# The car's own feel (C1a): the turn and the steering's lag always; the tail's grip only as far
 	# as the slider lets it slide at all (b.y), so the calm half stays planted in every car.
-	# With a job's trailer on it is the plain hatch's instead (`tow_top`); the engine keeps its own sound.
-	var own: Dictionary = FEEL_PLAIN if tow_top > 0.0 else feel
+	# A lent vehicle or a job's trailer uses the plain hatch's handling.
+	var use_plain := levelled()
+	var own: Dictionary = FEEL_PLAIN if use_plain else feel
 	var tf := float(own.get("turn", 1.0))
 	turn_cap *= tf
-	turn_pull *= tf * (1.0 if tow_top > 0.0 else turn_mult)
+	turn_pull *= tf * (1.0 if use_plain else turn_mult)
 	pivot *= tf
 	steer_time *= float(own.get("steer", 1.0))
 	onset = clampf(onset * float(own.get("onset", 1.0)), 0.05, 1.0)
@@ -2075,7 +2080,7 @@ func _apply_handling() -> void:
 	grip *= tail
 	drift_grip *= tail
 	_fade = float(own.get("fade", 0.6))
-	high_mult = float(own.get("high", FEEL_PLAIN["high"])) * _high_tune
+	high_mult = float(own.get("high", FEEL_PLAIN["high"])) * (1.0 if use_plain else _high_tune)
 	_tune_note()
 	_snow_tail = minf(clampf(float(own.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
 	_clear_snow_motion()
@@ -2326,9 +2331,9 @@ func set_tuning(top: float, pull: float, grip_x: float, high := 1.0, turn_x := 1
 	_apply_handling()
 
 
-## The tyres' share of the grip: the garage's, or the plain hatch's with a job's trailer on.
+## The tyres' share of the grip: plain hatch tyres for a lent vehicle or a job's trailer.
 func _tyres() -> float:
-	return 1.0 if tow_top > 0.0 else grip_mult
+	return 1.0 if levelled() else grip_mult
 
 
 ## How much harder than the plain hatch this car corners (its own `feel.turn` and the tyres). The jobs that
@@ -2345,9 +2350,13 @@ func set_tune(t: Dictionary) -> void:
 
 ## G13: the model on the road: the three body meshes are made again once (a swap, no new node).
 func set_model(id: String) -> void:
+	var was_borrowed := borrowed()
 	model = id if id in Models.PLAYER_BODIES or id in BORROWED else "hatch"
+	if was_borrowed != borrowed():
+		_apply_handling()
+	else:
+		_clear_snow_motion()
 	_fit_box()
-	_clear_snow_motion()
 	if _night_beams != null:
 		_apply_lights()
 	if _body != null and _body.get_child_count() >= 3:
@@ -2470,7 +2479,7 @@ func parked_copy() -> Node3D:
 		var mi := MeshInstance3D.new()
 		mi.mesh = src.mesh
 		mi.material_override = src.material_override if i == 0 else Models.material()
-		mi.cast_shadow = src.cast_shadow
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i == 0 else src.cast_shadow
 		root.add_child(mi)
 	root.global_transform = global_transform if is_inside_tree() else transform
 	return root
@@ -2752,7 +2761,6 @@ func _corner_slip(speed: float, dt: float, hits: int) -> bool:
 	var f := _forward()
 	var right := f.cross(Vector3.UP)
 	var pose := global_transform
-	var half := Vector2(0.9, 2.0)  # the collision box's half width and half length
 	var side := 0.0
 	var reach := SLIP_REACH
 	var wide := false

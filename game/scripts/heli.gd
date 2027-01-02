@@ -93,7 +93,7 @@ const LAND_BRAKE := 3.0       # 1/s, how fast a landing sheds its sideways speed
 ## becomes a floor the height may not go under, held LIFT_HOLD s after the last tall read so a row
 ## of towers doesn't bob it. The player's own height (`alt_target`) is untouched, so past the tower
 ## it comes back down. It climbs up to LIFT_CLIMB m/s for a lift, and if even that can't clear the
-## roof in time it slows (never under LIFT_SLOWEST of top speed) instead of meeting the wall.
+## roof in time it slows to at least LIFT_SLOWEST of top speed, capped by the pilot's input.
 ## Off while landing, under LIFT_MOVING m/s (hovering and the small moves by a pickup; a push
 ## into a wall still lifts over it), and, while the player sinks on
 ## purpose, for roofs lower than the skids (a rescue roof is still reachable).
@@ -427,7 +427,7 @@ func _lift_step(p: Vector3, want: Vector3, dt: float) -> void:
 		while d <= reach:
 			var t: float = top_height.call(p.x + dir.x * d, p.z + dir.z * d, RADIUS + LOOK_PAD)
 			# Sinking on purpose: a roof under the skids is where the player means to go.
-			if not (climb < 0.0 and t < p.y - STEP):
+			if not (climb < 0.0 and t <= p.y + STEP):
 				found = maxf(found, t)
 			if k == 1 and t + hang > p.y - STEP:
 				_lift_hit = minf(_lift_hit, d)
@@ -441,7 +441,7 @@ func _lift_step(p: Vector3, want: Vector3, dt: float) -> void:
 
 
 ## The wanted velocity `want`, slowed so the climb to `lift_y` ends before the roof that set it:
-## the distance to it over the time the climb takes, never under LIFT_SLOWEST of `top`.
+## the distance to it over the time the climb takes, with the speed floor capped at the wanted speed.
 func _lift_slow(p: Vector3, want: Vector3, top: float) -> Vector3:
 	var need := lift_y - p.y
 	var w := want.length()
@@ -452,7 +452,7 @@ func _lift_slow(p: Vector3, want: Vector3, top: float) -> Vector3:
 	var dir := want / w
 	var hit := _lift_hit
 	var allowed := maxf(hit - RADIUS, 0.0) / (need / LIFT_CLIMB + 0.6)
-	return dir * clampf(allowed, LIFT_SLOWEST * top, w)
+	return dir * clampf(allowed, minf(LIFT_SLOWEST * top, w), w)
 
 
 ## Map north: the bounds and the parts outside, as `map` (map_builder.gd) has them.
@@ -557,7 +557,7 @@ func _update_shadow(x: float, z: float) -> void:
 	var under: float = top_height.call(x, z, 0.0)
 	var h := clampf((global_position.y - under) / 150.0, 0.0, 1.0)
 	var grow := 1.0 + 0.8 * h
-	_shadow.global_transform = Transform3D(Basis(Vector3.UP, rotation.y).scaled(Vector3(2.6 * grow, 1.0, 5.6 * grow)),
+	_shadow.global_transform = Transform3D(Basis(Vector3.UP, rotation.y) * Basis.from_scale(Vector3(2.6 * grow, 1.0, 5.6 * grow)),
 			Vector3(x, under + 0.45, z))
 	_shadow_mat.albedo_color.a = lerpf(0.6, 0.36, h)
 
