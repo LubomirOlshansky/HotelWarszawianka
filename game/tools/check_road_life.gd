@@ -2375,13 +2375,17 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 			_want(node.global_basis.y.is_equal_approx(up), "roof slope: up %s differs from body %s (flip %s)" % [node.global_basis.y, up, flip])
 			_want(node.global_position.is_equal_approx(origin + up * (traffic.roof_height(d) - 0.01)), "roof slope: roof offset ignores the drawn pose (flip %s)" % flip)
 		_want(d.persistent and d.pace().is_equal_approx(Vector2.ONE * RoofCargo.PACE), "roof: its car isn't held and slow")
-		_want(bool(life.moment_status()["small_waiting"]), "roof: the beat not told")
+		var scenes := Rules.Recency.new()
+		scenes.vary(1.0)
+		_want(Rules.room_for(false, scenes, [life.moment_status()]), "roof: a load on its way takes a real scene's turn")
 		look.call(d.pos.x)
 		await process_frame  # a camera answers from where it was last drawn
 		for i in 5:
 			roof.step(RoadLife.TICK, driving)
 		_want(bool(roof.out["seen"]) and not roof._watch.rested(StringName("roof_" + kind)), "roof: seen and not remembered")
-		var sighting := Vector2(d.pos.x, d.pos.z)
+		_want(not Rules.room_for(false, scenes, [life.moment_status()]), "roof: a scene starts right on top of a load")
+		life._recency.advance(Rules.APART + 0.01, true)
+		_want(Rules.room_for(false, scenes, [life.moment_status()]), "roof: a filler costs the next real scene more than APART")
 		life.honk(d.pos)
 		_want(bool(roof.out["answered"]), "roof: the horn beside it has no answer")
 		for i in ceili((RoofCargo.SHOWN + 1.0) / RoadLife.TICK):
@@ -2393,7 +2397,6 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 		roof.step(RoadLife.TICK, driving)
 		await process_frame
 		_want(not roof.active() and not d.persistent and d.pace().is_equal_approx(Vector2(1.1, 0.9)) and not is_instance_valid(node), "roof: not cleared behind the player")
-		_check_small_beat(life, sighting, "roof")
 		await ready.call()
 		_want(roof._next != kind, "roof: the same load twice in a row")
 		digest.append("roof: %s seen, %d triangles at most" % [kind, most])

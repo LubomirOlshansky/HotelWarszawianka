@@ -167,7 +167,8 @@ Every staged small scene needs a free stretch of kerb on the player's way, so br
 to a junction could stay empty for minutes. `roof_cargo.gd` needs only a car: after `roof_quiet` moving seconds without
 any moment, one of the town's own cars (or one put out past the readable distance) carries something absurd. It keeps
 its own record, so a load never pushes back a staged scene; it only asks for `APART` seconds on either side. Measure
-with `tools/street_sample.sh --roof=on` against the same call without it.
+with `tools/street_sample.sh --roof=on` against the same call without it. By district: `tools/street_districts.sh`
+(2 Jan 2027: while an unseen load held the street and a seen one counted as a scene, real scenes fell to 0.5 a minute).
 
 ## 6. Phone cost
 
