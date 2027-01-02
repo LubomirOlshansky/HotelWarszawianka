@@ -86,6 +86,7 @@ func _run() -> void:
 	_check_lines(data, digest)
 	_check_votes(digest)
 	_check_game(data.get("jars", []), digest)
+	_keyboard_draw()
 	_check_smoke_lines(data)
 	_check_meshes(digest)
 	await _check_arrival(digest)
@@ -102,6 +103,34 @@ func _run() -> void:
 		for p in problems:
 			print("check_shisha: " + p)
 		quit(1)
+
+
+## Space times the coal, then a fresh hold and release governs the first draw.
+func _keyboard_draw() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var lounge := Lounge.new()
+	world.add_child(lounge)
+	lounge.cam = Camera3D.new()
+	world.add_child(lounge.cam)
+	lounge.enter(world, {})
+	lounge._set_step(Lounge.Step.COAL)
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	lounge._unhandled_input(space)
+	space.pressed = false
+	lounge._unhandled_input(space)
+	_ok(lounge.step_now == Lounge.Step.DRAW and not lounge._holding, "IN-11 the coal's key release cannot end the draw")
+	space.pressed = true
+	lounge._unhandled_input(space)
+	for i in 15:
+		lounge._process(0.1)
+	_ok(lounge._cloud >= Lounge.DRAW_BAND.x, "IN-11 holding Space fills the cloud")
+	space.pressed = false
+	lounge._unhandled_input(space)
+	_ok(lounge.step_now == Lounge.Step.RESULT and lounge.ringed, "IN-11 releasing Space scores the draw")
+	world.free()
 
 
 func _check_lines(data: Dictionary, digest: PackedStringArray) -> void:

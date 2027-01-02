@@ -21,6 +21,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_showers.gd
 
 const Weather := preload("res://scripts/weather.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const DT := 0.1
 
 var problems: Array[String] = []
@@ -367,7 +368,31 @@ func _xmas() -> void:
 	w.free()
 
 
+## The ice warning waits through flight and clears if the player changes back to summer.
+func _ice_after_landing() -> void:
+	var w := _make()
+	var hud := Fakes.Hud.new()
+	w.set_season(Weather.SEASON_WINTER)
+	w.ice_note(hud, true)
+	if not hud.toasts.is_empty():
+		problems.append("LS06 winter does not warn about driving while in flight")
+	w.set_season(Weather.SEASON_WINTER)
+	w.ice_note(hud, false)
+	w.ice_note(hud, false)
+	if hud.toasts.size() != 1:
+		problems.append("LS06 landing delivers the winter warning once")
+	w.set_season(Weather.SEASON_SUMMER)
+	w.set_season(Weather.SEASON_WINTER)
+	w.set_season(Weather.SEASON_SUMMER)
+	w.ice_note(hud, false)
+	if hud.toasts.size() != 1:
+		problems.append("LS06 returning to summer cancels the winter warning")
+	hud.free()
+	w.free()
+
+
 func _season() -> void:
+	_ice_after_landing()
 	var post := ShaderMaterial.new()
 	post.shader = load("res://shaders/post.gdshader")
 	var s := FakeSettings.new()

@@ -20,6 +20,7 @@ extends Control
 
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 
 ## Canvas rows on any screen (padel's).
@@ -54,6 +55,7 @@ var pt := 1.0
 var safe := Rect2()
 var bill := 0
 var wallet := 0
+var _pad_at := -1
 var taps_open := false
 var rivals_open := false
 ## The line up now ("" none).
@@ -129,18 +131,21 @@ func set_bill(b: int, w: int) -> void:
 
 
 func open_taps() -> void:
+	_pad_at = -1
 	taps_open = true
 	rivals_open = false
 	queue_redraw()
 
 
 func open_rivals() -> void:
+	_pad_at = -1
 	rivals_open = true
 	taps_open = false
 	queue_redraw()
 
 
 func close_all() -> void:
+	_pad_at = -1
 	taps_open = false
 	rivals_open = false
 	queue_redraw()
@@ -233,6 +238,11 @@ func _draw() -> void:
 		_draw_board(cv, right)
 	if rivals_open:
 		_draw_rivals(cv)
+	if _pad_at >= 0:
+		var keys := _choices()
+		if _pad_at < keys.size() and _rects.has(keys[_pad_at]):
+			var r: Rect2 = _rects[keys[_pad_at]]
+			p.frame(r.position.x, r.position.y, r.size.x, r.size.y, Kit.GOLD)
 
 
 func _draw_board(cv: Vector2, right: float) -> void:
@@ -314,38 +324,53 @@ func layout() -> void:
 func press(at: Vector2) -> bool:
 	if not shown():
 		return false
+	_pad_at = -1
+	queue_redraw()
 	layout()
 	var c := _c(at)
+	for key in _choices():
+		if (_rects.get(key, Rect2()) as Rect2).has_point(c):
+			_take(key)
+			return true
 	if taps_open:
-		for t: Dictionary in taps:
-			var key := "r:" + str(t["id"])
-			if (_rects.get(key, Rect2()) as Rect2).has_point(c):
-				_flash(key)
-				tap_picked.emit(str(t["id"]))
-				return true
 		if (_rects.get("close", Rect2()) as Rect2).has_point(c) or not (_rects.get("board", Rect2()) as Rect2).has_point(c):
 			close_all()
-			return true
 		return true
 	if rivals_open:
-		for r: Dictionary in rivals:
-			var key := "c:" + str(r["id"])
-			if (_rects.get(key, Rect2()) as Rect2).has_point(c):
-				_flash(key)
-				rivals_open = false
-				rival_picked.emit(str(r["id"]))
-				return true
 		close_all()
 		return true
-	for id: String in ["beer", "play", "leave"]:
-		if (_rects.get("t:" + id, Rect2()) as Rect2).has_point(c):
-			_flash("t:" + id)
-			tile.emit(id)
-			return true
 	if line_text != "" and (_rects.get("bubble", Rect2()) as Rect2).has_point(c):
 		hide_line()
 		return true
 	return false
+
+
+## The top layer's actions in the same order for a touch and the controller.
+func _choices() -> PackedStringArray:
+	var keys := PackedStringArray()
+	if taps_open:
+		for tap: Dictionary in taps:
+			keys.append("r:" + str(tap["id"]))
+	elif rivals_open:
+		for rival: Dictionary in rivals:
+			keys.append("c:" + str(rival["id"]))
+	else:
+		keys = PackedStringArray(["t:beer", "t:play", "t:leave"])
+	return keys
+
+
+func _take(key: String) -> void:
+	_flash(key)
+	var id := key.substr(2)
+	match key.left(2):
+		"r:":
+			tap_picked.emit(id)
+		"c:":
+			rivals_open = false
+			_pad_at = -1
+			rival_picked.emit(id)
+		"t:":
+			tile.emit(id)
 
 
 func _flash(key: String) -> void:
@@ -364,6 +389,26 @@ func shown() -> bool:
 
 func _input(event: InputEvent) -> void:
 	if not shown():
+		return
+	if event is InputEventJoypadButton and event.is_pressed():
+		if Gamepad.closes(event):
+			if taps_open or rivals_open:
+				close_all()
+			else:
+				tile.emit("leave")
+		else:
+			var keys := _choices()
+			if not keys.is_empty():
+				match (event as InputEventJoypadButton).button_index:
+					JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT:
+						_pad_at = wrapi(maxi(0, _pad_at) - 1, 0, keys.size())
+					JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT:
+						_pad_at = wrapi(_pad_at + 1, 0, keys.size())
+					JOY_BUTTON_A:
+						_pad_at = clampi(_pad_at, 0, keys.size() - 1)
+						_take(keys[_pad_at])
+				queue_redraw()
+		get_viewport().set_input_as_handled()
 		return
 	# Touch only: the project emulates touch from the mouse (and iOS the mouse from touch), so
 	# reading both would press twice (padel's rule).

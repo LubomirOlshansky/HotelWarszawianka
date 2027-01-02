@@ -945,7 +945,10 @@ func _heli_run() -> void:
 			"F hovering 2 m over them 1.5 s: aboard; Pan Paw's own line: %s %s" % [dialogue.said[-1], dialogue.speakers[-1]])
 	var hosp: Vector3 = m.target_position()
 	_expect(_flat(hosp, Vector3(810, 0, 0)) < 0.01, "F the peacock goes to the adults' hospital (it is no child)")
-	_hold_at(hosp)
+	_expect(_dropoff().get("_ring_radius") == Missions.HELI_REACH, "PC01 the helicopter's drop-off shows an 8 m ring")
+	m.tick(DT, PLAYER, 0.0, false)
+	_expect(_dropoff().get("_ring_radius") == Missions.CAR_REACH, "PC01 landing widens the ring to 13 m")
+	_hold_at(hosp + Vector3(Missions.CAR_REACH - 1.0, 0.0, 0.0))
 	_expect(int(m.state) == Missions.State.RESULT and not m.peacock_open() and dialogue.said[-1] == "rescue_done:peacock",
 			"F rescued: the peacock is done for the session, the crew's peacock line: %s" % dialogue.said[-1])
 	hud.press(0)
@@ -1243,6 +1246,9 @@ func _edges() -> void:
 	m.offer(1)
 	hud.press(0)
 	var person: Vector3 = m.target_position()
+	m.tick(DT, PLAYER, 0.0, true)
+	_expect(_pickup().get("_ring_radius") == Missions.HELI_REACH, "PC01 a street pickup shrinks when the helicopter takes over")
+	m.tick(DT, PLAYER, 0.0, false)
 	m.board()
 	_expect(int(m.state) == Missions.State.DROPOFF and m.target_position() == DOOR, "K call 1 is aboard for the hospital's door at 810, 0: %s" % m.target_position())
 	_edge(DOOR + Vector3(13, 0, 0), 0.0, false, HOLD_DROP, true, "car 13 m off, stopped, holds")
@@ -1262,6 +1268,8 @@ func _edges() -> void:
 	_edge(DOOR + Vector3(0, -0.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 0.9 m below holds")
 	_edge(DOOR + Vector3(8, -1.0, 0), 0.0, true, "Wznieś się ▲", false, "helicopter 8 m off and 1.0 m below: no hold, climb")
 	_edge(DOOR + Vector3(8, 0.0, 0), 0.0, true, HOLD_DROP, true, "helicopter 8 m off at the door's height holds")
+	_hold_at(DOOR + Vector3(Missions.HELI_REACH - 1.0, 2.0, 0.0), true)
+	_expect(m.state == Missions.State.RESULT, "PC01 a low hover 1 m inside the helicopter ring hands over the patient")
 
 	# The hold in quarter seconds (exact in binary): five ticks are not enough, the sixth is, at the person and at the door.
 	m.tick(DT, PLAYER, 0.0, false)

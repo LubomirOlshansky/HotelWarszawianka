@@ -438,8 +438,10 @@ func play(i: int) -> void:
 	var line: Array = s["line"]
 	var first: bool = wallet != null and not wallet.tapes.has(id)
 	if first:
-		stamp(id)
-		wallet.pay(0, RESPECT)
+		wallet.settle(func() -> void:
+			stamp(id)
+			wallet.pay(0, RESPECT)
+		)
 	if hud != null:
 		hud.show_note("%s · %d%s" % [Lang.pick("KASETA", "TAPE"), int(s["year"]), " · +%d ★" % RESPECT if first else ""], Lang.pick(line[0], line[1]), TAPE_COLOUR)
 	if blip.is_valid() and first:

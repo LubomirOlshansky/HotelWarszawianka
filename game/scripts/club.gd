@@ -41,6 +41,7 @@ extends Node3D
 
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Lang := preload("res://scripts/lang.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 ## The music (F, 2026-11-08): two short loops of our own (tools/make_club_loops.py), the room's
@@ -136,6 +137,8 @@ var _red_in := 40.0
 var _red_t := 0.0
 var _dance_t := 0.0
 var _ui: CanvasLayer
+var _pad_ui := false
+var _out_btn: Button
 var _title: Label
 var _who: Label
 ## F 2026-11-11: the speaker's small face beside their line (Portraits.badge); none for the crowd.
@@ -662,8 +665,8 @@ func _build_ui() -> void:
 	_patio_btn.pressed.connect(go_patio)
 	_sala_btn = _button(buttons, "SALA", "inside", pt)
 	_sala_btn.pressed.connect(go_sala)
-	var out := _button(buttons, "WYJDŹ", "leave", pt)
-	out.pressed.connect(leave)
+	_out_btn = _button(buttons, "WYJDŹ", "leave", pt)
+	_out_btn.pressed.connect(leave)
 	_beat = Control.new()
 	_beat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_beat.draw.connect(_draw_beat)
@@ -809,6 +812,7 @@ func start_night() -> void:
 	_night.log_on = dawn_log
 	_night.visit_paid = _night_paid
 	_night.best = int(wallet.keep.get("dawn_best", 0)) if wallet != null else 0
+	_drop_room_focus()
 	_ui.visible = false
 	_talk.visible = false
 	if _music != null:
@@ -907,6 +911,8 @@ func _bpm() -> float:
 
 
 func _show(on: bool) -> void:
+	if not on:
+		_drop_room_focus()
 	var patio := area == "patio"
 	_room.visible = on and not patio
 	_dancers.visible = on and not patio
@@ -1008,6 +1014,43 @@ func _sway() -> void:
 
 
 # --- taps -----------------------------------------------------------------------------------
+
+## Once the room has the pad, its visible buttons take Godot's menu actions.
+func _input(event: InputEvent) -> void:
+	if not inside or _night_on:
+		return
+	if Gamepad.closes(event):
+		get_viewport().set_input_as_handled()
+		leave()
+		return
+	if _pad_ui and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.is_pressed():
+		_drop_room_focus()
+	var pad := Gamepad.command(event) != "" or (event is InputEventJoypadMotion and Gamepad.stick() != Vector2.ZERO)
+	if not pad:
+		return
+	if not _pad_ui:
+		_pad_ui = true
+		Gamepad.focus_all(_ui, hud.pt if hud != null else 1.0)
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused is Button and focused.is_visible_in_tree() and _ui.is_ancestor_of(focused):
+		return
+	_out_btn.grab_focus()
+	get_viewport().set_input_as_handled()
+
+
+## The room gives up focus when it hides or the player switches to touch.
+func _drop_room_focus() -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused is Button and _ui.is_ancestor_of(focused):
+		focused.release_focus()
+	_pad_ui = false
+	Gamepad.focus_none(_ui)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and inside:
+		leave()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not inside or cam == null or _night_on:

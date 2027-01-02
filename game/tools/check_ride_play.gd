@@ -1687,6 +1687,14 @@ func _next_trip(n: int) -> void:
 	hud.press(1)
 	_ok(_is_idle() and hud.route.is_empty() and _toast_n() == before + 1, "another job blocks a stale ride with a line")
 	_rig()
+	_through_to_card(n)
+	_ok(not q._next_ride.is_empty(), "CROSS-04: the receipt previews a fare before the chase")
+	q.start_blocker = func() -> String: return "chase"
+	before = _toast_n()
+	hud.press(1)
+	_ok(_is_idle() and hud.route.is_empty() and _toast_n() == before + 1
+			and _last_toast_en() == Rides.PhoneRules.words("stale")[1], "CROSS-04: a chase blocks the next fare and shows the stale toast")
+	_rig()
 	var ride := _ride_ready(n)
 	_arrive(ride)
 	jobs.no_address = true

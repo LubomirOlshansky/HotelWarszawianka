@@ -14,6 +14,7 @@ extends RefCounted
 
 ## The steps, in the order the list shows them.
 const IDS := ["kebab", "ride", "race", "rescue", "heli", "police", "garage"]
+const Upgrades := preload("res://scripts/upgrades.gd")
 ## The list's words, the promise and the cards' words live in dialogue.json's group "first_steps"
 ## (TD-19: words go to the dialogue owner), one line per key ({"only": key}): `words(key)`.
 const DIALOGUE_PATH := "res://data/dialogue.json"
@@ -32,6 +33,16 @@ const ALL_BUTTON := "JEDZIEMY|LET'S GO"
 
 ## dialogue.json's "first_steps" lines by key, read once.
 static var _words: Dictionary = {}
+
+
+## Old purchases can establish a garage visit. The starter roof gift can be taken remotely.
+static func bought(cars: Dictionary, tune: Dictionary, nitro: bool) -> bool:
+	if not cars.is_empty() or nitro:
+		return true
+	for id: String in tune:
+		if id not in Upgrades.STARTERS:
+			return true
+	return false
 
 
 ## [Polish, English] for one key of dialogue.json's "first_steps" group: "step_<id>" (a step's
