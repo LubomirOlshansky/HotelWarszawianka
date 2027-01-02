@@ -76,7 +76,8 @@ static func make(game: Node) -> Node:
 	if game.road_life != null:
 		game.road_life.free_drive = it.free_drive
 	it.setup(read())
-	for owner: Node in [game.walkers, game.life, game.fans]:
+	var bench_folk: Node = game.crowds.bench_folk if game.crowds != null else null
+	for owner: Node in [game.walkers, game.life, game.fans, bench_folk]:
 		if owner != null:
 			owner.person_disturbed.connect(it.crash)
 	if game.soft_things != null:
@@ -94,6 +95,7 @@ func setup(r: Dictionary) -> void:
 	process_priority = 10  # the car and the traffic have moved
 	car.impact.connect(func(_other: Object, speed: float) -> void: hit(speed))
 	car.traffic_contact.connect(func(_other: Object, speed: float) -> void: hit(speed))
+	traffic.bike_hit.connect(func(_at: Vector3, _closing: float, _keep: float, _nudge: Vector3) -> void: crash())
 	car.splashed.connect(func(_speed: float) -> void: crash())
 	car.relocated.connect(drop)
 	if hud != null:
@@ -174,8 +176,8 @@ func _passes(me: Vector2, fwd: Vector2, mine: Vector2, fast: float) -> void:
 		var key := d.get_instance_id()
 		if kind == "" or _rest.has(key) or _clock - _hit_at < 1.0:
 			continue
-		_rest[key] = _clock + float(c["rest"])
-		add(kind)
+		if add(kind):
+			_rest[key] = _clock + float(c["rest"])
 
 
 ## Metres between the two flanks: `side` between the middles, `facing` the cosine between the headings.
@@ -201,19 +203,21 @@ func _slides(dt: float, fast: float) -> void:
 	_slide += dt
 	if count > 0:
 		left = maxf(left, 1.0)  # a long slide isn't calm driving
-	if _slide >= float(s["hold"]) and _slide_wait <= 0.0:
+	if _slide >= float(s["hold"]) and _slide_wait <= 0.0 and add("drift"):
 		_slide_wait = float(s["again"])
-		add("drift")
 
 
 func smashed() -> void:
-	if _free and _clock - _smash_at > float(rules["smash"]["gap"]) and free_drive.call():
+	if _free and _clock - _smash_at > float(rules["smash"]["gap"]) and add("smash"):
 		_smash_at = _clock
-		add("smash")
 
 
-## One more daring thing.
-func add(kind: String) -> void:
+## One more daring thing, if the drive is still free when it earns its reward.
+func add(kind: String) -> bool:
+	_free = free_drive.call()
+	if not _free:
+		drop()
+		return false
 	count += 1
 	points += int(rules["points"][kind])
 	left = float(rules["bank"]["calm"])
@@ -228,6 +232,7 @@ func add(kind: String) -> void:
 		_last = kind
 		_label()
 	_log("%s, %d in a row, %d points" % [kind, count, points])
+	return true
 
 
 static func note(n: int) -> float:

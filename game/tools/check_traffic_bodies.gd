@@ -620,8 +620,14 @@ func _bench_near(t: Traffic, cam: Camera3D) -> void:
 			problems.append("street bench: selected a car outside the nearest twelve")
 			break
 	# A level's smaller share (tiers.gd `lens_cars`) still takes the nearest cars.
-	near.upload(0, t._active, cam, source)
+	if near._tick == 0:
+		near.upload(NearCars.LIMIT, t._active, cam, source.duplicate())
 	near.upload(4, t._active, cam, source.duplicate())
+	var drawn := 0
+	for mm in near.batches:
+		drawn += mm.visible_instance_count
+	if drawn > 4:
+		problems.append("street bench: first upload after dropping the cap to 4 drew %d cars" % drawn)
 	if near._size != 4:
 		problems.append("street bench: a level that asks for 4 cars drew %d" % near._size)
 	for i in near._size:
@@ -2988,6 +2994,13 @@ func _landing_spot(traffic: Traffic) -> void:
 	spot = game._free_car_spot(landing, 0.0)
 	if spot == landing or spot == Vector3.INF:
 		problems.append("C04 landing did not find a clear spot around a parked car with no solid layer")
+	var near := landing + Vector3(0.0, 0.0, 5.5)
+	if game._free_car_spot(near, 0.0) != near:
+		problems.append("C04 the hatch should fit 5.5 m from the parked car")
+	game.car.set_model("ogorek")
+	spot = game._free_car_spot(near, 0.0)
+	if spot == near or spot == Vector3.INF:
+		problems.append("C04 landing did not keep the bus clear of the parked car")
 	soft.free()
 	sector.free()
 	game.car.free()
@@ -6188,6 +6201,15 @@ func _blocked_tow() -> void:
 	game._tow_to_lane("check")
 	if game.car.global_position.distance_to(Vector3(40.0, 0.0, 0.0)) > 0.01:
 		problems.append("B-22 roadside assistance reports success at the original blocked spot")
+	var activity := TowActivity.new()
+	activity.phase = Main.Activity.Phase.RUN
+	game.activities.add(activity)
+	var lane := game.car.global_position
+	game._on_car_stuck()
+	if not activity.recovered or game.car.global_position != lane:
+		problems.append("automatic tow did not let the running activity recover the player")
+	game.activities.list.erase(activity)
+	activity.free()
 	obstacle.global_position.x = 40.0
 	box.size = Vector3(110.0, 2.0, 54.0)
 	await physics_frame
@@ -6221,6 +6243,14 @@ class BlockedTow extends Main:
 
 	func _node_spot(_at: Vector3) -> Array:
 		return [Vector3(40.0, 0.0, 0.0), 0.0]
+
+
+class TowActivity extends Main.Activity:
+	var recovered := false
+
+	func recover_player() -> bool:
+		recovered = true
+		return true
 
 
 ## Play 1 (2027-01-01): a car changed lane into the side of a player coming up from behind it. The

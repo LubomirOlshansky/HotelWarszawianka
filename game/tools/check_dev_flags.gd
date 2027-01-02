@@ -132,6 +132,7 @@ func _go() -> void:
 	var calls := _harness(main_src, wants)
 	_street_sample()
 	_view_bench_config()
+	_phone_test_app()
 	_live_switch(main_src)
 	_opening_drive()
 	_rain_looks()
@@ -409,6 +410,74 @@ func _view_bench_config() -> void:
 	if run._view_owned():
 		_fails.append("view benchmark must count frames of a camera picked after the start as another view")
 	game.free()
+
+
+## Run the code injected by phone_app.py with a test folder in place of Android's files folder.
+func _phone_test_app() -> void:
+	var prefix := "user://check-phone-app-%d-" % Time.get_ticks_usec()
+	var tools := ProjectSettings.globalize_path("res://").path_join("../tools")
+	var code := ("import json, sys; sys.path.insert(0, sys.argv[1]); import phone_app as p; "
+			+ "print(json.dumps([p.reader_source(sys.argv[2], True), p.result_source(sys.argv[2])]))")
+	var out: Array = []
+	if OS.execute("python3", ["-I", "-B", "-c", code, tools, prefix], out, true) != 0:
+		_fails.append("phone test app injection could not be generated: %s" % str(out))
+		return
+	var snippets: Array = JSON.parse_string(out[0])
+	var reader := GDScript.new()
+	reader.source_code = FileAccess.get_file_as_string("res://scripts/release.gd")
+	var start := reader.source_code.find("static func game_args(")
+	var end := reader.source_code.find("\n\n", start)
+	var android := (snippets[0] as String).replace('OS.get_name() != "Android"', "false")
+	reader.source_code = (reader.source_code.left(start) + android + reader.source_code.substr(end)
+			+ "\nfunc read() -> PackedStringArray:\n\treturn game_args()\n")
+	var writer := GDScript.new()
+	writer.source_code = "extends RefCounted\nfunc publish(report: Dictionary, m: Node) -> void:\n" + snippets[1]
+	if reader.reload() != OK or writer.reload() != OK:
+		_fails.append("the phone test app injections must compile")
+		return
+	var args_path := prefix + "args.txt"
+	var result := prefix + "result.json"
+	var read: RefCounted = reader.new()
+	var game := ViewGame.new()
+	game._stats = game.BenchStats.new()
+	var publish: RefCounted = writer.new()
+	# Skip node installation here. check_collision_bench runs the frame logger itself.
+	Engine.set_meta("framelog", true)
+	_phone_args(args_path, "--view-bench=behind\r\n--frame-log\r\n")
+	var flags := DevFlags.new()
+	flags.m = game
+	var args: PackedStringArray = read.read()
+	flags.parse_with(args)
+	if "--frame-log" not in args or flags.view_bench != "behind" or not flags.no_save or not flags.wants_harness():
+		_fails.append("phone args.txt with CRLF must start the view benchmark and enable the frame log")
+	_phone_args(args_path, "--view-bench=behind\n")
+	read.read()
+	publish.publish({"completed": true, "distance_m": 50}, game)
+	var report: Variant = JSON.parse_string(FileAccess.get_file_as_string(result))
+	if not report is Dictionary or report.get("distance_m") != 50 or FileAccess.file_exists(result + ".tmp"):
+		_fails.append("a completed phone benchmark must publish its full report")
+	read.read()
+	if not FileAccess.file_exists(result):
+		_fails.append("repeated flag reads in one launch must preserve the completed phone benchmark")
+	if Engine.has_meta("phone_bench_started"):
+		Engine.remove_meta("phone_bench_started")
+	read.read()
+	if FileAccess.file_exists(result):
+		_fails.append("an interrupted new phone benchmark must leave no previous result")
+	for path: String in [args_path, result, result + ".tmp"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	for key: String in ["framelog", "phone_bench_started"]:
+		if Engine.has_meta(key):
+			Engine.remove_meta(key)
+	game.free()
+
+
+func _phone_args(path: String, contents: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(contents)
+		file.close()
 
 
 ## The date and barrier style use distinct values under the same flag, in either order.

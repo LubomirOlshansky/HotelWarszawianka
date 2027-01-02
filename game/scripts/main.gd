@@ -829,7 +829,7 @@ func _ready() -> void:
 	await LoadYield.draw_kinds(sv, flags)
 	await _view_graphics.warm(view)
 	LoadYield.settle()
-	LoadYield.finish()
+	LoadYield.finish(not flags.no_room)
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
 		_pause.release(PauseReasons.LOAD)
@@ -3601,7 +3601,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
+	_ctx.place_car = _place_car; _ctx.free_car_spot = _free_car_spot; _ctx.fcam = fcam; _ctx.walkers = walkers
 	_ctx.lend_view = _lend_view
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
@@ -4868,7 +4868,7 @@ func _wire_full_map() -> void:
 		hud.settings_panel.show_notebook(target)
 		_open_settings.call_deferred())
 	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
-	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ jazdę", "Finish this drive first"] if Garage.car_races(car, meet) else []
+	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ jazdę", "Finish this drive first"] if Garage.car_races(car, meet, tajny) else []
 	hud.full_map.seen.connect(func(id: String) -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
@@ -4879,7 +4879,7 @@ func _wire_full_map() -> void:
 ## MOJE AUTO from the map. Code review 13 Dec: not while a drag holds the car's tuning (a switch of car would be
 ## overwritten by the first car's saved multipliers when the drag ends).
 func _open_my_car() -> void:
-	if Garage.car_races(car, meet):
+	if Garage.car_races(car, meet, tajny):
 		return  # the map already said why (`my_car_block`)
 	garage.open_my_car()
 
@@ -5406,6 +5406,7 @@ func _lane_tick(dt: float) -> void:
 func _on_car_stuck() -> void:
 	if flying or flags.autopilot or car.in_water:
 		return
+	if activities.recover_player(): return  # a run with its own way back
 	_tow_to_lane("car stuck")
 
 

@@ -12,6 +12,9 @@ extends SceneTree
 const Shots := preload("res://scripts/camera_shots.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Eyes := preload("res://scripts/eye_view.gd")
+const Main := preload("res://scripts/main.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const Hud := preload("res://scripts/hud.gd")
 const FPS := 60.0
 const MAX_TIME := 2.0
 const MAX_STEP := 0.4
@@ -20,6 +23,16 @@ const NEAREST := 3.5
 const GROUND := 2.0
 
 var _problems := 0
+
+
+class OpeningGame extends Main:
+	func _ready() -> void:
+		pass
+
+
+class OpenStreet extends Fakes.FlatMap:
+	func _decks_at(_x: float, _z: float, _feet = null, _skip_rail := false) -> PackedFloat32Array:
+		return PackedFloat32Array()
 
 
 func _init() -> void:
@@ -33,6 +46,7 @@ func _run() -> void:
 		_above(heading)
 		_street(heading)
 	_end_reason()
+	await _inside_handoff()
 	if _problems == 0:
 		print("opening: OK (%.1f s, from above and from the street)" % Shots.OPEN_TIME)
 	else:
@@ -67,6 +81,60 @@ func _end_reason() -> void:
 		if reasons != [expected]:
 			_fail("expected '%s' at the audio handoff, got %s" % [expected, reasons])
 	world.free()
+
+
+## The overhead opening lends the camera back for the Inside flight while still holding the HUD.
+func _inside_handoff() -> void:
+	var was_calm := Main.Access.calm
+	Main.Access.calm = false
+	var game := OpeningGame.new()
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game)
+	game.sv = SubViewport.new()
+	game.sv.size = Vector2i(960, 540)
+	game.add_child(game.sv)
+	var world := Node3D.new()
+	game.sv.add_child(world)
+	game.cam = Camera3D.new()
+	game.cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	game.car = Main.Car.new()
+	game.heli = Main.Heli.new()
+	game.sun = DirectionalLight3D.new()
+	game.map = OpenStreet.new()
+	game.hud = Hud.new()
+	game.play_stats = Main.PlayStats.new()
+	game.moments = Shots.new()
+	for node: Node in [game.cam, game.car, game.heli, game.sun, game.map, game.hud, game.play_stats, game.moments]:
+		world.add_child(node)
+	game.hud.hide()
+	game.moments.setup(game.cam, world)
+	game._opening_on = true
+	game.fcam.set_mode(Main.FollowCamera.VIEW_CABIN)
+	game.moments.ended.connect(game._on_opening_ended, CONNECT_ONE_SHOT)
+	game.moments.opening(game.car.position, 0.0, -30.0)
+	var flew := false
+	for frame in _frames() + 180:
+		await process_frame
+		game._update_camera(1.0 / FPS)
+		if game.fcam.travelling() and game.fcam.travel > 0.0:
+			flew = true
+			if not game._opening_on or game.hud.visible or game._camera_source != "player":
+				_fail("Inside handoff: the HUD must wait while the player camera flies")
+				break
+			game.car.throttle = 1.0
+			game._read_input(1.0 / FPS)
+			if not game.car.parked or game.car.throttle != 0.0:
+				_fail("Inside handoff: the pedals must wait while the player camera flies")
+				break
+		if not game._opening_on:
+			break
+	if not flew:
+		_fail("Inside handoff: the opening cancelled its own camera flight")
+	if game._opening_on or not game.hud.visible or game.eyes.effective(game.fcam) != Main.FollowCamera.VIEW_CABIN \
+			or game.cam.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		_fail("Inside handoff: the HUD did not return over the driver's cabin")
+	game.free()
+	Main.Access.calm = was_calm
 
 
 func _above(heading: float) -> void:

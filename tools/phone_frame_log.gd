@@ -24,17 +24,20 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
+	var main := get_tree().current_scene
 	if _last > 0 and _file != null:
+		# The previous draw's benchmark sample includes physics ticks before _process.
+		var stats: RefCounted = main.get("_stats") if main != null else null
+		var scripts_ms: float = stats.last_cpu if stats != null else _script
 		var gpu := 0.0
 		var draws := 0
 		if _view.is_valid():
 			gpu = RenderingServer.viewport_get_measured_render_time_gpu(_view)
 			for type: int in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
 				draws += RenderingServer.viewport_get_render_info(_view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
-		_file.store_line("%d %.2f %.2f %.2f %.2f %d" % [now / 1000, (now - _last) / 1000.0, _script, gpu, _submit, draws])
+		_file.store_line("%d %.2f %.2f %.2f %.2f %d" % [now / 1000, (now - _last) / 1000.0, scripts_ms, gpu, _submit, draws])
 	_last = now
 	_start = now
-	var main := get_tree().current_scene
 	if main != null and main.get("sv") is SubViewport:
 		_view = (main.get("sv") as SubViewport).get_viewport_rid()
 		RenderingServer.viewport_set_measure_render_time(_view, true)

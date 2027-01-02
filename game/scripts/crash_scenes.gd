@@ -298,11 +298,20 @@ var _recency := Rules.Recency.new()
 var _pending := {}
 ## By size (big: true): the kind that waits for a spot, and when it may be tried again.
 var _next_kind := {true: "", false: ""}
-## Asked for by a mission (`promise`): the next small scene is one of these, whatever its clock says.
-var _promised: Array = []
-var _promise_seen := Callable()
-## Searches that found no room for a promised scene since the last one asked for: once each has had its try, the van may go too.
-var _promise_misses := 0
+## A small scene owed to a particular driving leg, independently of the regular scene clock.
+class StreetPromise extends RefCounted:
+	var owner: StringName
+	var kinds: Array
+	var fallback: Array
+	var on_seen: Callable
+	## After a round of unsuccessful placement probes, let a long-leg van have its turn.
+	var misses := 0
+
+	func matches(kind: String) -> bool:
+		return kind in kinds or kind in fallback
+
+
+var _promises: Array[StreetPromise] = []
 var _retry_at := {true: 0.0, false: 0.0}
 var _prepared_near := {}
 var _road_request := RouteAhead.Request.new()
@@ -504,7 +513,7 @@ func setup(seed_value := -1) -> void:
 	_road_request.end_room = END_ROOM
 	_road_request.side = RouteAhead.Side.RIGHT
 	if wallet is Tajny.Wallet and bool(wallet.keep.get(Tajny.DRIVE_TREAT_KEY, false)):
-		promise(Tajny.TREAT)
+		promise(Tajny.TREAT, Callable(), Tajny.DRIVE_TREAT_OWNER)
 	_log("first big scene in %.0f s, first small one in %.0f s" % [wait, small_wait])
 
 
@@ -564,25 +573,49 @@ func _tick_van(dt: float) -> void:
 		_van_stage = VanStage.ELIGIBLE
 
 
-## One of these small kinds, in a drawn order, comes at the next place on the way with room for it, and is asked for again until the
-## player has seen one. The beat and the quiet times still hold. `on_seen` is called then, once. An empty list takes the request back.
-func promise(kinds: Array, on_seen := Callable()) -> void:
-	if kinds != Tajny.TREAT:
-		_clear_drive_treat()
-	_promise_seen = on_seen
-	_promise_misses = 0
-	_promised = kinds.filter(func(kind: String) -> bool: return not _is_major(kind))
-	for i in range(_promised.size() - 1, 0, -1):  # another one each game
+## Ask for a small scene along this leg, observing the shared beat and the quiet times.
+## The callback describes a preferred scene. An alternative fulfills the promise without that line.
+func promise(kinds: Array, on_seen := Callable(), owner: StringName = &"", fallback: Array = []) -> void:
+	cancel_promise(owner)
+	var request := StreetPromise.new()
+	request.owner = owner
+	request.on_seen = on_seen
+	request.kinds = kinds.filter(func(kind: String) -> bool: return not _is_major(kind))
+	request.fallback = fallback.filter(func(kind: String) -> bool: return not _is_major(kind))
+	if request.kinds.is_empty():
+		return
+	for i in range(request.kinds.size() - 1, 0, -1):  # another one each game
 		var j := _rng.randi() % (i + 1)
-		var kind: String = _promised[i]
-		_promised[i] = _promised[j]
-		_promised[j] = kind
+		var kind: String = request.kinds[i]
+		request.kinds[i] = request.kinds[j]
+		request.kinds[j] = kind
+	if owner == Tajny.DRIVE_TREAT_OWNER:
+		_promises.append(request)
+	else:
+		_promises.push_front(request)
 
 
-## Just drive keeps its roof scene through a restart, until it is seen or dropped.
-func _clear_drive_treat() -> void:
-	if not _promised.is_empty() and _promised[0] in Tajny.TREAT \
-			and wallet is Tajny.Wallet and wallet.keep.has(Tajny.DRIVE_TREAT_KEY):
+## Withdraw this leg's unfulfilled request and any occurrence prepared or placed for it.
+func cancel_promise(owner: StringName) -> void:
+	for request: StreetPromise in _promises:
+		if request.owner != owner:
+			continue
+		_promises.erase(request)
+		if _pending.get("street_promise") == request:
+			_cancel_prepared()
+		if scene.get("street_promise") == request:
+			clear()
+		return
+
+
+func _active_promise() -> StreetPromise:
+	return null if _promises.is_empty() else _promises[0]
+
+
+func _resolve_promise(request: StreetPromise) -> void:
+	_promises.erase(request)
+	# Just drive keeps its roof scene through a restart, until it is seen or dropped.
+	if request.owner == Tajny.DRIVE_TREAT_OWNER and wallet is Tajny.Wallet and wallet.keep.has(Tajny.DRIVE_TREAT_KEY):
 		wallet.keep_set(Tajny.DRIVE_TREAT_KEY, null)
 
 
@@ -662,11 +695,12 @@ func _observe(visible: bool, dt: float, promised := false) -> void:
 	_recency.observe(visible, dt, _exposure_family(kind), scene["mid"], major)
 	if _recency.needs_observation():
 		return
-	if kind in _promised:
-		_clear_drive_treat()
-		_promised = []
-		if _promise_seen.is_valid():
-			_promise_seen.call()
+	var request: StreetPromise = scene.get("street_promise")
+	if request != null:
+		scene.erase("street_promise")
+		_resolve_promise(request)
+		if kind in request.kinds and request.on_seen.is_valid():
+			request.on_seen.call()
 	if skits.cast != null:
 		skits.witnessed(kind, scene["skit_ending"])
 	if promised and _van_stage == VanStage.PLACED:
@@ -685,7 +719,7 @@ func _observe(visible: bool, dt: float, promised := false) -> void:
 func moment_status() -> Dictionary:
 	var kind: String = scene.get("kind", "")
 	return _recency.status(kind != "" and _is_major(kind), kind != "" and not _is_major(kind), _prepared_near, false,
-			not _promised.is_empty())
+			not _promises.is_empty())
 
 
 func _quiet() -> bool:
@@ -697,9 +731,11 @@ func _off_entrances(at: Vector3) -> bool:
 
 
 func _schedule(v: Array, moving: bool) -> void:
-	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0 and _promise_misses >= _promised.size()
+	var request := _active_promise()
+	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0 \
+			and (request == null or request.misses >= request.kinds.size())
 	var big_due: bool = moving and wait <= 0.0 and _clock >= _retry_at[true]
-	var small_due: bool = moving and (small_wait <= 0.0 or not _promised.is_empty()) and _clock >= _retry_at[false]
+	var small_due: bool = moving and (small_wait <= 0.0 or request != null) and _clock >= _retry_at[false]
 	if not van_due and not big_due and not small_due and _pending.is_empty():
 		return
 	if bool(v[2]) or _quiet():
@@ -745,6 +781,9 @@ func _schedule(v: Array, moving: bool) -> void:
 				_retry_at[major] = _clock + RouteAhead.RETRY_SECONDS
 	if kind.is_empty():
 		return
+	request = _active_promise()
+	if van_due or request == null or not request.matches(kind):
+		request = null
 	var speed := float(v[1]) / 3.6
 	var snapshot := _way()
 	if van_due and (snapshot.is_empty() or speed <= Rules.PACING_SPEED):
@@ -781,10 +820,11 @@ func _schedule(v: Array, moving: bool) -> void:
 			if _slide > 0:
 				return  # the same stretch a few metres on, next tick: a whole search is too long for one frame
 		Exposure.no_room(&"crash_scenes", _exposure_family(kind))
-		if not van_due and kind in _promised:  # the next of them may fit where this one doesn't
-			_promised.erase(kind)
-			_promised.append(kind)
-			_promise_misses += 1
+		if request != null:  # the next of them may fit where this one doesn't
+			var choices := request.kinds if kind in request.kinds else request.fallback
+			choices.erase(kind)
+			choices.append(kind)
+			request.misses += 1
 		_retry(van_due, _is_major(kind))
 		if not van_due:
 			# Most blocks have no spot for a scene, so the road ahead is read without gaps.
@@ -797,6 +837,8 @@ func _schedule(v: Array, moving: bool) -> void:
 	spot["leg_van"] = van_due
 	spot["leg"] = _van_leg
 	spot["kind"] = kind
+	if request != null:
+		spot["street_promise"] = request
 	_pending = spot
 	if van_due:
 		_van_stage = VanStage.PREPARED
@@ -1377,13 +1419,19 @@ func caught_paint(paint: Color) -> void:
 ## The kind of this size that waits for a spot: drawn by the shares among the kinds the player has not
 ## just seen, kept until one is seen. "" while they all rest.
 func _due_kind(major: bool) -> String:
-	if not major and not _promised.is_empty():
+	if not major and not _promises.is_empty():
 		var open := _small_shares()
-		for kind: String in _promised:
-			if float(open.get(kind, 0.0)) > 0.0 and _recency.rested(_exposure_family(kind)):
-				return kind
-		_clear_drive_treat()
-		_promised = []  # seen a moment ago, or not at this hour
+		while not _promises.is_empty():
+			var request := _active_promise()
+			var any_open := false
+			for kind: String in request.kinds + request.fallback:
+				if float(open.get(kind, 0.0)) > 0.0:
+					any_open = true
+					if _recency.rested(_exposure_family(kind)):
+						return kind
+			if any_open and not request.fallback.is_empty():
+				return ""  # the mission can wait for one of its families to rest
+			_resolve_promise(request)
 	if major and _clock < _caught_until and _recency.rested(_exposure_family(CAUGHT)):
 		return CAUGHT
 	var queued: String = _next_kind[major]
@@ -1487,6 +1535,9 @@ func place(from: Vector2, heading: Vector2, near: bool, at := Vector2.INF, kind 
 	if spot.is_empty():
 		_finish_exposure(kind)
 		return false
+	var request := _active_promise()
+	if request != null and request.matches(kind):
+		spot["street_promise"] = request
 	Exposure.report(&"crash_scenes", _exposure_family(kind), _exposure_id, Exposure.Stage.PREPARED)
 	return _place_prepared(spot, from, kind)
 
@@ -1778,6 +1829,8 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 	scene = {"e": e, "lane": lane, "s0": s0, "mid": lay["mid"], "drivers": drivers, "people": lay["people"],
 			"important": important, "age": 0.0, "life": _rng.randf_range(life.x, life.y), "talk": 0.6,
 			"turn": 0, "street": street, "kind": kind}
+	if spot.has("street_promise"):
+		scene["street_promise"] = spot["street_promise"]
 	if is_skit:
 		scene["skit_lay"] = lay
 		scene["skit_ending"] = spot["ending"]

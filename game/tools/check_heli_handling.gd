@@ -6,7 +6,7 @@ extends SceneTree
 ##  2. the same with a car on the sling (the rope and the car hang under it);
 ##  3. letting go at full speed stops within the limit, and dropping to a quarter stick slows;
 ##  4. back stick brakes forward flight before slow reverse, with fine control near centre;
-##  5. sinking on purpose towards a low roof ahead: no lift fights it;
+##  5. sinking on purpose onto a low roof: no lift fights it or raises it after contact;
 ##  6. hovering next to the tower: no lift;
 ##  7. forward flight into the tower from a standstill climbs over it;
 ##  8. held left keeps turning with the camera behind it, release settles the camera, and up
@@ -32,7 +32,7 @@ const STOP_LIMIT := 0.4
 const LOADED_STOP := 0.69
 const EASE_LIMIT := 1.2
 const BACK_LIMIT := 10.0
-## The tower: x 200..230, z -15..15, TOWER m tall; a low roof (LOW m) at x 120..150.
+## The tower: x 200..230, z -15..15, TOWER m tall; a low roof (LOW m) at x 120..190.
 const TOWER := 120.0
 const LOW := 20.0
 
@@ -47,7 +47,7 @@ static func _top(x: float, z: float, r: float, low := false) -> float:
 	var h := 0.0
 	if x + r >= 200.0 and x - r <= 230.0 and z + r >= -15.0 and z - r <= 15.0:
 		h = TOWER
-	if low and x + r >= 120.0 and x - r <= 150.0 and z + r >= -15.0 and z - r <= 15.0:
+	if low and x + r >= 120.0 and x - r <= 190.0 and z + r >= 85.0 and z - r <= 115.0:
 		h = maxf(h, LOW)
 	return h
 
@@ -76,6 +76,8 @@ func _run() -> void:
 	await _no_lift()
 	_heading_steering()
 	_reverse()
+	_lift_speed()
+	_shadow_heading()
 	_check_searchlight()
 	_bodies()
 	if bad.is_empty():
@@ -200,26 +202,50 @@ func _quarter() -> void:
 	h.free()
 
 
-## 5: slow at 30 m towards the 20 m roof at x 120..150, sinking from x 112: it may come down onto it.
+## 5: already descending as the skids reach the roof, then staying down while moving.
 func _sink_onto_low_roof() -> void:
 	var h := _heli(true)
 	await process_frame
-	h.place(Vector3(60, 30.0, 0), -PI * 0.5, 30.0)
+	h.place(Vector3(120, LOW + 0.15, 100), -PI * 0.5, LOW + 0.15)
 	h._launching = false
 	h.vel = Vector3(8.0, 0, 0)
-	await process_frame
+	h.vy = -11.0
 	h.steer(Vector2(0.0, -0.25))
-	var t := 0.0
-	var over := INF
-	while h.global_position.x < 145.0 and t < 30.0:
-		h.climb = -1.0 if h.global_position.x > 112.0 else 0.0
-		h._physics_process(DT)
-		t += DT
-		if h.global_position.x > 135.0:
-			over = minf(over, h.global_position.y - LOW)
-	print("check_heli_handling: sinking onto a low roof: %.1f m over it near its far side" % over)
-	if over > 4.0:
-		bad.append("sinking onto a %.0f m roof: still %.1f m over it (a lift fought the sink)" % [LOW, over])
+	h.climb = -1.0
+	h._physics_process(DT)
+	if h.surface != LOW or h.height_above > 0.001:
+		bad.append("holding down did not set the skids on the low roof")
+	else:
+		var start_x := h.global_position.x
+		var rise := 0.0
+		for i in 180:
+			h._physics_process(DT)
+			rise = maxf(rise, h.height_above)
+		if h.surface != LOW or h.global_position.x - start_x < 10.0 or rise > 0.05:
+			bad.append("holding down while sliding over the roof: rose %.2f m after contact" % rise)
+	h.free()
+
+
+## Lift may slow a small stick input near a tower, but may never speed it up.
+func _lift_speed() -> void:
+	var h := _heli()
+	var p := Vector3(190, Heli.CRUISE, 0)
+	var want := Vector3.RIGHT * (Heli.LIFT_MOVING + Heli.LIFT_SLOWEST * Heli.MAX_SPEED) * 0.5
+	h._lift_step(p, want, DT)
+	var slowed := h._lift_slow(p, want, Heli.MAX_SPEED)
+	if h.lift_y <= p.y or h._lift_hit == INF or slowed.length() > want.length() + 0.01:
+		bad.append("lift near a tower: asked for %.2f m/s, got %.2f m/s" % [want.length(), slowed.length()])
+	h.free()
+
+
+func _shadow_heading() -> void:
+	var h := _heli()
+	for yaw in [0.0, PI * 0.5]:
+		h.place(Vector3(0, Heli.CRUISE, 0), yaw, Heli.CRUISE)
+		h._update_shadow(0.0, 0.0)
+		var shadow := h._shadow.global_transform.basis
+		if shadow.z.length() <= shadow.x.length() or not shadow.z.normalized().is_equal_approx(h.basis.z):
+			bad.append("the shadow's long axis did not follow the nose at yaw %.0f" % rad_to_deg(yaw))
 	h.free()
 
 
@@ -469,7 +495,7 @@ func _no_lift() -> void:
 	h = _heli(true)
 	h.auto_lift = false
 	await process_frame
-	h.place(Vector3(135, LOW, 0), 0.0, LOW - 1.0)
+	h.place(Vector3(135, LOW, 100), 0.0, LOW - 1.0)
 	var high := 0.0
 	for f in 180:
 		h._physics_process(DT)
