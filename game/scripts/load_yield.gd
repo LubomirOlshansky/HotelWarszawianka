@@ -507,8 +507,8 @@ static func begin() -> void:
 
 ## Vulkan hands graphics memory to the engine in blocks of up to 256 MB, and a phone clears each one as it gives it. The
 ## city after a launch fills its blocks nearly to the brim, so the next block came with the first map sectors of the
-## drive, and the game stood still until it was there: the likely cause of the 65 to 150 ms stop about 4 s in on the
-## Nothing Phone (2027-01-02). Room for that growth is asked for here, under the loading bar, and given back,
+## drive, and the game stood still until it was there: 64 to 92 ms about 3.5 s in on the Nothing Phone, more on a new
+## player's first drive (2027-01-02). Room for that growth is asked for here, under the loading bar, and given back,
 ## all but the last piece: an empty block would go back too. Only what a drive takes in its first seconds anyway.
 const ROOM_MB := 64
 static var _room := RID()
