@@ -301,8 +301,11 @@ var _vehicle_button: Button
 var flight_access := Callable()
 var _vehicle_locked := false
 const LOCKED_ALPHA := 0.45
-static var LOCKED_HELI: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked")
-static var LOCKED_HELI_MAP: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked_map")
+## Asked for when shown: a value here would read the whole lines file while the scripts load.
+static var LOCKED_HELI: Array:
+	get: return preload("res://scripts/first_steps.gd").words("fm_heli_locked")
+static var LOCKED_HELI_MAP: Array:
+	get: return preload("res://scripts/first_steps.gd").words("fm_heli_locked_map")
 var _phone_button: Button
 ## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
 var phone_badge := 0

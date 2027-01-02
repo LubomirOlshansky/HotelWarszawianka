@@ -23,7 +23,7 @@ signal chosen(what: StringName, options: Dictionary)
 const Icons := preload("res://scripts/padel3d/menu_icons.gd")
 const Lang := preload("res://scripts/lang.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
-const WORDS_PATH: String = "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const GROUP: String = "padel3d"
 ## The five pairs' own lines: how they play, and what they say after a match.
 const PAIR_GROUP: String = "padel_pairs"
@@ -344,14 +344,12 @@ func words(key: String, repl: Dictionary = {}) -> String:
 
 static func _load_words() -> Dictionary:
 	var words := {}
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORDS_PATH))
-	if d is Dictionary:
-		for l: Variant in ((d as Dictionary).get(GROUP, []) as Array) + ((d as Dictionary).get(PAIR_GROUP, []) as Array):
-			if l is Array and (l as Array).size() >= 3 and (l as Array)[2] is Dictionary:
-				var k: String = str(((l as Array)[2] as Dictionary).get("only", ""))
-				if not words.has(k):
-					words[k] = []
-				(words[k] as Array).append([str((l as Array)[0]), str((l as Array)[1])])
+	for l: Variant in LinesFile.lines(GROUP) + LinesFile.lines(PAIR_GROUP):
+		if l is Array and (l as Array).size() >= 3 and (l as Array)[2] is Dictionary:
+			var k: String = str(((l as Array)[2] as Dictionary).get("only", ""))
+			if not words.has(k):
+				words[k] = []
+			(words[k] as Array).append([str((l as Array)[0]), str((l as Array)[1])])
 	return words
 
 

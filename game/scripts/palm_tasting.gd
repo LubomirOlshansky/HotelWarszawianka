@@ -27,7 +27,7 @@ extends RefCounted
 ##
 ## Words: dialogue.json group "palm_tasting".
 
-const WORDS_PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const GROUP := "palm_tasting"
 
 enum Phase {IN, HELLO, CHEW, MLASK, VERDICT, DRUM, GRADE, FAN, SELFIE, CARD, DONE}
@@ -123,14 +123,12 @@ static func say(tag: String) -> Array:
 ## Every line of `tag` (a tag may hold several).
 static func lines_of(tag: String) -> Array:
 	if _words.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORDS_PATH))
-		if d is Dictionary:
-			for l: Variant in (d as Dictionary).get(GROUP, []):
-				if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary:
-					var k := str((l[2] as Dictionary).get("only", ""))
-					if not _words.has(k):
-						_words[k] = []
-					(_words[k] as Array).append([str(l[0]), str(l[1])])
+		for l: Variant in LinesFile.lines(GROUP):
+			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary:
+				var k := str((l[2] as Dictionary).get("only", ""))
+				if not _words.has(k):
+					_words[k] = []
+				(_words[k] as Array).append([str(l[0]), str(l[1])])
 	return _words.get(tag, [])
 
 
