@@ -5852,8 +5852,8 @@ static func _corn_lies(taken: PackedVector3Array, at: Vector3, bar: Vector3) -> 
 
 
 ## The end of a flight where nobody lies yet, else the roomiest one tried; it joins `taken`. A scooter
-## (`bar`: from its middle to its wheels' end; for a sitter from his feet to his middle) also keeps both its ends out of a wall or a fence beside it:
-## the flight's own wall test looks only ahead.
+## (`bar`: from its middle to its wheels' end; for a sitter from his feet to his middle) also keeps its
+## ends out of a wall or a fence beside it: the flight's own wall test looks only ahead.
 func _corn_spot(from: Vector3, delta: Vector2, reach: float, taken: PackedVector3Array, bar: Vector3, walls := false) -> Vector3:
 	var best := from
 	var room := -1.0
@@ -5865,16 +5865,22 @@ func _corn_spot(from: Vector3, delta: Vector2, reach: float, taken: PackedVector
 		side = -side
 	for how: Vector2 in CORN_TRIES:
 		var at := _corn_end(from, delta.rotated(how.x) * how.y, reach)
+		var stuck := false
 		if walls and map != null and is_inside_tree():
-			for out: Vector3 in [bar * 1.3, bar * -1.3]:  # the grips and the wheels' width too
-				var hit := BikeRiders.wall_hit(get_world_3d().direct_space_state, at + Vector3.UP * 0.45, at + out + Vector3.UP * 0.45, 0.0)
-				if not hit.is_empty():
-					at -= out * (1.0 - Vector2(hit.position.x - at.x, hit.position.z - at.z).length() / out.length())
+			# The grips (at the front, across), the front wheel and the tail; a second look after the push.
+			var front := Vector3.UP.cross(bar).normalized()
+			for out: Vector3 in [bar * -1.1 + front * 0.6, bar * 0.7 + front * 0.7, bar * 0.7 - front * 0.7]:
+				at -= out * _corn_into(at, out)
+			for out: Vector3 in [bar * -1.1 + front * 0.6, bar * 0.7 + front * 0.7, bar * 0.7 - front * 0.7]:
+				if _corn_into(at, out) > 0.02:
+					stuck = true
 		var near := INF if car == Vector2.INF else (Vector2(at.x, at.z) - car).dot(side) - _car_half.x + CORN_ROOM - CORN_BAR
 		for other in taken:
 			near = minf(near, Vector2(other.x - at.x, other.z - at.z).length() + other.y)
 			if bar != Vector3.ZERO:
 				near = minf(near, Vector2(other.x - at.x + bar.x, other.z - at.z + bar.z).length() + other.y + CORN_BAR_LESS)
+		if stuck:
+			near = 0.0
 		if near > room:
 			best = at
 			room = near
@@ -5882,6 +5888,12 @@ func _corn_spot(from: Vector3, delta: Vector2, reach: float, taken: PackedVector
 			break
 	_corn_lies(taken, best, bar)
 	return best
+
+
+## The share of `out`, from a scooter's middle to one of its ends, that lies behind a wall or a fence.
+func _corn_into(at: Vector3, out: Vector3) -> float:
+	var hit := BikeRiders.wall_hit(get_world_3d().direct_space_state, at + Vector3.UP * 0.45, at + out + Vector3.UP * 0.45, 0.0)
+	return 0.0 if hit.is_empty() else 1.0 - Vector2(hit.position.x - at.x, hit.position.z - at.z).length() / Vector2(out.x, out.z).length()
 
 
 func _corn_route_clear(from: Vector3, to: Vector3, reach: float) -> bool:
