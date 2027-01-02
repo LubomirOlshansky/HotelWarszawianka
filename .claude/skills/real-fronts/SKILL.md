@@ -11,25 +11,30 @@ knows each house. The first streets: Sawa on Marszałkowska, Krucza, Aleje Jeroz
 ## A piece
 
 A piece is 4 to 5 neighbouring houses on one side of a street, their street face up to about 10.5 m. Masses, roofs, yards, side streets and everything higher stay
-as they are. One thread and one PR a piece or a few pieces of one street.
+as they are. One thread and one PR a piece or a few pieces of one street. A batch is 6 to 10 houses and gets one bake.
 
 1. **Photos.** `python3 -I tools/front_strips.py NAME X,Z X,Z` (the street's centre line in game metres) writes `refs/fronts/NAME/`: which building stands on which
    metre, and straightened 24 m strips from open Mapillary photos with dates. Open every strip, and a few uncut photos where depth matters. Newest daylight wins;
    look for a night photo too.
 2. **Write the wall down**, house by house, left to right in metres: the order of openings and shops, their real widths, the depth of overhangs and passages, colours
    by day and by night, the **one thing** a local would name the house by, and what is wrong in our game today (a before picture, day and night, same spots).
-   A cheaper model or Codex may write it; compare it with the strip before anything is built from it.
+   A cheaper model or Codex may write it. Before the build a **second reader** checks it against the best original photo, not only the strip: the rhythm of the bays,
+   which windows the entrance is under, the wall colour, the head heights. What the photo hides is written as unknown.
 3. **One Codex build** (skill `codex`) on a brief that holds all of it, because the builder has no memory of the street:
    - the facts of step 2, the pictures' paths, and "photos win over the text";
    - what must be there per house, and what to remove (invented shops, awnings, balconies);
    - the limits: at most about 2,000 more triangles a house, no new material, texture, node, light, draw call or per-frame code, nothing changed in
      `building.gdshader`, new kit functions only added, no map or chain data, no git, no bake; every removal listed with its reason;
    - its own look without a renderer (a small software render of the triangles beside the photo, two corrections), and the checks at the end.
-4. **Bake and look.** Bake, then about 11 spots along the piece from behind the car, both directions, by day and with `--time=night --clock=20:00`
-   (`--time=night` alone leaves the city clock at midday, and nobody stands at the shops). Count draws and triangles before and after.
-5. **Judge.** Agent `street-critic` beside the photos, then agent `crooked-check`, which is not told what changed. Bar: **4 of 5 for known and for ground floor on
-   each 20 m**. Two or three rounds, then stop: later rounds cost as much and move one piece each. Critics differ by a point on near-equal pictures, so work from
-   the list of fixes, not the number. Still under the bar: it goes in only on F's yes, with the picture.
+4. **Correct on the preview, without a bake.** `game/tools/front_stage.gd` (its header has the command) draws only the named houses from behind the car, day and
+   night: 8 houses and 16 pictures took 94 s. It does not show chain signs, ground height or anything in the street, so tell a critic that, or it asks for things
+   that already exist. A fault that repeats is fixed in the shared part, not in each house.
+5. **Bake once, look and judge.** Bake the batch, then about 11 spots along each piece from behind the car, both directions, by day and with
+   `--time=night --clock=20:00` (`--time=night` alone leaves the city clock at midday, and nobody stands at the shops). Count draws and triangles before and after.
+   Agent `street-critic` beside the photos, then agent `crooked-check`, which is not told what changed. Bar: **4 of 5 for known and for ground floor on each 20 m**.
+   The rounds: one fix on the preview, one look in the city, one last fix if needed and a fresh look after it; then stop. Later rounds cost as much and move one
+   piece each. Critics differ by a point on near-equal pictures, so work from the list of fixes, not the number. Still under the bar: it goes in only on F's yes,
+   with the picture.
 6. **PR** as any map change (change note, crooked check, audit GO). One sheet for F: the real street, ours before, ours now, day and night.
 
 ## What the shops need
