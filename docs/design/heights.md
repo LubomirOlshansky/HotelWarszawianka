@@ -185,8 +185,9 @@ A second critique (Codex Astra) and PR 1's first run changed these details:
 - **Where:** in Godot, not in `bake_structures.py`: `_make_seams` runs last in `_freeze_heights`, on
   the final pieces (after every Python pass and the footbridge lifts), and its quads are saved in
   `index.res` like every other store (`_seams`, `_seam_cells`; `bake_city` compares them). One
-  WorkerThreadPool task a piece, joined in piece order: the same seams on any core count, ~6.4 s
-  for 34,431 quads on 4 cores (runtime path only; the phone loads them).
+  piece after another on the calling thread, ~22 s for 35,048 quads (runtime path and bake only;
+  the phone loads them). Until 2027-01-02 one WorkerThreadPool task a piece, ~7 s, whose workers
+  died with signal 11 in `_seam_gather` on CI now and then; the output is the same, float for float.
 - **Rule:** a side sample looks out only where another piece's corridor at about its level lies
   within 4.5 m ahead, and needs the ground right past the edge more than 0.5 m under it (the walk's
   FALL is 1 m; Poniatowski's approaches leave slits over 1.1 and 1.75 m drops that `FILL_SEAM` held);
