@@ -723,9 +723,11 @@ func _points() -> Array:
 
 func _title() -> String:
 	var r: Dictionary = routes[route]
+	var words: Array = r["name"]
+	var name_title := Language.pick(str(words[0]), str(words[1])).to_upper()
 	if kebab_leg:
-		return "%s · KEBAB" % String(r["name"][0]).to_upper()
-	return "%s · %d/%d" % [String(r["name"][0]).to_upper(), bar + 1, (r["stops"] as Array).size()]
+		return "%s · KEBAB" % name_title
+	return "%s · %d/%d" % [name_title, bar + 1, (r["stops"] as Array).size()]
 
 
 # --- the kebab stop (docs/design/crawl-kebab.md) ------------------------------------------------

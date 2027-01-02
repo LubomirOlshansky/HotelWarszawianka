@@ -33,9 +33,16 @@ The pasaż behind the Eastern Wall dressed for Christmas: what makes it read, in
 | Neon fir | -127, 68.4 | 5.6 m, r 2.1 m |
 | Bench, orange ball, gold half | -121.4/66.6, -112.4/64.9, -118.2/63.9 | ball r 1.0, half r 1.05 |
 | Bauble benches | -97/75.6, -69.6/83.2 | r 1.75, tipped 24° |
-| LED curtains | Sawa -38..-31, 1..9; Junior 73..80; Wars -104.5..-99.5 | 0.4-4.6 m up |
+| LED curtains | Sawa −49.55 to −45 and 2.30 to 10.34, Junior 79 to 88.05, Wars −119.50 to −114.14 | 27.0 m and 123 LED strands on clear glass |
 | Flat neon firs on Wars | -109.2, -134 | 4.5 m |
 | Heart, cane, ring | -141, -151, -162 | 2.4 m on posts |
+
+3D check: refs/dtc/3dtiles/dtc_top.png 2026-12-01 (the 3D view was flown in summer, so it shows the passage without its decorations; their sizes come from F's six night photos)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| decorations | none mapped (set up for one season) | an empty paved passage between the stores and Złota 11 | match: nothing permanent is added, every piece stands on the open paving |
+| LED curtains | none mapped | the stores' flat back glass | match: flat on the glass of `dtc`, no volume of their own |
 
 ## 3. Facade: cafés and signs (parodies, warsaw-tone)
 
@@ -46,6 +53,13 @@ real kebab bar. KISIEL SUSHI on Kiseki's pavilion (outline 1). Words on fronts n
 PO CZESKU (the Czech pub under the tower), WŁOSKI ZASTÓJ, KAWIARNIA RELAKS (Scena Relax's strip),
 KOSMOSIK (the café on Zgoda). A named shop's bays are always lit in its colour, a string of warm
 bulbs under the fascia where the photos show one.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| looking south | the walk towards Widok | 0 | refs/pasaz-wiecha-2026/f-photos/IMG_8435.jpg, refs/pasaz-wiecha-2026/f-photos/IMG_8434.jpg | yes | The fir, the orange ball and the gold half-bauble by Wars, stars on the masts. |
+| looking north | the walk towards Świętokrzyska | 180 | refs/pasaz-wiecha-2026/f-photos/IMG_8433.jpg | yes | The blue tinsel frame, LED curtains on the stores' glass, the cafés' lit fronts on the other side. |
+| the frame and the tunnel | the middle of the passage | 0 | refs/pasaz-wiecha-2026/f-photos/IMG_8429.jpg, refs/pasaz-wiecha-2026/f-photos/IMG_8425.jpg | yes | The three stores' photo frame, the five neon outlines of the gingerbread man. |
+| the bauble bench | the beds by Złota 11 | 90 | refs/pasaz-wiecha-2026/f-photos/IMG_8432.jpg | no | The purple and gold ball on its platform. |
 
 ## 4. Roof
 
@@ -72,6 +86,23 @@ cable runs down its mast's face to the foot. By night every M_LAMP part glows (t
 curtains, the cafés' bays); by day the same colours read as painted. Always on until the seasons
 plan (S0) switches them after 6 January.
 
+## Night and hours
+
+Night check: refs/pasaz-wiecha-2026/f-photos/IMG_8433.jpg 2026-11-22
+
+Family: neon and letters, screens and shop glass
+
+Profile: glass_lantern
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | the shooting stars on every Y mast | cool white with a gold heart | dusk to dawn | `M_LAMP` strands |
+| letters | the tunnel, the fir and the frames in the middle of the passage | five tube colours, yellow, red, blue | dusk to dawn | `M_LAMP` tubes |
+| screen | LED curtains on the stores' back glass | cool white | dusk to dawn | `M_LAMP` glow quad and strands |
+| lobby | café fronts and strings under the fascias of Złota 11 | warm white | dusk to dawn | `M_LAMP` bulbs |
+
+By day and in rain: the same colours read as painted, and wet paving doubles the lights.
+
 ## 8. People
 
 Standing (crowds.gd `wiecha`, up to 44): two or three at each decoration taking photos or posing
@@ -82,7 +113,7 @@ round the decorations, the stores' side one through the gingerbread man. Both fo
 ## 9. Detail level and budget
 
 L3 for the hero pieces (the stars, the tunnel, the fir), L1 for the curtains and shapes. Triangle
-budget 27000 (measured 26,230; `check_mesh_quality.gd`): an exception to the L3 cap, as Jarmark's,
+budget 27000 (measured 26,240 by `check_mesh_quality.gd`), an exception to the L3 cap, as Jarmark's,
 since it is a whole 250 m street of decorations in one site, 22 stars alone about 14,000; +0 draw
 calls.
 
@@ -96,5 +127,5 @@ calls.
 | tinsel | blue board in a lavender border, bulbs | 2.6 x 3.0 m | 13.6, 66.9 | M_LAMP | the blue frame |
 | fir | eight half-fins, yellow and red tubes, film | 5.6 m, r 2.1 m | -127, 68.4 | M_LAMP | the neon fir |
 | baubles | opened striped ball, rim, bench | r 1.75 m, tipped 24° | -97/75.6, -69.6/83.2 | M_LAMP purple and gold | bauble benches |
-| curtains | glow quad and LED strands | 5-8 m long, 0.1-4.6 m | stores' glass | M_LAMP | LED curtains |
+| curtains | glow quad and LED strands | 4.55–9.05 m long, 0.1–4.6 m high | stores' glass | M_LAMP | LED curtains |
 | shapes | tubes on posts | 2.4 m | -141, -151, -162 | M_LAMP, metal | heart, cane, ring |

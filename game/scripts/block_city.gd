@@ -778,6 +778,9 @@ static func _vehicle_blocks(st: SurfaceTool, arrays: Array, cell: Vector3, shape
 	var looks := {}        # the block and its face (Vector4i) -> how much of it each look covers, then the vertex whose look won
 	var first := {}        # a look (colour and tag, hashed) -> the first vertex that has it
 	var full := {}         # Vector3i -> true
+	# Sample just inside the skin. A large inset can carry an inward-facing lip
+	# through its narrow trim and put a dark block in front of the paint.
+	var inset := minf(cell.x, minf(cell.y, cell.z)) * 0.2
 	# A lamp stands a little proud of the body: it takes the body's own end face, no cube of its own.
 	var nose := INF
 	var tail := -INF
@@ -810,7 +813,15 @@ static func _vehicle_blocks(st: SurfaceTool, arrays: Array, cell: Vector3, shape
 		if family and (part == 9 or part == 10 or (part == 1 and uv[i].y <= -32.0)):
 			continue   # the dressing of a few
 		var steps := clampi(ceili(sqrt(area) * 2.0 / (cell.x * 0.35)), 1, 64)
-		var weight := area / (steps * steps) * (5.0 if part in LAMPS else (3.0 if _is_glass(col[i]) else 1.0))
+		var weight := area / (steps * steps)
+		# At this resolution the faces of recesses and trim share voxels with the
+		# outer skin. Keep the paint and its narrow stripes legible alongside the glass and lamps.
+		if part in LAMPS:
+			weight *= 5.0
+		elif part == Models.HERO or _is_glass(col[i]):
+			weight *= 3.0
+		if part == Models.HERO and accent.a > 0.0 and col[i].is_equal_approx(accent):
+			weight *= 2.0
 		var look_id := [col[i], uv[i]].hash()
 		first.get_or_add(look_id, i)
 		var axis := n.abs().max_axis_index()
@@ -822,7 +833,7 @@ static func _vehicle_blocks(st: SurfaceTool, arrays: Array, cell: Vector3, shape
 						continue
 					var fu := (u + (0.333 if half == 0 else 0.667)) / steps
 					var fv := (v + (0.333 if half == 0 else 0.667)) / steps
-					var p := a + (b - a) * fu + (c - a) * fv - n * 0.12
+					var p := a + (b - a) * fu + (c - a) * fv - n * inset
 					if part in LAMPS:
 						p.z = clampf(p.z, nose, tail)
 					var k := Vector3i(floori(p.x / cell.x + 0.5), floori(p.y / cell.y), floori(p.z / cell.z))

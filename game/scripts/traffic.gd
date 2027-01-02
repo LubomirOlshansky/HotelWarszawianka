@@ -53,6 +53,7 @@ const LaneMove := preload("res://scripts/lane_move.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const SirenWay := preload("res://scripts/siren_way.gd")
 const Lorries := preload("res://scripts/lorries.gd")
+const NearCars := preload("res://scripts/near_cars.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
 ## Direction from the driver's seat. Hazards request both sides on the same local beat.
@@ -650,13 +651,7 @@ const LAMP_OFF := Color("#2a2c2e")
 const HALO := [Color(1.0, 0.08, 0.04, 0.9), Color(1.0, 0.45, 0.02, 0.85), Color(0.1, 1.0, 0.3, 0.8)]
 
 
-class Driver:
-	var active := false
-	var generation := 0
-	var kind := 0
-	var slot := -1
-	## This frame's render row only. The pool, AI and collision bodies keep slot.
-	var row := -1
+class Driver extends NearCars.Row:
 	## Rivals: their own car model, never despawned.
 	var node: Node3D
 	var persistent := false
@@ -792,7 +787,6 @@ class Driver:
 	var hit_offset := 0.0
 	var hit_room := 0.0
 	var hit_retry := 0.0
-	var hit_shift := Vector3.ZERO
 	var hit_velocity := Vector3.ZERO
 	var held := false
 	var still := 0.0
@@ -810,7 +804,6 @@ class Driver:
 	## scripts that name each other in their fields are both held in memory (tools/check_load_memory.gd).
 	var recovery: RefCounted
 	var squeeze := 0.0
-	var pos := Vector3.ZERO
 	var yaw := 0.0
 	var clip := 1.0
 	var visible := false
@@ -1134,6 +1127,15 @@ class Driver:
 
 	## Bind the identity as well as the height so recycling the driver releases
 	## its old caption, even when the next car gets the same slot and kind.
+	## Its share of the town's speed, for a street scene that borrows it: x with the town's manners on, y with them off
+	## (`_drive` reads only one of the two). A scene sets both and hands back what it found.
+	func pace() -> Vector2:
+		return Vector2(speed_factor, manner_base_speed)
+
+	func set_pace(share: Vector2) -> void:
+		speed_factor = share.x
+		manner_base_speed = share.y
+
 	func speech_anchor(height: float) -> Callable:
 		return _speech_mouth.bind(generation, slot, kind, height)
 
@@ -1274,6 +1276,7 @@ var body_upgrade_pending := false
 var _beam_mm: Array[MultiMesh] = []
 var _beam_mmi: Array[MultiMeshInstance3D] = []
 var _buf: Array[PackedFloat32Array] = []
+var _near_cars := NearCars.new()
 var _brake_visuals: Array[Driver] = []
 var _free_slots: Array[PackedInt32Array] = []
 var _scene_police_driver: Driver
@@ -1595,6 +1598,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		add_child(mmi)
 		_mm.append(mm)
 		_buf.append(buf)
+		if k == Kind.CAR:
+			await _near_cars.setup(self, mmi, cars_box)
 		var slots := PackedInt32Array()
 		var shared: int = POLICE_SCENE_SLOT if k == Kind.POLICE else POOL[k]
 		for i in range(shared - 1, -1, -1):
@@ -2363,9 +2368,14 @@ func through_lens() -> bool:
 	return _lens
 
 
-## Through a street-level lens `p` is past LENS_SEEN m: something new may stand there though it is in the picture.
+## The clear road depth used when placing or removing vehicles and scenes.
+func lens_birth() -> float:
+	return _lens_birth if street_view else LENS_SEEN
+
+
+## Past the clear stretch of road, a scene may appear in the haze.
 func beyond_sight(p: Vector3) -> bool:
-	return _lens and (p - _cam_o).dot(_cam_forward) > LENS_SEEN
+	return _lens and (p - _cam_o).dot(_cam_forward) > lens_birth()
 
 
 func on_screen(p: Vector3, height: float) -> bool:
@@ -2631,7 +2641,8 @@ func _try_spawn(anywhere: bool) -> bool:
 	# (crazy_route.gd); the draw is made first, so the dice stay the same for every other spawn.
 	if not loud and crazy_count < crazy_target and cls <= 2 and kind != Kind.BUS and _crazy_rng.randf() < CRAZY_CHANCE \
 			and graph.node_scc[graph.e_b[e]] != 0:
-		if pasat_count == 0 and cls <= 1 and _crazy_rng.randf() < CRAZY_PASAT_SHARE and not _free_slots[Kind.TAXI].is_empty():
+		if pasat_count == 0 and cls <= 1 and _crazy_rng.randf() < CRAZY_PASAT_SHARE \
+				and not _free_slots[Kind.TAXI].is_empty() and pasat_on_street() == null:
 			kind = Kind.TAXI
 			shapes = Models.TRAFFIC[kind]
 			shape = Models.TAXI_PASAT
@@ -2890,6 +2901,8 @@ var _spawn_generation := 0
 
 ## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
 func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, relocating := false) -> void:
+	if d.active and d.kind == Kind.CAR:
+		_near_cars.drop(d)
 	d.width_scale = 1.0
 	_clear_hit(d)
 	_lane_moves.detach(d)
@@ -3030,6 +3043,8 @@ func _release(d: Driver) -> void:
 		_lane_cars[d.reg].erase(d)
 	d.reg = -1
 	d.active = false
+	if d.kind == Kind.CAR:
+		_near_cars.drop(d)
 	if d.loud:
 		d.loud = false
 		loud_count -= 1
@@ -3106,6 +3121,25 @@ func add_ghost(e: int, lane: int, s: float) -> Driver:
 	d.length = 4.0
 	_start(d, e, lane, s)
 	return d
+
+
+## The one Pasatini shared by roaming traffic, the pursuit and its caught scene.
+func pasat_on_street() -> Driver:
+	for d in _active:
+		if d.active and d.kind == Kind.TAXI and d.shape == Models.TAXI_PASAT:
+			return d
+	return null
+
+
+## Scripted scenes can replace a roaming Pasatini once it is out of the picture.
+func make_room_for_pasat() -> bool:
+	var d := pasat_on_street()
+	if d == null:
+		return true
+	if d.persistent or birth_visible(d.pos, d.size.y, d.length * 0.5):
+		return false
+	remove(d)
+	return true
 
 
 func remove(d: Driver) -> void:
@@ -3790,10 +3824,12 @@ static func _pull_room(o: Driver, brake: float) -> float:
 func body_in(d: Driver, at: Vector3, yaw: float, size: Vector3) -> bool:
 	var fwd := Vector2(-sin(yaw), -cos(yaw))
 	for o in _active:
-		var rel := Vector2(o.pos.x - at.x, o.pos.z - at.z)
-		if o == d or o.ghost or rel.length_squared() > 100.0 or absf(o.pos.y - at.y) > 2.5:
+		var at_o := o.pos + o.hit_shift
+		var rel := Vector2(at_o.x - at.x, at_o.z - at.z)
+		if o == d or o.ghost or rel.length_squared() > 100.0 or absf(at_o.y - at.y) > 2.5:
 			continue
-		if _sat(fwd, size.z, size.x, Vector2(-sin(o.yaw), -cos(o.yaw)), o.length, o.size.x, rel, 0.0):
+		var yaw_o := o.yaw + o.hit_yaw
+		if _sat(fwd, size.z, size.x, Vector2(-sin(yaw_o), -cos(yaw_o)), o.length, o.size.x, rel, 0.0):
 			return true
 	return false
 
@@ -5677,6 +5713,8 @@ func _drive(d: Driver, dt: float) -> void:
 			approach = Manners.plain_bypass(self, d, lead_parked, leader_gap, player_gap, gap, controlled, dt)
 		if approach != -INF:
 			gap = approach
+		elif crossing_ahead(d):
+			d.blocked = 0.0
 		elif not d.ghost and d.v >= 0.5 and player_gap < 30.0 and player_gap <= gap + 0.01 \
 				and Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V:
 			# A clear start (F 2026-12-14): rolling up to the player's standing car, it moves over
@@ -5828,12 +5866,8 @@ func _drive(d: Driver, dt: float) -> void:
 		d.v = minf(d.v, rub if rub >= 0.0 else maxf(lead_v, 0.0) * 0.5)
 	var applied_accel := (d.v - v_was) / maxf(dt, 0.001)
 	d.accel_now = applied_accel
-	var brake_visual_active := d.town_brake_lamp or d.brake_pitch > 0.0
-	if manners and d.visible and (applied_accel <= Manners.BRAKE_THRESHOLD or brake_visual_active \
-			or (d.v <= Manners.BRAKE_STOPPED and (dazed or recovering or gap <= MIN_GAP + 1.0))):
-		Manners.visible_brake(self, d, v_was, dazed or recovering or gap <= MIN_GAP + 1.0, dt)
-	elif brake_visual_active:
-		Manners.clear_brake_visuals(d)
+	if manners or d.town_brake_lamp or d.brake_pitch > 0.0 or (street_view and _lens and d.kind == Kind.CAR and not Tiers.blocks):
+		_road_brake_visuals(d, manners, v_was, dazed or recovering or gap <= MIN_GAP + 1.0, dt)
 	if _census_brakes and manners:
 		census_brake.call(d, v_was)
 	if _census_overtake_brakes and applied_accel < -4.0 and physical_lead != null and gap == physical_gap:
@@ -5978,6 +6012,22 @@ func _drive(d: Driver, dt: float) -> void:
 		d.recovery.travel(d, along)
 	if d.move_state >= Manners.Move.CROSS:
 		_lane_moves.placed(self, d)
+
+
+## Ordinary cars through the street lens use the same brake-lamp hold as town manners.
+func _road_brake_visuals(d: Driver, manners: bool, v_was: float, waiting: bool, dt: float) -> void:
+	var active := d.town_brake_lamp or d.brake_pitch > 0.0
+	var braking := d.accel_now <= Manners.BRAKE_THRESHOLD
+	var stopped := d.v <= Manners.BRAKE_STOPPED and waiting
+	if d.visible and (braking or active or stopped):
+		if manners:
+			Manners.visible_brake(self, d, v_was, waiting, dt)
+			return
+		if street_view and _lens and d.kind == Kind.CAR and not Tiers.blocks:
+			Manners.brake_lights(d, graph.clock, braking, stopped)
+			return
+	if active:
+		Manners.clear_brake_visuals(d)
 
 
 ## Retry off-screen landings at a bounded rate and turn back physically if the hold persists.
@@ -7085,7 +7135,11 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 			var rel := Vector2(player_pos.x, player_pos.z) - graph.point_at(e, at, graph.lane_offset(e, k))
 			if absf(rel.cross(way)) < graph.e_lw[e] * 0.5 + player_wide * 0.5:
 				var al := rel.dot(way)
-				if al > -(player_long + d.length) * 0.5 - 4.0:
+				# One coming up from behind is there by the end of the slide: look back as far as
+				# it closes in that time.
+				var closing := maxf(Vector2(player_vel.x, player_vel.z).dot(way) - d.v, 0.0) \
+						* graph.e_lw[e] / TOWN_LANE_SPEED
+				if al > -(player_long + d.length) * 0.5 - 4.0 - closing:
 					room = minf(room, al - player_tow - (player_long + d.length) * 0.5)
 					if Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V and al < BEHIND_CLEAR:
 						room = 0.0  # nor into the lane of a standing car not far ahead
@@ -8290,12 +8344,13 @@ func _write(dt := 0.0) -> void:
 				costs.beams += _drawn[k]
 		if _drawn[k] == 0:
 			continue
-		if not pitched:
+		if not pitched and k != Kind.CAR:
 			_send(_mm[k], k)
 		if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
 			# The pool material reads the flat transform, shape and lifted-car flag.
 			_send(_beam_mm[k], k)
 	if not pitched:
+		_send_cars()
 		return
 	for d in _brake_visuals:
 		if d.row < 0 or d.brake_pitch == 0.0 or d.lorry:
@@ -8318,9 +8373,17 @@ func _write(dt := 0.0) -> void:
 		buf[b + 9] = -right_x * sine
 		buf[b + 10] *= cosine
 		buf[b + 11] += right_x * (cosine - 1.0) * pivot
+	_send_cars()
 	for k in POOL.size():
-		if _drawn[k] > 0:
+		if k != Kind.CAR and _drawn[k] > 0:
 			_send(_mm[k], k)
+
+
+## The CAR beam pool has already received the real row. Only the far body can be folded now.
+func _send_cars() -> void:
+	_near_cars.upload(int(Tiers.value(Tiers.level, "lens_cars", NearCars.LIMIT)) if street_view and _lens and not Tiers.blocks else 0, _active, cam, _buf[Kind.CAR])
+	if _drawn[Kind.CAR] > 0:
+		_send(_mm[Kind.CAR], Kind.CAR)
 
 
 ## Both the body and the flat beam send the full family allocation.

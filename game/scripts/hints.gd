@@ -454,6 +454,8 @@ static func done_tags(wallet: Object) -> PackedStringArray:
 const VIEW_KEY := "view_button_v1"
 const VIEW_DRIVES := "view_button_drives_v1"
 const MAX_VIEW_DRIVES := 3
+## Seconds on the screen in one drive, however often a card hides it: the other driving hints wait behind it.
+const VIEW_LIFE := 15.0
 ## Give the road and its offers another turn when the player leaves the question unanswered.
 const CAMERA_QUESTION_LIFE := 15.0
 ## A player who keeps driving off is left alone until the next launch.
@@ -461,6 +463,7 @@ const CAMERA_QUESTION_SHOWS := 3
 var _returning := false
 var _offer_view := false
 var _counted_drive := false
+var _view_left := VIEW_LIFE
 var _ask_camera := false
 var _camera_question_t := 0.0
 var _camera_shows := 0
@@ -470,6 +473,7 @@ var _camera_question_game: Node
 func start_view_hint(wallet: Node, normal: bool) -> void:
 	_returning = wallet.has_progress() or wallet.session.has(wallet.SEEN_AT)
 	_counted_drive = false
+	_view_left = VIEW_LIFE
 	_ask_camera = normal
 	_offer_view = force == "view" or (normal and not wallet.keep.has(VIEW_KEY)
 			and int(wallet.keep.get(VIEW_DRIVES, 0)) < MAX_VIEW_DRIVES)
@@ -484,7 +488,7 @@ func acknowledge_view(wallet: Node) -> void:
 		wallet.keep_set(VIEW_KEY, true)
 
 
-func show_view(wallet: Node, hud: CanvasLayer, safe: bool) -> bool:
+func show_view(wallet: Node, hud: CanvasLayer, safe: bool, dt := 0.0) -> bool:
 	if not _offer_view or (not _returning and hud.tips_off and force != "view"):
 		return false
 	if hud.showing_view_hint():
@@ -493,6 +497,11 @@ func show_view(wallet: Node, hud: CanvasLayer, safe: bool) -> bool:
 		if not _counted_drive and force != "view":
 			_counted_drive = true
 			wallet.keep_set(VIEW_DRIVES, int(wallet.keep.get(VIEW_DRIVES, 0)) + 1)
+		_view_left -= dt
+		if _view_left <= 0.0:  # unanswered: the next drive asks again
+			_offer_view = false
+			_since = 0.0
+			hud.end_view_hint()
 		return true
 	if not safe or not hud.view_hint_ready():
 		return false
@@ -572,7 +581,7 @@ func drive(m: Node, dt: float, heli_allowed: bool) -> void:
 	var car: Node3D = m.car
 	var view_safe: bool = m._camera_source == "player" and not m.fcam.switching and absf(car.forward_speed) < STOP_FAST
 	var asking := _camera_question(m, dt, view_safe)
-	if not asking and show_view(wallet, hud, view_safe):
+	if not asking and show_view(wallet, hud, view_safe, dt):
 		return
 	if force == "view" or hud.showing_view_hint():
 		return

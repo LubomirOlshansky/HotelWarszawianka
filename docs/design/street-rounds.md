@@ -23,13 +23,17 @@ In the order of what they gave per hour on 31 December and 1 January. Start at t
 | 2 | The shared wall drawing (`building.gdshader`, `house_entrances.gd`) | 12 streets never tuned for: 5.6 to 7.5 of 12 |
 | 3 | A shared model or kit: cars, shop fronts, props | `ground_kit.gd`, `models.gd` |
 | 4 | Data along the most driven streets: ground floors, shops, signs | rows of openings per wall, about ten streets at a time |
-| 5 | A house by hand: 3 to 5 hours for 6 to 28 of them | only the first route, stops and turns, famous places, a reel's place |
+| 5 | Real fronts from photos, the first 10.5 m, 4 to 5 houses a piece (skill `real-fronts`) | Sawa, Krucza, Aleje Jerozolimskie |
+| 6 | A whole house by hand: 3 to 5 hours for 6 to 28 of them | only the first route, stops and turns, famous places, a reel's place |
+
+**A driven street that looks dull or generic gets row 5** (F, 2027-01-02). Rows 1 to 4 stay for the rest of the city, and a fault they cause is still fixed in them.
+A better blind score is not enough there: the street has to be known as itself.
 
 ## 3. A stretch or a square starts with a plan from above (F, 2026-12-31)
 
 1. Take the 3D view from above and the map, and draw the plan by squares: which street is where, what stands between the houses, monuments, stops.
 2. Mark every entrance, gate and shop on it, from street photos.
-3. For each house one word: **leave**, **type** (rows 1 to 4) or **model** (row 5), with the reason.
+3. For each house one word: **leave**, **type** (rows 1 to 4), **real** (row 5) or **model** (row 6), with the reason.
 4. List what the street lacks: shops, signs, billboards, trees, stops.
 
 Write it as text, wall by wall, left to right in metres: opening, trade, sign, awning, colours, year of the photo. Then a builder who may not see the pictures
@@ -175,3 +179,21 @@ The contact sheet rasterizes the same four paint levels onto a flat orthographic
 stays in the reserved wall rectangle, with its bottom at least 2.5 m over the pavement. The site
 survey keeps murals at least 120 m apart and screens known heritage and sacred outlines, hand
 exclusions and baked sign geometry.
+
+### The first drive and Pasaż Wiecha (1 January 2027)
+
+Five rounds on the start's route (Marszałkowska from no. 140 to Aleje, then west) and the passage behind Wars and Sawa,
+each judged from Behind by day and night. A blind critic gave 23 pairs 6.4 of 12 before and 8.3 after, none worse.
+What made the difference, and holds for the next place:
+
+- A tall glass front seen along the street folds into one grey-blue band. Shops need a full-width fascia, two colours each
+  and something that stands out over the pavement: an awning, a square sign, a lit case.
+- Display windows with figures read as a tile chart from the car. Campaign posters 3.6 m wide read as a department store.
+- A name never has two blank neighbours: an empty fascia, panel or advert board looks unfinished at once.
+- A ledge less than a metre deep under a gallery throws a saw-tooth shadow. One flush fascia of 0.40 m has none.
+- Ivy is a closed curtain with a ragged edge, never strings of leaves on a bare mesh.
+- At night every second bay lit is not enough: one dark bay beside the lane looks broken.
+- A name on a low building must face the lane that drives towards it, not only the street it stands on (Śródmieście).
+- The 6 m round the kebab pitch (−1124.5, −272) stay free of trees, benches, parked cars, bollards and people.
+
+Budgets, measured on flat ground: specs `dtc.md`, `wiecha.md`, `marsz140.md`, `scena_relax.md`, `srodmiescie.md`, `jerozolimskie_row.md`.

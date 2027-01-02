@@ -59,7 +59,7 @@
 		"next_call": 90
 	},
 	"street_moments": {
-		"_note": "The street's beat (road_rules.gd; docs/design/eventful-drives.md). Moving seconds since the last moment the player saw: major_gap between two big ones (police scenes, the ambulance, the wedding), small_gap between two small ones (a van, a bump, a club, a scooter's wipeout), apart between a big and a small one. kind_gap: a kind that was seen rests this long. A placed moment is met lookahead driving seconds later, so what the player meets is that much further apart than the gap. site_gap and site_metres: not again at the same place.",
+		"_note": "The street's beat (road_rules.gd; docs/design/eventful-drives.md). Moving seconds since the last moment the player saw: major_gap between two big ones (police scenes, the ambulance, the wedding), small_gap between two small ones (a van, a bump, a club, a scooter's wipeout), apart between a big and a small one. kind_gap: a kind that was seen rests this long. A placed moment is met lookahead driving seconds later, so what the player meets is that much further apart than the gap. site_gap and site_metres: not again at the same place. roof_first and roof_quiet: a car with something odd on its roof (roof_cargo.gd) fills the street after roof_quiet moving seconds without any moment, at the soonest roof_first into the game. kamikaze_first, kamikaze_gap, kamikaze_quiet: a taxi that stops or turns in front of the player (kamikaze_taxi.gd), in moving seconds: the first, between two, and after any other moment.",
 		"major_gap": [70, 92],
 		"small_gap": [24, 34],
 		"apart": 12,
@@ -70,7 +70,12 @@
 		"boar_try": [36, 58],
 		"boar_dusk": 0.75,
 		"boar_rest": 480,
-		"motorcade_rest": 720
+		"motorcade_rest": 720,
+		"roof_first": 12,
+		"roof_quiet": 23,
+		"kamikaze_first": 75,
+		"kamikaze_gap": 190,
+		"kamikaze_quiet": 8
 	},
 	"place_scenes": {
 		"_note": "The scenes that belong to a place (place_scenes.gd). talk_gap: seconds between two lines of a scene the player is near. again: seconds before the same surprise may come again, a game day. The street_moments beat above decides the rest.",
@@ -169,10 +174,11 @@
 		"strand_gap": [170, 320]
 	},
 	"rides": {
-		"_note": "Łuber: the first request after first_offer s of driving, then offer_gap s after each ride or request; a request held by the first minutes' guide comes at least hold_gap s after the hold lets go.",
+		"_note": "Łuber: the first request after first_offer s of driving, then offer_gap s after each ride or request; a request held by the first minutes' guide comes at least hold_gap s after the hold lets go. A request that found no passenger near the car asks again after try_again s.",
 		"first_offer": 120,
 		"offer_gap": [75, 120],
-		"hold_gap": 30
+		"hold_gap": 30,
+		"try_again": 8
 	},
 	"first_steps": {
 		"_note": "The first hour's guide (first10.gd, first hour step 3): after LATER to Kebabulo's call the card with two things to do close by waits later_delay s, then for Janusz to stop behind the car (F 2026-12-14: 3 s came on the call's heels). Janusz's second try on the next launch waits retry_delay s. The guide shows its one choice card choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",

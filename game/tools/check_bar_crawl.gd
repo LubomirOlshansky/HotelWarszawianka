@@ -277,6 +277,14 @@ func _play() -> void:
 	_make()
 	var c := _crawl
 	_expect("the play: one route, 4+ groups", c.routes.size() == 1 and c.groups.size() >= 4, true)
+	var language := BarCrawl.Language.code
+	BarCrawl.Language.set_code(BarCrawl.Language.EN)
+	var title := str(c.routes[c.route]["name"][1]).to_upper()
+	for kebab: bool in [false, true]:
+		c.kebab_leg = kebab
+		_expect("LANG-04: the English status starts with the English route name", c._title().begins_with(title), true)
+	c.kebab_leg = false
+	BarCrawl.Language.set_code(language)
 
 	# The call's own clock: seconds of free play at night.
 	var first: float = c.call_in

@@ -213,7 +213,8 @@ void vertex() {
 			siren = vec3(2.0, 0.5, 0.0);
 		}
 	} else if (part == 5) {
-		glow = vec3(1.0, 0.82, 0.55) * 0.75;
+		// Negative window UV.y dims the view into a rear saloon. Existing panes use full glow.
+		glow = vec3(1.0, 0.82, 0.55) * 0.75 * (UV.y < 0.0 ? -UV.y : 1.0);
 	} else if (part == 6) {
 		glow = c * 1.6;
 	} else if (part == 7 && UV.y > 9.5) {
@@ -282,7 +283,9 @@ void vertex() {
 		bool without = UV.y > 39.5;
 		int bit = int(UV.y - (without ? 40.0 : 20.0) + 0.5);
 		bool has = ((int(INSTANCE_CUSTOM.a / 16.0) >> bit) & 1) != 0;
-		if (umbrella_up && (bit == 4 || bit == 0)) {
+		float pose = mod(INSTANCE_CUSTOM.a, 16.0);
+		// Alpha bit 3 marks people waiting under a bus shelter (pedestrians.gd).
+		if (umbrella_up && pose < 8.0 && (bit == 4 || bit == 0)) {
 			has = bit == 4;
 		}
 		if (has == without) {
@@ -291,7 +294,7 @@ void vertex() {
 	}
 	// A pedestrian's alpha of 2 or more (trains.gd STAND_A) below its look's 16s: one waiting on a
 	// platform, standing still. Only the legs (UV.y +-1) swing.
-	if (walk > 0.0 && abs(UV.y) > 0.5 && abs(UV.y) < 1.5 && mod(INSTANCE_CUSTOM.a, 16.0) < 2.0) {
+	if (walk > 0.0 && abs(UV.y) > 0.5 && abs(UV.y) < 1.5 && mod(INSTANCE_CUSTOM.a, 8.0) < 2.0) {
 		float phase = TIME * 9.0 + float(INSTANCE_ID) * 1.7;
 		VERTEX.z += UV.y * sin(phase) * walk * clamp(1.0 - VERTEX.y / 0.9, 0.0, 1.0);
 	}

@@ -66,7 +66,7 @@ func _initialize() -> void:
 			Lang.code = code
 			if Feedback.reason_words(r) == "":
 				problems.append("no words for %s in %s" % [r, code])
-	_check_card()
+	await _check_card()
 	await _check_answers()
 	if problems.is_empty():
 		print("check_feedback: OK")
@@ -120,10 +120,59 @@ func _check_card() -> void:
 		problems.append("C20: pad B should close Settings once feedback is dismissed")
 	panel.open({})
 	panel._open_feedback()
+	card._text.text = "A draft reply"
+	card._text.grab_focus()
+	var shade := card.get_child(0) as ColorRect
+	var press := InputEventMouseButton.new()
+	press.pressed = true
+	for button: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		press.button_index = button
+		shade.gui_input.emit(press)
+	if not card.visible or card._text.text != "A draft reply":
+		problems.append("MENU-05: scrolling beside Feedback closes the card or loses the draft")
+	card.open()
+	card._text.grab_focus()
+	press.button_index = MOUSE_BUTTON_LEFT
+	shade.gui_input.emit(press)
+	if not card.visible:
+		problems.append("MENU-05: the first click beside a focused draft should release focus")
+	shade.gui_input.emit(press)
+	if card.visible:
+		problems.append("MENU-05: the second click beside Feedback should close it")
+	card.open()
 	panel.close()
 	if card.visible:
 		problems.append("C20: closing Settings leaves its feedback card open")
 	panel.free()
+	await _check_settings_feedback_bounds()
+
+
+## Open cards track changes to the Settings safe area, including on reuse.
+func _check_settings_feedback_bounds() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var panel := SettingsPanel.new()
+	panel.safe = Rect2(0.0, 0.0, 1280.0, 720.0)
+	vp.add_child(panel)
+	panel.open({})
+	panel.open_feedback()
+	var card := panel._feedback
+	var safe := Rect2(0.0, 0.0, 640.0, 360.0)
+	panel.safe = safe
+	for reopening: bool in [false, true]:
+		if reopening:
+			card.close()
+			panel.open_feedback()
+		await _frames(2)
+		var close := card.find_child("close", true, false) as Control
+		for item: Control in [card._card, card._send, close]:
+			if not safe.grow(0.5).encloses(item.get_global_rect()):
+				problems.append("MENU-06: resized Feedback leaves %s outside the safe area (reopening %s)" % [item.name, reopening])
+		if not safe.grow(0.5).encloses(panel.card_rect()):
+			problems.append("MENU-06: resized Settings is outside the safe area (reopening %s)" % reopening)
+	vp.free()
 
 
 ## Sends (never to the network) and reads where the answer landed.

@@ -31,8 +31,11 @@ extends SceneTree
 ## --verbose lists the routes, --dump writes every collision's contact points (an absolute path),
 ## --debug prints the autopilot's frames near a point. Loop 3e: --no-allow ignores
 ## tools/check_drive_allow.json (every finding counts: the before/after of a class), --routes=N
-## drives N routes instead of ROUTES. --platforms scans the map without building the city.
+## drives N routes instead of ROUTES. --platforms and --tram-beds use the survey without baking the city.
 
+const ChunkedForCheck := preload("res://scripts/chunked_surface.gd")
+const TramLook := preload("res://scripts/tram_look.gd")
+const Trams := preload("res://scripts/trams.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -103,13 +106,19 @@ var routes_max := ROUTES
 
 
 func _initialize() -> void:
-	if "--platforms" in OS.get_cmdline_user_args():
-		var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-		var builder := MapBuilder.new()
-		builder._setup(whole, ShaderMaterial.new(), ShaderMaterial.new())
-		builder._index_decks()
-		var bad := _check_platforms(builder)
-		builder.free()
+	var args := OS.get_cmdline_user_args()
+	verbose = "--verbose" in args
+	if "--platforms" in args or "--tram-beds" in args:
+		var bad := 0
+		if "--tram-beds" in args:
+			bad += _check_city_tram_beds(true)
+		if "--platforms" in args:
+			var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+			var builder := MapBuilder.new()
+			builder._setup(whole, ShaderMaterial.new(), ShaderMaterial.new())
+			builder._index_decks()
+			bad += _check_platforms(builder)
+			builder.free()
 		quit(0 if bad == 0 else 1)
 		return
 	for a in OS.get_cmdline_user_args():
@@ -143,6 +152,455 @@ func _initialize() -> void:
 	print("check_drive: %s in %d ms" % ["the prebuilt sectors loaded" if prebuilt else "the sectors built", Time.get_ticks_msec() - _t0])
 
 
+## Load the surveyed ground and test the tram geometry without building the city.
+func _check_city_tram_beds(budget := false) -> int:
+	var builder := MapBuilder.new()
+	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	builder._setup(whole, ShaderMaterial.new(), ShaderMaterial.new())
+	builder._prepare_tram_looks(whole, TramLook.MEASURE_BATCH)
+	builder._index_decks()
+	builder._index_raised()
+	var bad := _check_tram_beds(builder, budget) + _check_track_trees(builder)
+	builder.free()
+	return bad
+
+
+## Sweep the car along and across each listed bed, including the two ramp feet, flush
+## gaps and the outer kerb. Cast a vertical segment against the triangles the builder emits.
+func _check_tram_beds(builder: MapBuilder, budget: bool) -> int:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bias := builder._drape_bias
+	builder._drape_bias = 0.46
+	builder._build_trams(st)
+	builder._drape_bias = bias
+	var arrays := st.commit_to_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var tops := {}
+	for i in range(0, vertices.size() - 2, 3):
+		if uv[i].y not in [TramLook.L_SLABS, MapBuilder.L_BALLAST, MapBuilder.L_GRAVEL, MapBuilder.L_GREEN, MapBuilder.L_ISLAND]:
+			continue
+		var a := Vector2(vertices[i].x, vertices[i].z)
+		var b := Vector2(vertices[i + 1].x, vertices[i + 1].z)
+		var c := Vector2(vertices[i + 2].x, vertices[i + 2].z)
+		var box := Rect2(a, Vector2.ZERO).expand(b).expand(c)
+		for z in range(floori(box.position.y / MapBuilder.RAISE_CELL), floori(box.end.y / MapBuilder.RAISE_CELL) + 1):
+			for x in range(floori(box.position.x / MapBuilder.RAISE_CELL), floori(box.end.x / MapBuilder.RAISE_CELL) + 1):
+				var cell := Vector2i(x, z)
+				if not tops.has(cell):
+					tops[cell] = PackedInt32Array()
+				tops[cell].append(i)
+	var seen := {}
+	var bad := _check_tram_coverage(builder, tops, vertices)
+	var peak := Vector3.ZERO
+	var samples := 0
+	for runs: Array in builder._tram_runs.values():
+		for run: TramLook.Run in runs:
+			if run.kind == TramLook.Kind.OLD:
+				continue
+			var along := PackedVector2Array()
+			for i in run.line.size() - 1:
+				var a := run.line[i]
+				var b := run.line[i + 1]
+				var n := maxi(1, ceili(a.distance_to(b) / 0.25))
+				for k in n:
+					along.append(a.lerp(b, float(k) / n))
+				if not run.bed:
+					continue
+				var inside := run.inside[i].lerp(run.inside[i + 1], 0.5)
+				var outside := run.outside[i].lerp(run.outside[i + 1], 0.5)
+				var dir := inside.direction_to(outside)
+				var from := inside - dir
+				var to := outside + dir
+				var across := PackedVector2Array()
+				for k in 36:
+					across.append(from.lerp(to, k / 35.0))
+				var result := _tram_drive(builder, across, tops, vertices, TramLook.bed_height(run.kind))
+				bad += int(result.x > 0.12 or result.y > 0.02 or result.z == 0.0 or result.w > 0.003)
+				peak = peak.max(Vector3(result.x, result.y, result.w))
+				samples += across.size()
+			if along.is_empty():
+				continue
+			var entry := along[0] - run.line[0].direction_to(run.line[1]) * 0.15
+			var exit := run.line[-1] + run.line[-2].direction_to(run.line[-1]) * 0.15
+			along.insert(0, entry)
+			along.append(exit)
+			var result := _tram_drive(builder, along, tops, vertices, TramLook.bed_height(run.kind))
+			bad += int(result.x > 0.12 or result.y > 0.02 or result.z == 0.0 or result.w > 0.003)
+			peak = peak.max(Vector3(result.x, result.y, result.w))
+			samples += along.size()
+			if run.bed:
+				for stretch: Dictionary in builder._tram_bed_table["stretches"]:
+					if Geometry2D.is_point_in_polygon(along[along.size() / 2], stretch["ring"]):
+						seen[stretch["name"]] = true
+	for stretch: Dictionary in builder._tram_bed_table["stretches"]:
+		if not seen.has(stretch["name"]):
+			print("check_drive: no raised tram bed found on ", stretch["name"])
+			bad += 1
+	print("check_drive: tram beds %s • %d stretches, %d samples • max step %.3f m, mesh error %.3f m, edge excess %.3f m, %d failed passes" %
+			["OK" if bad == 0 else "FAIL", seen.size(), samples, peak.x, peak.y, peak.z, bad])
+	bad += _check_tram_pose(builder, tops, vertices)
+	builder._index_platforms()
+	var mesh_sets := _tram_mesh_sets(builder)
+	bad += _check_tram_switch(builder, mesh_sets)
+	if budget:
+		_tram_sector_budget(builder, mesh_sets)
+	return bad
+
+
+func _tram_drive(builder: MapBuilder, line: PackedVector2Array, tops: Dictionary,
+		vertices: PackedVector3Array, bed_height: float) -> Vector4:
+	var peak := Vector4.ZERO
+	for reverse: bool in [false, true]:
+		var y := NAN
+		var previous := Vector2.INF
+		for i in line.size():
+			var p := line[line.size() - 1 - i if reverse else i]
+			var g := builder.terrain_height(p.x, p.y)
+			var next := builder.drive_height(p.x, p.y, g if is_nan(y) else y)
+			if not is_nan(y):
+				var step := absf(next - y)
+				if verbose and step > maxf(0.12, peak.x):
+					print("check_drive: tram step %.3f m, %s to %s, height %.3f to %.3f, grade %.3f to %.3f, old raise %.3f to %.3f" %
+							[step, previous, p, y, next, builder.terrain_height(previous.x, previous.y), g,
+							builder.raise_at(previous.x, previous.y, false), builder.raise_at(p.x, p.y, false)])
+				peak.x = maxf(peak.x, step)
+			y = next
+			previous = p
+			var legacy := builder.raise_at(p.x, p.y, false)
+			var drawn := _drawn_tram_top(p, g, tops, vertices)
+			if drawn > -INF:
+				peak.z += 1.0
+				# Where an existing raised island carries the car, compare the bed
+				# under it with its own mesh. The island's height has its own check.
+				var driven := builder._tram_ground(p.x, p.y, g) if legacy > 0.0 and y <= g + legacy else y
+				var error := absf(driven - drawn)
+				if verbose and error > maxf(peak.y, 0.02):
+					print("check_drive: tram mesh under --at=%.2f,%.2f driven %.3f drawn %.3f ground %.3f" % [p.x, p.y, driven, drawn, g])
+				peak.y = maxf(peak.y, error)
+				var excess := driven - g - MapBuilder.Y_ROAD - TramLook.PAVING_LIFT - bed_height
+				if excess > 0.0:
+					var dip := _tram_terrain_dip(builder, p, g, tops, vertices)
+					peak.w = maxf(peak.w, excess - dip)
+	return peak
+
+
+## Interpolate the terrain alone across each covering face to measure its chord's
+## height above a dip, independently of the bed and its lift.
+func _tram_terrain_dip(builder: MapBuilder, p: Vector2, grade: float, tops: Dictionary,
+		vertices: PackedVector3Array) -> float:
+	var cell := Vector2i(floori(p.x / MapBuilder.RAISE_CELL), floori(p.y / MapBuilder.RAISE_CELL))
+	var dip := 0.0
+	for k: int in tops.get(cell, PackedInt32Array()):
+		var a := Vector2(vertices[k].x, vertices[k].z)
+		var b := Vector2(vertices[k + 1].x, vertices[k + 1].z)
+		var c := Vector2(vertices[k + 2].x, vertices[k + 2].z)
+		var chord := MapBuilder._tri_height(p, a, b, c, builder.terrain_height(a.x, a.y),
+				builder.terrain_height(b.x, b.y), builder.terrain_height(c.x, c.y))
+		if not is_nan(chord):
+			dip = maxf(dip, chord - grade)
+	return dip
+
+
+## Probe the full gap between closely paired tracks, including paved flush runs.
+func _check_tram_coverage(builder: MapBuilder, tops: Dictionary, vertices: PackedVector3Array) -> int:
+	var runs: Array[TramLook.Run] = []
+	for pieces: Array in builder._tram_runs.values():
+		for run: TramLook.Run in pieces:
+			if run.kind != TramLook.Kind.OLD:
+				runs.append(run)
+	var samples := Vector2i.ZERO
+	var holes := 0
+	for run in runs:
+		for i in run.line.size() - 1:
+			var a := run.line[i]
+			var b := run.line[i + 1]
+			var dir := a.direction_to(b)
+			var count := maxi(1, ceili(a.distance_to(b) / 0.5))
+			for n in count:
+				var p := a.lerp(b, (n + 0.5) / count)
+				var end := p + dir.orthogonal() * 4.2
+				var paired := Vector2.INF
+				for other in runs:
+					for j in other.line.size() - 1:
+						var c := other.line[j]
+						var d := other.line[j + 1]
+						if dir.dot(c.direction_to(d)) > -0.85:
+							continue
+						var hit: Variant = Geometry2D.segment_intersects_segment(p, end, c, d)
+						if hit != null and p.distance_to(hit) < p.distance_to(paired):
+							paired = hit
+				if not paired.is_finite():
+					continue
+				var width := maxi(1, ceili(p.distance_to(paired) / 0.1))
+				for k in width + 1:
+					var q := p.lerp(paired, float(k) / width)
+					samples[int(not run.bed)] += 1
+					if _drawn_tram_top(q, builder.terrain_height(q.x, q.y), tops, vertices) == -INF:
+						if verbose and holes < 12:
+							print("check_drive: bare road between tram tracks at ", q)
+						holes += 1
+	print("check_drive: paired tram beds • %d raised, %d flush samples, %d uncovered" % [samples.x, samples.y, holes])
+	return int(holes > 0 or mini(samples.x, samples.y) == 0)
+
+
+## No tree grows between the rails: every trunk of the scan within a tram's half width (1.3 m)
+## of a street track is left out.
+func _check_track_trees(builder: MapBuilder) -> int:
+	var lines: Array[PackedVector2Array] = []
+	var boxes: Array[Rect2] = []
+	for t: Dictionary in builder.data["trams"]:
+		if int(t.get("dk", -1)) < 0:
+			lines.append(builder._pts(t["p"]))
+			boxes.append(builder._poly_box(lines[-1]).grow(1.3))
+	var trees: Array = builder.data["trees3d"]
+	var standing := 0
+	for i in range(0, trees.size() - 5, 6):
+		var p := Vector2(trees[i], trees[i + 1])
+		for k in lines.size():
+			if not boxes[k].has_point(p):
+				continue
+			var near := INF
+			for j in lines[k].size() - 1:
+				near = minf(near, p.distance_to(Geometry2D.get_closest_point_to_segment(p, lines[k][j], lines[k][j + 1])))
+			if near < 1.3 and not builder._tree_blocked(p.x, p.y):
+				print("check_drive: a tree on the tram track --at=%.1f,%.1f" % [p.x, p.y])
+				standing += 1
+				break
+	print("check_drive: track trees %s • %d standing" % ["OK" if standing == 0 else "FAIL", standing])
+	return standing
+
+
+## Cast against the mesh of the bed itself, below the raised rail heads.
+func _drawn_tram_top(p: Vector2, grade: float, tops: Dictionary,
+		vertices: PackedVector3Array) -> float:
+	var cell := Vector2i(floori(p.x / MapBuilder.RAISE_CELL), floori(p.y / MapBuilder.RAISE_CELL))
+	var drawn := -INF
+	for k: int in tops.get(cell, PackedInt32Array()):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(Vector3(p.x, grade + 1.0, p.y),
+				Vector3(p.x, grade - 1.0, p.y), vertices[k], vertices[k + 1], vertices[k + 2])
+		if hit != null:
+			drawn = maxf(drawn, hit.y)
+	return drawn
+
+
+## Sweep a real tram pose with both stock car lengths. The boxed meshes aren't needed to
+## measure the body transform's datum. Load the height samples through the saved index fields.
+func _check_tram_pose(builder: MapBuilder, tops: Dictionary,
+		vertices: PackedVector3Array) -> int:
+	var index := PackedScene.new()
+	if index.pack(builder) != OK:
+		return 1
+	var saved := index.instantiate() as MapBuilder
+	var trams := Trams.new()
+	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false  # else a running tree hands back the old pose until the next physics step
+	body.add_child(Node3D.new())
+	trams.add_child(body)
+	root.add_child(trams)
+	trams.set_process(false)
+	saved.data = builder.data
+	trams.map = saved
+	trams._load_routes(saved.data)
+	var tram := Trams.Tram.new()
+	tram.cars.append(body)
+	tram.n_cars = 1
+	var peak := 0.0
+	var checks := 0
+	var bytes := 0
+	var head_peak := 0.0
+	for route: int in saved.tram_height_profiles:
+		bytes += (saved.tram_height_profiles[route] as PackedFloat32Array).size() * 4
+		trams._start_trail(tram, route)
+		var length := trams._len[route]
+		for i in ceili(length * 5.0):
+			var s := i / 5.0
+			var p := trams._point(route, s)
+			var g := builder.terrain_height(p.x, p.y)
+			var surface := _drawn_tram_top(p, g, tops, vertices)
+			if surface > -INF:
+				var error := absf(trams._height(route, s) - surface)
+				if verbose and error > maxf(head_peak, 0.02):
+					print("tram head probe ", p, " ground ", g, " surface ", surface, " height ", trams._height(route, s))
+				head_peak = maxf(head_peak, error)
+		for car_len: float in [Trams.CAR, Trams.Fleet.PAIR_CAR]:
+			tram.car_len = car_len
+			for i in ceili((length + car_len) * 5.0):
+				tram.s = i / 5.0
+				trams._pose(tram)
+				if not body.visible:
+					continue
+				var p := Vector2(body.position.x, body.position.z)
+				var g := builder.terrain_height(p.x, p.y)
+				var surface := _drawn_tram_top(p, g, tops, vertices)
+				if surface == -INF:
+					continue
+				# Compare the rigid car's rail datum against the slab under its centre,
+				# including ramps and the gaps between raised runs.
+				peak = maxf(peak, absf(body.position.y - surface))
+				checks += 1
+	var ok := checks > 0 and maxf(peak, head_peak) <= 0.02 and saved._tram_planner == null and saved._tram_runs.is_empty() \
+			and saved._tram_support_switch == builder._tram_support_switch and saved._tram_kerb_switch == builder._tram_kerb_switch
+	print("check_drive: tram pose %s • %d bed samples, max body %.3f m and head %.3f m error, %d bytes of baked heights on %d routes" %
+			["OK" if ok else "FAIL", checks, peak, head_peak, bytes, saved.tram_height_profiles.size()])
+	trams.free()
+	saved.free()
+	return int(not ok)
+
+
+## Build just the tram surfaces, using the same ordinary ground and wall passes.
+func _tram_mesh_sets(builder: MapBuilder) -> Array[ChunkedForCheck]:
+	var ground := ChunkedForCheck.new()
+	var walls := ChunkedForCheck.new()
+	var new_ground := ChunkedForCheck.new()
+	var old_ground := ChunkedForCheck.new()
+	var new_walls := ChunkedForCheck.new()
+	var old_walls := ChunkedForCheck.new()
+	var bias := builder._drape_bias
+	builder._drape_bias = 0.35
+	builder._build_tram_sleepers(ground, old_ground)
+	builder._drape_bias = 0.46
+	builder._build_trams(ground, new_ground, old_ground)
+	builder._drape_bias = -1.0
+	builder._build_platforms(walls, new_walls, old_walls)
+	builder._drape_bias = bias
+	return [ground, walls, new_ground, new_walls, old_ground, old_walls]
+
+
+## The comparison reuses the original pavement and rails, and only one look can be visible.
+func _check_tram_switch(builder: MapBuilder, mesh_sets: Array[ChunkedForCheck]) -> int:
+	var sector := Node3D.new()
+	var previous := builder._out
+	builder._out = sector
+	builder._add_tram_look(mesh_sets[2], mesh_sets[4], builder.flat_material, "Ground")
+	builder._add_tram_look(mesh_sets[3], mesh_sets[5], builder.building_material, "Walls")
+	builder._out = previous
+	var counts := Vector2i.ZERO
+	var vertices := Vector2i.ZERO
+	var indices := Vector2i.ZERO
+	var ok := true
+	for child: MeshInstance3D in sector.get_children():
+		var old := child.is_in_group(MapBuilder.TRAM_LOOK_OLD)
+		ok = ok and child.visible != old and child.process_mode == Node.PROCESS_MODE_DISABLED
+		if old:
+			ok = ok and child.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		counts[int(old)] += 1
+		vertices[int(old)] += (child.mesh as ArrayMesh).surface_get_array_len(0)
+		indices[int(old)] += (child.mesh as ArrayMesh).surface_get_array_index_len(0)
+	ok = ok and mini(counts.x, counts.y) > 0
+	MapBuilder.tram_look_old = true
+	MapBuilder.show_tram_look_in(sector)
+	for child: MeshInstance3D in sector.get_children():
+		ok = ok and child.visible == child.is_in_group(MapBuilder.TRAM_LOOK_OLD)
+	var old_trams := Trams.new()
+	old_trams.map = builder
+	old_trams._load_routes(builder.data)
+	ok = ok and old_trams._slab_routes.is_empty()
+	old_trams.free()
+	var hidden := 0
+	for run_list: Array in builder._tram_runs.values():
+		for run: TramLook.Run in run_list:
+			if run.kind == TramLook.Kind.OLD or not run.bed:
+				continue
+			var k := run.lift.find(Array(run.lift).max())
+			if run.lift[k] < 0.04:
+				continue
+			var p := run.line[k]
+			var g := builder.terrain_height(p.x, p.y)
+			var old := builder.deck_height(-1, p.x, p.y)
+			if run.batch == TramLook.MEASURE_BATCH:
+				ok = ok and is_equal_approx(old, g)
+				ok = ok and is_equal_approx(builder.raise_at(p.x, p.y), builder.raise_at(p.x, p.y, false))
+				hidden += 1
+	ok = ok and hidden > 0
+	MapBuilder.tram_look_old = false
+	MapBuilder.show_tram_look_in(sector)
+	sector.free()
+	print("check_drive: tram switch %s • new/old meshes %s, vertices %s, indices %s" %
+			["OK" if ok else "FAIL", counts, vertices, indices])
+	return int(not ok)
+
+
+## Compare only tram geometry with the live batch and the original map, using the sector builder's
+## triangle ownership and indexing. Vertex bytes include position, normal, colour and both UVs.
+func _tram_mesh_budget(mesh_sets: Array[ChunkedForCheck], signatures: Dictionary, old := false) -> Dictionary:
+	var totals := {}
+	for layer in range(4, 6) if old else range(4):
+		var surface := mesh_sets[layer]
+		var sectors := {}
+		for tile: Vector2i in surface._tools:
+			var key := Vector2i((Vector2(tile) / ChunkedForCheck.PER_SECTOR).floor())
+			if not sectors.has(key):
+				sectors[key] = ChunkedForCheck.new()
+			sectors[key]._tools[tile] = surface._tools[tile]
+		for key: Vector2i in sectors:
+			var size: Vector3i = totals.get(key, Vector3i.ZERO)
+			var meshes: Array = sectors[key].sector_meshes() if layer >= 2 \
+					else sectors[key].meshes(true)
+			var signature := HashingContext.new()
+			signature.start(HashingContext.HASH_SHA256)
+			for mesh: ArrayMesh in meshes:
+				signature.update(var_to_bytes(mesh.surface_get_arrays(0)))
+				var vertices := mesh.surface_get_array_len(0)
+				var indices := mesh.surface_get_array_index_len(0)
+				var format := mesh.surface_get_format(0)
+				var vertex_stride := RenderingServer.mesh_surface_get_format_vertex_stride(format, vertices) \
+						+ RenderingServer.mesh_surface_get_format_normal_tangent_stride(format, vertices) \
+						+ RenderingServer.mesh_surface_get_format_attribute_stride(format, vertices)
+				var tris := indices / 3
+				size += Vector3i(tris, vertices * vertex_stride + indices * (2 if vertices <= 65536 else 4),
+						tris if layer % 2 == 1 else 0)
+			totals[key] = size
+			if not signatures.has(key):
+				signatures[key] = []
+			signatures[key].append([layer, signature.finish()])
+	return totals
+
+
+## Variant payload estimate for the index fields affected by the tram beds.
+func _tram_index_bytes(builder: MapBuilder) -> Vector2i:
+	var payload := var_to_bytes([builder._tram_support, builder._tram_support_cells, builder._kerb_segs,
+			builder._kerb_cells, builder.tram_height_profiles, builder._tram_support_switch, builder._tram_kerb_switch])
+	return Vector2i(payload.size(), payload.compress(FileAccess.COMPRESSION_ZSTD).size())
+
+
+func _tram_sector_budget(builder: MapBuilder, mesh_sets: Array[ChunkedForCheck]) -> void:
+	var shipping_signatures := {}
+	var shipping := _tram_mesh_budget(mesh_sets, shipping_signatures)
+	var old := _tram_mesh_budget(mesh_sets, {}, true)
+	var index_bytes := _tram_index_bytes(builder)
+	builder._prepare_tram_looks(builder.data, TramLook.MEASURE_BATCH - 1)
+	builder._index_raised()
+	var baseline_signatures := {}
+	var trial := _tram_mesh_budget(_tram_mesh_sets(builder), baseline_signatures)
+	var trial_index_bytes := _tram_index_bytes(builder)
+	var changes := []
+	var total := Vector3i.ZERO
+	var sectors := trial.duplicate()
+	sectors.merge(shipping)
+	for key: Vector2i in sectors:
+		if shipping_signatures.get(key) == baseline_signatures.get(key):
+			continue
+		var change: Vector3i = shipping.get(key, Vector3i.ZERO) - trial.get(key, Vector3i.ZERO)
+		changes.append([key, change])
+		total += change
+	changes.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[1].x != b[1].x:
+			return a[1].x > b[1].x
+		return a[0] < b[0])
+	print("tram sector budget: live stretch minus the original map, ranked by added triangles")
+	for i in changes.size():
+		var row: Array = changes[i]
+		var optional: Vector3i = old.get(row[0], Vector3i.ZERO)
+		print("tram sector %s: %+d tris, %+d mesh bytes (%+d stop tris), OLD asset %d tris / %d bytes" %
+				[row[0], row[1].x, row[1].y, row[1].z, optional.x, optional.y])
+	print("tram sector budget: %d sectors with byte-identical tram meshes" % (sectors.size() - changes.size()))
+	var index_delta := index_bytes - trial_index_bytes
+	print("tram sector budget: %+d tris, %+d mesh bytes, index.res estimate %+d raw bytes and %+d bytes with Zstd" %
+			[total.x, total.y, index_delta.x, index_delta.y])
+
+
 ## A platform supported by a deck must follow that level. A ground carriageway must have a
 ## way through under it. Test a transverse crossing of the full road, away from kerb overlaps.
 func _check_platforms(builder: MapBuilder) -> int:
@@ -162,6 +620,7 @@ func _check_platforms(builder: MapBuilder) -> int:
 		var sunk := 0
 		var rests := 0  # spots that carry the slab: many in a railway cutting, a few in a stairwell
 		var spots := 0
+		var missing := 0
 		var clearance := INF
 		var crossing := false
 		var box := builder._poly_box(poly)
@@ -170,14 +629,18 @@ func _check_platforms(builder: MapBuilder) -> int:
 				var p := Vector2(x + 0.5, z + 0.5)
 				if not Geometry2D.is_point_in_polygon(p, poly):
 					continue
-				var top := builder.platform_top(p.x, p.y)
-				if deck.x < 0 and not is_nan(top):
+				var top := builder.platform_top(p.x, p.y, deck.x >= 0, deck.x)
+				if deck.x >= 0:
+					spots += 1
+					if not is_finite(top):
+						missing += 1
+						continue
+					worst = maxf(worst, builder._deck_platform_level(deck, p) - top)
+				elif not is_nan(top):
 					spots += 1
 					var foot := builder.terrain_height(p.x, p.y)
 					sunk += int(top < foot - 0.1)
 					rests += int(absf(top - foot) < 1.5)
-				if deck.x >= 0 and not is_nan(top):
-					worst = maxf(worst, builder._deck_platform_level(deck, p) - top)
 				var segs: PackedVector2Array = roads.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), PackedVector2Array())
 				for s in range(0, segs.size(), 3):
 					var a := segs[s]
@@ -196,6 +659,9 @@ func _check_platforms(builder: MapBuilder) -> int:
 		if deck.x >= 0:
 			elevated += 1
 			print("check_drive: platform %d %s • deck %d • max drop %.2f m • road clearance %.2f m" % [i, pl.get("name", ""), deck.x, worst, clearance])
+			if spots == 0 or missing > 0:
+				print("check_drive: FAIL platform %d • missing indexed deck height at %d of %d interior samples" % [i, missing, spots])
+				bad += 1
 		if sunk * 2 > spots and rests * 4 < spots:
 			print("check_drive: FAIL platform %d %s • its slab lies under the ground at %d of %d spots" % [i, pl.get("name", ""), sunk, spots])
 			bad += 1
@@ -237,10 +703,11 @@ func _physics_process(_delta: float) -> bool:
 			f.store_string("\n".join(_dump) + "\n")
 			f.close()
 		var platforms := _check_platforms(map)
-		var bad := sweep + jumps + platforms
+		var tram_beds := _check_city_tram_beds()
+		var bad := sweep + jumps + platforms + tram_beds
 		if allowed > 0:
 			print("check_drive: %d findings allowed (tools/check_drive_allow.json)" % allowed)
-		print("check_drive: %s" % ("OK" if bad == 0 else "%d FAILED (%d lane spots in collision, %d height jumps or stretches under a deck, %d platforms)" % [bad, sweep, jumps, platforms]))
+		print("check_drive: %s" % ("OK" if bad == 0 else "%d FAILED (%d lane spots in collision, %d height jumps or stretches under a deck, %d platforms, %d tram bed checks)" % [bad, sweep, jumps, platforms, tram_beds]))
 		map.free()
 		quit(0 if bad == 0 else 1)
 	return false

@@ -27,6 +27,7 @@ const ACCEL := 1.1
 const DECEL := 1.6
 const DWELL := 10.0
 const HEIGHT_STEP := 8.0
+const BODY_LIFT := 0.1
 ## The traffic loop (2026-10-30): a tram stops for a traffic car whose box reaches into its
 ## swept width (half its 2.4 m body + CLEAR m), not only for a car centred on the rails (a car
 ## standing across the track with its nose or tail on the rails was driven into), and stops
@@ -55,6 +56,7 @@ const FLEET: Array[int] = [Fleet.Kind.SMILE, Fleet.Kind.PAIR, Fleet.Kind.CLASSIC
 class Tram:
 	## Pieces it is on, oldest first; the last one holds the head.
 	var trail := PackedInt32Array()
+	var slab_pieces := 0
 	var s := 0.0
 	var v := 0.0
 	var next := -1
@@ -121,6 +123,8 @@ var _pred: Array[PackedInt32Array] = []
 ## Per piece, flat [s, kind (0 platform, 1 light), controller, group, id, ...].
 var _halts: Array[PackedFloat32Array] = []
 var _heights: Array[PackedFloat32Array] = []
+var _height_rates := PackedFloat32Array()
+var _slab_routes := {}
 ## The bridge deck each track piece lies on (-1: the ground), from the bake.
 var _deck := PackedInt32Array()
 var _rng := RandomNumberGenerator.new()
@@ -130,25 +134,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 	graph = lane_graph
 	map = map_node
 	_rng.seed = 1908
-	for t in data.get("trams", []):
-		var flat: Array = t["p"]
-		var p := PackedVector2Array()
-		var c := PackedFloat32Array()
-		var run := 0.0
-		for i in range(0, flat.size() - 1, 2):
-			var q := Vector2(flat[i], flat[i + 1])
-			if not p.is_empty():
-				run += q.distance_to(p[p.size() - 1])
-			p.append(q)
-			c.append(run)
-		_pts.append(p)
-		_cum.append(c)
-		_len.append(run)
-		_deck.append(int(t.get("dk", -1)))
-		_succ.append(PackedInt32Array())
-		_pred.append(PackedInt32Array())
-		_halts.append(PackedFloat32Array())
-		_heights.append(PackedFloat32Array())
+	_load_routes(data)
 	for i in _pts.size():
 		await LoadYield.tick("trams joins")
 		var end := _pts[i][_pts[i].size() - 1]
@@ -207,19 +193,52 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 		trams.append(tram)
 
 
+## The coarse legacy profile is still lazy. Baked slab samples are shared with the index.
+func _load_routes(data: Dictionary) -> void:
+	if map is MapBuilderStatic and not MapBuilderStatic.tram_look_old:
+		_slab_routes = map.tram_height_profiles
+	for t in data.get("trams", []):
+		var flat: Array = t["p"]
+		var p := PackedVector2Array()
+		var c := PackedFloat32Array()
+		var run := 0.0
+		for i in range(0, flat.size() - 1, 2):
+			var q := Vector2(flat[i], flat[i + 1])
+			if not p.is_empty():
+				run += q.distance_to(p[p.size() - 1])
+			p.append(q)
+			c.append(run)
+		_pts.append(p)
+		_cum.append(c)
+		_len.append(run)
+		_deck.append(int(t.get("dk", -1)))
+		_succ.append(PackedInt32Array())
+		_pred.append(PackedInt32Array())
+		_halts.append(PackedFloat32Array())
+		var heights: PackedFloat32Array = _slab_routes.get(_pts.size() - 1, PackedFloat32Array())
+		_heights.append(heights)
+		_height_rates.append(1.0 / HEIGHT_STEP if heights.is_empty() else MapBuilderStatic.TRAM_HEIGHT_RATE)
+
+
 ## A red glow on the rails behind the last car (its back is at +Z).
 func _tail_glow() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var c := Vector3(0.0, 0.15, CAR * 0.5 + 1.2)
-	var n := 12
-	for k in n:
-		var a0 := TAU * k / n
-		var a1 := TAU * (k + 1) / n
-		for v in [[c, 0.3], [c + Vector3(cos(a0) * 2.0, 0.0, sin(a0) * 1.6), 0.0], [c + Vector3(cos(a1) * 2.0, 0.0, sin(a1) * 1.6), 0.0]]:
-			st.set_color(Color(1.0, 0.08, 0.05, v[1]))
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v[0])
+	# It starts under the bumper and fades in two steps: one straight fade shows its rim as a red oval on the rails.
+	var c := Vector3(0.0, 0.15, CAR * 0.5 + 0.5)
+	var rings := [[0.0, 0.24], [0.45, 0.075], [1.0, 0.0]]
+	const N := 12
+	for k in N:
+		var a0 := Vector3(cos(TAU * k / N) * 1.9, 0.0, sin(TAU * k / N) * 2.3)
+		var a1 := Vector3(cos(TAU * (k + 1) / N) * 1.9, 0.0, sin(TAU * (k + 1) / N) * 2.3)
+		for r in 2:
+			var near: Array = rings[r]
+			var far: Array = rings[r + 1]
+			for v in [[a0 * near[0], near[1]], [a0 * far[0], far[1]], [a1 * far[0], far[1]],
+					[a0 * near[0], near[1]], [a1 * far[0], far[1]], [a1 * near[0], near[1]]]:
+				st.set_color(Color(1.0, 0.08, 0.05, v[1]))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(c + v[0])
 	return st.commit()
 
 
@@ -261,7 +280,7 @@ func _height(i: int, s: float) -> float:
 			var q := _point(i, minf(k * HEIGHT_STEP, _len[i]))
 			h[k] = map.deck_height(_deck[i], q.x, q.y)
 		_heights[i] = h
-	var f := clampf(s / HEIGHT_STEP, 0.0, h.size() - 1.0001)
+	var f := clampf(s * _height_rates[i], 0.0, h.size() - 1.0001)
 	return lerpf(h[int(f)], h[int(f) + 1], f - int(f))
 
 
@@ -372,11 +391,12 @@ func _place_new(tram: Tram, taken: PackedVector2Array) -> void:
 		if not free and attempt < 50:
 			continue
 		taken.append(p)
-		tram.trail = PackedInt32Array([i])
+		_start_trail(tram, i)
 		var back := s
 		while back < LENGTH + 5.0 and not _pred[tram.trail[0]].is_empty():
 			var prev := _pred[tram.trail[0]][0]
 			tram.trail.insert(0, prev)
+			tram.slab_pieces += int(_slab_routes.has(prev))
 			back += _len[prev]
 		tram.s = s
 		tram.v = CRUISE * 0.7
@@ -556,6 +576,7 @@ func _move(tram: Tram, dt: float) -> void:
 		if tram.next >= 0:
 			tram.s -= _len[head]
 			tram.trail.append(tram.next)
+			tram.slab_pieces += int(_slab_routes.has(tram.next))
 			tram.next = _pick_next(tram.next)
 			# Keep just enough of the trail for the cars behind the head.
 			var behind := 0.0
@@ -563,6 +584,7 @@ func _move(tram: Tram, dt: float) -> void:
 				behind += _len[tram.trail[k]]
 			while tram.trail.size() > 2 and behind - _len[tram.trail[0]] > LENGTH + 5.0:
 				behind -= _len[tram.trail[0]]
+				tram.slab_pieces -= int(_slab_routes.has(tram.trail[0]))
 				tram.trail.remove_at(0)
 		elif tram.s > _len[head] + LENGTH + 2.0:
 			_reenter(tram)
@@ -580,7 +602,7 @@ func _reenter(tram: Tram) -> void:
 	for other in trams:
 		if other != tram and other.pos.distance_to(Vector3(_pts[i][0].x, other.pos.y, _pts[i][0].y)) < LENGTH + 15.0:
 			return  # wait out there until the way in is clear
-	tram.trail = PackedInt32Array([i])
+	_start_trail(tram, i)
 	tram.s = 0.0
 	tram.v = CRUISE * 0.8
 	tram.next = _pick_next(i)
@@ -622,6 +644,28 @@ func _back_height(tram: Tram, back: float) -> float:
 	return _height(tram.trail[k], s)
 
 
+## Count supported pieces at route changes, so ordinary cars skip the slab query.
+func _start_trail(tram: Tram, route: int) -> void:
+	tram.trail = PackedInt32Array([route])
+	tram.slab_pieces = int(_slab_routes.has(route))
+
+
+## A slab car sits at the exact support under its rendered centre, which is a chord
+## midpoint on curves. The running gear's old clearance blends out on the approach.
+func _body_height(tram: Tram, front: float, rear: float, mid: Vector2) -> float:
+	if tram.slab_pieces > 0:
+		var k := tram.trail.size() - 1
+		var s := tram.s - (front + rear) * 0.5
+		while s < 0.0 and k > 0:
+			k -= 1
+			s += _len[tram.trail[k]]
+		if _slab_routes.has(tram.trail[k]):
+			var grade: float = map.terrain_height(mid.x, mid.y)
+			var top: float = map._tram_ground(mid.x, mid.y, grade)
+			return top + BODY_LIFT * (1.0 - clampf((top - grade) / MapBuilderStatic.Y_ROAD, 0.0, 1.0))
+	return (_back_height(tram, front) + _back_height(tram, rear)) * 0.5 + BODY_LIFT
+
+
 ## Footprint is cached until the tram moves. The same clipped spans serve traffic
 ## and let the rendered cars slide in and out at the map edge.
 func crossing_footprint(tram: Tram) -> void:
@@ -647,9 +691,8 @@ func crossing_footprint(tram: Tram) -> void:
 			continue
 		var front := _back_point(tram, b0)
 		var rear := _back_point(tram, b1)
-		var y := (_back_height(tram, b0) + _back_height(tram, b1)) * 0.5
 		var mid := (front + rear) * 0.5
-		tram.crossing_at[k] = Vector3(mid.x, y, mid.y)
+		tram.crossing_at[k] = Vector3(mid.x, _body_height(tram, b0, b1, mid), mid.y)
 		tram.crossing_axis[k] = (front - rear).normalized()
 		tram.crossing_half[k] = (b1 - b0) * 0.5
 
@@ -724,7 +767,7 @@ func _pose(tram: Tram, centre := Vector2.ZERO, reach_squared := INF) -> void:
 		var at := tram.crossing_at[k]
 		var axis := tram.crossing_axis[k]
 		body.visible = true
-		body.global_transform = Transform3D(Basis(Vector3.UP, atan2(-axis.x, -axis.y)), at + Vector3.UP * 0.1)
+		body.global_transform = Transform3D(Basis(Vector3.UP, atan2(-axis.x, -axis.y)), at)
 		# Shorten the model (not the body: physics bodies don't like scaling).
 		(body.get_child(0) as Node3D).scale.z = tram.crossing_half[k] * 2.0 / tram.car_len
 		var near := Vector2(at.x - player_pos.x, at.z - player_pos.z).length_squared() < 80.0 * 80.0
@@ -869,11 +912,12 @@ func place_near(tram: Tram, p: Vector2, ahead := 30.0, way := Vector2.ZERO, spee
 	if best < 0:
 		return false
 	var s := clampf(best_s + ahead, minf(length_of(tram), _len[best] - 1.0), _len[best] - 1.0)
-	tram.trail = PackedInt32Array([best])
+	_start_trail(tram, best)
 	var back := s
 	while back < LENGTH + 5.0 and not _pred[tram.trail[0]].is_empty():
 		var prev := _pred[tram.trail[0]][0]
 		tram.trail.insert(0, prev)
+		tram.slab_pieces += int(_slab_routes.has(prev))
 		back += _len[prev]
 	tram.s = s
 	tram.v = speed

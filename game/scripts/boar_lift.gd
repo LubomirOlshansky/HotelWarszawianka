@@ -37,6 +37,7 @@ const PLUMB_M := 95.0
 const PLUMB := Color("#ffd23f")
 
 signal hooked
+signal stuck
 signal left(at: Vector3)
 signal down
 
@@ -55,6 +56,7 @@ var _yaw := 0.0
 var _wild := 0.0
 var _free := 0.0
 var _stands := 0.0
+var _coming := 0.0
 
 
 func _init() -> void:
@@ -73,6 +75,26 @@ func _init() -> void:
 	add_child(_plumb)
 
 
+## Find a level, dry place nearby with room both for the trailer and for the helicopter at the hook.
+static func room(trailer: Trailer, map: Node3D) -> Vector3:
+	var pose := trailer.global_transform
+	var along := (pose.basis.z * Vector3(1, 0, 1)).normalized()
+	var across := along.cross(Vector3.UP)
+	for metres: float in [0.0, 3.0, 6.0, 9.0, 12.0, 16.0]:
+		var directions: Array = [Vector3.ZERO] if metres == 0.0 else [along, -along, across, -across]
+		for direction: Vector3 in directions:
+			var at := pose.origin + direction * metres
+			at.y = map.ground_height(at.x, at.z)
+			if absf(at.y - pose.origin.y) > 1.0 or map.in_water(at.x, at.z, at.y):
+				continue
+			if float(map.top_height(at.x, at.z, 2.5)) - at.y >= 0.5:
+				continue
+			var tie := at + pose.basis * Vector3(0, TALL, MIDDLE)
+			if float(map.top_height(tie.x, tie.z, Heli.RADIUS)) <= tie.y + Sling.ROPE + NEAR - 0.2 - 0.5:
+				return at
+	return Vector3.INF
+
+
 ## The helicopter (in the air already) comes for `trailer`; `to`: the middle of the lawn.
 func start(heli: Node3D, trailer: Trailer, herd: Herd, map: Node3D, to: Vector3) -> void:
 	_heli = heli
@@ -85,6 +107,7 @@ func start(heli: Node3D, trailer: Trailer, herd: Herd, map: Node3D, to: Vector3)
 	_wild = 0.0
 	_free = FREE_S
 	_stands = 0.0
+	_coming = 0.0
 	_from = trailer.global_transform
 	_yaw = trailer.global_rotation.y
 	var over := _tie() + Vector3.UP * (Sling.ROPE - 0.2)
@@ -133,6 +156,12 @@ func tick(dt: float) -> void:
 			sling.reach(at, at.lerp(_tie(), clampf(1.0 - over / FROM, 0.05, 1.0)))
 			if over < NEAR:
 				_hook()
+			else:
+				var before := _coming
+				_coming += dt
+				if before < 12.0 and _coming >= 12.0:
+					stuck.emit()
+					return
 		Leg.FLY:
 			sling.fly(dt, _heli, ring, RING_R)
 			_yaw = lerp_angle(_yaw, _heli.rotation.y, 1.0 - exp(-1.4 * dt))

@@ -270,6 +270,15 @@ func _tab_of(key: String) -> Dictionary:
 
 
 ## The items of the tab shown.
+## Leave a Collection detail without leaving QUESTS.
+func close_tile() -> bool:
+	if tab != "collection" or coll_open < 0:
+		return false
+	coll_open = -1
+	_fill()
+	return true
+
+
 func items() -> Array:
 	var t := _tab_of(tab)
 	return t.get("items", []) if not t.is_empty() else []
@@ -379,9 +388,7 @@ func _fill_hub() -> void:
 			var bw: Array = QuestBook.words("tab_collection")
 			var back_b := _button("‹ " + Lang.pick(str(bw[0]), str(bw[1])), false, MUTED)
 			back_b.name = "tile_back"
-			back_b.pressed.connect(func() -> void:
-				coll_open = -1
-				_fill())
+			back_b.pressed.connect(close_tile)
 			_buttons.add_child(back_b)
 			_detail_buttons.append(back_b)
 			_buttons.visible = true
@@ -574,7 +581,10 @@ func _fill_now() -> void:
 	if not quit_what.is_empty():
 		var armed := _quit_armed > 0.0
 		var w: Array = QuestBook.words("quit_sure") if armed else QuestBook.words("quit")
-		var q := _button(Lang.pick(str(w[0]), str(w[1])), armed, QUIT_COLOUR)
+		var words := Lang.pick(str(w[0]), str(w[1]))
+		if Gamepad.in_use():
+			words = Gamepad.fmt("{y} " + words)
+		var q := _button(words, armed, QUIT_COLOUR)
 		q.name = "quit_quest"
 		q.pressed.connect(_quit_tapped)
 		h.add_child(q)
@@ -1038,14 +1048,23 @@ func pad(button: int) -> bool:
 			if not list.is_empty():
 				tab = str(list[i]["key"])
 				pick = -1
+				coll_open = -1
 				_quit_armed = 0.0  # a new tab asks nothing more of the QUIT before it
 				_fill()
 		JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP:
-			if hub() and not _shown.is_empty():
+			if tab == "collection" and coll_open >= 0 and not items().is_empty():
+				coll_open = wrapi(coll_open + (1 if button == JOY_BUTTON_DPAD_DOWN else -1), 0, items().size())
+				_fill()
+			elif hub() and not _shown.is_empty():
 				var at := maxi(0, _shown.find(pick))
 				select(_shown[wrapi(at + (1 if button == JOY_BUTTON_DPAD_DOWN else -1), 0, _shown.size())])
 			elif not items().is_empty():
 				select(wrapi(pick + (1 if button == JOY_BUTTON_DPAD_DOWN else -1), 0, items().size()))
+		JOY_BUTTON_Y:
+			if not _now.visible or quit_what.is_empty():
+				return false
+			_drag_px = 0.0
+			_quit_tapped()
 		JOY_BUTTON_A, JOY_BUTTON_X:
 			if tab == "collection" and coll_open < 0 and button == JOY_BUTTON_A:
 				# K17-2: the grid's tiles take a tap, not a button list: A opens the selected tile like the tap does.

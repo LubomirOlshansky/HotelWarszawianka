@@ -156,22 +156,6 @@ for parent in OFFICE_PARENTS.values():
 # outlines (the b-IDs are census labels), and any LoD2 run to which the evidence applies.
 # OSM-only parts have no GUGiK counterpart and are drawn by the map's OSM fallback.
 MODERN_OFFICES = [
- {"id": "b104", "name": "Centrum Zielna, new wing at Zielna 37A", "rule": "a",
-  "year": 2006,
-  "source": "https://fwpn.org.pl/wp-content/uploads/legacy-fwpn/assets/Publikacje/Sprawozdania/2005_PL/Sprawozdanie_2005.pdf#page=53",
-  "lod2_vertices": [901932, 902226], "lod2": [-1201.7, -225.3, -1179.0, -202.4],
-  "p": [-1185.6, -225.4, -1185.3, -224.8, -1184.9, -223.9, -1183.4, -219.8, -1182.1,
-        -216.4, -1181.6, -215.2, -1179.2, -208.6, -1179.6, -208.5, -1195.6, -202.6,
-        -1195.9, -203.3, -1197.6, -208.0, -1198.5, -210.4, -1199.8, -213.7, -1201.3,
-        -217.5, -1201.8, -218.7, -1202.0, -219.3]},
- {"id": "b184", "name": "Wolf Zielna", "rule": "a",
-  "year": 1998,
-  "source": "https://www.wolfimmobilien.pl/budynek-biurowy-zielna-pl.html",
-  "lod2_vertices": [867996, 868278], "lod2": [-1235.0, -287.4, -1201.2, -258.8],
-  "p": [-1235.4, -279.7, -1232.7, -281.5, -1229.1, -283.3, -1224.7, -285.4, -1220.9,
-        -286.8, -1218.1, -287.7, -1218.0, -287.1, -1213.9, -286.4, -1210.7, -285.5,
-        -1208.8, -286.3, -1207.0, -282.2, -1205.8, -278.1, -1205.3, -278.2, -1201.5,
-        -267.9, -1225.5, -259.0, -1229.5, -269.6, -1231.2, -269.1, -1232.2, -271.4]},
  {"id": "b432", "name": "Bliski Centrum, Żurawia 8", "rule": "a",
   "year": 2000,
   "source": "https://www.pb.pl/otwarto-biurowiec-bliski-centrum-31547",

@@ -108,6 +108,8 @@ func _check_open_card() -> void:
 	hud.own_card(self)
 	hud.set_card_close(1)
 	hud.set_card_button(1, "Poczekaj", "Wait")
+	hud.set_card_ticket({"big": ["Wygrana", "Win"], "headline": ["Paragon", "Receipt"],
+			"lines": [[["Wypłata", "Payout"], "40"]], "stamps": [["Gotowe", "Done"]], "chips": [["Dalej", "Next"]]})
 	var button: Button = hud._card_buttons.get_node("button0")
 	Lang.set_code(Lang.EN)
 	hud.language_changed({})
@@ -115,6 +117,14 @@ func _check_open_card() -> void:
 		_fail("C12/E20: the open story card keeps its Polish title or body after switching to English")
 	if hud.card_button_text(0) != "Enter" or hud.card_button_text(1) != "Wait":
 		_fail("C12/E20: the open story card keeps Polish buttons after switching to English")
+	if hud._card_big.text != "Win" or hud._card_headline.text != "Receipt":
+		_fail("LANG-02: the ticket's big line or headline did not change language")
+	for box: Control in [hud._card_lines, hud._card_stamps, hud._card_chips]:
+		if box.get_child_count() != 1:
+			_fail("LANG-02: switching language changed the ticket's row count")
+	if hud._card_lines.get_child(0).get_child(0).text != "Payout" \
+			or hud._card_stamps.get_child(0).get_child(0).text != "DONE" or hud._card_chips.get_child(0).text != "Next":
+		_fail("LANG-02: the ticket's line, stamp or chip did not change language")
 	if not hud.card_showing() or hud._card_owner != self or hud.card_close() != 1 or hud._card_buttons.get_node("button0") != button:
 		_fail("C12/E20: relabeling should keep the open card, its owner, dismiss action and button")
 	hud.free()

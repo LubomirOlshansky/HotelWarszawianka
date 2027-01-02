@@ -157,6 +157,10 @@ func _shader() -> void:
 		problems.append("3 %s: one `if` and one discard, %d and %d" % [SHADER, code.count("if ("), code.count("discard;")])
 	if not code.contains("render_mode cull_disabled, specular_disabled;"):
 		problems.append("3 %s: not cull_disabled and diffuse only" % SHADER)
+	# The colour of a leafy panel has to see the same baked lamps as the grass below it.
+	var foliage_lighting := RegEx.create_from_string("EMISSION\\s*=.*leafed.*lamp.*;")
+	if foliage_lighting.search(code) == null or not code.contains("lamp_light(world_pos.xz) * lights_on"):
+		problems.append("3 %s: leafy panels have no emission from the city's lamp pools at night" % SHADER)
 
 
 ## 4: the rows texture.

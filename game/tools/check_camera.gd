@@ -29,6 +29,7 @@ const Models := preload("res://scripts/models.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
 const Weather := preload("res://scripts/weather.gd")
+const PlayAsPlayer := preload("res://tools/play_as_player.gd")
 
 
 ## Hold the worker so the asynchronous request spans two jump-window frames.
@@ -1078,6 +1079,30 @@ func _steady_cuts(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks)
 	_expect(absf(cam.global_position.y - car.position.y - EyeView.UP) < 0.001, "Behind starts at the low lens height under a deck")
 	eyes.release(cam, sun)
 	town.top = INF
+	_playtest_gap(car, cam, sun, town)
+
+
+## The playtest's blocked clock and screenshot readbacks must not reset a camera mid-turn.
+func _playtest_gap(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks) -> void:
+	var continuous: Array[Transform3D] = []
+	for interrupted: bool in [false, true]:
+		var eyes := EyeView.new()
+		car.relocate(Transform3D(Basis.IDENTITY, Vector3(60, 0, 0)))
+		car.forward_speed = 7.0
+		for i in 8:
+			if interrupted and i == 4:
+				var overhead := int(EyeView.LENS_GAP * 1000000.0) + 1000
+				eyes._last_driver_us -= overhead  # Model time passing without a game frame.
+				PlayAsPlayer.discount_pause(eyes, overhead)
+			car.position += Vector3(0.03 * i, 0, -0.1)
+			eyes.release(cam, sun, true)
+			eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.08 * i, Tiers.LOW, 1.0 / 60.0, town)
+			if interrupted:
+				_expect(cam.global_transform.is_equal_approx(continuous[i]),
+						"paused playtest frame %d keeps the continuous chase pose" % i)
+			else:
+				continuous.append(cam.global_transform)
+		eyes.release(cam, sun)
 
 
 ## Exercise the live camera owner with the same saved preference through temporary pictures.
@@ -1235,16 +1260,112 @@ func _camera_handoffs() -> void:
 	_expect(game._camera_for_stats() == ["photo", "venue", false] and not game.eyes.on, "Fotka keeps ownership while open")
 	_expect(game.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and game.view.material == null,
 			"the photo camera keeps the overhead filter")
-	game.fotka.close()
+	_photo_interrupts_look(game, world)
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
 			"the saved Inside choice returns after Fotka")
+	_camera_shortcuts(game)
 	_flights(game, town)
 	_upscale_vhs(game)
+	_flight_budget(game)
 	_landing(game, world)
 	_bus_stop_yaw(game, town)
 	game.free()
 	root.size = window_size
+
+
+## Only the overhead view takes camera shortcuts. Settings always takes an explicit choice.
+func _camera_shortcuts(game: LookGame) -> void:
+	var q := InputEventKey.new()
+	q.physical_keycode = KEY_Q
+	q.pressed = true
+	var c := InputEventKey.new()
+	c.physical_keycode = KEY_C
+	c.pressed = true
+	var flick := InputEventJoypadMotion.new()
+	flick.axis = JOY_AXIS_RIGHT_X
+	var old_scheme := game.controls.scheme
+	var old_follow := game.follow
+	var old_classic := game.settings.classic_follow
+	var old_yaw := game.cam_yaw_target
+	game.controls.scheme = Main.Controls.CLASSIC
+	for mode: int in [FollowCamera.VIEW_CABIN, FollowCamera.VIEW_HIGH, FollowCamera.VIEW_NORMAL]:
+		game._set_view(mode, false)
+		game._update_camera(0.016)
+		var street := mode != FollowCamera.VIEW_NORMAL
+		_expect(game.eyes.on == street, "PC03 the requested camera must own the view for mode %d" % mode)
+		game.follow = true
+		game.settings.classic_follow = true
+		var yaw := game.cam_yaw_target
+		var toast: Dictionary = game.hud._toast_item.duplicate()
+		game._unhandled_key_input(q)
+		_expect(game.follow == street and game.settings.classic_follow == street and (not street or game.cam_yaw_target == yaw),
+				"PC03 Q should turn the overhead camera only")
+		game.follow = false
+		game.settings.classic_follow = false
+		game._unhandled_key_input(c)
+		_expect(game.follow == not street and game.settings.classic_follow == not street,
+				"PC03 C should toggle Follow only in the overhead view")
+		game.follow = true
+		game.settings.classic_follow = true
+		flick.axis_value = 0.0
+		game._unhandled_input(flick)
+		flick.axis_value = 1.0
+		game._unhandled_input(flick)
+		_expect(game.follow == street and game.settings.classic_follow == street and (not street or toast == game.hud._toast_item),
+				"PC03 the right stick should turn the overhead camera only, with no street-view toast")
+		game._on_setting("camera", 1 if game.follow else 0)
+		_expect(game.follow == not street and game.settings.classic_follow == not street,
+				"PC03 Settings changes Follow explicitly in every view")
+	game.follow = old_follow
+	game.settings.classic_follow = old_classic
+	game.cam_yaw_target = old_yaw
+	game.controls.scheme = old_scheme
+	game._set_view(FollowCamera.VIEW_CABIN, false)
+	game._update_camera(0.016)
+
+
+## Both a look requested by a new target in PHOTO and a look already playing must let Escape through.
+func _photo_interrupts_look(game: LookGame, world: Node3D) -> void:
+	game.moments = Main.CameraShots.new()
+	game.add_child(game.moments)
+	game.moments.setup(game.cam, world)
+	game.streamer = SectorStreamer.new()
+	game.add_child(game.streamer)
+	game.streamer.map = MapBuilder.new()
+	game.streamer.add_child(game.streamer.map)
+	var target := Vector3(1720, 0, 200)
+	var sector := Vector2i(3, 0)
+	game.streamer.keys.append(sector)
+	game.streamer._state[sector] = {"s": SectorStreamer.QUEUED}
+	game._queue_look(Vector3.ZERO, target)
+	_expect(game.streamer.expected_keys().has(sector), "the new target requests its sector in PHOTO")
+	game._look_queued[2] = Time.get_ticks_msec() - Main.LOOK_WAIT_MS
+	game._look_frame()
+	_expect(not game.moments.playing() and game._look_queued.is_empty()
+			and not game.streamer.expected_keys().has(sector), "PHOTO drops a newly queued look and its requests")
+	var back := InputEventKey.new()
+	back.keycode = KEY_ESCAPE
+	back.pressed = true
+	game.process_mode = Node.PROCESS_MODE_INHERIT
+	root.push_input(back, true)
+	_expect(not game.fotka.is_open(), "Escape leaves PHOTO after a new target")
+	if game.fotka.is_open():
+		game.fotka.close()
+	game.moments.stop()
+	game.moments.look_at_target(Vector3.ZERO, target, 0.0, -30.0, 100.0, 1.0)
+	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)
+	game._open_fotka()
+	_expect(not game.moments.playing(), "opening PHOTO stops a look in progress")
+	root.push_input(back, true)
+	_expect(not game.fotka.is_open(), "Escape leaves PHOTO after interrupting a look")
+	if game.fotka.is_open():
+		game.fotka.close()
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	game.streamer.free()
+	game.streamer = null
+	game.moments.free()
+	game.moments = null
 
 
 ## VHS borrows the container material without losing the sharpened street
@@ -1271,6 +1392,34 @@ func _upscale_vhs(game: LookGame) -> void:
 	_expect(game.view.material == null and game.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
 			"Classic restores its nearest draw despite the lens override")
 	Main.Tiers.overrides = kept
+
+
+## The lens weather follows the projection on the very frame it changes (the image size follows
+## view_graphics.gd's own rule during a flight).
+func _flight_budget(game: LookGame) -> void:
+	var saved := Main.Access.calm
+	Main.Access.calm = false
+	game.quality = Tiers.LOW
+	game._set_view(FollowCamera.VIEW_RISING, false)
+	game._update_camera(0.016)
+	game._apply_style()
+	for target: int in [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_RISING]:
+		game._set_view(target, false, true, "hud")
+		var handed_off := false
+		var before := game.cam.projection
+		var saw_handoff := false
+		for i in 120:
+			game._update_camera(1.0 / 60.0)
+			if not saw_handoff and game.cam.projection != before:
+				saw_handoff = true
+				handed_off = game.fcam.switching
+				var street := game.cam.projection == Camera3D.PROJECTION_PERSPECTIVE
+				_expect(game.post_mat.get_shader_parameter("lens_weather") == street,
+						"Low updates lens weather on the first frame of the new projection")
+			if not game.fcam.switching:
+				break
+		_expect(handed_off, "the projection changed before the Low camera flight ended")
+	Main.Access.calm = saved
 
 
 ## A cinematic flight ends in the view from above. A street-level driver swings down from there on
@@ -1576,6 +1725,16 @@ func _cancel_look() -> void:
 	game._look_frame()
 	_expect(game.moments.moment == "opening" and not game.moments._skipped,
 			"held pad gas leaves the opening flyover playing past the skip grace")
+	game._opening_on = true
+	game.heli = Main.Heli.new()
+	game.add_child(game.heli)
+	game.car.lane_assist = false
+	game._read_input(1.0 / 60.0)
+	_expect(game.car.parked and game.car.throttle == 0.0,
+			"held pad gas leaves the car parked throughout the opening handoff")
+	game._opening_on = false
+	game._read_input(1.0 / 60.0)
+	_expect(not game.car.parked and game.car.throttle > 0.0, "the held trigger drives once the opening is over")
 	game.moments.stop()
 	game.moments.fly_in(Vector3.ZERO, Vector3.FORWARD, 0.0, -30.0, 100.0)
 	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)
@@ -2009,22 +2168,46 @@ func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car:
 	hidden.free()
 
 
-## Behind the car a tree in the way goes whole, crown and trunk by the same rule (lens_clear.gdshaderinc). Each part
-## once asked for its own width and faded in dots: a trunk stood as a dot screen under a whole crown, and beside a
-## standing car it stayed so.
+## Behind the car a tree in the way goes whole, crown and trunk by the same rule (lens_clear.gdshaderinc), fading where
+## it stands. Only a narrow strip from the lens to the car is cleared: a wider rule sank every tree beside the road into
+## the pavement in full view, about 40 times a minute on an ordinary street.
 func _clear_row() -> void:
+	var rule := FileAccess.get_file_as_string("res://shaders/lens_clear.gdshaderinc")
+	var number := func(key: String) -> float:
+		var at := rule.find("const float %s = " % key)
+		return rule.substr(at).get_slice("= ", 1).get_slice(";", 0).to_float() if at >= 0 else INF
+	var side := maxf(number.call("LENS_SIDE"), number.call("LENS_SIDE_CAR"))
+	_expect(side < 4.0, "a tree 4 m beside the lens's line stays whole (cleared to %.1f m)" % side)
+	# The strip closes behind LENS_END of the way to the car: no tree further down the road goes.
+	var shut: float = (float(number.call("LENS_END")) - 1.0) * EyeView.HIGH_BACK + side * float(number.call("LENS_CLOSE")) + float(number.call("LENS_FADE"))
+	_expect(shut < 8.0, "no tree more than 8 m before the car is cleared (%.1f m)" % shut)
+	# A drive carries a tree past at the same side distance: a fade measured to the side leaves it half see-through.
+	_expect(rule.contains("return smoothstep(0.0, LENS_FADE, dot(foot, ahead) - gone);"), "a tree fades along the drive, so none hangs half see-through before the car")
 	for file: String in ["res://shaders/foliage.gdshader", "res://shaders/blocks/foliage.gdshader"]:
 		var code := FileAccess.get_file_as_string(file)
 		_expect(code.count("lens_keep(") == 1 and code.contains("lens_clear.gdshaderinc"), "%s clears the lens's trees by the shared rule" % file)
 		var drawn := code.substr(code.find("void fragment()"))
-		_expect(drawn.count("lens_fade") == 1 and drawn.contains("lens_fade < 0.5 &&"), "%s draws no dots behind the car" % file)
-		_expect(drawn.contains("PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 &&"), "%s draws no dots from inside the car" % file)
+		_expect(code.contains("lens_keep((VIEW_MATRIX * MODEL_MATRIX[3]).xyz, mat3(VIEW_MATRIX) * MODEL_MATRIX[1].xyz, car_view"), "%s clears crown and trunk from one foot" % file)
+		_expect(not code.contains("*= lens_keep"), "%s never changes a tree's size" % file)
+		_expect(drawn.count("lens_fade") == 1 and drawn.contains("PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 &&"), "%s draws no hole round the car through a lens" % file)
 		_expect(code.count("PROJECTION_MATRIX[3][3] < 0.5") == 1, "%s keeps the shadow of a tree that is cleared" % file)
 
 
 ## Backing up moves the high camera so that the road behind the car shows (F, 2026-12-31). A bounce off a wall does not,
 ## a stop halfway keeps the view, going forward ends it, and the lens never jumps on its way.
 func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car, world: Node) -> void:
+	var start := car.global_transform
+	car.braking = true
+	for i in 120:
+		car._physics_process(1.0 / 60.0)
+		eyes.release(cam, sun, true)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0 / 60.0)
+	_expect(car.forward_speed < -EyeView.REVERSE_FROM and not car.brakes_on,
+			"physics backed up with the pedal held and the brake lamps off")
+	_expect(eyes._reverse > 0.9, "holding the brake to reverse engages the Behind reversing view")
+	car.braking = false
+	car.relocate(start)
+	eyes.release(cam, sun)
 	var seen := func() -> float:  # metres of road from the car's middle to the picture's lower edge
 		var foot := Vector2(cam.get_viewport().get_visible_rect().size) * Vector2(0.5, 1.0)
 		var from := cam.project_ray_origin(foot)
@@ -2034,7 +2217,7 @@ func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 	var last := [Vector3.INF, Vector3.ZERO]
 	var drive := func(speed: float, braking: bool, time: float) -> void:
 		car.forward_speed = speed
-		car.brakes_on = braking
+		car.braking = braking
 		for i in roundi(time * 60.0):
 			eyes.release(cam, sun, true)  # as every frame of the game does
 			eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0 / 60.0)
@@ -2094,7 +2277,7 @@ func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 	world.remove_child(body)
 	body.free()
 	car.forward_speed = 0.0
-	car.brakes_on = false
+	car.braking = false
 	eyes.release(cam, sun)
 
 
@@ -2122,6 +2305,8 @@ func _thin_wires() -> void:
 	for file: String in ["res://shaders/building.gdshader", "res://shaders/old_adreno/building.gdshader", "res://shaders/blocks/building.gdshader"]:
 		var code := FileAccess.get_file_as_string(file)
 		_expect(code.count("VERTEX = thin_wire(VERTEX, UV,") == 1, "%s thins the wires near a street lens" % file)
+		var wire_guard := RegEx.create_from_string("void vertex\\(\\) \\{\\s*if \\(UV\\.y < -8000\\.0\\) \\{\\s*float away = distance[^;]+;\\s*VERTEX = thin_wire")
+		_expect(wire_guard.search(code) != null, "%s does wire distance and width work only for tagged vertices" % file)
 		_expect(code.count("clamp((away - THIN_NEAR.x)") == 1, "%s lets a wire fade out before the lens cuts it off in the air" % file)
 		_expect(code.count("max(1.0, THIN_PIXELS * pixel") == 1, "%s never draws a wire thinner than a pixel, a row of dashes" % file)
 

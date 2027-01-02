@@ -6,7 +6,7 @@ description: Makes ordinary Warsaw houses along driven streets (tenements, inter
 # Street fronts
 
 **Start with `docs/design/street-rounds.md`**: what the player sees, the five means from cheap to dear, the plan from above with one word a house (leave, type, model), the
-loop and its costs. Most houses end there: a rule, the wall drawing, or a row of ground-floor data. The steps below draw ordinary houses marked **model**, many at a
+loop and its costs. A driven street that looks dull or generic is rebuilt from photos: skill `real-fronts` (F, 2027-01-02). Most other houses end at a rule, the wall drawing, or a row of ground-floor data. The steps below draw ordinary houses marked **model**, many at a
 time; they need no landmark spec. A landmark, church, office or palace, or one house people know by name, goes to model-from-photos.
 
 **Ground floors come first and come from the kit**: `docs/design/shopfronts.md` (`ground_kit.gd`, `shop_dress.gd`, `game/data/shopfronts.json`), as openings left
