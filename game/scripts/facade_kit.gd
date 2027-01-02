@@ -152,6 +152,10 @@ func _flooded(mode: float) -> float:
 
 ## Set while a site is built whose drawn low walls all have to stop a car (landmarks/common.gd `_close_low_walls`).
 var _close_low := false
+## On: an upright face without wall coordinates tells the lamps its height too (carved stone is black at night without it).
+var _lamp_uv := false
+## The lowest height stone walls tell the lamps: a pale house burns its shops and signs out to white at the pavement's own.
+var _lamp_floor := 0.0
 var _low_walls := PackedVector3Array()
 
 
@@ -172,6 +176,12 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector
 		uc = tu
 	if _flood and _flood_top > 0.0 and top > 0.0:
 		top = _flood_top
+	var low := _lamp_floor if floorf(_mode) == M_STONE else 0.0
+	if (_lamp_uv and ua == Vector2(-1, -1) and absf(n.y) < 0.75) or (low > 0.0 and ua.x >= 0.0):
+		top = maxf(maxf(top, maxf(a.y, maxf(b.y, c.y)) - _g), low + 0.6 if low > 0.0 else 0.0)
+		ua = Vector2(maxf(ua.x, 0.0), maxf(a.y - _g, low))
+		ub = Vector2(maxf(ub.x, 0.0), maxf(b.y - _g, low))
+		uc = Vector2(maxf(uc.x, 0.0), maxf(c.y - _g, low))
 	var uv2 := Vector2(_flooded(_mode), top)
 	st.set_color(col)
 	st.set_normal(n)
