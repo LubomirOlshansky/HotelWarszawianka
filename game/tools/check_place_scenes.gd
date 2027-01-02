@@ -447,6 +447,10 @@ func _owner(e: Dictionary) -> void:
 	_expect(own.acts == 0, "%s: its surprise comes while the radio's news holds the speaking place" % id)
 	talk.street_open = true
 	drive.call(state["d"], 60.0)
+	# Everything is refused here, as just after another shout: the surprise's words are then tried as small talk.
+	for i in talk.tags.size():
+		_expect(talk.kinds[i] != Chatter.REACTION or i + 1 < talk.tags.size() and talk.kinds[i + 1] == Chatter.AMBIENT and talk.tags[i + 1] == talk.tags[i],
+				"%s: %s is given up when the street has just reacted" % [id, talk.tags[i]])
 	own.dialogue = null
 	talk.free()
 	_expect(own.acts == 1, "%s: no surprise on a drive past" % id)

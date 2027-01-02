@@ -416,8 +416,10 @@ func _say(show: Show, member: String, tag: String, acted := false) -> bool:
 		show.mouths[member] = func() -> Vector3: return cast.at(member) if is_instance_valid(cast) else Vector3.ZERO
 	var group: String = show.cast.spec["lines"]
 	var up := float(show.cast.spec.get("bubble_up", BUBBLE_UP))
-	var l: Array = dialogue.say_reaction(show.mouths[member], "", group, tag, 3.2, BUBBLE, up, true, "street_skit") if acted \
-			else dialogue.say_ambient(show.mouths[member], "", group, tag, 3.2, BUBBLE, up, true)
+	var l: Array = dialogue.say_reaction(show.mouths[member], "", group, tag, 3.2, BUBBLE, up, true, "street_skit") if acted else []
+	if l.is_empty():
+		# Small talk, and a surprise's words when somebody in the street has just reacted to the player.
+		l = dialogue.say_ambient(show.mouths[member], "", group, tag, 3.2, BUBBLE, up, true)
 	if not l.is_empty():
 		_log("%s: %s" % [member, l[0]])
 	return not l.is_empty()
