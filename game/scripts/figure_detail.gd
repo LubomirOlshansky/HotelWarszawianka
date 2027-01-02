@@ -38,13 +38,13 @@ static func is_fine(mm: MultiMesh) -> bool:
 	return mm != null and mm.mesh != null and mm.mesh.has_meta("fine")
 
 
-## Start under the loading screen so the first street frame can use the finished meshes.
-static func start_loading(world: Node3D, quality: int, model: String, walkers: bool, racer: MeshInstance3D) -> Node:
+## Start under the loading screen so the first street frame can use the finished meshes. `m` is main.gd.
+static func start_loading(m: Node, world: Node3D) -> Node:
 	var detail: Node = new()
-	detail.courier = racer
-	detail.people = walkers
-	detail._load_level = quality
-	detail._model = model
+	detail.courier = m.jobs.courier._rider if m.jobs != null and not m.flags.film_riders else null
+	detail.people = m.flags.life_flag != 0 and m.notes != null and m.notes.ready_ok
+	detail._load_level = Tiers.drawn(m.quality_choice, m.auto_quality)
+	detail._model = m.model_name
 	detail.process_mode = Node.PROCESS_MODE_ALWAYS
 	world.add_child(detail)
 	return detail
