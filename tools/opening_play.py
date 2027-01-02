@@ -224,7 +224,7 @@ class Player:
                 raise Stop(f"paid, but the player had the view from behind in only {self.behind} moving drive replies")
             self.zl = g["zl"]
             self.reach("paid", t)
-        move = self.choice(a, g, t) or self.quest(a, driving, t)
+        move = self.choice(a, g, t) or self.quest(a, driving, t, moved)
         if move is None:
             return None
         self.drove = move["do"] == "drive" or move.get("what") == ["gas"]
@@ -258,7 +258,7 @@ class Player:
         if paid != 1:
             raise Stop("the first delivery ended without a kebab payment")
 
-    def quest(self, a: dict, driving: bool, t: float) -> dict | None:
+    def quest(self, a: dict, driving: bool, t: float, moved: float) -> dict | None:
         """Follow the chosen quest and its handoff through the real controls."""
         g = a["game"]
         if self.stage == "picked":
@@ -277,8 +277,13 @@ class Player:
             return self.boars(a, driving, t)
         if self.stage == "to_story":
             if driving and g["activity"] == STORY and g.get("goal_source") and not g["card"]:
-                self.marks["kebabulo_handoff"] = t
-                return None
+                if self.free_from is None:
+                    self.free_from = self.metres
+                if self.metres - self.free_from >= FREE_M and moved > 0.0:
+                    self.marks["kebabulo_handoff"] = t
+                    return None
+                return {"do": "drive", "s": 5.0}
+            self.free_from = None
             invite = [head.split("\n")[0] for head in words("tajny_head", "invites")]
             if screen_label(a, invite) and (go := button(a, words("tajny_go", "invites"))):
                 if not self.invite_seen:  # a new card takes no press in its first moment
@@ -507,7 +512,7 @@ def _good(pick: str) -> list[dict]:
     else:
         invite = shown(t, "GO UNDERCOVER / FOR A KEBAB", card="invite", pedals=False)
         invite["screen"].append({"text": "I'M IN!", "at": [200, 100], "button": True, "off": False})
-        run += [invite, _answer(t + 1, activity=STORY)]
+        run += [invite, _answer(t + 1, activity=STORY), _answer(t + 6, activity=STORY, x=FREE_M)]
     return run
 
 
@@ -577,12 +582,19 @@ def selftest() -> int:
                        "off": True, "rect": [636, 500, 135, 492]}]
     if (got := Player("story").counter(tall)) != touch([703, 530]):
         bad.append(f"a tall counter label: {got}")
+    run = _good("boars")
+    run[-1]["game"]["x"] = run[-2]["game"]["x"]
+    if (got := _verdict("boars", run)) != "not finished":
+        bad.append(f"boars standing still: {got}")
+    run[-1]["game"]["x"] += FREE_M / 2.0
+    if (got := _verdict("boars", run)) != "not finished":
+        bad.append(f"boars driving less than {FREE_M:g} m after the goal: {got}")
     # Mirek's invitation between the boars and Kebabulo is put off.
     mirek = _answer(1, card="MIREK|")
     mirek["screen"] = [{"text": words("invite_later", "garage")[1], "at": [500, 400], "button": True, "off": False}]
     waiting = Player("boars")
     waiting.stage = "to_story"
-    if (got := waiting.quest(mirek, True, 1.0)) != touch([500, 400]):
+    if (got := waiting.quest(mirek, True, 1.0, 0.0)) != touch([500, 400]):
         bad.append(f"another friend's card: {got}")
     # The boar label is a complete action, even though it is also the start of the story label.
     polish = _answer(40, ("story_go", "boars_go"), zl=50, first_win=PAID)
