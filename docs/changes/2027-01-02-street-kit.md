@@ -10,3 +10,4 @@
 ## Backlog
 - found: almost no downpipes (1) and house numbers (2) passed the wall survey, because windows drawn on ordinary walls come right up to the party lines; they belong into the facade shader or the front kit.
 - found: positions taken from Mapillary (signs here, bins and small houses before) are CC BY-SA; the game's credits name OpenStreetMap and should name Mapillary too.
+- found (fresh look at the same five streets, all there before this change): the PALMA board's posts stand in the roadway and on the zebra at Rondo de Gaulle'a (-199, 220); a tab of kerb juts into Marszałkowska at (-679, 843); lane dashes run through the zebra on Aleje Jerozolimskie by (-564, 381); square parasols of one café there run into one white slab and glow at night; the corner house on Królewska glares white at night (-574, -857).
