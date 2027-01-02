@@ -10,10 +10,14 @@ const Places := preload("res://scripts/places.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Models := preload("res://scripts/models.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Map := preload("res://scripts/map_builder.gd")
+const RoadPosts := preload("res://scripts/road_posts.gd")
 const KINDS := ["sign", "locker", "bike", "cafe", "post", "pipe", "ac", "number"]
 const MAX_TOTAL := 30000
 const MAX_CELL := 5000
 const MAX_BYTES := 2000000
+## Free air between a piece on the pavement and a trunk or a post, over the trunk's own girth.
+const POST_AIR := 0.2
 
 var _errors := 0
 
@@ -127,6 +131,9 @@ func _selftest() -> void:
 				hi = maxf(hi, vertices[i].y)
 		_need(Models.arrays_triangles(arrays) in range(1, 61) and absf(lo - 2.2) < 0.002
 				and hi - lo >= 0.6 and hi - lo <= 0.7, "%s pole budget and lowest plate" % code)
+	var turned := ["bike", -1000.0, 0.0, PI * 0.5, 0]  # its length lies along x
+	_need(_post_gap(turned, [-0.24, -0.89, 0.24, 0.89], Vector2(-999.2, 0.0)) < 0.001
+			and absf(_post_gap(turned, [-0.24, -0.89, 0.24, 0.89], Vector2(-1000.0, 0.8)) - 0.56) < 0.001, "post gap of a turned piece")
 	_need(Finder.Evidence.read_rules(), "shared exclusion table")
 	_wall_fixture()
 	for spot: Vector2 in [Vector2(-930, 200), Vector2(-1094.3, -350.9),
@@ -189,11 +196,53 @@ func _build(map: Node3D, enabled: bool) -> Dictionary:
 	return result
 
 
+## How far `post` (x, z) stands from a piece's box ([x0, z0, x1, z1] in its own axes), 0 inside it.
+static func _post_gap(row: Array, box: Array, post: Vector2) -> float:
+	var d := post - Vector2(row[1], row[2])
+	var local := Basis(Vector3.UP, float(row[3])).inverse() * Vector3(d.x, 0.0, d.y)
+	return Vector2(local.x - clampf(local.x, box[0], box[2]), local.z - clampf(local.z, box[1], box[3])).length()
+
+
+## No piece stands in a trunk, a lamp or a mast of the built city. The map file isn't enough: the sector bake moves trees and
+## adds lamps after it, and tree_room.gd moves trees again. [row, box] each; the posts are the sectors' own.
+func _clear_of_posts(pieces: Array) -> void:
+	var by_sector := {}
+	for piece: Array in pieces:
+		for dx in [-1.0, 1.0]:
+			for dz in [-1.0, 1.0]:
+				var key := Vector2i(((Vector2(piece[0][1], piece[0][2]) + Vector2(dx, dz) * 3.0) / Map.SECTOR).floor())
+				var list: Array = by_sector.get_or_add(key, [])
+				if not piece in list:
+					list.append(piece)
+	var posts := 0
+	var least := INF
+	for key: Vector2i in by_sector:
+		var path := Map.SECTOR_DIR + "s_%d_%d.scn" % [key.x, key.y]
+		if not ResourceLoader.exists(path):
+			_need(false, "no built sector " + path + " (tools/bake_city.gd)")
+			continue
+		var built := (load(path) as PackedScene).instantiate()
+		var rows: PackedFloat32Array = (built.get_meta(RoadPosts.META, {}) as Dictionary).get("rows", PackedFloat32Array())
+		built.free()
+		for r in range(0, rows.size() - RoadPosts.STRIDE + 1, RoadPosts.STRIDE):
+			if int(rows[r + 5]) == RoadPosts.FALL_LOW:
+				continue  # bollards: a sign may stand in their row
+			posts += 1
+			for piece: Array in by_sector[key]:
+				var gap := _post_gap(piece[0], piece[1], Vector2(rows[r], rows[r + 2])) - rows[r + 3]
+				least = minf(least, gap)
+				_need(gap >= POST_AIR, "%s at %.1f, %.1f has %.2f m to a %s at %.1f, %.1f" % [piece[0][0], piece[0][1], piece[0][2], gap,
+						"tree" if int(rows[r + 5]) in [RoadPosts.FALL_TREE, RoadPosts.HOLD_TREE] else "post", rows[r], rows[r + 2]])
+	_need(posts > 0, "the built sectors list no trees or posts")
+	print("check_street_kit posts: %d pieces clear of %d trunks and posts, nearest %.2f m" % [pieces.size(), posts, least])
+
+
 func _run() -> void:
 	_selftest()
 	var rows := Details.load_kit()
 	_need(not rows.is_empty(), "no street kit rows")
 	var mesh_bounds := []
+	var standing := []
 	var walls := []
 	var wall_points := PackedVector2Array()
 	var counts := {}
@@ -212,6 +261,8 @@ func _run() -> void:
 		Kit.add_item(st, kind, Transform3D.IDENTITY, row[4])
 		var box := st.get_aabb()
 		mesh_bounds.append([box.position.x, box.position.z, box.end.x, box.end.z])
+		if kind not in Finder.WALL_KINDS:
+			standing.append([row, mesh_bounds[-1]])
 		var at := Vector2(row[1], row[2])
 		var xf := Basis(Vector3.UP, float(row[3]))
 		for vertex: Vector3 in st.commit_to_arrays()[Mesh.ARRAY_VERTEX]:
@@ -254,6 +305,7 @@ func _run() -> void:
 	print("check_street_kit mesh: %d cells, %d triangles, largest cell %s triangles, %d bytes" %
 			[cells.size(), total, str(cells.values().max()), bytes])
 
+	_clear_of_posts(standing)
 	if not walls.is_empty():
 		var survey := Finder.Evidence.new()
 		if survey.open() and survey.load_sectors(wall_points):

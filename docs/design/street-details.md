@@ -147,6 +147,8 @@ The kit fills the 30 m corridors along Marszałkowska, Aleje Jerozolimskie, Nowy
 
 Parcel lockers and bikes use the baked map's poses and rack locations. The café baker projects the food POI's approach to the nearest proven frontage and fits one to three tables alongside a 1.8 m walk. A closed parasol and chairs turned parallel to the façade fit a shallower terrace. The baked bus stops are based on map shelters. This map provides no independent unsheltered bus stop points for the kit.
 
+The baker reads the map as the sectors draw it: `lots.json` moves and drops trees after `centrum.json`, and `lights.bin` adds street lamps. Run it again after a batch that changes one of the three. `check_street_kit.gd` measures the result against the trunks and posts of the built sectors.
+
 ```sh
 python3 -I tools/bake_street_kit.py
 tools/verify.sh --only=streetkit,streetdetails,architecture

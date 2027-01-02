@@ -19,11 +19,14 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 sys.dont_write_bytecode = True
+import bake_sectors as Sectors  # noqa: E402
 import bake_street_details as Details  # noqa: E402
 import bake_street_pois as P  # noqa: E402
+import bake_street_seats as Seats  # noqa: E402
 import snap_props as Snap  # noqa: E402
 
 MAP = ROOT / "game/map/centrum.json"
+LOTS = ROOT / "game/map/lots.json"
 OUT = ROOT / "game/data/street_kit.json"
 SEEN = TOOLS / "street_kit_seen.json"
 RULES = ROOT / "game/data/street_kit_rules.json"
@@ -922,6 +925,16 @@ def cell_of(row):
     return int(row[1] // CELL), int(row[2] // CELL)
 
 
+def drawn_map():
+    """The map as the sectors draw it: lots.json moves or drops trees and parked cars after centrum.json, and lights.bin adds
+    street lamps. Read from centrum.json alone, a sign went into a moved tree's trunk on Marszałkowska."""
+    data = read(MAP)
+    Sectors.apply_lot_edits(data, read(LOTS))
+    lamps = Seats.street_lamps()
+    data["lamps"] = data.get("lamps", []) + [v for i in range(0, len(lamps) - 2, 3) for v in lamps[i:i + 2]]
+    return data
+
+
 def ordered_rows(rows):
     return sorted(rows, key=lambda r: (KIND_ORDER.index(r[0]), r[1], r[2], r[3]))
 
@@ -941,7 +954,7 @@ def main():
     walls = read(args.walls) if args.walls else [r for r in current if r[0] in WALL]
     if any(r[0] not in WALL or len(r) != 6 or not in_reach(*r[1:3]) for r in walls):
         raise ValueError("invalid finder output")
-    data = read(MAP)
+    data = drawn_map()
     details = read(Details.OUT)["items"]
     world = World(data, details)
     chains = read(ROOT / "game/data/chains.json")["chains"]
