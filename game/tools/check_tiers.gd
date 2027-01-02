@@ -863,6 +863,42 @@ func _check_first_launch() -> void:
 	LoadYield.let_go()
 	if not held_back or not LoadYield._settlers.is_empty() or Time.get_ticks_msec() - LoadYield._settle_from > 2000:
 		problems.append("loading bar: the wait for the shaders does not hold, or outlives the game")
+	# A copy of every kind of thing is drawn before the drive: a hidden one too, a second of a kind not again.
+	var things := Node3D.new()
+	var plain := PlaneMesh.new()
+	var arrays := plain.get_mesh_arrays()
+	arrays[Mesh.ARRAY_TEX_UV] = null
+	var bare := ArrayMesh.new()
+	bare.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var full := ArrayMesh.new()
+	full.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, plain.get_mesh_arrays())
+	var poster: Shader = load("res://shaders/poster.gdshader")
+	for mesh: Mesh in [bare, full, full]:
+		var one := MeshInstance3D.new()
+		one.mesh = mesh
+		one.material_override = ShaderMaterial.new()
+		(one.material_override as ShaderMaterial).shader = poster
+		one.visible = mesh == bare
+		things.add_child(one)
+	for coloured: bool in [false, true, true]:
+		var many := MultiMeshInstance3D.new()
+		many.multimesh = MultiMesh.new()
+		many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		many.multimesh.use_colors = coloured
+		many.multimesh.mesh = full
+		many.material_override = (things.get_child(0) as MeshInstance3D).material_override
+		things.add_child(many)
+	var copies := LoadYield.kinds_in(things)
+	if copies.size() != 4:
+		problems.append("loading bar: %d kinds of things are drawn before the drive, not the 4 there are" % copies.size())
+	for copy in copies:
+		if not copy.visible or copy.material_override == null:
+			problems.append("loading bar: a kind's copy is hidden or has lost its material")
+		copy.free()
+	things.free()
+	var kinds_at := main_text.find("LoadYield.draw_kinds(sv")
+	if kinds_at < main_text.find("eyes.prepare_cabin(cam") or kinds_at > settle:
+		problems.append("loading bar: the kinds are not drawn between the build's last step and the wait for their shaders")
 	_check_late_scripts(main_text)
 	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
 	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
@@ -953,7 +989,8 @@ func _check_late_scripts(main_text: String) -> void:
 		"club": "loaded on first entry, only entered during the build with a test flag",
 		"lounge": "loaded on first entry, only entered during the build with a test flag",
 	}
-	var indirect := {"landmarks/jarmark": true}  # _build_places calls jarmark_rides.gd, which loads the kit.
+	# _build_places calls jarmark_rides.gd, which loads the kit; road_life.gd's setup loads the other two.
+	var indirect := {"landmarks/jarmark": true, "roof_cargo": true, "kamikaze_taxi": true}
 	var paths := {}
 	var path_const := RegEx.create_from_string('(?m)^const ([A-Z_0-9]+)\\s*:?=\\s*"res://scripts/([\\w/]+)\\.gd"')
 	for hit: RegExMatch in path_const.search_all(main_text):

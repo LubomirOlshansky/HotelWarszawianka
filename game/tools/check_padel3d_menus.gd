@@ -56,6 +56,7 @@ func _run() -> void:
 				_check_screen(sc, sf, tag)
 	_check_story_and_fixed()
 	_check_back()
+	_double_quit()
 	m.setup({"quality": 1})
 	_open(&"pause")
 	var veil := m.get("_veil") as ColorRect
@@ -385,6 +386,27 @@ func _check_back() -> void:
 		_bad("back() on none returned true")
 	if cases.is_empty():
 		return
+
+
+## Two fingers down on Quit cannot confirm the question opened by the first release.
+func _double_quit() -> void:
+	_open(&"pause")
+	m.reveal(&"quit")
+	var at: Vector2 = m.layout()[&"quit"].get_center()
+	log.clear()
+	for down: bool in [true, false]:
+		for i in 2:
+			var ev := InputEventScreenTouch.new()
+			ev.index = i
+			ev.position = at
+			ev.pressed = down
+			root.push_input(ev)
+	if not m._sure or not log.is_empty():
+		_bad("IN-07 two fingers on Quit must only open the question")
+	log.clear()
+	_tap(at)
+	if log.size() != 1 or log[0][0] != &"quit_match":
+		_bad("IN-07 a fresh press confirms the quit once")
 
 
 func _tap_id(id: StringName) -> void:

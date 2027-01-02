@@ -219,6 +219,16 @@ func _map_jump(bad: Array[String]) -> void:
 	main._teleport_from_map(Vector2(50.0, 50.0))
 	if main.heli.landing:
 		bad.append("B-07 a map jump keeps a descent authorized for the old spot")
+	var h: Heli = main.heli
+	h.place(Vector3(0.0, Heli.CRUISE, 0.0), 0.0, Heli.CRUISE)
+	h._launching = false
+	h.lift_y = Heli.CRUISE + 40.0
+	h._lift_hold = 2.0
+	main._teleport_from_map(Vector2(50.0, 50.0))
+	for i in 60:
+		h._physics_process(DT)
+	if absf(h.global_position.y - Heli.CRUISE) > 1.0:
+		bad.append("PC07 a map jump takes the old spot's auto-lift along")
 	main.heli.free()
 	main.free()
 

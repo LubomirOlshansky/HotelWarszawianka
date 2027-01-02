@@ -478,10 +478,10 @@ func shown_track() -> RouteTrack:
 
 ## Read-only encounter geometry from the actual displayed travel path, including a provisional
 ## reroute. Ask at placement time. Empty when the current target has no measured route.
-func route_snapshot() -> Dictionary:
+func route_snapshot(distance := RouteAhead.MAX_DISTANCE) -> Dictionary:
 	if not route_snapshot_valid(_measured_leg, _route_revision):
 		return {}
-	var snapshot := _shown.ahead_snapshot(RouteAhead.MAX_DISTANCE)
+	var snapshot := _shown.ahead_snapshot(distance)
 	snapshot["generation"] = _measured_leg
 	snapshot["revision"] = _route_revision
 	snapshot.make_read_only()

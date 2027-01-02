@@ -1151,10 +1151,6 @@ func _build_billboards(data: Dictionary, palm: Vector3) -> void:
 		_billboard(place[0], spot, place[2], place[3])
 
 
-## A board carries its poster on both sides: this far behind the front, past the frame's ribs.
-const BOARD_BACK := 0.23
-
-
 ## Loop MW-2 (parodies.md 6.2, storefronts.gd): the `signs` line starting with `word` on a
 ## billboard near `near` (the same spot rules as the others); false if no line or no spot.
 func billboard_line(word: String, near: Vector2, paper: Color, ink: Color, at := Vector2.INF) -> bool:
@@ -1210,7 +1206,7 @@ func _billboard(l: Array, spot: Vector2, paper: Color, ink: Color) -> void:
 	frame.material_override = Models.material()
 	node.add_child(frame)
 	var poster := MeshInstance3D.new()
-	poster.mesh = Props.poster_quad(w_m, h_m, y0, BOARD_BACK)
+	poster.mesh = Props.poster_quad(w_m, h_m, y0)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/poster.gdshader")
 	mat.set_shader_parameter("poster", tex)

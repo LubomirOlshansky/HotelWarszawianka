@@ -22,7 +22,7 @@ extends SceneTree
 ## doorway limits. Automatic openings also check shop headroom and the house's shared floor line.
 ## Legacy, villa and court openings check the survey's maximum burial depth. Shader rows clear
 ## the highest pavement sampled along their wall.
-## Shops at the start and first turn check their thresholds without floor rings.
+## Shops on the first turn and Marszałkowska 138 check their thresholds without floor rings.
 ## ~40 s (the map's heights and the selected sites, no sectors).
 ##   godot --headless --path game --script res://tools/check_site_ground.gd [-- --without=km_]
 ## --without=PREFIX drops the SUNKEN floors whose key starts with it (the before picture: the grid alone).
@@ -32,7 +32,6 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
 const StreetSwietokrzyska := preload("res://scripts/landmarks/street_swietokrzyska.gd")
-const Marsz140 := preload("res://scripts/landmarks/marsz140.gd")
 const FirstRoute := preload("res://scripts/landmarks/first_route.gd")
 const TwardaHouses := preload("res://scripts/landmarks/twarda_houses.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
@@ -106,9 +105,6 @@ func _process(_delta: float) -> bool:
 		checked += 1
 	if _only.is_empty() or _only == "marsz138":
 		_check_marsz138_sills(marks)
-		checked += 1
-	if _only.is_empty() or _only == "marsz140":
-		_check_marsz140_sills(marks)
 		checked += 1
 	if _only.is_empty() or _only == "marsz136":
 		_check_marsz136_sills(marks)
@@ -305,35 +301,6 @@ func _check_marsz138_sills(marks: Landmarks) -> void:
 		# These outline edges run against the kit's text direction.
 		doors.append([row[1], b, a, a.distance_to(b) - distance, row[3], 0.03])
 	_check_street_sills(marks, "marsz138", doors)
-
-
-## Shop glass is set back 0.25 m. Compare its drawn threshold with the pavement
-## outside the original wall line, including the entrance under each portico.
-func _check_marsz140_sills(marks: Landmarks) -> void:
-	var ring := Marsz140.M140_OUTLINE
-	var doors: Array = []
-	for i: int in Marsz140.M140_RUNS.size():
-		var run := Marsz140.M140_RUNS[i]
-		var a := ring[run.x]
-		var b := ring[run.y]
-		var pitch := a.distance_to(b) / run.z
-		for shop: Dictionary in Marsz140.M140_SHOPS[i]:
-			var bay := int(shop.door)
-			doors.append([shop.label, a, b, pitch * (bay + 0.5), Marsz140.m140_bay_width(bay) * 0.5, -0.25])
-	for i: int in Marsz140.M140_PORTICOS.size():
-		var ends := Marsz140.M140_PORTICOS[i]
-		var a := ring[ends.x]
-		var b := ring[ends.y]
-		var w := a.distance_to(b)
-		for f: float in [1.0 / 6.0, 5.0 / 6.0]:
-			doors.append(["portico side door %d" % i, a, b, w * f, 0.69, -0.25])
-		var hw := 0.69 if i == 0 else 2.0
-		var face := -3.0 if i == 1 else -0.25
-		doors.append(["portico centre %d" % i, a, b, w * 0.5, hw, face])
-	var a := ring[27]
-	var b := ring[28]
-	doors.append(["south door", a, b, a.distance_to(b) * 0.5, 1.15, -0.25])
-	_check_street_sills(marks, "marsz140", doors)
 
 
 func _check_marsz136_sills(marks: Landmarks) -> void:

@@ -291,8 +291,8 @@ SCC_SHARE = 0.95
 # (res:// paths: its CITY_INPUTS; the split itself is covered by split.stamp's digest).
 # Shaders are referenced by path, so they need no rebuild.
 CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
-               "scripts/map_builder.gd", "scripts/tram_look.gd", "scripts/tram_beds.gd", "data/tram_beds.json", "scripts/street_trees.gd", "scripts/road_posts.gd", "scripts/tree_room.gd", "scripts/prop_room.gd", "data/street_plates.json", "scripts/ground_kit.gd", "scripts/shop_dress.gd", "data/shopfronts.json", "data/tree_room.json", "data/places/nowy_swiat_street.json", "data/stand_sites.json", "data/street_details.json", "data/street_bollards.json", "data/powisle_bollards.json", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
-               "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd",
+               "scripts/map_builder.gd", "scripts/street_trees.gd", "scripts/road_posts.gd", "scripts/tree_room.gd", "scripts/prop_room.gd", "data/street_plates.json", "scripts/ground_kit.gd", "scripts/shop_dress.gd", "data/shopfronts.json", "data/tree_room.json", "data/places/nowy_swiat_street.json", "data/stand_sites.json", "data/street_details.json", "data/street_bollards.json", "data/powisle_bollards.json", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
+               "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd", "scripts/light_people.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd",
                "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
                "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
@@ -311,10 +311,9 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json",
                # 2026-12-20 (chain-shops PR 1): the chain stores' fronts, built with the street
                "scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json", "data/fuel_stations.json", "data/street_benches.json", "data/street_cars.json",
-               "data/shopfronts.json", "data/stand_sites.json", "scripts/ground_kit.gd", "scripts/shop_dress.gd", "scripts/ordinary_shop_dress.gd", "scripts/street_ads.gd", "data/street_ads.json",
-               "scripts/street_rows.gd", "scripts/street_row_meta.gd", "data/kebab_stands.json"]
+               "data/shopfronts.json", "data/stand_sites.json", "scripts/ground_kit.gd", "scripts/shop_dress.gd", "scripts/street_ads.gd", "data/street_ads.json"]
 # TD-10 (2026-11-15): and every file of landmarks.gd's base chain, by name (bake_city.gd city_inputs).
-CITY_INPUT_DIRS = ["scripts/landmarks", "data/street_fronts", "data/street_blocks", "data/street_rows"]
+CITY_INPUT_DIRS = ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 SETUP = "run tools/setup_map.sh"
 # Loop 3d-1 (the user's decision): from GUGiK's data alone, derived like the split: tools/setup_map.sh
 # --full rebuilds them from data/raw (tools/fetch_demo.py's downloads and the LoD2 package).

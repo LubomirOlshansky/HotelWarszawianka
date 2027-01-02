@@ -574,6 +574,18 @@ class Hud extends CanvasLayer:
 	func call_ok() -> bool:
 		return calls_ok
 
+	## What `call_far` answers (hud.gd: after a no, no call for minutes); a check sets it to true.
+	var far := false
+
+	func call_far() -> bool:
+		return far
+
+	## messages.gd's context (`context_now`); a check sets a chase.
+	var context_is := 0
+
+	func context_now() -> int:
+		return context_is
+
 	func offer_ok() -> bool:
 		return calls_ok
 
@@ -914,6 +926,7 @@ class Wallet extends Node:
 		if best.has(key) and float(best[key]) <= t:
 			return false
 		best[key] = t
+		recorded_held = held > 0
 		return true
 
 	## wallet.gd's `keep_set`: the value kept under the key (null erases it), and a save.
@@ -944,12 +957,15 @@ class Wallet extends Node:
 
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0
+	var held := 0
+	## Whether the last time recorded went into the same held save as its pay.
+	var recorded_held := false
 
 	func hold_save() -> void:
-		pass
+		held += 1
 
 	func release_save() -> void:
-		pass
+		held -= 1
 
 	func save() -> void:
 		saves += 1

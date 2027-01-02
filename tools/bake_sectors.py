@@ -88,11 +88,10 @@ SECTOR_POINTS = {"trees": 4, "lamps": 2, "signals": 3, "parked": 4, "benches": 3
 # Small whole-map lists every sector's builder reads as they are.
 SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 # Keys only the sectors need (the rest of centrum.json goes to the index). The rails stay in the
-# index too: trains.gd runs on the whole network (docs/design/railway.md T1). So do the crossings
-# paved over tram beds: rail_feel.gd asks the whole map where the sleepers are covered.
+# index too: trains.gd runs on the whole network (docs/design/railway.md T1).
 SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars", "surfaces",
                "steps", "lines", "walls", "garage_doors", "lamps", "lamp_fixtures", "benches", "bins",
-               "bikes", "shelters", "trees", "trees3d_crown", "asphalt_fills", "tram_noses",
+               "bikes", "shelters", "trees", "trees3d_crown", "tram_xings", "asphalt_fills", "tram_noses",
                "citywalls", "lots", "tree_pits", "parked_authored", "furniture", "furniture_heads",
                "furniture_suppressed"}
 

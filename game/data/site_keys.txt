@@ -803,7 +803,6 @@ mariensztat_ulica
 marina
 marsz136
 marsz138
-marsz140
 marszalkowska94
 marszalkowska99
 marszalkowska_111a

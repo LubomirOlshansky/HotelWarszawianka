@@ -388,9 +388,14 @@ func collect(id: String, date := 0) -> bool:
 	if wallet == null or not by_id.has(id) or wallet.syrenki.has(id):
 		return false
 	var e: Dictionary = entries[by_id[id]]
-	wallet.syrenki[id] = date if date > 0 else Districts.today()
-	wallet.add_respect(respect)  # saves
-	var count := found_count()
+	var count := found_count() + 1
+	var earned := rewards.filter(func(r: Dictionary) -> bool: return int(r.get("at", -1)) == count)
+	wallet.settle(func() -> void:
+		wallet.syrenki[id] = date if date > 0 else Districts.today()
+		wallet.add_respect(respect)
+		for r: Dictionary in earned:
+			_pay_reward(r)
+	)
 	var name: Array = e.get("name", ["", ""])
 	var line: Array = e.get("line", ["", ""])
 	_note(Lang.pick("SYRENKA %d/%d", "MERMAID %d/%d") % [count, entries.size()], "%s\n%s" % [Lang.pick(name[0], name[1]), Lang.pick(line[0], line[1])])
@@ -400,25 +405,27 @@ func collect(id: String, date := 0) -> bool:
 	_set_instance(by_id[id])
 	if log_on:
 		print("syrenki: found %s (%d/%d), +%d respect" % [id, count, entries.size(), respect])
-	for r: Dictionary in rewards:
-		if int(r.get("at", -1)) == count:
-			_reward(r, count)
+	for r: Dictionary in earned:
+		_reward_note(r, count)
 	return true
 
 
-## Reward `r` (given once: it is derived from the count, which only grows): złoty and respect;
-## a paint opens by itself (garage.gd `rule` reads the count). Its card follows the find's.
-func _reward(r: Dictionary, count: int) -> void:
+## A milestone pays with the find that reached it. Garage rules read the count for paint.
+func _pay_reward(r: Dictionary) -> void:
 	var zl := int(r.get("zl", 0))
 	var gain := int(r.get("respect", 0))
 	if zl > 0:
-		wallet.pay(zl, gain)  # saves
+		wallet.pay(zl, gain)
 	elif gain > 0:
 		wallet.add_respect(gain)
+
+
+## The reward card follows the find's own card.
+func _reward_note(r: Dictionary, count: int) -> void:
 	var text: Array = r.get("text", ["", ""])
 	_note(Lang.pick("SYRENKI %d/%d · NAGRODA", "MERMAIDS %d/%d · REWARD") % [count, entries.size()], Lang.pick(text[0], text[1]))
 	if log_on:
-		print("syrenki: reward at %d: %d zł, %d respect%s" % [count, zl, gain, ", paint " + str(r["paint"]) if r.has("paint") else ""])
+		print("syrenki: reward at %d: %d zł, %d respect%s" % [count, int(r.get("zl", 0)), int(r.get("respect", 0)), ", paint " + str(r["paint"]) if r.has("paint") else ""])
 
 
 ## Shows a card now, or after the one on screen (hud.show_note replaces what is there).

@@ -134,6 +134,7 @@ rondo-dmowskiego.md
 sad_okregowy.md
 sala_faustyny.md
 saski.md
+scena_relax.md
 schodki_wisla.md
 sejm.md
 sienkiewicza3.md
@@ -165,6 +166,7 @@ v_tower.md
 vitkac.md
 wcf.md
 wedel.md
+wiecha_swieta.md
 wiejska_row.md
 wizytki.md
 wola_center.md

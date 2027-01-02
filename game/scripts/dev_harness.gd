@@ -1020,6 +1020,15 @@ func _view_frame(dt: float) -> void:
 			elif m.flags.view_bench == "cycle":
 				_switches = [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_NORMAL,
 						GARAGE_SWAP, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_NORMAL]
+			if m.flags.roof_flag + m.flags.kamikaze_flag + m.flags.daring_flag != "" and m.first10 != null:
+				# The free drive's own scenes named, on or off (--roof=now, --kamikaze=0): the first steps' guide, which
+				# this fresh save starts, would hush them, and the pair would compare nothing.
+				m.first10.guide = false
+				m.first10.first_win = false
+				if m.road_life != null:
+					m.road_life.free_drive = Callable()
+				if m.daring != null:
+					m.daring.free_drive = func() -> bool: return true
 		_street_started = true
 		print("view ready ms ", Time.get_ticks_msec(), " ", JSON.stringify(_view_config()))
 		return
@@ -1115,6 +1124,8 @@ func _view_frame(dt: float) -> void:
 		report["stream"] = m.streamer.stats()
 	print("view result ", JSON.stringify(report))
 	print("view slow ", JSON.stringify(m._stats.slow_frames()))
+	for long: Array in m._stats.long_frames(8):
+		print("view long ", JSON.stringify(long))
 	for row: String in m._stats.frame_rows(800):
 		print("view frames ", row)
 	m.get_tree().quit()

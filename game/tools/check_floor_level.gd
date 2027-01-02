@@ -170,7 +170,7 @@ func _walls(at: Transform3D, v: PackedVector3Array, nrm: PackedVector3Array, uv:
 			continue
 		var n := at.basis * nrm[q[0]]
 		var out := Vector2(n.x, n.z).normalized()
-		var line := _floor_line(at, v, uv, q)
+		var line := (at * v[q[0]]).y - uv[q[0]].y
 		var mid := Vector2(a.x + b.x, a.z + b.z) * 0.5
 		var street := false
 		for d in range(4, int(STREET), 3):
@@ -187,19 +187,6 @@ func _walls(at: Transform3D, v: PackedVector3Array, nrm: PackedVector3Array, uv:
 			worst = maxf(worst, under)
 		if worst >= DEEP:
 			walls.append([worst, length, mid.x, mid.y, uv2[q[0]].x])
-
-
-## Height of UV.y = 0. A house cut out of a long wall fits its storeys by stretching UV.y (facade_sections.gd
-## uv_height), so a corner's height less its UV.y is off by that stretch: the triangle's own scale carries it down.
-static func _floor_line(at: Transform3D, v: PackedVector3Array, uv: PackedVector2Array, tri: Array) -> float:
-	var low: int = tri[0]
-	var high: int = tri[0]
-	for i: int in tri:
-		low = i if uv[i].y < uv[low].y else low
-		high = i if uv[i].y > uv[high].y else high
-	var y0 := (at * v[low]).y
-	var rise := uv[high].y - uv[low].y
-	return y0 - uv[low].y * (((at * v[high]).y - y0) / rise if rise > 0.01 else 1.0)
 
 
 ## Intersect the drawn triangles with the inherited UV.y = 0 line. Clipping a facade

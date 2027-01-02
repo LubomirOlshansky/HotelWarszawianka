@@ -30,7 +30,6 @@ const HALL_RIB := 0.50
 const FLUE := 0.35
 const GLASS := Color(0.24, 0.30, 0.38)
 const BRICK := Color(0.53, 0.34, 0.26)
-const LIP := 0.065
 
 enum { PLACE, NORMAL, SPAN, BOTTOM, TOP, PLAIN, COLOURS, EXPOSURE, KIND, SEED, VIEW, LABEL, ACCESS, FINISH, ROW_SIZE }
 
@@ -115,25 +114,6 @@ class Drawing:
 	func strip(x0: float, y0: float, x1: float, y1: float, depth: float, tone: float, tint := Color.WHITE, mix_in := 0.0) -> void:
 		face(PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)]), depth, tone, tint, mix_in)
 
-	## A folded edge sits inside its measured patch, shading the upper and
-	## side boundaries without rebuilding the backing wall.
-	func lip(poly: PackedVector2Array, depth: float, tone: float, tint := Color.WHITE, mix_in := 0.0) -> void:
-		for i in poly.size():
-			var a := poly[i]
-			var b := poly[(i + 1) % poly.size()]
-			var side := b - a
-			if side.x > 0.003 or side.length() < LIP * 3.0:
-				continue
-			var dir := side.normalized()
-			var inset := Vector2(-dir.y, dir.x) * LIP
-			a += dir * LIP
-			b -= dir * LIP
-			var p := Vector3(a.x, a.y, depth + 0.003)
-			var q := Vector3(b.x, b.y, p.z)
-			var inner := Vector3(inset.x, inset.y, 0.018)
-			tri(p, q, q + inner, tone, tint, mix_in)
-			tri(p, q + inner, p + inner, tone, tint, mix_in)
-
 	## Two broad bevels read as one rib or folded pipe even from along the street.
 	func rib(x: float, y0: float, y1: float, half: float, tone: float) -> void:
 		var a := Vector3(x - half, y0, TRIM_DEPTH)
@@ -148,10 +128,7 @@ class Drawing:
 	func opening(x: float, y: float, w: float, h: float, sill: bool, frame := 0.19) -> void:
 		strip(x, y, x + w, y + h, STRIP_DEPTH, frame)
 		var rim := minf(0.09, h * 0.17)
-		var pane := PackedVector2Array([Vector2(x + rim, y + rim), Vector2(x + w - rim, y + rim),
-				Vector2(x + w - rim, y + h - rim), Vector2(x + rim, y + h - rim)])
-		face(pane, TRIM_DEPTH, -0.50, GLASS, 0.72)
-		lip(pane, TRIM_DEPTH, -0.72, GLASS.darkened(0.35), 0.76)
+		strip(x + rim, y + rim, x + w - rim, y + h - rim, TRIM_DEPTH, -0.50, GLASS, 0.72)
 		if sill:
 			strip(x - 0.04, y - 0.09, x + w + 0.04, y + 0.015, RELIEF_DEPTH, 0.12)
 
@@ -260,7 +237,6 @@ static func _party(d: Drawing, rng: RandomNumberGenerator, main: bool, at_ground
 	var tall := h >= 6.9
 	if tall:
 		d.face(roof, SCAR_DEPTH, tone)
-		d.lip(roof, SCAR_DEPTH, tone - 0.17)
 	## Derive this independently so changing the brick does not reroll the approved flues and windows.
 	if at_ground and rng.randf() < 0.79:
 		var brick_top := minf(d.pavement + rng.randf_range(3.2, 4.0), eaves)
@@ -317,7 +293,6 @@ static func _brick(d: Drawing, a: float, b: float, foot: float, top: float, prof
 			profile_points.append(Vector2(x0, y))
 			profile_points.append(Vector2(x1, y))
 	d.face(profile_points, STRIP_DEPTH, -0.05, BRICK, 0.79)
-	d.lip(profile_points, STRIP_DEPTH, -0.27, BRICK.darkened(0.25), 0.79)
 
 
 ## Tie the rows to the pavement datum. Every other bay takes a dark opening, including down
@@ -337,8 +312,6 @@ static func _rhythm(d: Drawing, limit: int, seed: int, hall: bool, access: bool)
 				break
 	if not hall:
 		d.strip(field_x, foot, field_x + w / 3.0, r.end.y, SCAR_DEPTH, -0.12)
-		d.lip(PackedVector2Array([Vector2(field_x, foot), Vector2(field_x + w / 3.0, foot),
-				Vector2(field_x + w / 3.0, r.end.y), Vector2(field_x, r.end.y)]), SCAR_DEPTH, -0.28)
 	var band := 0.30 if hall else 0.08
 	var floor_y := maxf(y, d.band_top + 0.02)
 	if hall:
@@ -357,7 +330,7 @@ static func _rhythm(d: Drawing, limit: int, seed: int, hall: bool, access: bool)
 			d.rib(at, floor_y, r.end.y - band - 0.02, HALL_RIB * 0.5, -0.12)
 		else:
 			d.strip(at - PANEL_JOINT * 0.5, maxf(floor_y, foot), at + PANEL_JOINT * 0.5, r.end.y, STRIP_DEPTH, -0.25)
-	var left := limit - (bays - 1) * (4 if hall else 2) - (6 if hall else 14)
+	var left := limit - (bays - 1) * (4 if hall else 2) - 6
 	for i in 3:
 		var storey := d.pavement + 3.0 + i * STOREY
 		var h := 1.20 if hall else 1.30
@@ -370,16 +343,16 @@ static func _rhythm(d: Drawing, limit: int, seed: int, hall: bool, access: bool)
 		if head - sill < 0.53:
 			continue
 		for j in range(phase, bays, 2):
-			var cost := 10 if hall else 14
-			if left < cost:
+			if left < 8:
 				break
 			var width := minf(pitch - 0.50, 1.70 if hall else 1.60)
 			if width >= 0.70:
 				var from := x + (j + 0.5) * pitch - width * 0.5
 				d.opening(from, sill, width, head - sill, not hall, -0.15)
-				left -= cost
+				left -= 4
 				if not hall:
 					d.strip(from + width * 0.5 - 0.04, sill + 0.08, from + width * 0.5 + 0.04, head - 0.08, RELIEF_DEPTH, -0.12)
+					left -= 4
 	if hall and access and pitch >= 4.2 and r.size.y >= 4.0 and left >= 6 and posmod(seed, 7) < 6:
 		var at := x + (posmod(seed, bays) + 0.5) * pitch - 1.5
 		var gate_top := minf(y + 2.90, d.pavement + 2.96)

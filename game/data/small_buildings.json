@@ -1,5 +1,5 @@
 {
- "about": "Small OpenStreetMap buildings with no height tags, each researched (F, 2026-11-07): its tags and the map points inside it, else the GUGiK aerial and Mapillary street photos. x z = the outline's centre in map metres; u = what it is (game/scripts/small_buildings.gd draws it; part = a piece of a bigger building, none = nothing there: not drawn); h = height seen, m; conf = how sure; osm = the way id. tools/building_heights.py writes u and h into centrum.json. Since 2026-12-31 also the ones with mapped floors that stand alone within 30 m of a street (rows without osm); c = wall colour, t = sign colour, s = the word on the sign (a trade, never a firm's name), (for a lift c = its glass, the station's colour), f = the outline's wall that is the front (else the one facing the street; -1 none).",
+ "about": "Small OpenStreetMap buildings with no height tags, each researched (F, 2026-11-07): its tags and the map points inside it, else the GUGiK aerial and Mapillary street photos. x z = the outline's centre in map metres; u = what it is (game/scripts/small_buildings.gd draws it; part = a piece of a bigger building, none = nothing there: not drawn); h = height seen, m; conf = how sure; osm = the way id. tools/building_heights.py writes u and h into centrum.json. Since 2026-12-31 also the ones with mapped floors that stand alone within 30 m of a street (rows without osm); c = wall colour, t = sign colour, s = the word on the sign (a trade, never a firm's name), f = the outline's wall that is the front (else the one facing the street; -1 none).",
  "buildings": [
   {
    "x": -217.3,
@@ -390,9 +390,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator_housing, highway=elevator, indoor=room · near amenity=atm, brand=Planet ",
-   "osm": 329047321,
-   "c": "#b3202e",
-   "h": 4.2
+   "osm": 329047321
   },
   {
    "x": -2774.3,
@@ -401,9 +399,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator_housing, highway=elevator, indoor=room · near entrance=yes",
-   "osm": 329047322,
-   "c": "#b3202e",
-   "h": 4.2
+   "osm": 329047322
   },
   {
    "x": -2846.1,
@@ -412,9 +408,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator_housing, highway=elevator, indoor=room",
-   "osm": 329047323,
-   "c": "#b3202e",
-   "h": 4.2
+   "osm": 329047323
   },
   {
    "x": -2740.5,
@@ -423,9 +417,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator_housing, highway=elevator, indoor=room · near entrance=yes",
-   "osm": 329047326,
-   "c": "#b3202e",
-   "h": 4.2
+   "osm": 329047326
   },
   {
    "x": -2861.4,
@@ -434,9 +426,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator_housing, highway=elevator, indoor=room · near entrance=yes",
-   "osm": 329047327,
-   "c": "#b3202e",
-   "h": 4.2
+   "osm": 329047327
   },
   {
    "x": 1331.2,
@@ -445,9 +435,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elvator_housing, buildingpart=verticalpassage, buildingpart:verticalpassage=eleva",
-   "osm": 329673189,
-   "c": "#2f8f63",
-   "h": 4.2
+   "osm": 329673189
   },
   {
    "x": 1325.1,
@@ -456,9 +444,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elvator_housing, buildingpart=verticalpassage, buildingpart:verticalpassage=eleva",
-   "osm": 329673190,
-   "c": "#2f8f63",
-   "h": 4.2
+   "osm": 329673190
   },
   {
    "x": 1277.4,
@@ -467,9 +453,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator, buildingpart=verticalpassage, buildingpart:verticalpassage=elevator · n",
-   "osm": 329673191,
-   "c": "#2f8f63",
-   "h": 4.2
+   "osm": 329673191
   },
   {
    "x": -1621.6,
@@ -985,22 +969,21 @@
   {
    "x": 566.5,
    "z": -665.7,
-   "u": "metro_head",
+   "u": "lift",
+   "h": 4,
    "conf": "high",
-   "src": "Mapillary",
-   "why": "Centrum Nauki Kopernik metro: a grey stone pavilion with a glass front",
-   "osm": 432807476,
-   "h": 4.0
+   "src": "aerial + Mapillary",
+   "why": "tagged elevator nearby; glass pavilion at metro entrance",
+   "osm": 432807476
   },
   {
    "x": 557.6,
    "z": -671.3,
-   "u": "metro_head",
+   "u": "lift",
    "conf": "high",
-   "src": "Mapillary",
-   "why": "Centrum Nauki Kopernik metro: a tall grey stone lift house",
-   "osm": 434664547,
-   "h": 5.0
+   "src": "osm tags",
+   "why": "building=elvator_housing · near entrance=yes",
+   "osm": 434664547
   },
   {
    "x": 507.6,
@@ -1015,22 +998,21 @@
   {
    "x": 481.2,
    "z": -613.5,
-   "u": "metro_head",
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Centrum Nauki Kopernik metro: a grey stone pavilion with a glass front",
-   "osm": 436481329,
-   "h": 4.0
+   "u": "lift",
+   "h": 4,
+   "conf": "medium",
+   "src": "aerial + Mapillary",
+   "why": "elevator tag 7 m; boxy lift pavilion at entrance",
+   "osm": 436481329
   },
   {
    "x": 474.3,
    "z": -619.4,
-   "u": "metro_head",
+   "u": "lift",
    "conf": "high",
-   "src": "Mapillary",
-   "why": "Centrum Nauki Kopernik metro: a tall grey stone lift house",
-   "osm": 436481330,
-   "h": 5.0
+   "src": "osm tags",
+   "why": "building=elevator_housing · near entrance=yes",
+   "osm": 436481330
   },
   {
    "x": 507.0,
@@ -1158,12 +1140,11 @@
    "x": -2779.1,
    "z": 419.6,
    "u": "lift",
-   "h": 4.2,
+   "h": 3,
    "conf": "low",
    "src": "aerial + Mapillary",
    "why": "small box near subway entrance, unseen",
-   "osm": 470930748,
-   "c": "#b3202e"
+   "osm": 470930748
   },
   {
    "x": -2821.9,
@@ -1784,8 +1765,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator_housing · near highway=elevator",
-   "osm": 866658851,
-   "c": "#9fb6b4"
+   "osm": 866658851
   },
   {
    "x": 460.7,
@@ -1794,8 +1774,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator_housing · near highway=elevator, level=-1;0",
-   "osm": 866658852,
-   "c": "#9fb6b4"
+   "osm": 866658852
   },
   {
    "x": 385.8,
@@ -1804,8 +1783,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator_housing · near highway=elevator, level=-1;0",
-   "osm": 866708042,
-   "c": "#9fb6b4"
+   "osm": 866708042
   },
   {
    "x": 142.8,
@@ -2455,8 +2433,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=elevator_housing · near highway=elevator, level=-1;0",
-   "osm": 1050794359,
-   "c": "#9fb6b4"
+   "osm": 1050794359
   },
   {
    "x": -329.0,
@@ -3309,8 +3286,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=service · near highway=elevator",
-   "osm": 1312488771,
-   "c": "#9fb6b4"
+   "osm": 1312488771
   },
   {
    "x": -2306.2,
@@ -3319,8 +3295,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=service, operator=PKP Polskie Linie Kolejowe, operator:short=PKP PLK · near highw",
-   "osm": 1312488774,
-   "c": "#9fb6b4"
+   "osm": 1312488774
   },
   {
    "x": -2006.1,
@@ -3329,8 +3304,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=service, operator=PKP Polskie Linie Kolejowe, operator:short=PKP PLK · near highw",
-   "osm": 1312488821,
-   "c": "#9fb6b4"
+   "osm": 1312488821
   },
   {
    "x": -2007.3,
@@ -3339,8 +3313,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=service · near highway=elevator, level=0;1",
-   "osm": 1312488822,
-   "c": "#9fb6b4"
+   "osm": 1312488822
   },
   {
    "x": -2246.7,
@@ -3448,8 +3421,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=service · near elevator=yes, highway=elevator",
-   "osm": 1344654668,
-   "c": "#9fb6b4"
+   "osm": 1344654668
   },
   {
    "x": 1368.0,
@@ -3458,8 +3430,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=service · near elevator=yes, highway=elevator",
-   "osm": 1344654677,
-   "c": "#9fb6b4"
+   "osm": 1344654677
   },
   {
    "x": -3116.2,
@@ -3498,8 +3469,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=service · near highway=elevator, level=0;-1",
-   "osm": 1408288366,
-   "c": "#9fb6b4"
+   "osm": 1408288366
   },
   {
    "x": -1520.8,
@@ -3508,8 +3478,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=service · near highway=elevator, level=0;-1",
-   "osm": 1408288367,
-   "c": "#9fb6b4"
+   "osm": 1408288367
   },
   {
    "x": -1585.5,
@@ -3582,8 +3551,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=yes · near highway=elevator",
-   "osm": 1424628446,
-   "c": "#3f8f66"
+   "osm": 1424628446
   },
   {
    "x": -1919.9,
@@ -3592,8 +3560,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=yes · near highway=elevator",
-   "osm": 1424628460,
-   "c": "#3f8f66"
+   "osm": 1424628460
   },
   {
    "x": -1952.4,
@@ -3602,8 +3569,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=yes · near highway=elevator",
-   "osm": 1424628476,
-   "c": "#3f8f66"
+   "osm": 1424628476
   },
   {
    "x": -1777.3,
@@ -3621,8 +3587,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=yes · near highway=elevator",
-   "osm": 1425791522,
-   "c": "#9fb6b4"
+   "osm": 1425791522
   },
   {
    "x": -2777.4,
@@ -3631,8 +3596,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=yes · near highway=elevator",
-   "osm": 1425791529,
-   "c": "#9fb6b4"
+   "osm": 1425791529
   },
   {
    "x": -2755.7,
@@ -3641,8 +3605,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=yes · near highway=elevator",
-   "osm": 1425791538,
-   "c": "#9fb6b4"
+   "osm": 1425791538
   },
   {
    "x": -1524.2,
@@ -4015,8 +3978,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=yes · near highway=elevator, level=0;-1",
-   "osm": 1515453541,
-   "c": "#9fb6b4"
+   "osm": 1515453541
   },
   {
    "x": -2159.0,
@@ -4025,8 +3987,7 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=yes · near highway=elevator, level=0;-1",
-   "osm": 1515453549,
-   "c": "#9fb6b4"
+   "osm": 1515453549
   },
   {
    "x": 1184.7,
@@ -4089,18 +4050,16 @@
    "conf": "high",
    "src": "osm tags",
    "why": "building=yes · near highway=elevator, level=0;-1",
-   "osm": 1534560133,
-   "c": "#9fb6b4"
+   "osm": 1534560133
   },
   {
    "x": 436.8,
    "z": -616.2,
-   "u": "metro_head",
+   "u": "lift",
    "conf": "high",
-   "src": "Mapillary",
-   "why": "Centrum Nauki Kopernik metro: a tall grey stone lift house",
-   "osm": 1535989799,
-   "h": 5.0
+   "src": "osm tags",
+   "why": "building=yes · near highway=elevator",
+   "osm": 1535989799
   },
   {
    "x": -780.7,
@@ -4656,8 +4615,7 @@
    "u": "lift",
    "conf": "low",
    "src": "tags + Mapillary",
-   "why": "station lift",
-   "c": "#9fb6b4"
+   "why": "station lift"
   },
   {
    "x": -2036.8,
@@ -4665,8 +4623,7 @@
    "u": "lift",
    "conf": "low",
    "src": "tags + Mapillary",
-   "why": "station lift",
-   "c": "#9fb6b4"
+   "why": "station lift"
   },
   {
    "x": -2051.3,
@@ -4674,8 +4631,7 @@
    "u": "lift",
    "conf": "low",
    "src": "tags + Mapillary",
-   "why": "station lift",
-   "c": "#9fb6b4"
+   "why": "station lift"
   },
   {
    "x": -2024.0,
@@ -5469,9 +5425,7 @@
    "u": "lift",
    "conf": "low",
    "src": "osm tags",
-   "why": "building=transportation, 6 m2, stands alone",
-   "c": "#c3ced1",
-   "h": 3.2
+   "why": "building=transportation, 6 m2, stands alone"
   },
   {
    "x": -859.0,
@@ -5479,9 +5433,7 @@
    "u": "lift",
    "conf": "low",
    "src": "osm tags",
-   "why": "building=transportation, 6 m2, stands alone",
-   "c": "#c3ced1",
-   "h": 3.2
+   "why": "building=transportation, 6 m2, stands alone"
   },
   {
    "x": -858.6,
@@ -5489,9 +5441,7 @@
    "u": "lift",
    "conf": "low",
    "src": "osm tags",
-   "why": "building=transportation, 4 m2, stands alone",
-   "c": "#c3ced1",
-   "h": 3.2
+   "why": "building=transportation, 4 m2, stands alone"
   },
   {
    "x": -814.9,
@@ -5499,9 +5449,7 @@
    "u": "lift",
    "conf": "low",
    "src": "osm tags",
-   "why": "building=transportation, 4 m2, stands alone",
-   "c": "#c3ced1",
-   "h": 3.2
+   "why": "building=transportation, 4 m2, stands alone"
   },
   {
    "x": -810.3,
@@ -5509,9 +5457,7 @@
    "u": "lift",
    "conf": "low",
    "src": "osm tags",
-   "why": "building=transportation, 5 m2, stands alone",
-   "c": "#c3ced1",
-   "h": 3.2
+   "why": "building=transportation, 5 m2, stands alone"
   },
   {
    "x": -799.2,
@@ -5519,9 +5465,7 @@
    "u": "lift",
    "conf": "low",
    "src": "osm tags",
-   "why": "building=transportation, 5 m2, stands alone",
-   "c": "#c3ced1",
-   "h": 3.2
+   "why": "building=transportation, 5 m2, stands alone"
   },
   {
    "x": -785.7,
@@ -5529,9 +5473,7 @@
    "u": "lift",
    "conf": "low",
    "src": "osm tags",
-   "why": "building=transportation, 4 m2, stands alone",
-   "c": "#c3ced1",
-   "h": 3.2
+   "why": "building=transportation, 4 m2, stands alone"
   },
   {
    "x": -542.0,
@@ -7729,1289 +7671,6 @@
    "conf": "low",
    "src": "osm tags",
    "why": "building=garage, 35 m2, beside other small ones"
-  },
-  {
-   "x": 745.1,
-   "z": -2329.7,
-   "u": "lift",
-   "h": 4.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Dworzec Wileński metro lift, blue glass",
-   "c": "#1f6fae"
-  },
-  {
-   "x": 731.4,
-   "z": -2251.4,
-   "u": "lift",
-   "h": 4.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Dworzec Wileński metro lift, blue glass",
-   "c": "#1f6fae"
-  },
-  {
-   "x": 799.3,
-   "z": -2173.6,
-   "u": "lift",
-   "h": 4.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Dworzec Wileński metro lift, blue glass",
-   "c": "#1f6fae"
-  },
-  {
-   "x": 762.0,
-   "z": -2235.1,
-   "u": "lift",
-   "h": 4.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Dworzec Wileński metro lift, blue glass",
-   "c": "#1f6fae"
-  },
-  {
-   "x": 817.9,
-   "z": -2313.9,
-   "u": "lift",
-   "h": 4.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Dworzec Wileński metro lift, blue glass",
-   "c": "#1f6fae"
-  },
-  {
-   "x": 687.7,
-   "z": -2298.7,
-   "u": "lift",
-   "h": 4.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Dworzec Wileński metro lift, blue glass",
-   "c": "#1f6fae"
-  },
-  {
-   "x": 789.7,
-   "z": -2163.3,
-   "u": "lift",
-   "h": 4.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Dworzec Wileński metro lift, blue glass",
-   "c": "#1f6fae"
-  },
-  {
-   "x": 778.9,
-   "z": -2277.8,
-   "u": "lift",
-   "h": 4.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Dworzec Wileński metro lift, blue glass",
-   "c": "#1f6fae"
-  },
-  {
-   "x": 824.8,
-   "z": -2188.7,
-   "u": "lift",
-   "h": 5.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Dworzec Wileński metro lift by the old station, blue glass",
-   "c": "#1f6fae"
-  },
-  {
-   "x": -1697.7,
-   "z": 119.4,
-   "u": "lift",
-   "h": 3.9,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Rondo ONZ metro lift, steel and sea-green glass",
-   "c": "#5d8f84"
-  },
-  {
-   "x": -1739.0,
-   "z": 155.5,
-   "u": "lift",
-   "h": 3.9,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Rondo ONZ metro lift, steel and sea-green glass",
-   "c": "#5d8f84"
-  },
-  {
-   "x": -1771.7,
-   "z": 155.1,
-   "u": "lift",
-   "h": 3.9,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Rondo ONZ metro lift, steel and sea-green glass",
-   "c": "#5d8f84"
-  },
-  {
-   "x": -1756.8,
-   "z": 46.5,
-   "u": "lift",
-   "h": 3.9,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Rondo ONZ metro lift, steel and sea-green glass",
-   "c": "#5d8f84"
-  },
-  {
-   "x": -1808.2,
-   "z": 103.9,
-   "u": "lift",
-   "h": 3.9,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Rondo ONZ metro lift, steel and sea-green glass",
-   "c": "#5d8f84"
-  },
-  {
-   "x": -1812.7,
-   "z": 86.0,
-   "u": "lift",
-   "h": 3.9,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Rondo ONZ metro lift, steel and sea-green glass",
-   "c": "#5d8f84"
-  },
-  {
-   "x": -871.7,
-   "z": 481.5,
-   "u": "lift",
-   "h": 3.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Rondo Dmowskiego subway lift, white frame and clear glass",
-   "c": "#c3ced1"
-  },
-  {
-   "x": -2037.9,
-   "z": -2640.1,
-   "u": "lift",
-   "h": 4.0,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "Dworzec Gdański metro and station lift, clear glass",
-   "c": "#9fb6b4"
-  },
-  {
-   "x": -2032.3,
-   "z": -2625.1,
-   "u": "lift",
-   "h": 4.0,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "Dworzec Gdański metro and station lift, clear glass",
-   "c": "#9fb6b4"
-  },
-  {
-   "x": -2026.0,
-   "z": -2607.5,
-   "u": "lift",
-   "h": 4.0,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "Dworzec Gdański metro and station lift, clear glass",
-   "c": "#9fb6b4"
-  },
-  {
-   "x": -2075.8,
-   "z": -2754.9,
-   "u": "lift",
-   "h": 4.0,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "Dworzec Gdański metro and station lift, clear glass",
-   "c": "#9fb6b4"
-  },
-  {
-   "x": -2079.3,
-   "z": -2771.8,
-   "u": "lift",
-   "h": 4.0,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "Dworzec Gdański metro and station lift, clear glass",
-   "c": "#9fb6b4"
-  },
-  {
-   "x": -1903.8,
-   "z": -2650.4,
-   "u": "lift",
-   "h": 7.6,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "green steel lift to the tram stop on the viaduct",
-   "c": "#3f8f66"
-  },
-  {
-   "x": -1913.9,
-   "z": -2646.6,
-   "u": "lift",
-   "h": 7.6,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "green steel lift to the tram stop on the viaduct",
-   "c": "#3f8f66"
-  },
-  {
-   "x": -1759.0,
-   "z": 106.0,
-   "u": "metro_vent",
-   "h": 3.4,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "Rondo ONZ: a stone vent box on the roundabout",
-   "c": "#b9ab98"
-  },
-  {
-   "x": -949.8,
-   "z": 260.9,
-   "u": "vent_box",
-   "h": 2.5,
-   "conf": "low",
-   "src": "Mapillary",
-   "why": "sand-coloured vent of Metro Centrum",
-   "c": "#bdab93"
-  },
-  {
-   "x": -961.1,
-   "z": 253.1,
-   "u": "metro_vent",
-   "h": 3.5,
-   "conf": "low",
-   "src": "Mapillary",
-   "why": "sand-coloured vent of Metro Centrum",
-   "c": "#bdab93"
-  },
-  {
-   "x": 113.1,
-   "z": 857.4,
-   "u": "gatehouse",
-   "h": 4.3,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "white stone porter's lodge at the Frascati gate"
-  },
-  {
-   "x": 125.0,
-   "z": 872.6,
-   "u": "gatehouse",
-   "h": 4.3,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "white stone porter's lodge at the Frascati gate"
-  },
-  {
-   "x": -3032.2,
-   "z": 960.5,
-   "u": "shed",
-   "h": 3.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "grey workshop wall with a boarded front",
-   "c": "#8f8c86"
-  },
-  {
-   "x": -2949.7,
-   "z": 934.2,
-   "u": "shed",
-   "h": 3.6,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "old plastered shed, patched and painted over",
-   "c": "#a39a86"
-  },
-  {
-   "x": -3072.4,
-   "z": 953.4,
-   "u": "shed",
-   "h": 3.0,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "red hut behind the fence",
-   "c": "#a8322c"
-  },
-  {
-   "x": 1931.5,
-   "z": -1530.9,
-   "u": "annex",
-   "h": 4.0,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "cream porter's house at the works gate",
-   "c": "#d3cdbb"
-  },
-  {
-   "x": 256.8,
-   "z": -2438.5,
-   "u": "annex",
-   "h": 4.5,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "brick house at the zoo fence",
-   "c": "#8a4f3e"
-  },
-  {
-   "x": -2291.2,
-   "z": -78.3,
-   "u": "historic",
-   "h": 4.5,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "blind brick wall house on the corner",
-   "c": "#8e5238"
-  },
-  {
-   "x": -1967.4,
-   "z": 1175.3,
-   "u": "annex",
-   "h": 4.5,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "brick gate house with a dark roof",
-   "c": "#96523c"
-  },
-  {
-   "x": 247.8,
-   "z": -2601.9,
-   "u": "annex",
-   "h": 3.8,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "cream drivers' house by the tram tracks",
-   "c": "#d8cfb6"
-  },
-  {
-   "x": -2270.0,
-   "z": -2254.3,
-   "u": "pavilion",
-   "h": 3.6,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "round white shop pavilion with blue glass",
-   "c": "#dfe2e3",
-   "t": "#2c5d8c"
-  },
-  {
-   "x": 854.7,
-   "z": 415.2,
-   "u": "garage",
-   "h": 3.0,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "garages under the block"
-  },
-  {
-   "x": 1116.3,
-   "z": -2216.8,
-   "u": "annex",
-   "h": 3.6,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "flat cream annex by the street",
-   "c": "#c9c0ad"
-  },
-  {
-   "x": -1653.6,
-   "z": 1539.3,
-   "u": "substation",
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "orange flat-roofed substation of the Filtry waterworks behind the fence",
-   "c": "#b5764f",
-   "h": 3.2
-  },
-  {
-   "x": -1870.5,
-   "z": 460.9,
-   "u": "pavilion_dark",
-   "h": 3.0,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "green snack pavilion with an orange fascia",
-   "c": "#44593f",
-   "t": "#d4622c",
-   "s": "BAR"
-  },
-  {
-   "x": -2763.4,
-   "z": 841.1,
-   "u": "pavilion_dark",
-   "h": 3.6,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "dark glass restaurant pavilion"
-  },
-  {
-   "x": 1397.4,
-   "z": -2108.4,
-   "u": "pavilion",
-   "h": 3.4,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "low cream shop with a blue board",
-   "c": "#d9d2bd",
-   "t": "#2b5fa0"
-  },
-  {
-   "x": 1009.8,
-   "z": -1973.8,
-   "u": "kiosk",
-   "h": 3.0,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "blue steel stall of the Różycki bazaar",
-   "c": "#32517c"
-  },
-  {
-   "x": 1613.5,
-   "z": 1723.6,
-   "u": "annex",
-   "h": 3.2,
-   "conf": "low",
-   "src": "Mapillary",
-   "why": "porter's house at the office gate"
-  },
-  {
-   "x": -1107.9,
-   "z": 524.7,
-   "u": "kiosk",
-   "h": 2.9,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "red fast-food kiosk",
-   "c": "#a8261f",
-   "t": "#e2b53c",
-   "s": "BAR"
-  },
-  {
-   "x": -2007.3,
-   "z": 1034.3,
-   "u": "shed",
-   "h": 3.2,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "brick shed behind the brick wall",
-   "c": "#8a4a38"
-  },
-  {
-   "x": -2752.4,
-   "z": 884.3,
-   "u": "garage",
-   "h": 2.8,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "grey garages in the yard",
-   "c": "#8d8a84"
-  },
-  {
-   "x": -3067.3,
-   "z": 670.9,
-   "u": "annex",
-   "h": 3.4,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "white office at the gate",
-   "c": "#dcdcd6"
-  },
-  {
-   "x": 681.5,
-   "z": -1949.5,
-   "u": "kiosk_wood",
-   "h": 3.0,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "garden bar under the trees"
-  },
-  {
-   "x": 2023.6,
-   "z": -168.0,
-   "u": "kiosk",
-   "h": 2.9,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "small food kiosk under the trees"
-  },
-  {
-   "x": 2074.6,
-   "z": -29.4,
-   "u": "kiosk_wood",
-   "h": 3.0,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "garden cafe under the trees"
-  },
-  {
-   "x": 225.9,
-   "z": -1040.5,
-   "u": "pavilion_dark",
-   "h": 3.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "black riverside pavilion with a glass front"
-  },
-  {
-   "x": 209.9,
-   "z": -1053.9,
-   "u": "pavilion_dark",
-   "h": 3.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "black riverside pavilion with a glass front"
-  },
-  {
-   "x": 202.4,
-   "z": -1060.3,
-   "u": "pavilion_dark",
-   "h": 3.2,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "black riverside pavilion with a glass front"
-  },
-  {
-   "x": -924.2,
-   "z": 37.5,
-   "u": "substation",
-   "h": 2.9,
-   "conf": "high",
-   "src": "Mapillary",
-   "why": "dark steel technical box with a painted side",
-   "c": "#4b545e"
-  },
-  {
-   "x": -996.1,
-   "z": -123.2,
-   "u": "canopy",
-   "h": 3.0,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "timber terrace in front of the restaurant",
-   "c": "#6b4a33"
-  },
-  {
-   "x": 235.6,
-   "z": -1033.4,
-   "u": "pavilion_dark",
-   "h": 3.2,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "riverside pavilion, one of the black row"
-  },
-  {
-   "x": 219.6,
-   "z": -1046.8,
-   "u": "pavilion_dark",
-   "h": 3.2,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "riverside pavilion, one of the black row"
-  },
-  {
-   "x": 214.6,
-   "z": -1051.0,
-   "u": "pavilion_dark",
-   "h": 3.2,
-   "conf": "medium",
-   "src": "Mapillary",
-   "why": "riverside pavilion, one of the black row"
-  },
-  {
-   "x": -1800.2,
-   "z": 125.1,
-   "u": "vent_box",
-   "h": 2.0,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "building=service, 3 m2, stands alone"
-  },
-  {
-   "x": 1038.9,
-   "z": -2190.9,
-   "u": "vent_box",
-   "h": 2.0,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "building=service, 3 m2, stands alone"
-  },
-  {
-   "x": -139.6,
-   "z": -2654.1,
-   "u": "shed",
-   "h": 3.4,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "timber aviary of the zoo",
-   "c": "#6b5236"
-  },
-  {
-   "x": -70.4,
-   "z": -2654.4,
-   "u": "shed",
-   "h": 3.4,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "timber aviary of the zoo",
-   "c": "#6b5236"
-  },
-  {
-   "x": -197.2,
-   "z": -2586.4,
-   "u": "canopy",
-   "h": 5.0,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "bird of prey aviary of the zoo: a roof on posts"
-  },
-  {
-   "x": -3089.2,
-   "z": 27.6,
-   "u": "shed",
-   "h": 4.0,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "building=warehouse, stands alone"
-  },
-  {
-   "x": 187.5,
-   "z": -2278.2,
-   "u": "shed",
-   "h": 4.0,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "building=warehouse, stands alone"
-  },
-  {
-   "x": -1908.9,
-   "z": 1177.2,
-   "u": "shed",
-   "h": 3.0,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "hut inside the waterworks wall",
-   "c": "#8a4f3e"
-  },
-  {
-   "x": -2487.4,
-   "z": 1445.5,
-   "u": "annex",
-   "h": 4.8,
-   "conf": "medium",
-   "src": "osm tags + aerial",
-   "why": "brick house of the Filtry waterworks",
-   "c": "#8e5240"
-  },
-  {
-   "x": -1928.2,
-   "z": 1179.3,
-   "u": "annex",
-   "h": 4.8,
-   "conf": "medium",
-   "src": "osm tags + aerial",
-   "why": "brick house of the Filtry waterworks",
-   "c": "#8e5240"
-  },
-  {
-   "x": -1799.8,
-   "z": 1494.7,
-   "u": "annex",
-   "h": 4.8,
-   "conf": "medium",
-   "src": "osm tags + aerial",
-   "why": "brick house of the Filtry waterworks",
-   "c": "#8e5240"
-  },
-  {
-   "x": -1340.1,
-   "z": 1717.7,
-   "u": "garage",
-   "h": 3.0,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "building=garage"
-  },
-  {
-   "x": 572.0,
-   "z": -2117.3,
-   "u": "annex",
-   "h": 3.4,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "building=office, 15 m2"
-  },
-  {
-   "x": 1830.3,
-   "z": -2207.1,
-   "u": "annex",
-   "h": 3.4,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "27 m2, one storey"
-  },
-  {
-   "x": 314.3,
-   "z": 1183.1,
-   "u": "annex",
-   "h": 4.0,
-   "conf": "low",
-   "src": "osm tags",
-   "why": "building=guardhouse"
-  },
-  {
-   "x": 1726.3,
-   "z": 1413.7,
-   "u": "houseboat",
-   "h": 3.4,
-   "conf": "medium",
-   "src": "osm tags",
-   "why": "a boat house moored at the quay"
-  },
-  {
-   "x": 1755.0,
-   "z": 1380.5,
-   "u": "houseboat",
-   "h": 3.4,
-   "conf": "medium",
-   "src": "osm tags",
-   "why": "a boat house moored at the quay"
-  },
-  {
-   "x": 208.8,
-   "z": -2586.8,
-   "u": "ticket_booth",
-   "h": 2.8,
-   "conf": "medium",
-   "src": "osm tags",
-   "why": "zoo ticket booth"
-  },
-  {
-   "x": -930.6,
-   "z": 305.6,
-   "u": "metro_entrance_roof",
-   "h": 4.0,
-   "conf": "high",
-   "src": "site",
-   "why": "Metro Centrum glass barrel, drawn by its own site (METRO_TUBES)"
-  },
-  {
-   "x": -967.7,
-   "z": 320.9,
-   "u": "metro_entrance_roof",
-   "h": 4.0,
-   "conf": "high",
-   "src": "site",
-   "why": "Metro Centrum glass barrel, drawn by its own site (METRO_TUBES)"
-  },
-  {
-   "x": -2410.3,
-   "z": -282.0,
-   "u": "metro_vent_tower",
-   "h": 4.3,
-   "conf": "low",
-   "src": "site",
-   "why": "thin free post by the halls, read as an air shaft",
-   "c": "#8d8f8c"
-  },
-  {
-   "x": 48.3,
-   "z": -263.4,
-   "u": "shed",
-   "h": 4.4,
-   "conf": "low",
-   "src": "site",
-   "why": "storeroom cut into the slope: its roof clears the bank behind it"
-  },
-  {
-   "x": -2392.2,
-   "z": -861.0,
-   "u": "garage",
-   "h": 3.8,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -2164.5,
-   "z": -1253.6,
-   "u": "substation",
-   "h": 4.0,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "substation by its tag, taller than most"
-  },
-  {
-   "x": -2907.3,
-   "z": 144.0,
-   "u": "house",
-   "h": 5.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low pavilion"
-  },
-  {
-   "x": -1567.2,
-   "z": 880.8,
-   "u": "house",
-   "h": 4.9,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low substation"
-  },
-  {
-   "x": 548.1,
-   "z": -1789.0,
-   "u": "garage",
-   "h": 3.2,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -2425.4,
-   "z": 1389.8,
-   "u": "garage",
-   "h": 3.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 1712.2,
-   "z": -35.6,
-   "u": "house",
-   "h": 7.4,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 2160.5,
-   "z": -386.2,
-   "u": "garage",
-   "h": 3.1,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 2062.5,
-   "z": -127.9,
-   "u": "house",
-   "h": 9.2,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 2077.3,
-   "z": 616.9,
-   "u": "garage",
-   "h": 3.1,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 2072.1,
-   "z": 612.3,
-   "u": "garage",
-   "h": 3.1,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -188.7,
-   "z": 929.4,
-   "u": "garage",
-   "h": 3.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 51.7,
-   "z": 918.5,
-   "u": "garage",
-   "h": 3.4,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 378.7,
-   "z": -311.1,
-   "u": "garage",
-   "h": 3.2,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 369.2,
-   "z": -467.4,
-   "u": "garage",
-   "h": 3.5,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 1777.7,
-   "z": 68.3,
-   "u": "garage",
-   "h": 4.0,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -557.0,
-   "z": -1240.7,
-   "u": "house",
-   "h": 6.9,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 1735.8,
-   "z": 1589.4,
-   "u": "garage",
-   "h": 3.2,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 563.6,
-   "z": 549.0,
-   "u": "house",
-   "h": 6.8,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": -1382.0,
-   "z": 1717.3,
-   "u": "garage",
-   "h": 3.0,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -1160.6,
-   "z": -957.3,
-   "u": "garage",
-   "h": 3.5,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -1495.8,
-   "z": 987.7,
-   "u": "house",
-   "h": 4.5,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low substation"
-  },
-  {
-   "x": 234.1,
-   "z": 726.3,
-   "u": "garage",
-   "h": 3.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 165.7,
-   "z": 809.2,
-   "u": "garage",
-   "h": 3.1,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -1175.8,
-   "z": 629.2,
-   "u": "garage",
-   "h": 3.6,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 1739.4,
-   "z": -328.4,
-   "u": "garage",
-   "h": 3.5,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -387.4,
-   "z": 1367.0,
-   "u": "house",
-   "h": 6.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": -975.6,
-   "z": 1020.5,
-   "u": "garage",
-   "h": 4.2,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -824.7,
-   "z": 1350.0,
-   "u": "garage",
-   "h": 3.5,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -208.9,
-   "z": 841.4,
-   "u": "garage",
-   "h": 3.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -307.3,
-   "z": 709.0,
-   "u": "substation",
-   "h": 3.1,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "substation by its tag, taller than most"
-  },
-  {
-   "x": -977.4,
-   "z": 727.5,
-   "u": "house",
-   "h": 6.5,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low substation"
-  },
-  {
-   "x": -55.8,
-   "z": -805.1,
-   "u": "garage",
-   "h": 3.2,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 604.8,
-   "z": -191.7,
-   "u": "house",
-   "h": 7.7,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 613.9,
-   "z": -203.4,
-   "u": "house",
-   "h": 6.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 433.8,
-   "z": -492.3,
-   "u": "garage",
-   "h": 3.9,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 411.2,
-   "z": -1925.4,
-   "u": "garage",
-   "h": 3.7,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -26.0,
-   "z": 25.8,
-   "u": "house",
-   "h": 4.8,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": -2514.6,
-   "z": -767.0,
-   "u": "garage",
-   "h": 3.4,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -1002.3,
-   "z": -1797.7,
-   "u": "garage",
-   "h": 3.4,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 1751.5,
-   "z": 100.0,
-   "u": "house",
-   "h": 7.6,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 1820.1,
-   "z": 240.1,
-   "u": "house",
-   "h": 12,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 1934.1,
-   "z": -6.4,
-   "u": "garage",
-   "h": 3.6,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 2154.9,
-   "z": -254.3,
-   "u": "house",
-   "h": 10.7,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 208.4,
-   "z": -2493.8,
-   "u": "garage",
-   "h": 4.0,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 1911.3,
-   "z": -2636.2,
-   "u": "garage",
-   "h": 3.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 1699.7,
-   "z": -2598.2,
-   "u": "substation",
-   "h": 3.1,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "substation by its tag, taller than most"
-  },
-  {
-   "x": 1106.7,
-   "z": -2722.7,
-   "u": "garage",
-   "h": 3.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 1281.3,
-   "z": -2090.4,
-   "u": "garage",
-   "h": 3.0,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": 313.1,
-   "z": -2623.1,
-   "u": "house",
-   "h": 5.8,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 324.6,
-   "z": -2623.7,
-   "u": "house",
-   "h": 5.4,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "a house of two floors, not a low garage"
-  },
-  {
-   "x": 214.4,
-   "z": -2491.1,
-   "u": "garage",
-   "h": 3.3,
-   "conf": "medium",
-   "src": "GUGiK LoD2 height, checked against a 3D view",
-   "why": "garage by its tag, taller than most"
-  },
-  {
-   "x": -697.9,
-   "z": -74.0,
-   "u": "pavilion",
-   "h": 2.9,
-   "conf": "medium",
-   "src": "site",
-   "why": "glass pavilion over the stairs of the square's car park (built 2026)"
-  },
-  {
-   "x": -725.0,
-   "z": -152.0,
-   "u": "pavilion",
-   "h": 2.9,
-   "conf": "medium",
-   "src": "site",
-   "why": "glass pavilion over the stairs of the square's car park (built 2026)"
   }
  ]
 }

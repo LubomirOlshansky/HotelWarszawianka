@@ -38,6 +38,8 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 
 ## Moving wall-clock diagnostic. "live" leaves input, physics and city events alone.
 var view_bench := ""
+## --no-kinds: the start without load_yield.gd `draw_kinds`, to compare a phone's hitches and its start.
+var no_kinds := false
 var street_report := false
 var street_geometry_only := false
 var traffic_census := false
@@ -68,8 +70,12 @@ var _flag_pitch := false
 ## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
 ## 3 the rising chase, 4 the top that follows, 5 behind, 6 inside, 7 high), over the saved one; -1 the saved one.
 var camera_view := -1
+## --near-cars=off keeps traffic's plain bodies behind the car, to compare the frame in one build;
+## --near-cars=log prints how many detailed cars were drawn.
 ## --glass=off|noblades|simple|debug exercises the cabin pane without changing weather.
 var glass := ""
+## --interiors=own|plain: plain draws a bare dash in place of each car's own dash, doors and joke (a phone's speed comparison).
+var interiors := ""
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
 var train_at := Vector2.INF
@@ -283,6 +289,8 @@ var radio_log := false
 var unlock_flag := ""
 var radio_picked := false
 var crowd_flag := 1
+## Phone A/B runs use the original box meshes wherever the light figures draw.
+var box_people := false
 var night_log := false
 var night_hub_flag := false
 var bus_log := false
@@ -311,6 +319,12 @@ var wedding_flag := ""
 ## on the timer), =loop (one after another), =0 (none), =on (on the timer in a test run too).
 var pursuit_flag := ""
 var motorcade_flag := ""
+## Road life (roof_cargo.gd): --roof=now or =<load> (a car with that on its roof at once, out of the beat), =0 (none), =on.
+var roof_flag := ""
+## Road life (kamikaze_taxi.gd): --kamikaze=now, =stop or =turn (one taxi after another, out of the beat), =0 (none), =on.
+var kamikaze_flag := ""
+## The streak for daring driving (daring.gd): --daring=0 (none), =on (in a test run too), =log (on, with a line for each thing).
+var daring_flag := ""
 var boar_crossing_flag := ""
 var elka_flag := -1.0
 var elka_stall := false
@@ -760,6 +774,7 @@ func parse() -> void:
 	parse_with(Release.game_args())
 	if glass != "":
 		m.eyes.glass_mode = glass
+	m.eyes.plain_cabins = interiors == "plain"
 
 
 ## --zajac: is yyyymmdd a Wednesday (Kolka's day)?
@@ -791,7 +806,6 @@ func wants_harness() -> bool:
 ## The flags of `args`, in their order.
 func parse_with(args: PackedStringArray) -> void:
 	start_station = 1
-	MapBuilder.tram_look_old = false
 	var expanded := PackedStringArray()
 	if "--street-sample" in args:
 		expanded.append_array(STREET_SAMPLE_FLAGS)
@@ -802,6 +816,8 @@ func parse_with(args: PackedStringArray) -> void:
 			var mode := arg.trim_prefix("--glass=")
 			if mode in ["off", "noblades", "simple", "debug"]:
 				glass = mode
+		elif arg.begins_with("--interiors="):
+			interiors = arg.trim_prefix("--interiors=")
 		elif arg == "--street-records=off":
 			street_records = false
 		elif arg == "--street-records=log":
@@ -1046,10 +1062,6 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_soft = true
 		elif arg == "--no-barrier-cull":
 			no_barrier_cull = true
-		elif arg.begins_with("--tram-look="):
-			var look := arg.trim_prefix("--tram-look=")
-			if look in ["old", "new"]:
-				MapBuilder.tram_look_old = look == "old"
 		elif arg == "--fence-v2":
 			fence_v2 = true
 		elif arg.begins_with(FenceAnswers.FLAG):
@@ -1375,6 +1387,8 @@ func parse_with(args: PackedStringArray) -> void:
 			notes_log = true
 		elif arg.begins_with("--crowd="):
 			crowd_flag = clampi(int(arg.trim_prefix("--crowd=")), 0, 2)
+		elif arg == "--box-people":
+			box_people = true
 		elif arg == "--night-log":
 			night_log = true
 		elif arg == "--night-hub":
@@ -1557,6 +1571,12 @@ func parse_with(args: PackedStringArray) -> void:
 			pursuit_flag = arg.trim_prefix("--pursuit=")
 		elif arg.begins_with("--motorcade="):
 			motorcade_flag = arg.trim_prefix("--motorcade=")
+		elif arg.begins_with("--daring="):
+			daring_flag = arg.trim_prefix("--daring=")
+		elif arg.begins_with("--kamikaze="):
+			kamikaze_flag = arg.trim_prefix("--kamikaze=")
+		elif arg.begins_with("--roof="):
+			roof_flag = arg.trim_prefix("--roof=")
 		elif arg == "--elka=stall":
 			elka_stall = true
 		elif arg.begins_with("--elka="):
@@ -1707,6 +1727,10 @@ func parse_with(args: PackedStringArray) -> void:
 			free_roam = true
 		elif arg == "--garage-log":
 			garage_log = true
+		elif arg == "--near-cars=off":
+			preload("res://scripts/near_cars.gd").off = true
+		elif arg == "--near-cars=log":
+			preload("res://scripts/near_cars.gd").log_on = true
 		elif arg == "--film-car":
 			preload("res://scripts/models.gd").film_body = true  # videos only: film_car.gd's Bolonez
 		elif arg.begins_with("--upgrades="):
@@ -1737,6 +1761,8 @@ func parse_with(args: PackedStringArray) -> void:
 			first_race_flag = true
 		elif arg.begins_with("--hint="):
 			hint_flag = arg.trim_prefix("--hint=")
+		elif arg == "--no-kinds":
+			no_kinds = true
 		elif arg == "--no-hints":
 			no_hints = true
 		elif arg == "--map-coach":

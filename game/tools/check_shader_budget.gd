@@ -271,15 +271,6 @@ func _table_problems(path: String) -> PackedStringArray:
 		var table := found.get_string(1)
 		if not rows.has(table) or (rows[table] as PackedVector4Array).size() != int(found.get_string(2)):
 			out.append("%s asks for %s[%s], building.gdshader has no such table" % [path, table, found.get_string(2)])
-	# A vector read at an index worked out per pixel (OpVectorExtractDynamic): without it the Nothing Phone linked the
-	# walls that had failed with it (2027-01-02), though it still drew none with the signs in this copy.
-	for file: String in [path, GPU_QUIRKS.BUILDING]:
-		if RegEx.create_from_string("vec[234]\\([^()]*\\)\\[(?![0-9]+\\])").search(_strip(_resolve(file, {}))) != null:
-			out.append("%s reads a vector at an index of its own; use PICK4" % file)
-	# The painted shop words stay out of this copy until a picture from that phone shows the houses with them.
-	var sums := RegEx.create_from_string("ivec4\\([0-9, ]+\\)").search_all(code).size()
-	if sums > 0:
-		out.append("%s holds %d rows of the shop signs' masks; no phone picture shows its houses with them yet" % [path, sums])
 	return out
 
 

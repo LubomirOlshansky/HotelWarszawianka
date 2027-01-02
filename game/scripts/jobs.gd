@@ -205,6 +205,7 @@ var job := Job.NONE
 var last_usec := 0
 ## Set by the game each frame.
 var flying := false
+var _flew := false
 ## Testing: the kebab's starting heat (--heat=), jars already broken (--sloik=K).
 var start_heat := 1.0
 var start_broken := 0
@@ -1147,6 +1148,12 @@ func _tick(dt: float) -> void:
 
 ## No call: a pull-in at a stand or a station starts a job (`_look_for_work`).
 func _idle_tick(dt: float) -> void:
+	if flying and not _flew:
+		for stand: Dictionary in _stands:
+			stand["cool"] = false
+		for station: Dictionary in _stations:
+			station["cool"] = false
+	_flew = flying
 	_look_for_work()
 	_route_tick(dt)
 
@@ -1223,9 +1230,8 @@ func _look_for_work() -> void:
 			return
 
 
-## The stand or station the player is on the way to: a taken GŁODNO order's, or the one START on the map chose
-## (taken_way.gd); empty when there is none. Until the car is there no other one glows or takes the car (F 2026-12-27:
-## what is taken comes first).
+## The stand or station reserved by GŁODNO, START on the map or Kebabulo's short order.
+## Until the car is there no other one glows or takes the car (F 2026-12-27: what is taken comes first).
 func _held_place() -> Dictionary:
 	var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
 	if pin.get("order", false):
@@ -1235,6 +1241,8 @@ func _held_place() -> Dictionary:
 		for place: Dictionary in _stands + _stations:
 			if Vector2(place["ring"].x, place["ring"].z).distance_to(pin["at"]) < 1.0 and bool(place.get("open", true)):
 				return place
+	if _short_stand >= 0 and _short_stand == next_stand and stand_open(_short_stand):
+		return _stands[_short_stand]
 	return _nowhere
 
 
@@ -1514,12 +1522,8 @@ func stand_trips(from: Vector2, air := false, only := -1, suggest := false) -> A
 		if graph == null or car == null:
 			return out
 		var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-		# Match RouteLine.candidate so the preview and the drawn line start on the same lane.
-		hit = graph.snap(from, RouteLine.SNAP, heading, true)
-		if hit.is_empty():
-			hit = graph.snap(from + heading * RouteLine.AHEAD, RouteLine.SNAP, heading, true)
-		if hit.is_empty():
-			hit = graph.snap(from, RouteLine.SNAP * 1.5, Vector2.ZERO, true)
+		# Use the drawn route's lane lookup, including the car's level on stacked roads.
+		hit = _route.snap_car(from, heading, car.global_position.y)
 		if hit.is_empty():
 			return out
 		dist = graph.distances_from(graph.e_b[hit[0]], false)
@@ -1919,6 +1923,8 @@ func _begin_kebab(i: int, n: int) -> void:
 	stage = Stage.ORDER
 	start()
 	_order = o
+	var night_order := _night()
+	o["night"] = night_order
 	_go_left = -1
 	if bool(o.get("first", false)):
 		var offset: Vector3 = car.global_position - _stands[i]["ring"]
@@ -1939,7 +1945,7 @@ func _begin_kebab(i: int, n: int) -> void:
 	dialogue.say(stand, who, "kebab_vendor", vtag, 2.4, KEBAB_COLOUR, 5.2, vtag != "")
 	var where := "%s, %s" % [o["customer"], o["name"]]
 	var extra := " Across the river (\"basically the centre\")." if o["across"] else ""
-	var night := " Night pays ×%.1f." % NIGHT_BONUS if _night() else ""
+	var night := " Night pays ×%.1f." % NIGHT_BONUS if night_order else ""
 	var extra_pl := " Za rzeką: „w sumie to centrum”." if o["across"] else ""
 	# Discover jobs PR 4: a notebook place not found yet is near the door: the card says so.
 	if bool(o.get("near_place", false)):
@@ -1947,7 +1953,7 @@ func _begin_kebab(i: int, n: int) -> void:
 		if hint.size() >= 2:
 			extra_pl += " " + String(hint[0])
 			extra += " " + String(hint[1])
-	var night_pl := (" Nocą ×%s." % ("%.1f" % NIGHT_BONUS).replace(".", ",")) if _night() else ""
+	var night_pl := (" Nocą ×%s." % ("%.1f" % NIGHT_BONUS).replace(".", ",")) if night_order else ""
 	var zag: Dictionary = Zaglebie.shop(String(_stands[i]["zag"]))
 	_craft_t = 0.0
 	if bool(zag.get("craft", false)):
@@ -1975,15 +1981,15 @@ func _begin_kebab(i: int, n: int) -> void:
 		card_pressed(1 if craft_plain else 0)
 	# Loop jobs-2 (parodies.md 4.3): a courier waiting here may challenge (at night, 1 in 4).
 	courier.set_road(float(o["road"]))
-	courier.on_order(_stands[i]["at"], o["ring"], n, _night(), int(o["edge"]) if bool(o["reached"]) else -1, float(o["s"]), func() -> void:
+	courier.on_order(_stands[i]["at"], o["ring"], n, night_order, int(o["edge"]) if bool(o["reached"]) else -1, float(o["s"]), func() -> void:
 		if stage == Stage.ORDER and job == Job.KEBAB:
 			_go("courier"), i)
 
 
 ## What an order of `road` metres pays when it arrives hot (a Zagłębie shop's tag, or "" for a plain stand).
-func _hot_pay(road: float, zag := "") -> int:
-	var hot := 12.0 + road * 0.015 + (10.0 + road * 0.02) * Zaglebie.tip(zag)
-	return roundi(hot * (NIGHT_BONUS if _night() else 1.0) * Zaglebie.pay(zag, _night(), false))
+func _hot_pay(road: float, zag := "", night: bool = _night()) -> int:
+	var hot := roundi(12.0 + road * 0.015) + _tip(1.0, road, zag)
+	return roundi(hot * (NIGHT_BONUS if night else 1.0) * Zaglebie.pay(zag, night, false))
 
 
 ## The least and the most a hot kebab from `stand` brings now, by that shop's own pay, tip and shortest trip,
@@ -2015,12 +2021,13 @@ func _least_road(zag: String) -> float:
 func _order_ticket(o: Dictionary, zag: Dictionary) -> Dictionary:
 	var road: float = o["road"]
 	var z := String(zag.get("tag", ""))
-	var pay := _hot_pay(road, z)
+	var night := bool(o.get("night", _night()))
+	var pay := _hot_pay(road, z, night)
 	var chips: Array = [[JobPlaces.delivery_distance(road, true), JobPlaces.delivery_distance(road, false), road > JobPlaces.DELIVERY_MAX],
 			QuestBook.fmt("chip_minutes", [maxi(1, ceili(road / 8.3 / 60.0))])]
 	if bool(o.get("near_place", false)):
 		chips.append(QuestBook.words("chip_discover") + [true])
-	if _night():
+	if night:
 		chips.append(QuestBook.fmt("chip_night", [[("%.1f" % NIGHT_BONUS).replace(".", ","), "%.1f" % NIGHT_BONUS]]) + [true])
 	return {"icon": QuestBook.icon("kebab"), "headline": ["%s · %s" % [o["customer"], o["name"]], "%s · %s" % [o["customer"], o["name"]]],
 			"sum": "+%d" % pay, "chips": chips, "body": bool(o["across"]) or (not zag.is_empty() and float(zag.get("pay", 1.0)) > 1.0)}
@@ -2238,7 +2245,7 @@ func _progress(d: float, dt: float) -> bool:
 	if _road_t >= ROAD_SAMPLE and _route.active() and _route.goal_tail().distance_to(Vector2(door.x, door.z)) < 1.0:
 		_road_t = 0.0
 		var r := _route.road_left(Vector2(car.global_position.x, car.global_position.z),
-				Vector2(-sin(car.rotation.y), -cos(car.rotation.y)))
+				Vector2(-sin(car.rotation.y), -cos(car.rotation.y)), car.global_position.y)
 		if r < INF and _best_r == INF:
 			_best_r = r  # the first sample is only the baseline, not progress
 		elif r < _best_r - PROGRESS_STEP:
@@ -2322,7 +2329,7 @@ func _come_closer() -> bool:
 		first_helped.emit("closer")
 		print("jobs: the first customer walked up to the car")
 		return true
-	var left := _route.road_left(at, heading)
+	var left := _route.road_left(at, heading, car.global_position.y)
 	var hit := _route.snap_car(at, heading, car.global_position.y)
 	var spot := {} if hit.is_empty() else closer_spot(graph, int(hit[0]), float(hit[2]))
 	if spot.is_empty() or float(spot["ahead"]) > left - COME_GAIN:
@@ -2490,8 +2497,9 @@ func _kebab_result() -> void:
 	var zag := String(_order.get("zag", ""))
 	var tip := _tip(_heat, road, zag)
 	var bag_tip := tip - _tip(_plain_heat, road, zag) if has_bag() else 0
-	var bonus := NIGHT_BONUS if _night() else 1.0
-	var shop := Zaglebie.pay(zag, _night(), bool(_order.get("premium", false)))
+	var night := bool(_order.get("night", _night()))
+	var bonus := NIGHT_BONUS if night else 1.0
+	var shop := Zaglebie.pay(zag, night, bool(_order.get("premium", false)))
 	var total := roundi((fare + tip) * bonus * shop)
 	var first := bool(_order.get("first", false))
 	# Asked before the pay counts this delivery: the full-screen WHAT NEXT? comes after this receipt.
@@ -2502,6 +2510,7 @@ func _kebab_result() -> void:
 	# Snapshot the phone's visibility before the payment publishes the new eligibility.
 	var was_locked := hud != null and "vehicle_shown" in hud and not bool(hud.vehicle_shown)
 	var zl_before: int = wallet.zl
+	wallet.hold_save()  # the pay and the delivery's time are one save
 	pay_result(total, 10 if hot else 0, "kebab")
 	_trail(zag)
 	# Loop jobs-2: the courier race, if one ran (its +30 zł +30 respect are paid by courier_race.gd).
@@ -2518,6 +2527,7 @@ func _kebab_result() -> void:
 	var key := "kebab:%d:%s" % [_order["stand"], _order["name"]]
 	var best: float = wallet.best_time(key)
 	var record: bool = wallet.record(key, _clock)
+	wallet.release_save()
 	if not first:
 		retire_first()  # round 2 R14: an ordinary kebab delivered: the kept short order is no first one any more
 	var l: Array = dialogue.say(_beacon, _order["customer"], "kebab_hot" if hot else "kebab_cold", "", 5.0,
@@ -2811,9 +2821,11 @@ func _sloik_result() -> void:
 	var intact := _jars
 	var group := "sloik_done" if intact >= 3 else "sloik_broken"
 	var pay := SLOIK_BASE + SLOIK_PER_JAR * intact
+	wallet.hold_save()
 	pay_result(pay, 30 if intact == JARS else 0, "sloik")
 	var best: float = wallet.best_time("sloik")
 	var record: bool = intact == JARS and wallet.record("sloik", _clock)
+	wallet.release_save()
 	var l: Array = dialogue.say(_beacon, _order["customer"], group, "all" if intact == JARS else "some", 5.0,
 			SLOIK_COLOUR if intact >= 3 else FAIL_COLOUR, 3.6)
 	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""

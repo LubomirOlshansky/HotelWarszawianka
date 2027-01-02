@@ -49,19 +49,6 @@ static var rumbles := 0
 static var _last_usec := -GAP_USEC
 static var _last_end_usec := 0
 static var _warm_in := 0.0
-## A check's own clock (microseconds), -1: the real one. A check steps faster than real time.
-static var test_usec := -1
-
-
-static func _now() -> int:
-	return test_usec if test_usec >= 0 else Time.get_ticks_usec()
-
-
-## Whether a buzz no stronger than the last would play now. What comes in a quick row (rail_feel.gd)
-## waits for this, so its second pulse is not merged into the first.
-static func ready() -> bool:
-	var now := _now()
-	return now - _last_usec >= GAP_USEC and now >= _last_end_usec
 
 
 ## A buzz of about `duration_ms` at `amplitude` (0..1), raised to the floor, capped, and
@@ -71,7 +58,7 @@ static func buzz(duration_ms: int, amplitude: float = 0.6) -> void:
 		return
 	var ms := clampi(duration_ms, FLOOR_MS, CEIL_MS)
 	var amp := clampf(amplitude, FLOOR_AMP, 1.0)
-	var now := _now()
+	var now := Time.get_ticks_usec()
 	if now - _last_usec < GAP_USEC and amp <= last_amp:
 		return
 	if now < _last_end_usec and amp <= last_amp:

@@ -819,8 +819,9 @@ func flush() -> void:
 	if not persistent or newer or blocked:
 		return
 	var cfg := _save_config()
-	# Astra bug hunt 2026-12-07 A22: callers can update kept data after that frame's save.
-	if _saved_frame == Engine.get_process_frames() and cfg.encode_to_text() == FileAccess.get_file_as_string(path):
+	# Callers can update kept data after a same-frame save. A failed write must also be retried,
+	# so New Game and Bring Back the Previous Game can see storage is writable again.
+	if save_error == OK and _saved_frame == Engine.get_process_frames() and cfg.encode_to_text() == FileAccess.get_file_as_string(path):
 		return
 	_write_config(cfg)
 
@@ -966,6 +967,11 @@ func has_progress() -> bool:
 func start_over() -> bool:
 	if newer or blocked:
 		return false
+	# Keep live progress, including a career that has never been written successfully.
+	if persistent and has_progress():
+		flush()
+		if save_error != OK:
+			return false
 	# A second NEW GAME on an untouched career must not replace the real one kept before it.
 	if persistent and FileAccess.file_exists(path) and (has_progress() or not FileAccess.file_exists(previous_path())):
 		var copied := SafeFile.copy(path, previous_path())

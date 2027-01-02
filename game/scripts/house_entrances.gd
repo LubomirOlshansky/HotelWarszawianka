@@ -33,22 +33,21 @@ static func axis_seed(style: float) -> float:
 
 
 ## Whether house_facade() paints a stairwell door on axis `bay`.
-static func is_door(bay: float, seed: float, row: Array, margin := EDGE) -> bool:
+static func is_door(bay: float, seed: float, row: Array) -> bool:
 	var postwar := absf(float(row[15]) - 1.0) < 0.5
 	if float(row[9]) > 0.5 or float(row[8]) + float(row[18]) + float(postwar) < 0.001:
 		return false
 	var run_n := 6.0 if postwar else 4.0
 	var run_i := floorf(bay / run_n)
 	var pick := _axis_pick(run_i, seed * 53.0) * run_n
-	return (margin == 0.0 or absf(pick - roundf(pick)) > margin * run_n) \
-			and is_equal_approx(bay - run_i * run_n, floorf(pick))
+	return absf(pick - roundf(pick)) > EDGE * run_n and is_equal_approx(bay - run_i * run_n, floorf(pick))
 
 
 ## The parts of one flat stretch of wall: from `a` along `dir` for `length` m, facing `n`, its floors counted from
 ## `level` (the pavement), the shader's UV.x being `fit.x` at `a` and growing by `fit.y` a metre, UV2.x `style`, its top at `top`.
-## `ground` gives the pavement height. `allowed` can reject a whole fixture by its centre and half-width.
+## `ground` is a Callable (x, z) -> height. {pos, nrm, col} as Arrays.
 static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, fit: Vector2, style: float, top: float,
-		ground: Callable, allowed := Callable()) -> Dictionary:
+		ground: Callable) -> Dictionary:
 	var awning_spans: Array[Vector2] = []
 	var out := {"pos": [], "nrm": [], "col": [], "awning_spans": awning_spans}
 	style = HouseTypes.typed_style(style)
@@ -70,21 +69,18 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 		if absf(y - level) > 0.45:
 			continue  # the wall stands in a slope here: no way in
 		if is_door(bay, seed, row):
-			if not allowed.is_valid() or allowed.call(at, 1.25 if postwar else 1.09):
-				_door(out, at, dir, n, level, y, old, postwar)
-		elif is_shop(bay, seed, row):
+			_door(out, at, dir, n, level, y, old, postwar)
+		elif _is_shop(bay, seed, row):
 			var pair := floorf(bay * 0.5)
 			if _axis_pick(pair + 21.7, seed * 77.0) > (AWNING_SHARE_POSTWAR if postwar else AWNING_SHARE):
 				continue
 			# Two axes are one shop: one awning over both, from its first axis.
 			var second := fposmod(bay, 2.0) > 0.5
-			var both := k + 1 < bays and not second and is_shop(bay + 1.0, seed, row) and not is_door(bay + 1.0, seed, row)
-			if second and k > 0 and is_shop(bay - 1.0, seed, row) and not is_door(bay - 1.0, seed, row):
+			var both := k + 1 < bays and not second and _is_shop(bay + 1.0, seed, row) and not is_door(bay + 1.0, seed, row)
+			if second and k > 0 and _is_shop(bay - 1.0, seed, row) and not is_door(bay - 1.0, seed, row):
 				continue
 			var half := pitch * (0.96 if both else 0.46)
 			var mid := at + dir * (pitch * 0.5 if both else 0.0)
-			if allowed.is_valid() and not allowed.call(mid, half):
-				continue
 			var hem_at := level + grid.x - 0.68 - AWNING_DROP
 			var clear := INF
 			for side: float in [-1.0, 0.0, 1.0]:
@@ -98,8 +94,7 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 	return out
 
 
-## Whether the shader's shop pick is safely inside its threshold. Stair doors take precedence.
-static func is_shop(bay: float, seed: float, row: Array) -> bool:
+static func _is_shop(bay: float, seed: float, row: Array) -> bool:
 	return _axis_pick(bay, seed * 77.0) <= float(row[8]) - EDGE
 
 

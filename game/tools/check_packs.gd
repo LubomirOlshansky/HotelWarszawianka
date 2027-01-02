@@ -438,7 +438,7 @@ func _film_row(x: float, alpha: float) -> PackedFloat32Array:
 
 
 ## --film-riders on the street: a walker strides, one who stands or leaps holds a pose, nobody is drawn
-## twice; a crowd's boxes turn round and sit; a motorbike's wheels turn by the way it made.
+## twice; a crowd gets detailed standing and seated figures; a motorbike's wheels turn by the way it made.
 func _check_film_street() -> void:
 	var code := (preload("res://shaders/actor.gdshader") as Shader).code
 	_expect(code.count(PeopleModels.SHADER_START) == 1 and code.count(MotoModels.SHADER_AFTER) == 1,
@@ -484,8 +484,8 @@ func _check_film_street() -> void:
 	_expect([strides[5], strides[21], strides[37], strides[53]] == [1.0, 0.0, 0.0, 0.0], "the film's strides go to the wrong walkers")
 	_expect([poses[5], poses[21], poses[37], poses[53]] == [0.0, 1.0, 1.0, 0.0], "the film's poses go to the wrong walkers")
 	_expect(poses[47] == walkers._buf[47], "the film changed the leaping man's pose")
-	_expect(walkers._mmi.layers == 0 and boxes.layers == 0, "the film draws the box walkers or bikes too")
-	_expect(crowd.multimesh.mesh == PeopleModels.person_mesh() and crowd.material_override != Models.material(), "the film left a crowd its boxes")
+	_expect(walkers._mmi.layers == 0 and boxes.layers == 0, "the film draws the light walkers or bikes too")
+	_expect(crowd.multimesh.mesh == PeopleModels.person_mesh() and crowd.material_override != Models.material(), "the film left a crowd its light figures")
 	_expect(is_equal_approx(film._moto_turn[0], fposmod(29 * 0.05 / (TAU * 0.3), 1.0)), "29 steps of 5 cm turned the wheel %.3f" % film._moto_turn[0])
 	walkers._mmi.free()
 	host.free()
@@ -510,7 +510,7 @@ func _check_film(p: Packs) -> void:
 		_expect(got == want, "--film-riders draws %d of the %d in the %s clubs" % [got, want, q[1]])
 		var mesh: ArrayMesh = (film._sets[q[0]][0] as MultiMesh).mesh
 		_expect(mesh.get_surface_count() == 1 and mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM2 != 0, "the film %s lacks its four key poses" % q[0])
-	_expect(p._run_mmi.layers == 0 and p._ride_mmi.layers == 0, "--film-riders draws the box figures too")
+	_expect(p._run_mmi.layers == 0 and p._ride_mmi.layers == 0, "--film-riders draws the light figures too")
 	host.free()
 	p._run_mmi.layers = 1
 	p._ride_mmi.layers = 1
@@ -545,7 +545,7 @@ func _check_figures(p: Packs) -> void:
 			break
 	for what: String in drawn:
 		var mmi: MultiMeshInstance3D = drawn[what]
-		_expect(FigureDetail.is_fine(mmi.multimesh) and mmi.multimesh.mesh.get_meta("figure") == what, "Ultra leaves the %s its boxes" % what)
+		_expect(FigureDetail.is_fine(mmi.multimesh) and mmi.multimesh.mesh.get_meta("figure") == what, "Ultra leaves the %s its light mesh" % what)
 		_expect((mmi.material_override == RiderModels.material()) == (what in FigureDetail.MOVING), "the detailed %s has the wrong material" % what)
 		var light: AABB = lights[what].get_aabb()
 		var fine: AABB = mmi.multimesh.mesh.get_aabb()

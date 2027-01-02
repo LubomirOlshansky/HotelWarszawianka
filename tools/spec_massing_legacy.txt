@@ -111,6 +111,7 @@ rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 sala_faustyny.md
 saski.md
+scena_relax.md
 schodki_wisla.md
 sejm.md
 sienkiewicza3.md
@@ -139,6 +140,7 @@ uw_kampus.md
 vitkac.md
 wcf.md
 wedel.md
+wiecha_swieta.md
 wizytki.md
 wschodnia.md
 zachodni_brzezek.md

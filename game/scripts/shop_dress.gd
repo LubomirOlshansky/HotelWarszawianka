@@ -1408,7 +1408,7 @@ func _shop_new_blade(u: float, at: Vector2, kind: String) -> Vector2:
 
 ## Warsaw craft emblems. Their axes and colour breaks are built into the pressed or cut
 ## shape so a driver reads the object from either end of the street.
-func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color, ink: Color, open: bool, inset := false) -> void:
+func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color, ink: Color, open: bool) -> void:
 	if kind.is_empty():
 		return
 	if kind == "board":
@@ -1693,9 +1693,8 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 				_blade_lit = false
 				return
 	_blade_lit = false
-	if not inset:
-		_shop_blade_arm(u, at.x + hook.x, y + hook.y, curl)
-		_shop_blade_light(u, at.x + hook.x, y + hook.y - 0.057)
+	_shop_blade_arm(u, at.x + hook.x, y + hook.y, curl)
+	_shop_blade_light(u, at.x + hook.x, y + hook.y - 0.057)
 
 
 ## A broad Greek cross with space around each arm.

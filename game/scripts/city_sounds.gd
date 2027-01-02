@@ -30,6 +30,8 @@ const DIR := "res://audio/sfx/"
 const MAX_LIVE := 8
 ## Seconds between two ticks.
 const TICK := 0.5
+## A small forward change in game hours counts as time passing, including across midnight.
+const PASSING := 0.1
 ## Per kind: the sound, its level (dB on the SFX bus), the distance it is at full level (the
 ## player's unit_size), how far it reaches (m, on the ground) and the emitter's height (m).
 const KINDS := {
@@ -102,6 +104,7 @@ var _play_t := 0.0
 var _silent := DisplayServer.get_name() == "headless"
 var _rng := RandomNumberGenerator.new()
 var _hour_seen := -1
+var _hour_was := -1.0
 var _tolls_left := 0
 var _toll_wait := 0.0
 var _beat_night := -1
@@ -243,9 +246,10 @@ func tick(ear2: Vector2, now: Dictionary, step: float) -> void:
 	_play_t += step
 	var hour := float(now["hour"])
 	var h := int(floor(hour))
-	if _hour_seen >= 0 and h != _hour_seen:
+	if _hour_seen >= 0 and h != _hour_seen and fposmod(hour - _hour_was, 24.0) < PASSING:
 		strike(h)
 	_hour_seen = h
+	_hour_was = hour
 	if _toll_wait > 0.0:
 		_toll_wait -= step
 	_assign(ear2, now)

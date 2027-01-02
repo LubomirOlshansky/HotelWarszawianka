@@ -108,7 +108,7 @@ var _frames := 0
 
 func _initialize() -> void:
 	# Loop 3c: the streamed city, every sector built from its file (the runtime path).
-	map = load("res://scripts/sector_streamer.gd").open_whole(root, "--prebuilt" in OS.get_cmdline_user_args(), true)
+	map = load("res://scripts/sector_streamer.gd").open_whole(root, "--prebuilt" in OS.get_cmdline_user_args())
 
 
 func _physics_process(_delta: float) -> bool:

@@ -586,23 +586,7 @@ func _fu_dress(d: Array) -> void:
 			_lbox(at.x, at.y, float(d[3]) * 0.5, float(d[4]) * 0.5, y - 0.1, y + 0.45, FU_WHITE)
 			_lbox(at.x, at.y, float(d[3]) * 0.42, float(d[4]) * 0.46, y + 0.4, y + 1.15, FU_LEAF)
 		"cabinet":
-			# A switch cabinet: a dark foot, a cap, double doors with louvres on both long sides.
-			var hu := float(d[3]) * 0.5
-			var hv := float(d[4]) * 0.5
-			var high := float(d[5])
-			_lbox(at.x, at.y, hu, hv, y - 0.3, y + high, FU_WHITE)
-			_lbox(at.x, at.y, hu + 0.04, hv + 0.04, y - 0.3, y + 0.15, FU_NAVY)
-			_lbox(at.x, at.y, hu + 0.1, hv + 0.1, y + high, y + high + 0.1, FU_NAVY)
-			var long_v := hv > hu
-			var along := hv if long_v else hu
-			for face in (["w", "e"] if long_v else ["n", "s"]):
-				_fu_side([at.x - hu, at.x + hu, at.y - hv, at.y + hv], face)
-				var leaves := maxi(2, roundi(along * 2.0 / 0.9))
-				var step := along * 2.0 / leaves
-				for k in leaves:
-					_kquad(k * step + 0.05, (k + 1) * step - 0.05, y + 0.25, y + high - 0.12, 0.05, FU_WHITE.darkened(0.14))
-					for r in 4:
-						_kquad(k * step + 0.18, (k + 1) * step - 0.18, y + high - 0.8 + r * 0.14, y + high - 0.73 + r * 0.14, 0.1, FU_NAVY)
+			_lbox(at.x, at.y, float(d[3]) * 0.5, float(d[4]) * 0.5, y - 0.3, y + float(d[5]), FU_WHITE)
 		"marker":
 			_lbox(at.x, at.y, 0.16, 0.16, y - 0.1, y + 1.0, _fu_brand)
 			_fu_side([at.x - 0.16, at.x + 0.16, at.y - 0.16, at.y + 0.16], "n")

@@ -20,8 +20,8 @@ sharp from s 415 eastwards; 81 street photos of 21 May 2026 from a tram (`refs/j
    bays, a row of tall flues. Beside it the blind gable of No. 85 carries a giant advert.
 2. **61 and 63**: two white houses that share a court under two glass pyramids.
 3. **59**: a small white house with a billboard on its roof larger than its own front.
-4. **57**: the red tenement: loggia on the top floor, two pointed gables, a tiled roof. The May photos
-   show a hoarding. Round 2 gives the house a reopened ground floor for the first drive.
+4. **57**: the red tenement: loggia on the top floor, two pointed gables, a tiled roof. The ground floor
+   is still behind a hoarding.
 5. **55**: the yellow corner house with a turret at each end.
 6. **53**: the cream corner house with black iron balconies and a glazed court.
 7. **51, the Hoser house**: dark hewn stone piers between pale bays, a red arch in the middle, a lead dome
@@ -62,11 +62,6 @@ Kit parts only, axes counted from the street photos.
   balconies, the inner ones have an arch on the third floor, the gate is a tall arch in the middle.
 - **59**: the billboard is KEBAB FM's; **55** wears a roof sign of the invented 4 KÓŁKA; the gable of 85 advertises
   the invented series PIEROGI NA ZAWSZE.
-- **First drive, round 2** (`refs/srodm3`, including the open street views `map_1451293455262925.jpg`
-  and `map_517060629421758.jpg`): No. 53 at (-1084, 569) keeps FROGS and the stone entry and gains PARA and OPTYK,
-  No. 55 at (-1133, 587) replaces its repeated dark panes with APTEKA ZYGZAK and ALIBI BANK,
-  and No. 57 at (-1166, 599) opens its hoarded base for OKRUSZEK, DRUK and GUZIK.
-  Each opening has an individual door and display. Letter capitals are 0.56 m. Three canvas awnings project 1.18 m.
 
 ## 4. Roof
 
@@ -93,16 +88,15 @@ Profile: flats_warm
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| lobby | shop glass along the ground floors | warm white | shop hours, dusk to dawn at the new units | `kit_display_window` and `kit_shopfront` |
+| lobby | shop glass along the ground floors | warm white | shop hours | kit_shop_bay through _jz_shops |
 | stairwells | the passage gates | warm | dusk to dawn | kit_gateway |
 
 By day and in rain: the fronts face north and stay in shade, so the red house and the copper roof carry the row; the shop glass mirrors in the wet pavement.
 
 ## 8. Detail level and budget
 
-L2, triangle budget 4600 a site at most, with an exception for the decorated fronts and yard wings. The new doors, displays, letters and canvas
-raise the caps from 4,400 to 4,600 at No. 53 (4,470 measured) and 2,900 to 3,100 at No. 55 (2,935 measured).
-At No. 57 the hoarding and its trim make way for the shops, which fit the 2,600 cap (2,460 measured).
+L2 with an exception: triangle budget 4400 a site at most, because four of the houses are 30 to 44 m of
+decorated front with yard wings. Exact numbers are in `game/tools/check_mesh_quality.gd`.
 
 ## 9. Parts table
 

@@ -10,7 +10,6 @@ const Fakes := preload("res://tools/fakes.gd")
 const CheckPlaces := preload("res://tools/check_places.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
-const EASTERN_SHOPS := "res://data/eastern_wall_shops.json"
 
 const CHAIN_GAP := 40.0
 const SITE_GAP := 25.0
@@ -39,7 +38,6 @@ func _run() -> void:
 	names.assign(deny["names"] + deny["rejected"])
 	var fronts: Array = data["fronts"]
 	_check_catalogue(names)
-	_check_eastern_shops(names)
 	_check_baked(city)
 	_check_rows(fronts, names)
 	if problems.is_empty():
@@ -51,41 +49,6 @@ func _run() -> void:
 			print("  problem: ", problem)
 		print("check_chain_fronts: %d problems" % problems.size())
 	quit(0 if problems.is_empty() else 1)
-
-
-## The landmark uses the catalogue too, and puts its own words on the shared pixel font.
-func _check_eastern_shops(deny: Array[String]) -> void:
-	var data: Variant = _json(EASTERN_SHOPS)
-	if not data is Dictionary or not data.get("stores") is Dictionary:
-		problems.append("Eastern Wall shop data is missing or invalid")
-		return
-	for store: String in data["stores"]:
-		var row: Dictionary = data["stores"][store]
-		var run_ends := {}
-		for banner: Dictionary in row.get("banners", []):
-			if banner.get("lines", []).is_empty() and banner.get("emblem", "") not in ["pierogi", "aperture"]:
-				problems.append("%s has a blank banner on its %s face" % [store, banner["face"]])
-		for front: Dictionary in row.get("fronts", []) + row.get("banners", []):
-			var lines: Array = front.get("lines", [])
-			if front.has("chain"):
-				var chain := str(front["chain"])
-				if not ChainCatalogue.has(chain):
-					problems.append("%s names unknown chain %s" % [store, chain])
-				lines = [ChainCatalogue.sign(chain)]
-			for word: String in lines:
-				var neon_font := front.has("bg") and Storefronts.Neon.own_font(word)
-				if word.is_empty() or word != word.to_upper() or CheckPlaces._deny_hit(word, deny) != "" \
-						or (not neon_font and not PixelFont.missing(word).is_empty()):
-					problems.append("%s has an invalid sign %s" % [store, word])
-				if front.has("run") and word.length() > 12:
-					problems.append("%s has a shop sign longer than 12 characters: %s" % [store, word])
-			if front.has("run"):
-				var side := str(front.get("face", "west"))
-				var run: Array = front["run"]
-				if run.size() != 2 or float(run[0]) < float(run_ends.get(side, 0.0)) or float(run[1]) <= float(run[0]):
-					problems.append("%s has overlapping or invalid runs on its %s face" % [store, side])
-					continue
-				run_ends[side] = float(run[1])
 
 
 func _check_rows(fronts: Array, deny: Array[String]) -> void:

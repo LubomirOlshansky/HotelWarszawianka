@@ -9,7 +9,7 @@
 
 F (2026-10-31): the first launch should open with a short camera flight over the city that
 ends at the start, "not very long". First-scene plan item 2 (docs/design/first-scene.md). Built
-in `game/scripts/camera_shots.gd` (`opening`) and `main.gd` (`_fly_in`, `_opening_due`).
+in `game/scripts/camera_shots.gd` (`opening`) and `main.gd` (`_fly_in`).
 
 ## What good open-world games do in their first minute
 

@@ -14,11 +14,6 @@ const PANEL_PLASTERS := [
 ]
 const MIN_SECTION := 11.0
 const MAX_SECTION := 20.0
-const LOW_HEIGHT := 8.0
-const MIN_HEIGHT := 2.7
-const MIN_DETAIL_LENGTH := 6.0
-const MAX_DETAIL_BEND := 0.28
-const MIN_PITCH_CHANGE := 0.12
 const MUTED_PLASTERS := [
 	Color("#c4ac8a"), Color("#ba995e"), Color("#b88c84"),
 	Color("#a0aa94"), Color("#9daab5"), Color("#e6dfd0"),
@@ -30,132 +25,12 @@ class Section:
 	var fit: Vector2
 	var style: float
 	var paint: Color
-	var grid := Vector3.ZERO
-	var scales := Vector2.ONE
-	var origin := 0.0
-	var cap := INF
-	var eave := 0.0
-	var backed_eave := true
 
 	func _init(span_: Vector2, fit_: Vector2, style_: float, paint_: Color) -> void:
 		span = span_
 		fit = fit_
 		style = style_
 		paint = paint_
-
-	func first_floor() -> float:
-		return origin + grid.x * scales.x
-
-	## Pin the pavement at zero, and fit the upper floors independently of the ground floor.
-	func uv_height(y: float) -> float:
-		var floor_y := first_floor()
-		return (y - origin) / scales.x if y <= floor_y else grid.x + (y - floor_y) / scales.y
-
-	func wall_height(v: float) -> float:
-		return origin + v * scales.x if v <= grid.x else first_floor() + (v - grid.x) * scales.y
-
-	## Return the entrance mesh to this house's physical floor heights.
-	func fit_mesh(out: Dictionary, level: float) -> void:
-		var pos: Array = out["pos"]
-		var normals: Array = out["nrm"]
-		for i in range(0, pos.size(), 3):
-			for k in range(i, i + 3):
-				var p: Vector3 = pos[k]
-				p.y = level + wall_height(p.y - level)
-				pos[k] = p
-			var a: Vector3 = pos[i]
-			var b: Vector3 = pos[i + 1]
-			var c: Vector3 = pos[i + 2]
-			var n := (c - a).cross(b - a).normalized()
-			for k in range(i, i + 3):
-				normals[k] = n
-
-	func fit_height(floor_y: float, eave_y: float, headroom: float, raised: bool) -> void:
-		grid = HouseTypes.facade_grid(style)
-		eave = eave_y
-		if raised:
-			# A wall over a podium begins in the plaster just above the ground-floor row.
-			origin = floor_y - grid.x
-		else:
-			scales.x = floor_y / grid.x
-			if eave_y < 1.7:
-				# A low strip has room for a plinth only.
-				scales.x = maxf(0.05, eave_y) / 0.60
-				cap = eave_y
-				return
-		var room := maxf(0.0, eave_y - floor_y - headroom)
-		var last_storey := grid.y + 0.10
-		if HouseTypes.decode(style) == HouseTypes.LOW_HOUSE:
-			# The low row has no loggias. End after the last full window when
-			# a short upper floor fits under the eave.
-			var row := HouseTypes.facade_row(style)
-			last_storey = float(row[5]) + float(row[6]) + float(row[7]) + 0.13
-		var rows := maxi(0, floori((room / 0.75 - last_storey) / grid.y) + 1)
-		rows = mini(rows, maxi(1, roundi(room / grid.y)))
-		if rows > 0:
-			var end := (rows - 1) * grid.y + last_storey
-			scales.y = minf(room / end, 1.27)
-			cap = floor_y + end * scales.y
-		else:
-			cap = floor_y + minf(0.10, room)
-
-
-static func is_block(style: float) -> bool:
-	return HouseTypes.decode(HouseTypes.typed_style(style)) in [6, 7, 8, 9, 10]
-
-
-static func is_ordinary(style: float) -> bool:
-	return HouseTypes.decode(HouseTypes.typed_style(style)) in [1, 2, 3, 5, HouseTypes.LOW_HOUSE]
-
-
-## The source type is evidence about this building. Other rows come from the zone's
-## mix within the same era, and still need to fit the surveyed ground storey.
-static func house_style(source: float, zone: int, height: float, floor_y: float, place: float, previous: float) -> float:
-	if height < LOW_HEIGHT and is_ordinary(source):
-		return HouseTypes.encode(HouseTypes.LOW_HOUSE, place)
-	var base := HouseTypes.decode(HouseTypes.typed_style(source))
-	var data := HouseTypes.data()
-	var types: Dictionary = data["types"]
-	var family: String = types[str(base)]["family"]
-	var mix: Dictionary = data["default_mix"] if zone < 0 else data["zones"][zone]["mix"]
-	var local_types := mix.keys()
-	# Outside mapped zones, the plainer interwar and uninsulated panel rows
-	# are compatible with the default pre-war plaster and refurbished blocks.
-	if zone < 0 and base in [1, 3, 8, 9]:
-		local_types.append("3" if family == "prewar" else "8")
-	var candidates: Array[int] = [base]
-	for key in local_types:
-		var type := int(key)
-		if type == base or not (type in [1, 2, 3, 5, 6, 7, 8, 9, 10]) or types[key]["family"] != family:
-			continue
-		var natural := HouseTypes.facade_grid(HouseTypes.encode(type, place)).x
-		if floor_y >= natural * 0.78 and floor_y <= natural * 1.29:
-			candidates.append(type)
-	var last := HouseTypes.decode(previous)
-	if candidates.size() > 1:
-		candidates.erase(last)
-	var type := candidates[mini(floori(place * candidates.size()), candidates.size() - 1)]
-	var style := HouseTypes.encode(type, place)
-	if is_equal_approx(style, previous):
-		style = HouseTypes.encode(type, fposmod(place + 0.37, 1.0))
-	return style
-
-
-## Keep both edges between complete axes, even if the preferred pitch has to give.
-static func whole_fit(length: float, bay: float, place: float, previous_pitch: float) -> Vector2:
-	var count := maxi(1, roundi(length / bay))
-	var pitch := length / count
-	if absf(pitch - previous_pitch) < MIN_PITCH_CHANGE:
-		var other := count + 1 if pitch >= previous_pitch or count == 1 else count - 1
-		var alternate := length / other
-		if absf(alternate - previous_pitch) >= MIN_PITCH_CHANGE and alternate >= bay * 0.67 and alternate <= bay * 1.39:
-			count = other
-		elif count > 1:
-			other = 2 * count - other
-			alternate = length / other
-			if absf(alternate - previous_pitch) >= MIN_PITCH_CHANGE and alternate >= bay * 0.67 and alternate <= bay * 1.39:
-				count = other
-	return Vector2(float(floori(place * 101.0) + 1) * bay, count * bay / length)
 
 
 class WallVertex:
@@ -184,20 +59,10 @@ static func full(length: float, fit: Vector2, style: float, paint: Color) -> Sec
 	return Section.new(Vector2(0.0, length), fit, style, paint)
 
 
-static func fitted(span: Vector2, fit: Vector2, style: float, paint: Color, floor_y: float, eave: float, raised: bool) -> Section:
-	var section := Section.new(span, fit, style, paint)
-	section.fit_height(floor_y, eave, 0.24 if is_block(style) else 0.84, raised)
-	return section
-
-
-static func vertex(pos: Vector3, n: Vector3, uv: Vector2, uv2: Vector2, colour: Color, along: float) -> WallVertex:
-	return WallVertex.new(pos, n, uv, uv2, colour, along)
-
-
 ## Snap plausible cuts to the existing piers, preferring a mapped boundary close to the
 ## target. Near the minimum frontage, a fresh boundary is preferable to a tiny end section.
 static func minimum_stretch(style: float) -> float:
-	return MIN_PANEL_STRETCH if is_block(style) else MIN_STRETCH
+	return MIN_PANEL_STRETCH if HouseTypes.decode(HouseTypes.typed_style(style)) in [6, 7, 8, 9, 10] else MIN_STRETCH
 
 
 static func boundaries(length: float, fit: Vector2, style: float, at: Vector2, hints: PackedFloat32Array,
@@ -207,7 +72,7 @@ static func boundaries(length: float, fit: Vector2, style: float, at: Vector2, h
 	if length <= minimum_stretch(style) or grid.z <= 0.0 or fit.y <= 0.0:
 		cuts.append(length)
 		return cuts
-	if not is_block(style):
+	if HouseTypes.decode(style) <= 5:
 		var count := clampi(roundi(length / 15.5), ceili(length / MAX_SECTION), floori(length / MIN_SECTION))
 		for i in range(1, count):
 			var lo := maxf(cuts[-1] + MIN_SECTION, length - (count - i) * MAX_SECTION)
@@ -242,7 +107,8 @@ static func boundaries(length: float, fit: Vector2, style: float, at: Vector2, h
 			if picked != INF and picked > cuts[-1] + 0.01:
 				cuts.append(picked)
 	else:
-		# The original stairwell piers give us plausible positions for the new sections.
+		# The side pier of a stairwell gives the paint a clean edge. Keep the same fit
+		# and seed on both sides so doors and landings remain part of one block.
 		var row := HouseTypes.facade_row(style)
 		var door_seed := HouseEntrances.axis_seed(style)
 		var first := ceili(fit.x / grid.z)
@@ -317,12 +183,12 @@ static func distinct(a: Color, b: Color) -> bool:
 
 ## Split the two polygons at the same interpolated vertex. Order every edge from its low
 ## s endpoint before interpolation, even on the next triangle whose winding reverses it.
-static func pieces(tri: Array, sections: Array, base: Color, shop_band := -INF) -> Array[Array]:
+static func pieces(tri: Array[WallVertex], sections: Array[Section], base: Color, shop_band := -INF) -> Array[Array]:
 	var out: Array[Array] = []
 	var right := tri
 	for i in sections.size():
-		var section: Section = sections[i]
-		var left: Array = []
+		var section := sections[i]
+		var left: Array[WallVertex] = []
 		if i + 1 == sections.size():
 			left = right
 		else:
@@ -339,35 +205,15 @@ static func pieces(tri: Array, sections: Array, base: Color, shop_band := -INF) 
 					continue
 				for corner: WallVertex in [base_polygon[0], base_polygon[j], base_polygon[j + 1]]:
 					out.append([corner.pos, corner.normal, corner.col, corner.uv, corner.uv2])
-		if section.grid.x > 0.0:
-			var ground: Array[WallVertex] = []
-			var upper: Array[WallVertex] = []
-			_split(left, section.first_floor(), true, ground, upper)
-			_append_polygon(out, ground, section, base)
-			var floors: Array[WallVertex] = []
-			var attic: Array[WallVertex] = []
-			_split(upper, section.cap, true, floors, attic)
-			_append_polygon(out, floors, section, base)
-			_append_polygon(out, attic, section, base)
-		else:
-			_append_polygon(out, left, section, base)
+		for j in range(1, left.size() - 1):
+			if not _has_area(left[0], left[j], left[j + 1]):
+				continue
+			for corner: WallVertex in [left[0], left[j], left[j + 1]]:
+				var shade := clampf(corner.col.v / maxf(base.v, 0.001), 0.0, 1.0)
+				var tint := Color(section.paint.r * shade, section.paint.g * shade, section.paint.b * shade, corner.col.a)
+				var u := section.fit.x + (corner.along - section.span.x) * section.fit.y
+				out.append([corner.pos, corner.normal, tint, Vector2(u, corner.uv.y), Vector2(section.style, corner.uv2.y)])
 	return out
-
-
-static func _append_polygon(out: Array[Array], poly: Array, section: Section, base: Color) -> void:
-	for j in range(1, poly.size() - 1):
-		if not _has_area(poly[0], poly[j], poly[j + 1]):
-			continue
-		for corner: WallVertex in [poly[0], poly[j], poly[j + 1]]:
-			var shade := clampf(corner.col.v / maxf(base.v, 0.001), 0.0, 1.0)
-			var tint := Color(section.paint.r * shade, section.paint.g * shade, section.paint.b * shade, corner.col.a)
-			var u := section.fit.x + (corner.along - section.span.x) * section.fit.y
-			var v := corner.uv.y
-			var top := corner.uv2.y
-			if section.grid.x > 0.0:
-				v = section.uv_height(minf(v, section.cap))
-				top = section.uv_height(section.eave)
-			out.append([corner.pos, corner.normal, tint, Vector2(u, v), Vector2(section.style, top)])
 
 
 static func _has_area(a: WallVertex, b: WallVertex, c: WallVertex) -> bool:
@@ -376,10 +222,11 @@ static func _has_area(a: WallVertex, b: WallVertex, c: WallVertex) -> bool:
 
 ## Both sides reuse the intersection. Order the input edge by the cut coordinate
 ## so a reversed edge in the next triangle produces the same vertex.
-static func _split(poly: Array, cut: float, vertical: bool, left: Array, right: Array) -> void:
+static func _split(poly: Array[WallVertex], cut: float, vertical: bool, left: Array[WallVertex],
+		right: Array[WallVertex]) -> void:
 	for j in poly.size():
-		var a: WallVertex = poly[j]
-		var b: WallVertex = poly[(j + 1) % poly.size()]
+		var a := poly[j]
+		var b := poly[(j + 1) % poly.size()]
 		var start := a.uv.y if vertical else a.along
 		var end := b.uv.y if vertical else b.along
 		if start <= cut:
