@@ -64,6 +64,8 @@ func _init() -> void:
 		var inst := from.path_join(f.get_basename() + "_inst.json")
 		if FileAccess.file_exists(inst):
 			_keep_placements(root, inst)
+			if f == "office.glb":
+				_move_start_desk(root)
 		_webp_textures(root)
 		if f.get_basename() == "props":
 			_pack_props(root)
@@ -250,6 +252,21 @@ static func _keep_placements(root: Node, path: String) -> void:
 	if protos != null:
 		protos.visible = false
 	print("pack_chair3d_art: %s placements of %d prototypes" % [list.size(), names.size()])
+
+
+## The left workstation in the opening straight intersects the end of the adjoining wall.
+## Move the whole station down the straight, including its occupant, screens and floor contacts.
+static func _move_start_desk(root: Node) -> void:
+	var shared: Dictionary = root.get_meta("shared", {})
+	if shared.is_empty():
+		return
+	var xf: PackedFloat32Array = shared["xform"]
+	var station := Rect2(-8.0, -6.4, 3.0, 3.2)
+	for i in range(9, xf.size(), 12):
+		if station.has_point(Vector2(xf[i], xf[i + 2])):
+			xf[i + 2] -= 1.55
+	shared["xform"] = xf
+	root.set_meta("shared", shared)
 
 
 ## Textures kept as lossy WebP bytes, once each in the scene's meta "webp" (an Array), the material naming
