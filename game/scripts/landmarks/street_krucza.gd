@@ -7,6 +7,7 @@ const KR_PROPS := preload("res://scripts/props.gd")
 const KR_OFFICE_CORNER := Vector2(-374.1, 764.8)
 const KR_OFFICE_END := Vector2(-354.2, 828.3)
 const KR_OFFICE_RETURN := Vector2(-358.9, 760.1)
+const KR_OFFICE_GABLE := Vector2(-339.1, 823.5)
 const KR_BLOCK_CORNER := Vector2(-405.4, 775.6)
 const KR_BLOCK_END := Vector2(-392.8, 815.0)
 const KR_BLOCK_GABLE := Vector2(-405.7, 819.0)
@@ -14,11 +15,11 @@ const KR_BLOCK_RETURN := Vector2(-451.4, 791.2)
 const KR_BLACK := Color("#232225")
 const KR_IRON := Color("#5a5d5e")
 const KR_STONE := Color("#e5ded1")
-const KR_CONCRETE := Color("#ded9cf")
-const KR_CREAM := Color("#ebe7df")
+const KR_CONCRETE := Color("#ece2ce")
+const KR_CREAM := Color("#f2ece0")
 const KR_SOFFIT := Color("#4e4a47")
 const KR_PANEL := Color("#aeb8ba")
-const KR_GREEN := Color("#438959")
+const KR_GREEN := Color("#a5b3a4")
 const KR_WHITE := Color("#e5e3d8")
 const KR_BLUE := Color("#275488")
 
@@ -49,8 +50,8 @@ func _kru_openings(site: Dictionary) -> Array[Dictionary]:
 	return rows
 
 
-## Each showroom has its own arrangement. The golden backing gives the room a readable
-## daylight value and a subdued warm wash, behind the brighter lamp shades and dark sash.
+## Near-black day glass sits behind the displays. A night-only wash retains the
+## gold backing's two levels of emission.
 func _kru_showroom(unit: Dictionary, record: Dictionary) -> void:
 	var span: Vector2 = record["u"]
 	var g: float = record["threshold"]
@@ -59,9 +60,10 @@ func _kru_showroom(unit: Dictionary, record: Dictionary) -> void:
 	var width := span.y - span.x
 	var display: String = unit["display"]
 	var gold := Color("#9b7951") if display == "sofa" else Color("#ac8858")
-	_kquad(span.x, span.y, g + 0.065, g + 1.20, -0.221, gold.darkened(0.24), M_STONE_LIT)
-	_kquad(span.x, span.y, g + 1.20, head, -0.221, gold, M_STONE_LIT)
-	_kquad(span.x, span.y, head, _g + 4.10, 0.047, Color("#55514a"))
+	_kquad(span.x, span.y, g + 0.065, head, -0.234, Color("#241e1b"))
+	_kquad(span.x, span.y, g + 0.065, g + 1.20, -0.201, _kru_showroom_glow(gold.darkened(0.24)), M_NIGHT_LAMP)
+	_kquad(span.x, span.y, g + 1.20, head, -0.201, _kru_showroom_glow(gold), M_NIGHT_LAMP)
+	_kquad(span.x, span.y, head, _g + 4.10, 0.047, Color("#39322e"))
 	if display == "sofa":
 		_kru_display_sofa(u, g, minf(1.04, width * 0.42))
 	else:
@@ -81,6 +83,13 @@ func _kru_showroom(unit: Dictionary, record: Dictionary) -> void:
 		var x := lerpf(span.x, span.y, float(j) / divisions)
 		_kbox(x - 0.032, x + 0.032, -0.064, 0.021, g + 0.063, head, Color("#60574a"))
 	_kquad(span.x + 0.16, span.x + 0.225, g + 1.03, head - 0.11, -0.009, Color("#8d8675"))
+
+
+## Match the former stone emission in the night-only lamp shader mode.
+func _kru_showroom_glow(gold: Color) -> Color:
+	var linear := gold.srgb_to_linear()
+	var energy := 0.55 / 2.4
+	return Color(linear.r * energy, linear.g * energy * 0.80, linear.b * energy * 0.56).linear_to_srgb()
 
 
 ## Only every third bay gets the broad pale upholstery from the reference.
@@ -155,31 +164,41 @@ func _kru_canopy(span: Vector2, units: Array, top: float, depth: float, letters 
 	_collide_proud(span.x, span.y, depth, top - lip, rear)
 
 
-## Dark lobby closure over a metre behind the original line, with mint directories on the piers.
+## Dark lobby closure over a metre behind the original line, with grey-green directories.
 func _kru_office_entry(unit: Dictionary, record: Dictionary) -> void:
 	var span: Vector2 = record["u"]
 	var g: float = record["threshold"]
 	var head: float = record["head"]
 	_kquad(span.x, span.y, g + 0.11, head, -1.07, Color("#292b29"))
 	_kquad(span.x + 0.48, span.y - 0.48, g + 0.13, g + 2.67, -1.038, Color("#393c38"))
-	for x: float in unit["mint"]:
+	for x: float in unit["directories"]:
 		var y := _kru_ground(x, 0.35)
-		_kbox(x - 0.45, x + 0.45, 0.0, 0.18, y + 0.025, y + 3.225, Color("#7fbf9a"))
+		_kbox(x - 0.45, x + 0.45, 0.0, 0.18, y + 0.025, y + 3.225, KR_GREEN)
 		for line in 6:
 			var row := y + 0.64 + line * 0.36
 			_kquad(x - 0.28, x + 0.28 - (line % 3) * 0.07, row, row + 0.046, 0.209, Color("#ececdf"))
 
 
-## Long street face, then the short Hoża return. The same bands meet across the corner.
+## Krucza and both returns share the same floor heights and cornice.
 func _build_krucza_showrooms(site: Dictionary) -> void:
 	var look: Dictionary = site["look"]
 	var facades: Array = look["facades"]
-	for i in 2:
-		var endpoint := KR_OFFICE_END if i == 0 else KR_OFFICE_RETURN
-		var width := kit_front(KR_OFFICE_CORNER, endpoint) if i == 0 else kit_front(endpoint, KR_OFFICE_CORNER)
+	var starts: Array[Vector2] = [KR_OFFICE_CORNER, KR_OFFICE_RETURN, KR_OFFICE_END]
+	var ends: Array[Vector2] = [KR_OFFICE_END, KR_OFFICE_CORNER, KR_OFFICE_GABLE]
+	for i in starts.size():
+		var width := kit_front(starts[i], ends[i])
 		var profile: Dictionary = facades[i]
 		var records := _kru_openings(site)
 		var units: Array = profile["ground_row"]["units"]
+		var first := _g + float(profile["ground"])
+		var floor_h: float = profile["floor"]
+		var cornice := first + 5.0 * floor_h - 0.16
+		kit_ledge(0.05, width - 0.05, cornice, 0.28, Color("#d8c6a0"), 0.47)
+		var axes: Array = (profile["office_axes"] as Array).map(func(at: float) -> float: return at * width)
+		_kru_office_lights(axes, first, floor_h, profile["office_lights"], i == 0)
+		if i == 2:
+			_kru_office_south(records, units[0], first + 5.0 * floor_h, floor_h)
+			continue
 		for j in mini(units.size(), records.size()):
 			var unit: Dictionary = units[j]
 			var record: Dictionary = records[j]
@@ -191,14 +210,6 @@ func _build_krucza_showrooms(site: Dictionary) -> void:
 				_kru_canopy((record["u"] as Vector2) + Vector2(-0.15, 0.15), [unit], _g + 4.30, 0.98)
 		if i == 0:
 			_kru_canopy(Vector2(float(profile["canopy_start"]), width - 0.48), units.slice(2), _g + 4.30, 1.20)
-		var first := _g + float(profile["ground"])
-		var piers: Dictionary = profile["office_pilasters"]
-		var axes: Array = (piers["at"] as Array).map(func(at: float) -> float: return at * width)
-		kit_pier_slots(axes, _g + float(piers["base"]), _g + float(piers["top"]),
-				float(piers["width"]), float(piers["depth"]), Color(piers["color"]), false)
-		var cornice := first + 5.0 * float(profile["floor"]) - 0.16
-		kit_ledge(0.05, width - 0.05, cornice, 0.28, Color("#d8c6a0"), 0.47)
-		_kru_office_lights(axes, first, float(profile["floor"]), profile["office_lights"])
 		if i == 0:
 			for x: float in [0.96, width - 0.89]:
 				_kru_board(x, _kru_ground(x, 0.5) + 2.05, 0.41, 0.36, 0.014, 0.079,
@@ -217,14 +228,14 @@ func _build_krucza_showrooms(site: Dictionary) -> void:
 			_kru_sett_apron(width)
 
 
-## Build tall individual lights between the pilaster axes. The smaller sandstone posts
-## project past the window frames, and the deep cornice crosses their upper line.
-func _kru_office_lights(axes: Array, first: float, floor_h: float, spec: Dictionary) -> void:
+## Each window group's relieved mullions stop at its head and sill, between plain stone bands.
+func _kru_office_lights(axes: Array, first: float, floor_h: float, spec: Dictionary, main_front: bool) -> void:
 	var counts: Array = spec["counts"]
 	var frame: Color = Color(spec["frame"])
 	var glass: Color = Color(spec["glass"])
 	var border: float = spec["frame_width"]
 	var post_width: float = spec["post_width"]
+	var floors: int = spec.get("floors", 6)
 	var posts: Array[float] = []
 	for i in counts.size():
 		var count := int(counts[i])
@@ -235,7 +246,7 @@ func _kru_office_lights(axes: Array, first: float, floor_h: float, spec: Diction
 		var half := (pitch - post_width) * 0.5 - 0.016
 		for j in count:
 			var u := left + (j + 0.5) * pitch
-			for level in 6:
+			for level in floors:
 				var y := first + level * floor_h
 				var sill := y + 0.72
 				var head := y + (2.60 if level < 5 else 2.36)
@@ -250,10 +261,54 @@ func _kru_office_lights(axes: Array, first: float, floor_h: float, spec: Diction
 			posts.append(left + j * pitch)
 	var depth: float = spec["post_depth"]
 	var stone := Color(spec["post"])
-	for level: int in [0, 2, 4]:
+	for level in floors:
 		var y := first + level * floor_h
-		kit_pier_slots(posts, y + 0.72, y + floor_h + (2.60 if level < 4 else 2.36),
-				post_width, depth, stone, false)
+		var sill := y + 0.72
+		var head := y + (2.60 if level < 5 else 2.36)
+		for u: float in posts:
+			var left := _w(u - post_width * 0.5, 0.028)
+			var ridge := _w(u, depth)
+			var right := _w(u + post_width * 0.5, 0.028)
+			# On the long street face both sides of the lower mullions catch the light.
+			if main_front and level < 5:
+				var left_normal := Vector2(left.y - ridge.y, ridge.x - left.x).normalized()
+				_wall(left, ridge, sill, head, left_normal, stone)
+				left = ridge
+			else:
+				right = _w(u + post_width * 0.5, depth)
+			var normal := Vector2(left.y - right.y, right.x - left.x).normalized()
+			_wall(left, right, sill, head, normal, stone)
+
+
+## The south return has one glazed entrance and a recessed top level above the deep cornice.
+func _kru_office_south(records: Array[Dictionary], unit: Dictionary, top: float, floor_h: float) -> void:
+	for record: Dictionary in records:
+		var span: Vector2 = record["u"]
+		var door: Array = unit["door"]
+		var entrance := Vector2(door[0], door[1])
+		var sill: float = record["sill"]
+		var head: float = record["head"]
+		_kquad(span.x, span.y, sill + 0.055, head, -0.234, Color("#2c2824"))
+		for u: float in [entrance.x, entrance.y]:
+			_kbox(u - 0.036, u + 0.036, -0.065, 0.038, sill + 0.054, head, KR_BLACK)
+		_kquad(entrance.x, entrance.y, head - 0.18, head - 0.10, -0.076, KR_BLACK)
+		var handle := entrance.y - 0.14
+		_kquad(handle, handle + 0.045, sill + 1.01, sill + 1.40, -0.064, Color("#827665"))
+		var awning: Array = unit["awning"]
+		_kru_canopy(Vector2(awning[0], awning[1]), [], _g + 4.30, float(awning[2]))
+	var left := 0.25
+	var right := _front_w - 0.26
+	var head := top + floor_h - 0.23
+	var stone := Color("#d8c6a0")
+	_kquad(left, right, top + 0.39, head, 0.028, Color("#6a6050"))
+	for span: Vector2 in [Vector2(0.76, 4.84), Vector2(5.29, 10.35), Vector2(10.80, right - 0.38)]:
+		_kquad(span.x, span.y, top + 0.83, head - 0.21, 0.061, Color("#605e55"))
+	_fp_deck(left, right, 0.0, 0.46, top + 0.39, stone, Vector3.UP)
+	_kquad(left, right, top + 0.15, top + 0.39, 0.46, stone)
+	_fp_deck(left, right, 0.0, 0.49, head, Color("#776957"), Vector3.DOWN)
+	_kquad(left, right, head, head + 0.16, 0.49, stone)
+	kit_pier_slots([0.65, 1.03, 5.02, 5.40, 10.54, 10.92, right - 0.32],
+			top + 0.39, head, 0.13, 0.41, stone, false)
 
 
 ## Two offset rows of pavers mark the threshold strip in the pavement. Each corner
@@ -383,29 +438,37 @@ func _kru_loggias(first: float, floor_h: float, spec: Dictionary) -> void:
 	var margin: float = spec["margin"]
 	var count: int = spec["bays"]
 	var depth: float = spec["depth"]
-	var green_runs: Array = spec["green_runs"]
+	var rails: Array = spec["railways"]
+	var solid_end: float = spec["solid_end"]
 	var end := _front_w - margin
 	var pitch := (end - margin) / count
 	var ceiling := first + 6.0 * floor_h
-	kit_pier_slots([margin * 0.5, _front_w - margin * 0.5], first + 0.015, ceiling,
-			margin, depth, KR_CREAM, false)
+	var front := depth - 0.107
+	# The solid strip is narrower than a balcony bay, leaving the original deck and furnishings beside it.
+	kit_pier_slots([margin * 0.5], first + 0.015, ceiling, margin, front, KR_CREAM, false)
+	kit_pier_slots([_front_w - margin * 0.5], first + 0.015, ceiling, margin, depth, KR_CREAM, false)
+	_wall(_w(margin, front), _w(solid_end, front), first + 0.015, ceiling, _b, Color("#d3c3a4"))
+	_wall(_w(solid_end, -0.025), _w(solid_end, front), first + 0.015, ceiling, _a, Color("#b9a78c"))
+	for level in 6:
+		var y := first + level * floor_h
+		_kru_french_window((margin + solid_end) * 0.5, y + 0.45, front + 0.064, 1.08, 1.59, false)
+		for j in count:
+			var x := margin + j * pitch
+			var width := minf(1.93, (x + pitch - maxf(x, solid_end)) * 0.80)
+			if width > 0.90:
+				var u := (maxf(x, solid_end) + x + pitch) * 0.5
+				_kru_french_window(u, y + 0.14, 0.042, width, 2.19, true)
 	for level in range(1, 7):
 		var y := first + level * floor_h
 		kit_ledge(margin, end, y - 0.18, 0.18, KR_CREAM, depth)
 		_fp_deck(margin, end, -0.04, depth, y - 0.18, KR_SOFFIT, Vector3.DOWN)
 		if level == 6:
 			break
-		var screen := Vector2i.ZERO
-		for run: Array in green_runs:
-			if int(run[0]) == level:
-				screen = Vector2i(int(run[1]), int(run[2]))
+		var row: String = rails[level - 1]
 		for j in count:
-			if j >= screen.x and j < screen.y:
-				continue
 			var x := margin + j * pitch
-			_kru_loggia_panel(x + 0.07, x + pitch - 0.07, depth - 0.041, y, KR_PANEL)
-		if screen.y > screen.x:
-			_kru_loggia_panel(margin + screen.x * pitch, margin + screen.y * pitch, depth + 0.074, y, KR_GREEN)
+			var left := maxf(x + 0.07, solid_end - 0.015)
+			_kru_balcony_rail(left, x + pitch - 0.07, depth - 0.041, y, row[j])
 		for j in [posmod(level * 3, 9), posmod(level * 3 + 3, 9)]:
 			var x: float = margin + (j + 0.55) * pitch
 			_kru_planter(x, 0.68, y, Color("#99685a"))
@@ -424,7 +487,39 @@ func _kru_loggias(first: float, floor_h: float, spec: Dictionary) -> void:
 		_kbox(x - 0.075, x + 0.075, depth - 0.17, depth + 0.038, first, head, Color("#f1eee8"))
 		for side: float in [-1.0, 1.0]:
 			var edge := x + side * 0.075
-			_wall(_w(edge, -0.02), _w(edge, depth - 0.17), first, head, _a * side, Color("#c5bdb1"))
+			_wall(_w(edge, -0.02), _w(edge, depth - 0.17), first, head, _a * side, Color("#b8aa91"))
+
+
+## White French casements give the open boxes a second, clearly recessed plane.
+func _kru_french_window(u: float, y: float, v: float, width: float, height: float, door: bool) -> void:
+	var half := width * 0.5
+	var y1 := y + height
+	_kquad(u - half, u + half, y, y1, v, Color("#f1eee6"))
+	var sill := y + (0.22 if door else 0.10)
+	var glass := Color("#646963")
+	_kquad(u - half + 0.11, u - 0.054, sill, y1 - 0.10, v + 0.027, glass)
+	_kquad(u + 0.054, u + half - 0.11, sill, y1 - 0.10, v + 0.027, glass.darkened(0.10))
+	if door:
+		_kquad(u - half + 0.10, u + half - 0.10, y1 - 0.56, y1 - 0.49, v + 0.055, KR_CREAM)
+
+
+## Pickets show the loggia depth most clearly. The other bays keep the muted frosted
+## panels and occasional opaque screens visible in the south-end photographs.
+func _kru_balcony_rail(left: float, right: float, depth: float, y: float, style: String) -> void:
+	if style == "p":
+		kit_face(depth - 0.062)
+		kit_railing(left + 0.054, right - 0.054, y + 0.05, y + 0.99,
+				Color("#777871"), 0.26, 0.038, true)
+		kit_face(0.0)
+		return
+	var paint := KR_PANEL
+	if style == "g":
+		paint = KR_GREEN
+	elif style == "d":
+		paint = Color("#a39a86")
+	_kru_loggia_panel(left, right, depth, y, paint)
+	if style != "d":
+		_kquad(left + 0.058, right - 0.058, y + 0.80, y + 0.96, depth + 0.027, paint.lightened(0.19))
 
 
 ## The outside intersection of two offset faces at a surveyed corner.
@@ -461,6 +556,7 @@ func _build_krucza_gallery(site: Dictionary) -> void:
 	for x: float in [0.31, 5.18, 9.12, 14.26, 20.72, 27.90, 32.68, 39.82, 47.94]:
 		_kru_ground_pier(x, first)
 	_kru_downpipe(46.88, first + float(facades[0]["floor"]))
+	_kru_ground_lighting(site, facades[0]["ground_row"]["units"])
 
 
 ## Cream piers stand ahead of the recessed shopfronts and carry the gallery edge.
@@ -527,9 +623,33 @@ func _kru_block_ground(site: Dictionary, first: float) -> void:
 	_kru_scooter(39.36, 0.79)
 	_kru_street_sign(36.93, 1.35, true)
 	_kru_downpipe(40.79, first + 2.85)
+	_kru_ground_lighting(site, site["look"]["facades"][1]["ground_row"]["units"])
 	for rec: Dictionary in _kru_openings(site):
 		if absf(float((rec["u"] as Vector2).x) - 33.4) < 0.08:
 			_kru_ramp(float(rec["threshold"]))
+
+
+## Warm window interiors use a night-only pass in the building shader. The café
+## backing stays behind its existing goods; the clinic gets a single paler pane.
+func _kru_ground_lighting(site: Dictionary, units: Array) -> void:
+	for record: Dictionary in _kru_openings(site):
+		var span: Vector2 = record["u"]
+		var centre := (span.x + span.y) * 0.5
+		for unit: Dictionary in units:
+			if not unit.has("night_pane") or absf(float(unit["at"]) - centre) > 0.02:
+				continue
+			var sill: float = record["sill"]
+			var head: float = record["head"]
+			var glow := Color(unit["night_pane"])
+			if unit.has("trade"):
+				_kquad(span.x + 0.055, span.y - 0.055, sill + 0.04, head - 0.56, -0.728, glow, M_NIGHT_LAMP)
+			elif unit["k"] == "door":
+				var top := minf(head - 0.18, sill + 2.43)
+				_kquad(span.x + 0.15, centre - 0.095, sill + 0.49, top, -0.235, glow, M_NIGHT_LAMP)
+				_kquad(centre + 0.095, span.y - 0.14, sill + 0.49, top, -0.235, glow, M_NIGHT_LAMP)
+			else:
+				_kquad(span.x + 0.11, span.y - 0.11, sill + 0.12, head - 0.57, -0.212, glow, M_NIGHT_LAMP)
+			break
 
 
 ## Close the pavement side of the accessibility ramp. The toe follows its two pavement samples.
