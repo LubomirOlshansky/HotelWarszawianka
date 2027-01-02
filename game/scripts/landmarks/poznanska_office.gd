@@ -106,7 +106,7 @@ func _build_poznanska_office(_site: Dictionary) -> void:
 		_prism(ring, _g - 0.85, _g + 7.6, POZ_WHITE, POZ_FELT, M_STONE, M_STONE)
 		_collide(ring)
 	for at: Vector2 in POZ_COLUMNS:
-		_poz_column(at)
+		_poz_post(at)
 	_poz_drum()
 	_poz_front()
 	_poz_yard(upper)
@@ -130,10 +130,11 @@ func _poz_box(r: Rect2) -> PackedVector2Array:
 
 
 ## A plain round column, ground to the floors it holds.
-func _poz_column(at: Vector2) -> void:
+func _poz_post(at: Vector2) -> void:
 	var y := _ground_under(_square(at, POZ_COLUMN_R))
-	_prism(_circle(at, POZ_COLUMN_R, 8), y - 0.2, _g + POZ_DECK + 0.05, POZ_WHITE,
-			Color(0, 0, 0, 0), M_STONE)
+	# The frame is world x, z, so the kit part stands at the mapped point.
+	kit_front(Vector2.ZERO, Vector2.RIGHT)
+	kit_column(at.x, at.y, y - 0.2, _g + POZ_DECK + 0.05, POZ_WHITE, POZ_COLUMN_R, Order.ROUND)
 	_collide(_circle(at, POZ_COLUMN_R, 6))
 
 
