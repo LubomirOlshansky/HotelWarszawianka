@@ -36,7 +36,9 @@ static func box_for(key: String) -> Dictionary:
 	map._roof_z0 = float(bounds[1])
 	map._roof_nx = ceili((float(bounds[2]) - float(bounds[0])) / map.ROOF_CELL)
 	map._roof_nz = ceili((float(bounds[3]) - float(bounds[1])) / map.ROOF_CELL)
+	Landmarks.only_keys = [key]
 	var marks = Landmarks.new(map, data)
+	Landmarks.only_keys = []
 	var known := false
 	for s: Dictionary in marks.sites:
 		if s["key"] == key:
