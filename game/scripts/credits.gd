@@ -3,7 +3,7 @@ extends RefCounted
 const Lang := preload("res://scripts/lang.gd")
 ## The in-game credits and licences (DEMO 3j, WORKFLOW "TestFlight": the credits and licences
 ## screen; Settings → OGÓLNE → LICENCJE). The same facts as CREDITS.md, in the player's words:
-## the open data the city is built from (OpenStreetMap ODbL, GUGiK, the trees' CC BY 4.0), the
+## the open data the city is built from (OpenStreetMap ODbL, Mapillary CC BY-SA, GUGiK, the trees' CC BY 4.0), the
 ## engine and the add-ons shipped in the build, and every radio track with its licence line from
 ## data/radio.json, so a song added with tools/add_music.py shows up here without an edit.
 ## tools/check_credits.gd keeps this list, the add-on folders and radio.json in step.
@@ -16,6 +16,7 @@ const DATA := [
 		"© OpenStreetMap contributors",
 		"Open Database License (ODbL) 1.0 · openstreetmap.org/copyright",
 		"Ulice, budynki, drzewa, latarnie, woda, nazwy ‖ roads, buildings, trees, lamps, water, names",
+		"Miejsca znaków drogowych i drobnych obiektów: Mapillary, CC BY-SA 4.0 · mapillary.com ‖ places of road signs and small objects: Mapillary, CC BY-SA 4.0 · mapillary.com",
 	]],
 	["GUGiK", "Polish geodetic office", [
 		"Źródło danych: Główny Urząd Geodezji i Kartografii · geoportal.gov.pl",
