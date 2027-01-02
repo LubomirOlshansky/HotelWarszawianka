@@ -7,3 +7,4 @@
 ## Evidence
 
 `--house-windows` draws the preview on every ordinary wall; without it the walls are as before. Nothing is baked: the house type's row in `tools/house_zones.py` carries the profile, `house_windows.gdshaderinc` the shapes. No triangles or draw calls change. It replaces the painted clutter (air conditioner, flower box, laundry, dish) on those walls. GPU time on the phones and the link on an old Adreno are not measured yet.
+- Cost, by AMD's compiler only: the preview takes the walls behind the car from 80 to 96 registers (pressure 80 to 87; bools for the yes/no answers, one shade number for the reveal and a branch per house kind bring it to 83), about 2 % more work a pixel. It needs an A56 number before it may be on by default.
