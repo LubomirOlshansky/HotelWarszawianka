@@ -119,7 +119,7 @@ static func street_shader(shader: Shader, solid := false) -> Shader:
 
 const SPATIAL := "shader_type spatial;"
 static var _street := {}
-## Parts of the houses' windows left out of that view, to measure what each costs (`--street-off=depth,frames,doors,shops`).
+## Parts of the houses' windows left out of that view, to measure what each costs (`--street-off=depth,frames,doors,shops,rooms,words`).
 static var street_off := ""
 
 
