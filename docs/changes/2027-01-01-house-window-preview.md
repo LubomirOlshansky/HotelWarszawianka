@@ -2,6 +2,7 @@
 
 ## Backlog
 - found: houses kept as one long front still share one window row along their whole length
+- found: the contact wires fade out at 70 to 100 m (`THIN_FAR` in both building shaders) while the track runs on, so on straight streets such as Jerozolimskie they seem to stop in the air; try 150 to 220 m, and look for shimmer (-48, 196, heading 80)
 
 ## Evidence
 
