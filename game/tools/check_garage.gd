@@ -48,7 +48,7 @@ const Props := preload("res://scripts/props.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
-		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "invite", "invite_yes", "invite_later", "gift", "take_free", "drive_off", "buy_for", "free", "on_car", "yours",
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "wing_own", "neon_buy", "invite", "invite_yes", "invite_later", "gift", "take_free", "drive_off", "buy_for", "free", "on_car", "yours",
 		"roof_shelf", "whole_shop", "not_saved", "my_car_gift", "bag", "bag_buy", "seat", "seat_buy", "seat_saved",
 		"save_on", "save_off", "save_short", "save", "unsave", "save_reached", "put_on", "take_off", "bare",
 		"roof_taxi", "roof_taxi_buy", "roof_tree", "roof_tree_buy", "roof_kebab", "roof_kebab_buy", "roof_sofa", "roof_sofa_buy", "dashboard_boar", "boar_place", "boar_remove", "boar_on", "boar_off"]
@@ -140,6 +140,7 @@ func _run() -> void:
 	_check_eggs()
 	_check_meshes()
 	_check_shop_rules()
+	_check_bawarka_unlock_words()
 	_check_shop_buying()
 	_check_shop_save()
 	_check_failed_shop_write()
@@ -692,6 +693,9 @@ func _check_roof_screen() -> void:
 	g.open_card("parts", "mine")
 	g.close_card()
 	_expect("my car: looking at the own car is no answer to Mirek", str(w.keep.get(Garage.INVITE, "")), Garage.INVITE_PENDING)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	GarageCard.Gamepad.note(pad)
 	g.open_my_car()
 	_expect("my car: the roof screen while the gift waits", g.mode, "remote")
 	var roof: Node = g.card._roof
@@ -703,6 +707,18 @@ func _check_roof_screen() -> void:
 	for i in 3:
 		await process_frame
 	var action: Button = roof.action_button()
+	_expect("MONEY-04: the roof action is disabled under the shutter", action.disabled, true)
+	roof._on_action()
+	_expect("MONEY-04: a press under the shutter leaves the gift waiting", g.gift_waiting(), true)
+	var accept := InputEventAction.new()
+	accept.action = &"ui_accept"
+	accept.pressed = true
+	vp.push_input(accept)
+	roof._process(roof.SHUTTER_DOWN + roof.SHUTTER_UP)
+	accept.pressed = false
+	vp.push_input(accept)
+	_expect("MONEY-04: the roof action is enabled and focused once revealed", not action.disabled and action.has_focus(), true)
+	_expect("MONEY-04: the held press did not take the gift on release", g.gift_waiting(), true)
 	action.pressed.emit()
 	_expect("roof screen: the gift is taken", g.gift_waiting() or not w.tune.has("roof_taxi"), false)
 	action.pressed.emit()
@@ -732,6 +748,7 @@ func _check_roof_screen() -> void:
 	g.free()
 	w.free()
 	vp.queue_free()
+	GarageCard.Gamepad.note(InputEventScreenTouch.new())
 
 
 ## The UI accepts a failed write from either owner API, for every kind of item.
@@ -858,6 +875,7 @@ func _check_room() -> void:
 	g.open_my_car()
 	g.blocked = true
 	card._roof.picked.emit("roof_taxi")
+	card._roof._process(card._roof.SHUTTER_DOWN + card._roof.SHUTTER_UP)
 	card._roof.action_button().pressed.emit()
 	_expect("remote failed gift stays tried on", [card.tab, card.stage.roof_load(), g.gift_waiting(), card._roof._say_line.text],
 			[GarageCard.ROOF, "roof_taxi", true, card._words("not_saved")])
@@ -1226,6 +1244,27 @@ func _check_eggs() -> void:
 
 
 # --- G13: the upgrade shop (upgrades.gd) ---------------------------------------------------------
+
+## Finishing the drag opens the sale even when the player loses.
+func _check_bawarka_unlock_words() -> void:
+	var w := _wallet()
+	var g := _garage(w)
+	var card := GarageCard.new()
+	card.garage = g
+	card.tab = "cars"
+	_expect("MONEY-03: the Bawarka starts locked", g.item_rule_now(Upgrades.MEET_CAR), "locked")
+	var before := GarageCard.Lang.code
+	for code: String in GarageCard.Lang.CODES:
+		GarageCard.Lang.set_code(code)
+		var label := card._tile_state(Upgrades.MEET_CAR, "locked")
+		_expect("MONEY-03: the locked tile asks to run the drag in " + code, "WIN" not in label and "WYGRAJ" not in label, true)
+	GarageCard.Lang.set_code(before)
+	Upgrades.meet_prize(w.cars, w.keep, false, 1)
+	_expect("MONEY-03: the Bawarka is offered after a loss", g.item_rule_now(Upgrades.MEET_CAR) in ["buy", "short"], true)
+	card.free()
+	g.free()
+	w.free()
+
 
 func _check_shop_rules() -> void:
 	var tt := Upgrades.car("tt")
@@ -1939,6 +1978,7 @@ func _check_shop_car() -> void:
 ## no numbers, show on the car (the wing in the body's mesh, the underglow a pad), and MOJE AUTO
 ## lists them once owned.
 func _check_looks() -> void:
+	await _check_own_wing()
 	var st := {"car": "hatch", "cars": {}, "nitro": false, "tune": {}}
 	_expect("rule wing 250", Upgrades.rule("wing", 250, st), "buy")
 	_expect("rule neon 299", Upgrades.rule("neon", 299, st), "short")
@@ -2045,6 +2085,45 @@ func _check_looks() -> void:
 	w.free()
 	car.queue_free()
 	await process_frame
+
+
+## Both body tiers keep the factory wing, and Mirek explains it before and after purchase.
+func _check_own_wing() -> void:
+	var paint := Models.fin(Color.WHITE, Models.HERO)
+	var stripe := Models.fin(Color.BLUE, Models.HERO)
+	for id: String in Models.PLAYER_BODIES:
+		var kind: String = Models.PLAYER_BODIES[id]
+		for rich: bool in [false, true]:
+			var plain := Models.player_meshes(paint, stripe, kind, false, rich)[0]
+			var wing := Models.player_meshes(paint, stripe, kind, true, rich)[0]
+			var same := plain.surface_get_arrays(0) == wing.surface_get_arrays(0)
+			_expect("MONEY-02: %s keeps its own wing (rich %s)" % [id, rich], same, id in ["bawarka", "mruczelago"])
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var w := _wallet(300)
+	w.car = "mruczelago"
+	w.cars[w.car] = 1
+	var garage := Garage.new()
+	garage.wallet = w
+	garage.hud = hud
+	garage.dialogue = Dialogue.new()
+	vp.add_child(garage)
+	garage.add_child(garage.dialogue)
+	garage.open_card("style")
+	await process_frame
+	var card: GarageCard = garage.card
+	var info := card._words("wing_own")
+	card.pick_item("wing")
+	_expect("MONEY-02: the wing tile explains the factory wing", not info.is_empty() and card._line.text == info, true)
+	card._action.pressed.emit()
+	_expect("MONEY-02: buying still works and keeps the explanation", Upgrades.has_look(w.tune, "wing") and card._line.text == info, true)
+	garage.close_card()
+	vp.free()
+	w.free()
 
 
 ## Mirek's shop part 1 step 4 (upgrades.gd ROOFS): a load is bought once and worn at once, one at a time, put
@@ -2797,9 +2876,45 @@ func _check_reverse_mesh(id: String, kind: String, body: ArrayMesh, bounds: AABB
 
 ## Exercise the road default on either side of the quality cut and the car sheet
 ## override while on Medium. Include the bought wing in the budget.
+## The Blocks hatch still reads as a painted car from Behind. Measure only the
+## rear faces above the wheels, with separate areas for body paint and stripes.
+func _check_blocks_livery() -> void:
+	var was_blocks := Tiers.blocks
+	Tiers.blocks = true
+	var paint := Models.fin(Color("#d8432f"), Models.HERO, Car.HERO_PAINT)
+	var stripe := Models.fin(Color("#f4efe4"), Models.HERO, Car.HERO_STRIPE)
+	var meshes := Models.player_meshes(paint, stripe, "player", false, false)
+	Tiers.blocks = was_blocks
+	var arrays := meshes[0].surface_get_arrays(0)
+	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var wheel_top := 2.0 * float(Models.spec("player")["r"])
+	var paint_area := 0.0
+	var stripe_area := 0.0
+	for at in range(0, indices.size(), 3):
+		var a := indices[at]
+		var b := indices[at + 1]
+		var c := indices[at + 2]
+		var mid := (pos[a] + pos[b] + pos[c]) / 3.0
+		if normals[a].z < 0.9 or mid.z < 0.0 or mid.y < wheel_top or tags[a].x != Models.HERO:
+			continue
+		var area := (pos[b] - pos[a]).cross(pos[c] - pos[a]).length() * 0.5
+		if colours[a].g > 0.65:
+			stripe_area += area
+		else:
+			paint_area += area
+	var cell := Models.BLOCK_PLAYER.x * Models.BLOCK_PLAYER.y
+	if paint_area < 6.0 * cell - 0.001 or stripe_area < 2.0 * cell - 0.001:
+		problems.append("Blocks hatch rear: %.2f m² of paint and %.2f m² of stripes above the wheels" % [paint_area, stripe_area])
+
+
 func _check_meshes() -> void:
 	var before := Tiers.level
 	var was_blocks := Tiers.blocks
+	_check_blocks_livery()
 	Tiers.blocks = false
 	var paint := Models.fin(Color.RED, Models.HERO, 1.0)
 	var stripe := Models.fin(Color.WHITE, Models.HERO, 0.3)

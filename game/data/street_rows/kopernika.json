@@ -1,0 +1,71 @@
+{
+  "street": "Mikołaja Kopernika",
+  "walls": [
+    {
+      "id": "kopernika_02", "a": [-175.7, -13.6], "b": [-172.9, -4.8], "len": 9.2, "kit": "kamienica", "seed": 1402,
+      "base": "#c7bfb0", "plinth": "#8a8176", "frame": "#d9d3c8",
+      "units": [
+        {"k": "door", "at": 1.2, "w": 1.35, "paint": "#594438"},
+        {"k": "shop", "at": 3.6, "w": 2.2, "trade": "spozywczy", "glazed": true, "paint": "#4a5b50", "band": ["#4a5b50", "SYPKIE"]},
+        {"k": "shop", "at": 7.1, "w": 3.1, "trade": "restauracja", "glazed": true, "paint": "#57524a"}
+      ],
+      "signs": [{"over": [5.6, 8.6], "text": "SOS NA NOS", "style": "bronze letters, lit"}],
+      "awnings": [],
+      "src": "Map outline and convenience and restaurant points; no strip",
+      "sure": "low",
+      "note": "Short face of b9219 near Foksal. The two pins project only 0.4 m apart, with the grocery point deeper inside the building. The split into two bays, the house door, the age of the frontage and its paint are inferred."
+    },
+    {
+      "id": "kopernika_12", "a": [-251.8, -262.4], "b": [-250.6, -279.0], "len": 16.6, "kit": "kamienica", "seed": 1412,
+      "base": "#ded6c6", "plinth": "#91897d", "frame": "#553c2e", "courses": 0.44,
+      "units": [
+        {"k": "shop", "at": 2.45, "w": 1.7, "trade": "restauracja", "glazed": true, "paint": "#79543b", "blade": "cutlery"},
+        {"k": "door", "at": 4.2, "w": 0.9, "glazed": true, "paint": "#79543b"},
+        {"k": "shop", "at": 6.6, "w": 1.6, "trade": "zegarmistrz", "glazed": true, "paint": "#50392d", "grille": true, "blade": "clock"},
+        {"k": "gate", "at": 9.1, "w": 1.4, "arch": true, "paint": "#4a1f1a", "number": "25"},
+        {"k": "door", "at": 11.45, "w": 1.5, "glazed": true, "paint": "#5d4031", "grille": true},
+        {"k": "window", "at": 14.3, "w": 2.2, "grille": true, "paint": "#604635"}
+      ],
+      "signs": [{"over": [1.65, 4.6], "text": "Z GARA", "style": "bronze box, cream letters"}, {"over": [5.8, 7.45], "text": "ZEGARY", "style": "dark red box, cream letters"}],
+      "awnings": [],
+      "src": "S14 b293, open 360 2025-11; Mapillary 2025-11 and 2021-03, strips 12_1–3; restaurant point",
+      "sure": "high",
+      "note": "No. 25. S14 separates the cream coursed wall from No. 23 and gives the bay widths. The amber front has a narrow separate door. The map puts food at that end, and S14 reads the watchmaker and the arched house gate. The two bays beyond the gate keep their grilles and are left unlettered because their trades are unclear."
+    },
+    {
+      "id": "kopernika_13", "a": [-253.3, -234.9], "b": [-251.8, -262.4], "len": 27.5, "kit": "kamienica", "seed": 1413,
+      "base": "#e6e3dc", "plinth": "#a1988b", "frame": "#8a5a30", "courses": 0.42,
+      "units": [
+        {"k": "door", "at": 1.25, "w": 1.1, "glazed": true, "paint": "#594236"},
+        {"k": "gate", "at": 3.95, "w": 1.9, "arch": false, "paint": "#825d43", "number": "23"},
+        {"k": "door", "at": 6.75, "w": 1.1, "glazed": true, "paint": "#77523b"},
+        {"k": "window", "at": 8.9, "w": 1.0},
+        {"k": "window", "at": 10.9, "w": 1.0},
+        {"k": "door", "at": 14.1, "w": 1.4, "glazed": true},
+        {"k": "window", "at": 17.15, "w": 1.5},
+        {"k": "window", "at": 20.25, "w": 1.7, "closed": "#a9a39a"},
+        {"k": "shop", "at": 23.4, "w": 1.8, "trade": "moda", "glazed": true, "paint": "#424447"},
+        {"k": "door", "at": 26.1, "w": 1.2, "glazed": true, "paint": "#53463b"}
+      ],
+      "signs": [{"over": [10.35, 21.1], "text": "WĘDRÓWKI", "style": "white box, navy letters"}, {"over": [22.4, 24.4], "text": "MANKIET", "style": "black glass"}, {"over": [25.25, 26.95], "text": "PÓŁBUTY", "style": "black letters"}],
+      "awnings": [],
+      "src": "S14 b286, Street View 2026-06 and open 360 2025-11; Mapillary 2025-11 strips 13_1–2",
+      "sure": "medium",
+      "note": "No. 23. The strips agree on the timber carriage gate and the sequence of doors and display glass but shift along the ruler. S14 supplies the full sequence and the widths. One shared sign spans the travel agency bays. The shoe entrance remains a door, and the display with the unreadable board stays unlettered."
+    }
+  ],
+  "skipped": [
+    {"id": "kopernika_01", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "kopernika_04", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "kopernika_10", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "kopernika_11", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "kopernika_14", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "kopernika_15", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "kopernika_03", "why": "The entire wall abuts b295. The shop points also project onto the exposed b9219 face at 02."},
+    {"id": "kopernika_05", "why": "The entire wall abuts No. 23. The restaurant point belongs on the exposed No. 25 face at 12."},
+    {"id": "kopernika_06", "why": "Party wall against the No. 21 office outline. The No. 23 entrance is on 13."},
+    {"id": "kopernika_07", "why": "Party wall shared by No. 15 and No. 13."},
+    {"id": "kopernika_08", "why": "Reverse of the No. 15 and No. 13 party wall at 07."},
+    {"id": "kopernika_09", "why": "Party wall shared by No. 13 and b7035."}
+  ]
+}

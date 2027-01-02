@@ -99,6 +99,7 @@ var _foreground := -1.0
 var list: Array[Activity] = []
 ## The save (wallet.gd), for the chapters' run marks ("Dokończymy?"); null in checks without one.
 var wallet: Node
+var _napkin_checked := false
 ## The clock the inbox counts by, in seconds (real time; a check passes its own).
 var now: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 var wall_now: Callable = func() -> float: return Time.get_unix_time_from_system()
@@ -214,6 +215,20 @@ func _napkin_line(a: Activity) -> void:
 	var id := a.ended_story
 	if a.end_how != "done" or a.ended_result == Activity.Result.NONE or wallet == null:
 		return
+	_show_napkin(id, a.hud)
+
+
+## On launch, deliver a note saved on the previous session's result card once the HUD is free.
+func restore_napkin(hud: CanvasLayer) -> void:
+	if _napkin_checked or wallet == null or current() != null or not hud.visible or hud.cards_up():
+		return
+	_napkin_checked = true
+	var id := StoryArc.napkin_due(wallet.intro)
+	if id != "":
+		_show_napkin(id, hud)
+
+
+func _show_napkin(id: String, hud: CanvasLayer) -> void:
 	if not StoryArc.write_napkin(wallet.intro, id):
 		return
 	wallet.save()
@@ -221,8 +236,8 @@ func _napkin_line(a: Activity) -> void:
 	var head := QuestBook.fmt("napkin_added", [c.get("friend", ["", ""])])
 	var line: Array = StoryArc.napkin(id)
 	print("activities: napkin line for %s" % id)
-	if a.hud != null:
-		a.hud.show_note(Lang.pick(head[0], head[1]), "%d. %s" % [StoryArc.number(id), Lang.pick(line[0], line[1])], NAPKIN_PAPER)
+	if hud != null:
+		hud.show_note(Lang.pick(head[0], head[1]), "%d. %s" % [StoryArc.number(id), Lang.pick(line[0], line[1])], NAPKIN_PAPER)
 
 
 ## A race, or a story scene (a card that holds the player), is on: the street stages nothing (main.gd
@@ -406,6 +421,7 @@ func better_first(a: Activity) -> bool:
 ## Another activity's call of a kind before `a`'s (offer_slot.gd's order) is due and waits: a roadside
 ## offer of `a` (a rival's challenge, a trend fare) gives way to it (Codex review 2026-12-10: those
 ## offers came by their own moment, outside the slot's order).
+## A call that the gap after a no holds for minutes (`gap_holds`) keeps nobody waiting.
 ## `kind` (an OfferSlot.Kind; -1: `a`'s own) names the offer asked about when one activity makes offers
 ## of two kinds (the trend job: Kuba's chapter call and the roadside fares).
 func outranked(a: Activity, kind := -1) -> bool:
@@ -416,7 +432,7 @@ func outranked(a: Activity, kind := -1) -> bool:
 		if o == a or not automatic_admitted(o):
 			continue
 		if (_retry_id(o) != "" and OfferSlot.before(OfferSlot.Kind.STORY, mine)) \
-				or (o.call_waits() and OfferSlot.before(o.offer_kind(), mine)):
+				or (o.call_waits() and not o.gap_holds() and OfferSlot.before(o.offer_kind(), mine)):
 			return true
 	return false
 

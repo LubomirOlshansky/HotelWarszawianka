@@ -825,6 +825,12 @@ func offer_kind() -> OfferSlot.Kind:
 	return OfferSlot.kind_of(self)
 
 
+## This one's waiting call is held by the long gap after a no, so an offer from the road may come before it (the director's
+## `outranked`). Not a cut mission's call back, which the player is owed.
+func gap_holds() -> bool:
+	return not resume_due and hud != null and hud.has_method("call_far") and bool(hud.call_far())
+
+
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
 ## WAIT_FRESH s (the director asks: whoever rang last lets it go first).
 func call_waits() -> bool:
@@ -1372,7 +1378,7 @@ func _put_card() -> void:
 		hud.show_card(str(title[0]), str(body[0]), _card_args[2], accent, cards_low, str(title[1]), str(body[1]), _card_args[3])
 	if _card_args.size() > 7 and not (_card_args[7] as Dictionary).is_empty():
 		hud.set_card_ticket(_card_args[7])  # screens v3: the order's or the receipt's parts
-	_own_card(bool(_card_args[6]))
+	_own_card(bool(_card_args[6]) or (phase == Phase.RUN and cards_hold and (_card_args[2] as PackedStringArray).size() >= 3))
 	if _handoff_pending != "" and hud.card_is(self):
 		QuestBook.StoryArc.present(wallet, _handoff_pending)
 		handoff_step(_handoff_pending, "shown")

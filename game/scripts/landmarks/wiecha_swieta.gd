@@ -16,10 +16,10 @@ const WX_GINGER := [Color(0.14, 0.3, 1.0), Color(0.18, 0.95, 0.3), Color(1.0, 0.
 const WX_RAINBOW := [Color(1.0, 0.15, 0.2), Color(1.0, 0.55, 0.1), Color(1.0, 0.9, 0.2), Color(0.2, 0.95, 0.35),
 		Color(0.2, 0.6, 1.0), Color(0.7, 0.25, 1.0)]
 const WX_BENCH_AT := Vector2(-121.4, 66.6)
-## The LED curtains on the stores' back glass: [u0, u1, v of the glass].
-const WX_CURTAINS := [[-38.0, -31.0, 62.0], [1.0, 9.0, 62.0], [73.0, 80.0, 62.0], [-104.5, -99.5, 61.0]]
-## The flat neon firs on Wars' glass: [u, v].
-const WX_FLAT_FIRS := [[-109.2, 61.0], [-134.0, 61.0]]
+## Curtains and flat firs on the shared shop glazing line. Keep strands clear of the entry
+## recess, both glass doors at the north end, and the ivy on Wars' stair towers.
+const WX_CURTAINS := [[-49.55, -45.0], [2.30, 10.34], [79.0, 88.05], [-119.50, -114.14]]
+const WX_FLAT_FIRS := [-109.0, -136.5]
 ## The neon shapes further south on the stores' side: [kind, u, v].
 const WX_SHAPES := [["heart", -141.0, 64.4], ["cane", -151.0, 64.6], ["ball", -162.0, 65.6]]
 ## The parody words on fronts the pavilions' kit does not own (the tower's base by Chmielna, the
@@ -89,9 +89,9 @@ func _build_wiecha_swieta(_site: Dictionary) -> void:
 	for b: Array in WX_BAUBLES:
 		_wx_bauble(Vector2(b[0], b[1]), 1.75, float(b[2]), 0.42, WX_PURPLE, WX_GOLD, true)
 	for c: Array in WX_CURTAINS:
-		_wx_curtain(c[0], c[1], c[2])
-	for f: Array in WX_FLAT_FIRS:
-		_wx_flat_fir(f[0], f[1])
+		_wx_curtain(c[0], c[1], FirstScene.WIECHA_BACK_GLASS + 0.06)
+	for s: float in WX_FLAT_FIRS:
+		_wx_flat_fir(s, FirstScene.WIECHA_BACK_GLASS + 0.06)
 	for s: Array in WX_SHAPES:
 		_wx_shape(str(s[0]), s[1], s[2])
 	for s: Array in WX_SIGNS:

@@ -55,8 +55,17 @@ const FAR := Vector3(-1500, 0, 400)
 
 
 class FlatMap extends Fakes.FlatMap:
+	var wall := Vector2.INF
+	var roofed := false
+
 	func drive_height(_x: float, _z: float, _near: float) -> float:
 		return 0.0
+
+	func top_height(x: float, z: float, radius := 0.0) -> float:
+		return 30.0 if roofed or wall.distance_to(Vector2(x, z)) <= radius else 0.0
+
+	func in_water(_x: float, _z: float, _y: float) -> bool:
+		return false
 
 
 class Car extends CharacterBody3D:
@@ -126,7 +135,9 @@ func _run() -> void:
 	_jokes()
 	_overboard()
 	_flight()
+	_blocked_flight()
 	_towing()
+	_trailer_mesh_contact()
 	await _round_a_lamp()
 	_world.free()
 	if bad.is_empty():
@@ -731,6 +742,32 @@ func _hang(t: Trailer, car: Node3D) -> Vector2:
 	return Vector2(Vector2(nose.x - hook.x, nose.z - hook.z).length(), absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))))
 
 
+## The visible coupling reaches the starter's bumper and both wheel hubs are mounted on the axle.
+func _trailer_mesh_contact() -> void:
+	var paint := Trailer.Models.fin(Color.WHITE)
+	var body := Trailer.Models.player_meshes(paint, paint, "player", false, false)[0]
+	var trailer := Trailer.mesh()
+	var z := body.get_aabb().end.z + Trailer.GAP
+	var bumper := _mesh_hit(body, Vector3(0, 0.6, z), Vector3(0, 0.6, 0))
+	var coupler := _mesh_hit(trailer, Vector3(0, 0.6, Trailer.NOSE - 1.0), Vector3(0, 0.6, Trailer.NOSE))
+	var gap := z + coupler.z - Trailer.NOSE - bumper.z
+	_ok(bumper.is_finite() and coupler.is_finite() and gap <= 0.01,
+			"trailer: the visible coupling stops %.3f m behind the starter's bumper" % gap)
+	_ok(absf(trailer.get_aabb().position.y) < 0.002, "trailer: the tyres hang %.3f m above the ground" % trailer.get_aabb().position.y)
+	var axle := _mesh_hit(trailer, Vector3(0, 0.25, Trailer.AXLE), Vector3(0, 0.53, Trailer.AXLE))
+	_ok(axle.is_finite(), "trailer: the wheels have no through axle")
+
+
+func _mesh_hit(mesh: Mesh, from: Vector3, to: Vector3) -> Vector3:
+	var faces := mesh.get_faces()
+	var nearest := Vector3.INF
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null and (not nearest.is_finite() or from.distance_squared_to(hit) < from.distance_squared_to(nearest)):
+			nearest = hit
+	return nearest
+
+
 func _towing() -> void:
 	var car := Node3D.new()
 	var t := Trailer.new()
@@ -915,7 +952,8 @@ func _flight() -> void:
 	_q.card_pressed(0)
 	_ok(_q.stage == BoarRush.Stage.READY and not up[0] and _wallet.money == paid and _q.record() == kept,
 			"R12 AGAIN starts the ground run and keeps exactly the gong's pay and record")
-	_q.finish("done")
+	_q.drop(true)
+	_ok(_hud.toasts.back() == _q._say("quit")[0], "R12 quitting AGAIN on the ground uses the ground message")
 	# Too high over the ring for the whole rope: it says so.
 	_wallet.keep.clear()
 	_load_up()
@@ -932,7 +970,8 @@ func _flight() -> void:
 		_load_up()
 		var at_gong := _wallet.money
 		_until(heli, func() -> bool: return _q._lift.leg == leg, false, 90.0)
-		_q.finish("abort")
+		_q.drop(true)
+		_ok(_hud.toasts.back() == _q._say("quit_flight")[0], "R12 quitting during flight uses the flight message (%d)" % leg)
 		_ok(not up[0] and heli.sling == 0.0 and not heli.guide.is_valid() and not _q._trailer.visible and not _q._lift.sling.visible, "R12 dropped at leg %d the player stays in the air" % leg)
 		_ok(_wallet.money == at_gong and bool(_q.record()["flown"]) and int(_q.record()["n"]) == 14, "R12 dropped at leg %d: paid %d, record %s" % [leg, _wallet.money - at_gong, _q.record()])
 	_q._take_off = Callable()
@@ -940,12 +979,15 @@ func _flight() -> void:
 
 
 ## A try with the first `n` aboard and the time up, until it flies or the card is there. How many.
-func _load_up(n := 14) -> int:
+func _load_up(n := 14, beside_wall := false) -> int:
 	_start()
 	_go()
 	for i in n:
 		_q.herd.take(i)
 	_tick(1.0)
+	if beside_wall:
+		var at := _q._trailer.global_position
+		(_q.map as FlatMap).wall = Vector2(at.x + 2.0, at.z + 0.8)
 	_q.left = 0.01
 	_tick(1.6)
 	for i in 90:
@@ -953,6 +995,56 @@ func _load_up(n := 14) -> int:
 			break
 		_tick()
 	return _q._caught
+
+
+## A roof beside the trailer leaves room to move it. A covered block leaves only the paid result.
+func _blocked_flight() -> void:
+	var map := _q.map as FlatMap
+	var heli := Heli.new()
+	_world.add_child(heli)
+	heli.set_physics_process(false)
+	heli.bounds = Rect2(-4000, -4000, 8000, 8000)
+	heli.top_height = map.top_height
+	_q._heli = heli
+	var flights := [0]
+	_q._take_off = func() -> void: flights[0] += 1
+	_q._step_down = func() -> void: pass
+	_wallet.keep.clear()
+	_load_up(14, true)
+	_ok(_until(heli, func() -> bool: return _q._lift.leg == Lift.Leg.FLY, false, 12.0),
+			"M15-01 the helicopter cannot hook up beside the wall")
+	_q.drop(true)
+	map.wall = Vector2.INF
+	for auto: bool in [true, false]:
+		if auto:
+			_wallet.keep.clear()
+		map.roofed = auto
+		var launched: int = flights[0]
+		var record := _q.record()
+		var before := _wallet.money
+		var caught := _load_up()
+		var owed := _q._catch_pay(caught, int(record["n"]) == 0, caught > int(record["n"]))
+		if not auto:
+			_ok(_q._asks, "M15-01 the repeat catch offers FLY THEM")
+			map.roofed = true
+			_q.card_pressed(1)
+		_ok(_q.stage == BoarRush.Stage.RESULT and not _q._asks and _wallet.money - before == owed
+				and flights[0] == launched and not _hud.button_words_en.has("FLY THEM"),
+				"M15-01 no room should show the paid result without FLY THEM (automatic %s)" % auto)
+		_q.drop(true)
+		_wallet.keep[BoarRush.KEEP]["flown"] = true
+	map.roofed = false
+	_wallet.keep.clear()
+	_load_up()
+	var paid := _wallet.money
+	map.roofed = true
+	_ok(_until(heli, func() -> bool: return _q.stage == BoarRush.Stage.RESULT, false, 13.0)
+			and _q._lift.leg == Lift.Leg.OFF and not _q._asks and _wallet.money == paid,
+			"M15-01 a stalled descent ends with the paid result, once")
+	_q.drop(true)
+	map.roofed = false
+	_q._take_off = Callable()
+	heli.free()
 
 
 func _until(heli: Heli, done: Callable, hard: bool, most: float) -> bool:

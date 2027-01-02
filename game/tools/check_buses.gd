@@ -17,6 +17,7 @@ extends SceneTree
 
 const Main := preload("res://scripts/main.gd")
 const Buses := preload("res://scripts/buses.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -55,6 +56,9 @@ func _run() -> void:
 	_check_people(digest)
 	await _check_passing_stop(digest)
 	_check_service(digest)
+	_check_session_slots()
+	_check_boarding_layout()
+	await _check_visible_bays()
 	_check_horn(digest)
 	await _check_horn_reaction()
 	_check_eggs(digest)
@@ -275,6 +279,20 @@ func _check_hub_clock(digest: PackedStringArray) -> void:
 	if sizes.size() < 3:
 		problems.append("rings: sizes %s (want 5-8 spread)" % sizes)
 	digest.append("%d gatherings a night, rings %s" % [Buses.SLOTS, sizes])
+	var buses := Buses.new()
+	for state: String in ["due", "coming", "parked", "forced"]:
+		buses.ring = {}
+		buses._last_key = -1
+		buses._hub_tick(22.5, 1, Vector2.ZERO, Vector2.ZERO, false)
+		buses.ring["forced"] = state == "forced"
+		if state in ["coming", "parked"]:
+			buses.ring["buses"][0]["state"] = state
+		buses._now = 30.0
+		buses._hub_tick(23.0, 1, Vector2.ZERO, Vector2.ZERO, false)
+		var expected := 101 if state == "due" else 100
+		if int(buses.ring["key"]) != expected:
+			problems.append("hub: the next slot should %s a %s ring" % ["replace" if state == "due" else "keep", state])
+	buses.free()
 
 
 func _check_places(g: LaneGraph, data: Dictionary, digest: PackedStringArray) -> void:
@@ -604,6 +622,168 @@ func _check_service(digest: PackedStringArray) -> void:
 	if Buses.WAIT_SLOTS + Buses.ALIGHT.y > Pedestrians.STOPS:
 		problems.append("stop slots: %d waiting + %d passengers > %d" % [Buses.WAIT_SLOTS, Buses.ALIGHT.y, Pedestrians.STOPS])
 	digest.append("service: stands %.1f-%.1f s, %d-%d step off, ≤ %d board" % [lo, hi, Buses.ALIGHT.x, Buses.ALIGHT.y, Buses.BOARD_MAX])
+
+
+## Simultaneous buses share the pool without sharing ownership of a passenger figure.
+func _check_session_slots() -> void:
+	var b := Buses.new()
+	var walkers := Fakes.Walkers.new()
+	b.walkers = walkers
+	for i in 3:
+		var d := Traffic.Driver.new()
+		d.slot = i
+		var at := Vector2(20.0 * i, 0.0)
+		d.pos = Vector3(at.x, 0.0, at.y)
+		var key := -1
+		for candidate in 128:
+			if Buses.passengers(candidate, i, 1, 0).x == 3:
+				key = candidate
+				break
+		if key < 0:
+			problems.append("service: fixture could not find a three-passenger bus")
+			b.free()
+			walkers.free()
+			return
+		b.stops.append({"key": key, "at": at, "side": Vector2.DOWN})
+		b._near.append(i)
+		b._begin_session(d, i)
+	b._now = 2.3
+	b._session_tick()
+	var first: Array = b.sessions[0]["off"]
+	var second: Array = b.sessions[1]["off"]
+	var slots := {}
+	for f: Dictionary in first + second:
+		slots[f["slot"]] = true
+	if slots.size() != first.size() + second.size() or not (b.sessions[2]["off"] as Array).is_empty():
+		problems.append("service: overlapping buses used the same alighting slots")
+	var next_bus: Traffic.Driver = b.sessions[0]["d"]
+	b._end_session(0)
+	for f: Dictionary in second:
+		if not walkers.stops.has(f["slot"]):
+			problems.append("service: ending the first stop erased the second bus's passengers")
+			break
+	b._now = 30.0
+	b._session_tick()
+	b._begin_session(next_bus, 0)
+	b._now += 2.3
+	b._session_tick()
+	b._end_session(0)
+	for f: Dictionary in b.sessions[-1]["off"]:
+		if not walkers.stops.has(f["slot"]):
+			problems.append("service: a completed alighting passenger erased a reused slot")
+			break
+	b.free()
+	walkers.free()
+
+
+## Moving into range of another stop must lay it out while the first stop owns boarding slots.
+func _check_boarding_layout() -> void:
+	var b := Buses.new()
+	var walkers := Fakes.Walkers.new()
+	b.walkers = walkers
+	b.stops.assign([
+		{"key": 0, "at": Vector2.ZERO, "side": Vector2.DOWN},
+		{"key": 0, "at": Vector2(20.0, 0.0), "side": Vector2.DOWN},
+	])
+	b._near.assign([0])
+	b._stop_figures(12.0)
+	var figures: Array = b._wait_fig[0]
+	var d := Traffic.Driver.new()
+	b._begin_session(d, 0)
+	b._now = 3.1
+	b._session_tick()
+	var positions := walkers.stops.duplicate()
+	b._near.assign([1, 0])
+	b._stop_figures(12.0)
+	if b._wait_fig.get(1, []).is_empty():
+		problems.append("service: a second stop never got figures while the first was boarding")
+	for f: Array in figures:
+		var slot := int(f[0])
+		if walkers.stops.get(slot) != positions.get(slot):
+			problems.append("service: laying out a second stop moved a figure reserved by boarding")
+	b._now = 30.0
+	b._session_tick()
+	b._stop_figures(12.0)
+	if b._figures_sig.is_empty() or (b._wait_fig[0] as Array).size() >= figures.size():
+		problems.append("service: boarding ended without laying out the smaller crowd")
+	b.free()
+	walkers.free()
+
+
+## At High, a bus 150 m ahead still belongs to the picture, whether driving or parked.
+func _check_visible_bays() -> void:
+	var map := Fakes.FlatMap.new()
+	var g := LaneGraph.new({"nodes": [0.0, 0.0, 600.0, 0.0], "scc": [1, 1], "ctrl": [], "poles": [], "portals": [],
+			"edges": [{"a": 0, "b": 1, "p": [0.0, 0.0, 600.0, 0.0], "k": "primary", "n": 1, "lw": 3.25,
+				"o": 1.6, "v": 13.9, "s0": 1.0, "s1": 599.0}]}, map)
+	var b := Buses.new()
+	var cam := Camera3D.new()
+	var traffic := Traffic.new()
+	for node: Node in [map, cam, traffic]:
+		root.add_child(node)
+	cam.rotation.y = -PI * 0.5
+	cam.position.y = 2.0
+	await traffic.setup(g, map, cam, {})
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	var level := Tiers.level
+	Tiers.level = Tiers.HIGH
+	traffic.street_view = true
+	traffic._update_view()
+	b.graph = g
+	b.map = map
+	b.traffic = traffic
+	b.bays = [{"at": Vector3(150.0, 0.0, 1.6), "e": 0, "s": 150.0, "lane": 0, "yaw": -PI * 0.5, "pull": 0.0}]
+	var d := traffic.add_bus(0, 0, 150.0)
+	d.visible = traffic.on_screen(d.pos, d.size.y)
+	if b._recruit() != null:
+		problems.append("night bus: recruited a bus within High's clear street view")
+	traffic.remove(d)
+	var arriving := {"d": null, "slot": -1, "state": "due"}
+	b._bring(0, arriving, false)
+	if arriving["state"] == "parked":
+		problems.append("night bus: appeared in a visible bay")
+	if arriving["d"] != null:
+		traffic.remove(arriving["d"])
+	cam.rotate_y(PI)
+	traffic._update_view()
+	d = traffic.add_bus(0, 0, 150.0)
+	d.visible = traffic.on_screen(d.pos, d.size.y)
+	if b._recruit() != d:
+		problems.append("night bus: could not recruit a bus with the camera turned away")
+	arriving = {"d": null, "slot": -1, "state": "due"}
+	b._bring(0, arriving, false)
+	if arriving["state"] != "parked":
+		problems.append("night bus: could not park in a bay outside the picture")
+	if arriving["d"] != null:
+		traffic.remove(arriving["d"])
+	_hub_departure(b)
+	Tiers.level = level
+	for node: Node in [b, traffic, cam, map]:
+		node.free()
+
+
+## The game's clock rolls past several slots while a parked bus still has its real-time wait.
+func _hub_departure(b: Buses) -> void:
+	b.bays[0]["east"] = true
+	b._palm = Vector2(600.0, 0.0)
+	var book := EggBook.new()
+	book.load_eggs()
+	b.egg_book = book
+	var first_key := -1
+	var cut_short := false
+	for second in 301:
+		var hour := Buses.SLOT_FIRST + second * 30.0 / 3600.0
+		b._now = float(second)
+		b._hub_tick(fmod(hour, 24.0), 1 + int(hour >= 24.0), Buses.HUB, Buses.HUB, false)
+		if second == 0:
+			first_key = int(b.ring.get("key", -1))
+		if second > 55 and second < int(Buses.WAIT.x):
+			cut_short = cut_short or int(b.ring.get("key", -1)) != first_key or b.standing_now() == 0
+	if cut_short or b.race.is_empty():
+		problems.append("LS01 the next slot must let the waiting bus depart naturally and start the race")
+	b.egg_book = null
+	book.free()
 
 
 ## F 2026-12-17 (buses "stuck in the middle of the road"), on the real lane graph with a stalled car:

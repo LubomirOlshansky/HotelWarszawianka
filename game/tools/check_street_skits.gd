@@ -407,6 +407,16 @@ func _check_owner(kinds: Array) -> void:
 		_activate_times.append(Time.get_ticks_usec() - begin)
 		_crashes.clear()
 	var lay := _strip("film_set", 400.0, false)
+	var skits := _crashes.skits
+	skits.bind("film_set", 0, lay, false, _map.ground_height, [])
+	var dialogue := Fakes.Dialogue.new()
+	skits.say(dialogue, "actor_a", "")
+	var anchor: Callable = dialogue.anchors[0]
+	var mouth: Vector3 = anchor.call()
+	var feet := skits.cast.at("actor_a")
+	_expect(mouth.y - feet.y >= 1.5 and mouth.y - feet.y <= 2.5, "skit speech anchor should be at the actor's head")
+	skits.clear(dialogue)
+	dialogue.free()
 	_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	_cam.rotation = Vector3(0, -PI * .5, 0)
 	_cam.position = Vector3(350.0, 6.5, 0)
@@ -515,6 +525,21 @@ func _check_promise() -> void:
 	_crashes.clear()
 	_crashes.promise(["pizza_car"])
 	_expect(_crashes._due_kind(false) != "pizza_car" and _crashes._promised.is_empty(), "the same scene promised twice within its rest")
+	# One that finds no room gives its turn to the next, and the van waits for one round only.
+	_crashes._recency = Crashes.Rules.Recency.new()
+	_crashes.promise(["pizza_car", "film_set"])
+	var first: String = _crashes._promised[0]
+	_expect(bool(_crashes.moment_status()["small_owed"]), "the others are not told of a promised scene")
+	_crashes.entrance_near = func(_at: Vector2, _far: float) -> bool: return true  # no room anywhere
+	for i in 2:
+		_expect(_crashes._promise_misses == i, "the van goes before every promised scene had its try")
+		_crashes._slide = Pavement.SLIDES.size() - 1
+		_crashes._retry_at[false] = 0.0
+		_crashes.step(.5)
+		_expect((_crashes._promised[0] == first) == (i == 1), "a promised scene without room is tried first again")
+	_crashes.entrance_near = Callable()
+	_crashes.promise([])
+	_expect(not bool(_crashes.moment_status()["small_owed"]), "a request taken back is still owed")
 
 
 func _check_rollback() -> void:

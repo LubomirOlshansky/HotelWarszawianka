@@ -441,6 +441,11 @@ func _draw_gauge() -> void:
 
 # --- touch --------------------------------------------------------------------------------------
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and inside:
+		_leave()
+
+
 func _input(event: InputEvent) -> void:
 	if not inside or _leaving:
 		return

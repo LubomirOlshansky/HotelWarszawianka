@@ -296,7 +296,7 @@ static func _inside(p: Vector3, middle: Vector3, half: Vector3) -> Vector3:
 ## One shovelful of snow as its lumps, each a "cast" row of its own: 20 of different sizes that spread as they fall and
 ## fine powder that hangs behind them. Snow on snow is invisible, so throw it past a dark or shaded wall.
 ## `row`: "id" and "throw": {"start": second, "at": [x, z], "y": roof height, "to": [x, z] metres a second, "drop": metres
-## down to where it lands, "lumps", "powder"}.
+## down to where it lands, "lumps", "powder"}. "air": true where it flies off something that stands in it (a wheel's spray).
 static func thrown(row: Dictionary) -> Array[Dictionary]:
 	var way: Dictionary = row["throw"]
 	var rng := RandomNumberGenerator.new()
@@ -328,5 +328,5 @@ static func thrown(row: Dictionary) -> Array[Dictionary]:
 		keys.append([start + step * 0.02, at.x, at.y, spin * step * 0.02, 0, maxf(high, -float(way["drop"]))])
 		out.append({"id": "%s_%d" % [row["id"], i], "mesh": "snowball", "y": way["y"], "linear": true, "keys": keys,
 				"scale": rng.randf_range(0.45, 0.8) if fine else rng.randf_range(1.0, 2.6), "hide": [keys[-1][0], keys[0][0]],
-				"behind": "thrown snow leaves the shovel and lands on snow"})
+				"behind": "thrown snow leaves the shovel and lands on snow", "air": bool(row.get("air", false))})
 	return out

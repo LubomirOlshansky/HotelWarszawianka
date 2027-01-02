@@ -190,7 +190,10 @@ func _check_play(tape: Tape, wallet: Wallet, hud: TapeHud) -> void:
 		problems.append("the KASETA button 60 m away")
 	tape.tick(p, 3.0, false, false)
 	var before := wallet.respect
+	var writes := wallet.write_count()
 	tape.on_context("tape")
+	if wallet.write_count() != writes + 1:
+		problems.append("the first tape stamp and respect did not write together")
 	if not tape.playing() or tape.ghost == null or not tape.ghost.visible:
 		problems.append("the tape didn't play from the button")
 	if wallet.respect - before != Tape.RESPECT or not wallet.tapes.has("t_defilad_2012"):

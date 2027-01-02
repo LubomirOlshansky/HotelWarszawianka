@@ -301,8 +301,11 @@ var _vehicle_button: Button
 var flight_access := Callable()
 var _vehicle_locked := false
 const LOCKED_ALPHA := 0.45
-static var LOCKED_HELI: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked")
-static var LOCKED_HELI_MAP: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked_map")
+## Asked for when shown: a value here would read the whole lines file while the scripts load.
+static var LOCKED_HELI: Array:
+	get: return preload("res://scripts/first_steps.gd").words("fm_heli_locked")
+static var LOCKED_HELI_MAP: Array:
+	get: return preload("res://scripts/first_steps.gd").words("fm_heli_locked_map")
 var _phone_button: Button
 ## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
 var phone_badge := 0
@@ -344,6 +347,7 @@ var _pill: Button
 var _pill_t := 0.0
 var _pad: Control
 var _gas_index := -1
+var _gas_more := {}
 ## True while the drag's shift button holds the gas down for the player.
 var _auto_gas := false
 var _climb_index := -1
@@ -360,6 +364,7 @@ var _card_stars: Label
 ## Screens v3: the dim behind a receipt (mock 6-paragon), shown with the card.
 var _card_scrim: ColorRect
 var _card_ticket_w := false
+var _card_ticket := {}
 var _card_figure: VBoxContainer
 var _card_sum: Label
 var _card_stamps: HBoxContainer
@@ -686,10 +691,12 @@ var _pinch_wait_span := 0.0
 ## The controls plan PR 2: the car is backing up (main.gd via `set_speed`): the brake pedal says so.
 var reversing := false
 var _brake_index := -1
+var _brake_more := {}
 ## G13: the nitro bought (the disc shows), the tank 0..1 (the ring), and the finger on it (-1: none).
 var nitro_owned := false
 var nitro_charge := 1.0
 var nitro_held := false
+var _nitro_press := false
 var capture_nitro_taps := false
 var _nitro_taps := 0
 ## N1: the kit's bottles (the ring's segments) and whether one burns now (the disc lights).
@@ -851,6 +858,7 @@ var _lesson_choice_fits := true
 var _lesson_title: Label
 var _lesson_next: Label
 var _lesson_touches := {}
+var _lesson_pass_click := false
 var _lesson_failed_geometry: Array = []
 var _lesson_size_failed := false
 var _lesson_failed_blocks: Array[Rect2] = []
@@ -2041,7 +2049,10 @@ func _spots(c: Control, s: Vector2) -> Array:
 			high = top
 		return [[bottom, UP], [beside_low, UP]] if _card_bottom else [[high, DOWN], [beside, DOWN]]
 	if c == _challenge:
-		return [[bottom, UP], [beside_low, UP]]
+		# Behind the car and inside it the bottom centre is the player's own car and the road before it: the
+		# invitation stands where every other question does, on the right under the job's row.
+		var low := [[bottom, UP], [beside_low, UP]]
+		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y + _status.size.y + GAP * pt), DOWN]] + low if _street_speech else low
 	if c == _banner:
 		var mid := Vector2(cx - s.x * 0.5, _screen.y * 0.5 - s.y - 50.0 * pt)
 		return [[mid, UP], [mid, DOWN]]
@@ -2447,6 +2458,8 @@ func language_changed(state: Dictionary) -> void:
 			_label_call()
 		else:
 			_label_card()
+			if not _card_ticket.is_empty():
+				_label_ticket()
 			if _welcome != null:
 				compact_welcome()
 			for b: Button in _card_buttons.get_children():
@@ -2731,6 +2744,10 @@ func _open_history() -> void:
 	timer.timeout.connect(_history_times.bind(headers))
 	_history_panel.add_child(timer)
 	timer.start(1.0)
+	phone_hub.lock_focus(true)
+	if Gamepad.in_use():
+		Gamepad.focus_all(_history_panel, pt)
+		close.grab_focus()
 
 
 func _size_history() -> void:
@@ -2783,6 +2800,7 @@ func _close_history() -> void:
 	if _history_hid_speech:
 		speech.show()
 	messages.mark_all_seen()
+	phone_hub.lock_focus(false)
 	phone_hub.refresh_home()
 
 
@@ -3417,41 +3435,25 @@ func _v3_button(b: Button, primary: bool) -> void:
 ## Screens v3 (mock 5-zamowienie, 6-paragon): what an order or a receipt adds to the card shown now
 ## (call it right after show_card; the next show_card clears it). Keys, each optional:
 ## "icon" Texture2D (left of the kicker), "headline" [pl, en] (19 pt under the kicker), "sum" the
-## order's pay on the right ("+45"), "big" the receipt's sum under the kicker ("+57 zł ★★☆"),
+## order's pay on the right ("+45"), "big" the receipt's sum under the kicker (String or [pl, en]),
 ## "stamps" [[pl, en, gold], ...] (HELI ✓), "lines" [[[pl, en], value], ...] (the receipt's rows),
 ## "chips" [[pl, en, gold], ...] (1,2 km · ~3 min), "body" false hides the body text, "gold" makes a
 ## stacked card's first button the gold one, "close" the button its ✕ presses (`set_card_close`).
 func set_card_ticket(t: Dictionary) -> void:
 	_clear_card_ticket()
+	_card_ticket = t
 	var icon: Texture2D = t.get("icon", null)
 	_card_icon.texture = icon
 	_card_icon.visible = icon != null
-	if t.has("headline"):
-		var h: Array = t["headline"]
-		_card_headline.text = Lang.pick(str(h[0]), str(h[1]))
-		_card_headline.visible = true
 	if str(t.get("sum", "")) != "":
 		_card_sum.text = str(t["sum"])
 		_card_figure.visible = true
-	if str(t.get("big", "")) != "":
-		_card_big.text = str(t["big"])
-		_card_stars.text = str(t.get("stars", ""))
-		_card_big_row.visible = true
 	if float(t.get("width", 0.0)) > 0.0:
 		_set_card_width(float(t["width"]))
 		_card_ticket_w = true
 	_card_scrim.visible = bool(t.get("dim", false)) and _card.visible
 	_card_scrim.set_meta("on", bool(t.get("dim", false)))
-	for st: Array in t.get("stamps", []):
-		_card_stamps.add_child(_stamp(Lang.pick(str(st[0]), str(st[1])), bool(st[2]) if st.size() > 2 else false,
-				_card_stamps.get_child_count()))
-	_card_stamps.visible = _card_stamps.get_child_count() > 0
-	for row: Array in t.get("lines", []):
-		_card_lines.add_child(_receipt_line(Lang.pick(str(row[0][0]), str(row[0][1])), str(row[1])))
-	_card_lines.visible = _card_lines.get_child_count() > 0
-	for c: Array in t.get("chips", []):
-		_card_chips.add_child(_fact_chip(Lang.pick(str(c[0]), str(c[1])), bool(c[2]) if c.size() > 2 else false))
-	_card_chips.visible = _card_chips.get_child_count() > 0
+	_label_ticket()
 	if not bool(t.get("body", true)):
 		_card_body.visible = false
 	var first := _card_buttons.get_node_or_null("button0") as Button
@@ -3463,7 +3465,32 @@ func set_card_ticket(t: Dictionary) -> void:
 	_mark()
 
 
+## Rebuild only the translated parts of an open ticket.
+func _label_ticket() -> void:
+	_clear_ticket_rows()
+	var t := _card_ticket
+	if t.has("headline"):
+		var h: Array = t["headline"]
+		_card_headline.text = Lang.pick(str(h[0]), str(h[1]))
+		_card_headline.visible = true
+	var big: Variant = t.get("big", "")
+	_card_big.text = Lang.pick(str(big[0]), str(big[1])) if big is Array else str(big)
+	_card_stars.text = str(t.get("stars", ""))
+	_card_big_row.visible = not _card_big.text.is_empty()
+	for st: Array in t.get("stamps", []):
+		_card_stamps.add_child(_stamp(Lang.pick(str(st[0]), str(st[1])), bool(st[2]) if st.size() > 2 else false,
+				_card_stamps.get_child_count()))
+	_card_stamps.visible = _card_stamps.get_child_count() > 0
+	for row: Array in t.get("lines", []):
+		_card_lines.add_child(_receipt_line(Lang.pick(str(row[0][0]), str(row[0][1])), str(row[1])))
+	_card_lines.visible = _card_lines.get_child_count() > 0
+	for c: Array in t.get("chips", []):
+		_card_chips.add_child(_fact_chip(Lang.pick(str(c[0]), str(c[1])), bool(c[2]) if c.size() > 2 else false))
+	_card_chips.visible = _card_chips.get_child_count() > 0
+
+
 func _clear_card_ticket() -> void:
+	_card_ticket = {}
 	_card_icon.visible = false
 	_card_headline.visible = false
 	_card_big_row.visible = false
@@ -3476,12 +3503,16 @@ func _clear_card_ticket() -> void:
 		if not _card_side:
 			_set_card_width(CARD_W)
 	_card_figure.visible = false
+	_clear_ticket_rows()
+	_card_body.visible = true
+
+
+func _clear_ticket_rows() -> void:
 	for box: Control in [_card_stamps, _card_lines, _card_chips]:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
 		box.visible = false
-	_card_body.visible = true
 
 
 ## A chip under an order: 30 pt, RAISED, or gold-tinted with gold words.
@@ -4651,8 +4682,10 @@ func set_flying(on: bool) -> void:
 	_vehicle_button.queue_redraw()
 	brake = false
 	_brake_index = -1
+	_brake_more.clear()
 	gas = false
 	_gas_index = -1
+	_gas_more.clear()
 	climb = 0.0
 	_climb_index = -1
 	_pad.queue_redraw()
@@ -6686,6 +6719,7 @@ func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> vo
 	nitro_burning = burning
 	if not owned:
 		_nitro_taps = 0
+		_nitro_press = false
 		nitro_held = false
 		_nitro_index = -1
 	nitro_owned = owned
@@ -6708,8 +6742,10 @@ func set_scheme(s: int) -> void:
 	_drop_arrows()
 	gas = false
 	_gas_index = -1
+	_gas_more.clear()
 	brake = false
 	_brake_index = -1
+	_brake_more.clear()
 	_pad.queue_redraw()
 	_mark()
 
@@ -6808,18 +6844,28 @@ func hold_pedal(which: String) -> void:
 	_pad.queue_redraw()
 
 
+## Consume a touch that may already have been released before the next input frame.
+func take_nitro_press() -> bool:
+	var pressed := _nitro_press
+	_nitro_press = false
+	return pressed
+
+
 ## Lets go of everything held (the settings panel opened over the game).
 func release_all() -> void:
 	_nitro_taps = 0
+	_nitro_press = false
 	_drop_arrows()
 	_stick_index = -1
 	_strip_anchor = false
 	stick = Vector2.ZERO
 	_brake_index = -1
+	_brake_more.clear()
 	brake = false
 	_nitro_index = -1
 	nitro_held = false
 	_gas_index = -1
+	_gas_more.clear()
 	gas = false
 	_climb_index = -1
 	climb = 0.0
@@ -7000,8 +7046,11 @@ func _input(event: InputEvent) -> void:
 				_climb_index = touch.index
 				climb = 1.0 if touch.position.distance_to(_climb_centre(1)) < touch.position.distance_to(_climb_centre(-1)) else -1.0
 			elif _on_nitro(touch.position):
-				if capture_nitro_taps and not nitro_held:
-					_nitro_taps += 1
+				if not nitro_held:
+					if capture_nitro_taps:
+						_nitro_taps += 1
+					else:
+						_nitro_press = true
 				_nitro_index = touch.index
 				nitro_held = true
 				_pad.queue_redraw()
@@ -7014,11 +7063,9 @@ func _input(event: InputEvent) -> void:
 					_right_index = touch.index
 					steer_right = true
 			elif not touch_off and not flying and scheme == CLASSIC and touch.position.distance_to(_gas_centre()) < GAS_REACH * pt:
-				_gas_index = touch.index
-				gas = true
+				_pedal_down(true, touch.index)
 			elif not touch_off and not flying and touch.position.distance_to(_brake_centre()) < _brake_reach():
-				_brake_index = touch.index
-				brake = true
+				_pedal_down(false, touch.index)
 			elif not _arrows_on() and _stick_start(touch.position) and _stick_index == -1:
 				_stick_index = touch.index
 				_stick_origin = touch.position
@@ -7061,9 +7108,7 @@ func _input(event: InputEvent) -> void:
 				_stick_index = -1
 				_strip_anchor = false
 				stick = Vector2.ZERO
-			if touch.index == _brake_index:
-				_brake_index = -1
-				brake = false
+			_pedal_up(false, touch.index)
 			if touch.index == _left_index:
 				_left_index = -1
 				steer_left = false
@@ -7074,9 +7119,7 @@ func _input(event: InputEvent) -> void:
 				_nitro_index = -1
 				nitro_held = false
 				_pad.queue_redraw()
-			if touch.index == _gas_index:
-				_gas_index = -1
-				gas = false
+			_pedal_up(true, touch.index)
 			if touch.index == _climb_index:
 				_climb_index = -1
 				climb = 0.0
@@ -7133,15 +7176,20 @@ func _input(event: InputEvent) -> void:
 				_right_index = drag.index
 				steer_right = true
 				_pad.queue_redraw()
-		elif scheme == CLASSIC and not flying and (drag.index == _gas_index or drag.index == _brake_index):
+		elif scheme == CLASSIC and not flying:
+			var on_gas := drag.index == _gas_index or _gas_more.has(drag.index)
+			var on_brake := drag.index == _brake_index or _brake_more.has(drag.index)
 			# N1: the gas thumb slid up onto the nitro (it stands right above GAS): a bottle fires
 			# (the press is the tap; car.gd) and the gas stays on; sliding back down lets it go.
 			if drag.index == _gas_index:
 				var on_n := _on_nitro(drag.position)
 				if on_n and _nitro_index == -1:
 					_nitro_index = drag.index
-					if capture_nitro_taps:
-						_nitro_taps += 1
+					if not nitro_held:
+						if capture_nitro_taps:
+							_nitro_taps += 1
+						else:
+							_nitro_press = true
 					nitro_held = true
 					_pad.queue_redraw()
 				elif not on_n and _nitro_index == drag.index:
@@ -7149,20 +7197,17 @@ func _input(event: InputEvent) -> void:
 					nitro_held = false
 					_pad.queue_redraw()
 			# A thumb sliding from one pedal to the other switches pedals without lifting.
-			var to_gas := drag.position.distance_to(_gas_centre())
-			var to_brake := drag.position.distance_to(_brake_centre())
-			if to_gas < GAS_REACH * pt and to_gas < to_brake and drag.index == _brake_index:
-				_brake_index = -1
-				brake = false
-				_gas_index = drag.index
-				gas = true
-				_pad.queue_redraw()
-			elif to_brake < _brake_reach() and to_brake < to_gas and drag.index == _gas_index:
-				_gas_index = -1
-				gas = false
-				_brake_index = drag.index
-				brake = true
-				_pad.queue_redraw()
+			if on_gas or on_brake:
+				var to_gas := drag.position.distance_to(_gas_centre())
+				var to_brake := drag.position.distance_to(_brake_centre())
+				if on_brake and to_gas < GAS_REACH * pt and to_gas < to_brake:
+					_pedal_up(false, drag.index)
+					_pedal_down(true, drag.index)
+					_pad.queue_redraw()
+				elif on_gas and to_brake < _brake_reach() and to_brake < to_gas:
+					_pedal_up(true, drag.index)
+					_pedal_down(false, drag.index)
+					_pad.queue_redraw()
 	if not flying and _drive_input(event):
 		if event is InputEventScreenDrag and _lesson_touches.has(event.index):
 			_lesson_touches[event.index][2] = -1
@@ -7205,7 +7250,37 @@ func _drive_input(event: InputEvent) -> bool:
 	var finger: int = event.index
 	if finger == _stick_index:
 		return absf(stick.x) > DriveControls.STEER_DEAD if scheme == CLASSIC else stick.length() > DriveControls.DEAD
-	return finger == _gas_index or finger == _left_index or finger == _right_index
+	return finger == _gas_index or _gas_more.has(finger) or finger == _left_index or finger == _right_index
+
+
+## Add a finger while a live owner keeps the pedal held.
+func _pedal_down(is_gas: bool, index: int) -> void:
+	var owner := _gas_index if is_gas else _brake_index
+	var more := _gas_more if is_gas else _brake_more
+	if owner != index and _fingers.has(owner):
+		more[index] = true
+	elif is_gas:
+		_gas_index = index
+		gas = true
+	else:
+		_brake_index = index
+		brake = true
+
+
+## Promote a remaining finger when the owner lifts or moves to the other pedal.
+func _pedal_up(is_gas: bool, index: int) -> void:
+	var more := _gas_more if is_gas else _brake_more
+	more.erase(index)
+	if index != (_gas_index if is_gas else _brake_index):
+		return
+	var next := -1 if more.is_empty() else int(more.keys()[0])
+	more.erase(next)
+	if is_gas:
+		_gas_index = next
+		gas = next >= 0
+	else:
+		_brake_index = next
+		brake = next >= 0
 
 
 ## Any held driving control can cancel a cinematic, regardless of the control scheme.
@@ -7667,10 +7742,17 @@ func _draw_steer_tile(canvas: CanvasItem, arrows_: bool, tile: Rect2) -> void:
 
 ## Track outside taps until release. A floating stick can start on the same press.
 func _lesson_input(event: InputEvent) -> bool:
-	# The project emulates mouse clicks as screen touches. Leave the emulated touch to
-	# the pedal path, and keep the original click out of the buttons under the lesson.
+	# Pause keeps its whole click, including a release outside the button.
 	if event is InputEventMouseButton:
-		return event.button_index == MOUSE_BUTTON_LEFT and (lesson_step() >= 0 or _lesson_touches.has(0))
+		if event.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if event.pressed:
+			_lesson_pass_click = lesson_step() >= 0 and _gear.is_visible_in_tree() and _gear.get_global_rect().has_point(event.position)
+		if _lesson_pass_click:
+			if not event.pressed:
+				_lesson_pass_click = false
+			return false
+		return lesson_step() >= 0 or _lesson_touches.has(0)
 	if event is InputEventScreenDrag:
 		if _lesson_touches.has(event.index):
 			var gesture: Array = _lesson_touches[event.index]
@@ -7694,6 +7776,8 @@ func _lesson_input(event: InputEvent) -> bool:
 	if lesson_step() < 0:
 		return false
 	var p: Vector2 = event.position
+	if _gear.is_visible_in_tree() and _gear.get_global_rect().has_point(p):
+		return false
 	if _on_pedals(p) or _lesson_car_control(p) \
 			or (scheme == CLASSIC and not touch_off and not _arrows_on() and _on_strip_hint(p)):
 		return false
@@ -9618,8 +9702,10 @@ func set_pedals_hidden(on: bool) -> void:
 		_drop_arrows()
 		brake = false
 		_brake_index = -1
+		_brake_more.clear()
 		gas = false
 		_gas_index = -1
+		_gas_more.clear()
 		_pad.queue_redraw()
 		_mark()
 
@@ -9727,6 +9813,11 @@ const CTA_FLAG := 34.0
 func call_ok() -> bool:
 	messages.tick(0.0, context_now(), _kmh)
 	return messages.call_ok()
+
+
+## A friend's call can't ring for a while yet, after a no (messages.gd `call_far`).
+func call_far() -> bool:
+	return messages.call_far()
 
 
 ## Callers with their own timing use the current driving context for ring admission.
@@ -9839,7 +9930,8 @@ func _messages_tick(dt: float, covered := false) -> void:
 			messages.complete(_toast_item)
 	if _challenge.visible:
 		_cta_t += dt
-		_challenge.pivot_offset = _challenge.size * 0.5
+		# Beside the right edge it grows inwards, or the pop would leave the screen.
+		_challenge.pivot_offset = _challenge.size * Vector2(1.0 if _challenge.position.x > _safe.get_center().x else 0.5, 0.5)
 		var pop := clampf(1.0 - _cta_t / 0.35, 0.0, 1.0)
 		_challenge.scale = Vector2.ONE * (1.0 + 0.18 * pop * pop + 0.03 * (0.5 + 0.5 * sin(_cta_t * 5.0)))
 

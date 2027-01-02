@@ -76,6 +76,7 @@ extends Node
 ## "dig": a hole in the pavement with a small digger, one digs and three direct.
 
 const RouteAhead := preload("res://scripts/route_ahead.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const ParkingMoves := preload("res://scripts/parking_moves.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
@@ -220,6 +221,7 @@ const ON_ROUTE := 14.0
 ## behind a house. The road ahead is searched at least this far then (m).
 const LENS_REACH := 170.0
 ## A thing behind a house is out of sight only with this much of its surroundings (m to either side).
+const MOUTH := 1.9
 const HOUSE_COVERS := 3.0
 const UNSEEN_RETRY := Vector2(3.0, 6.0)
 const MINOR_SHARE := 0.25
@@ -298,6 +300,8 @@ var _next_kind := {true: "", false: ""}
 ## Asked for by a mission (`promise`): the next small scene is one of these, whatever its clock says.
 var _promised: Array = []
 var _promise_seen := Callable()
+## Searches that found no room for a promised scene since the last one asked for: once each has had its try, the van may go too.
+var _promise_misses := 0
 var _retry_at := {true: 0.0, false: 0.0}
 var _prepared_near := {}
 var _road_request := RouteAhead.Request.new()
@@ -498,6 +502,8 @@ func setup(seed_value := -1) -> void:
 	_road_request.before = SPAN * 0.5
 	_road_request.end_room = END_ROOM
 	_road_request.side = RouteAhead.Side.RIGHT
+	if wallet is Tajny.Wallet and bool(wallet.keep.get(Tajny.DRIVE_TREAT_KEY, false)):
+		promise(Tajny.TREAT)
 	_log("first big scene in %.0f s, first small one in %.0f s" % [wait, small_wait])
 
 
@@ -560,13 +566,23 @@ func _tick_van(dt: float) -> void:
 ## One of these small kinds, in a drawn order, comes at the next place on the way with room for it, and is asked for again until the
 ## player has seen one. The beat and the quiet times still hold. `on_seen` is called then, once. An empty list takes the request back.
 func promise(kinds: Array, on_seen := Callable()) -> void:
+	if kinds != Tajny.TREAT:
+		_clear_drive_treat()
 	_promise_seen = on_seen
+	_promise_misses = 0
 	_promised = kinds.filter(func(kind: String) -> bool: return not _is_major(kind))
 	for i in range(_promised.size() - 1, 0, -1):  # another one each game
 		var j := _rng.randi() % (i + 1)
 		var kind: String = _promised[i]
 		_promised[i] = _promised[j]
 		_promised[j] = kind
+
+
+## Just drive keeps its roof scene through a restart, until it is seen or dropped.
+func _clear_drive_treat() -> void:
+	if not _promised.is_empty() and _promised[0] in Tajny.TREAT \
+			and wallet is Tajny.Wallet and wallet.keep.has(Tajny.DRIVE_TREAT_KEY):
+		wallet.keep_set(Tajny.DRIVE_TREAT_KEY, null)
 
 
 ## One tick, `dt` seconds after the last.
@@ -646,6 +662,7 @@ func _observe(visible: bool, dt: float, promised := false) -> void:
 	if _recency.needs_observation():
 		return
 	if kind in _promised:
+		_clear_drive_treat()
 		_promised = []
 		if _promise_seen.is_valid():
 			_promise_seen.call()
@@ -666,7 +683,8 @@ func _observe(visible: bool, dt: float, promised := false) -> void:
 ## Other road owners only ask while considering a consequential placement.
 func moment_status() -> Dictionary:
 	var kind: String = scene.get("kind", "")
-	return _recency.status(kind != "" and _is_major(kind), kind != "" and not _is_major(kind), _prepared_near)
+	return _recency.status(kind != "" and _is_major(kind), kind != "" and not _is_major(kind), _prepared_near, false,
+			not _promised.is_empty())
 
 
 func _quiet() -> bool:
@@ -678,7 +696,7 @@ func _off_entrances(at: Vector3) -> bool:
 
 
 func _schedule(v: Array, moving: bool) -> void:
-	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0 and _promised.is_empty()
+	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0 and _promise_misses >= _promised.size()
 	var big_due: bool = moving and wait <= 0.0 and _clock >= _retry_at[true]
 	var small_due: bool = moving and (small_wait <= 0.0 or not _promised.is_empty()) and _clock >= _retry_at[false]
 	if not van_due and not big_due and not small_due and _pending.is_empty():
@@ -727,7 +745,7 @@ func _schedule(v: Array, moving: bool) -> void:
 	if kind.is_empty():
 		return
 	var speed := float(v[1]) / 3.6
-	var snapshot := guide.route_snapshot() if guide != null else {}
+	var snapshot := _way()
 	if van_due and (snapshot.is_empty() or speed <= Rules.PACING_SPEED):
 		_van_wait = RouteAhead.RETRY_SECONDS
 		return
@@ -746,7 +764,7 @@ func _schedule(v: Array, moving: bool) -> void:
 		_road_request.end_room = Pavement.END_ROOM
 		_road_request.min_lanes = 1
 		_road_request.classes = 0b1111
-	_road_request.reach = LENS_REACH if traffic.through_lens() else 0.0
+	_see_up_the_road(_road_request, float(v[1]) / 3.6)
 	# The place too: not where one of this size was just seen.
 	_road_request.suitable = func(at: Vector3) -> bool:
 		return _off_entrances(at) and Rules.site_free(Vector2(at.x, at.z), _is_major(kind), _recency, others)
@@ -762,6 +780,10 @@ func _schedule(v: Array, moving: bool) -> void:
 			if _slide > 0:
 				return  # the same stretch a few metres on, next tick: a whole search is too long for one frame
 		Exposure.no_room(&"crash_scenes", _exposure_family(kind))
+		if not van_due and kind in _promised:  # the next of them may fit where this one doesn't
+			_promised.erase(kind)
+			_promised.append(kind)
+			_promise_misses += 1
 		_retry(van_due, _is_major(kind))
 		if not van_due:
 			# Most blocks have no spot for a scene, so the road ahead is read without gaps.
@@ -781,6 +803,28 @@ func _schedule(v: Array, moving: bool) -> void:
 	Exposure.report(&"crash_scenes", _exposure_family(kind), _exposure_id, Exposure.Stage.PREPARED)
 
 
+## How far up the road a place is looked for (m): through a lens past the clear stretch, which is longer
+## than the usual search on High and up.
+func _search_length() -> float:
+	return maxf(RouteAhead.MAX_DISTANCE, traffic.lens_birth() + 50.0) if traffic.through_lens() else RouteAhead.MAX_DISTANCE
+
+
+## Sets how far and how coarsely the road ahead is read. The samples are spread wider on a longer search, so
+## it offers no more places than before and costs no more.
+func _see_up_the_road(request: RouteAhead.Request, speed: float) -> void:
+	request.reach = maxf(LENS_REACH, traffic.lens_birth() + 50.0) if traffic.through_lens() else 0.0
+	request.limit = _search_length()
+	request.sample = RouteAhead.SAMPLE_DISTANCE
+	if traffic.through_lens():
+		var end := minf(request.limit, maxf(request.arrival.y * speed, request.reach))
+		request.sample = maxf(RouteAhead.SAMPLE_DISTANCE,
+				(end - request.arrival.x * speed) / (RouteAhead.MAX_CANDIDATES - 1))
+
+
+func _way() -> Dictionary:
+	return guide.route_snapshot(_search_length()) if guide != null else {}
+
+
 func _stale_route(spot: Dictionary) -> bool:
 	return int(spot.get("route_revision", 0)) != 0 and (guide == null \
 			or not guide.route_snapshot_valid(spot["route_generation"], spot["route_revision"]))
@@ -793,7 +837,7 @@ func _stale_route(spot: Dictionary) -> bool:
 func _off_route(placed_scene: Dictionary) -> bool:
 	if not _stale_route(placed_scene):
 		return false
-	var snapshot := guide.route_snapshot() if guide != null else {}
+	var snapshot := _way()
 	if snapshot.is_empty():
 		return false
 	var mid: Vector2 = placed_scene["mid"]
@@ -1330,6 +1374,7 @@ func _due_kind(major: bool) -> String:
 		for kind: String in _promised:
 			if float(open.get(kind, 0.0)) > 0.0 and _recency.rested(_exposure_family(kind)):
 				return kind
+		_clear_drive_treat()
 		_promised = []  # seen a moment ago, or not at this hour
 	if major and _clock < _caught_until and _recency.rested(_exposure_family(CAUGHT)):
 		return CAUGHT
@@ -1582,7 +1627,7 @@ func _minor_pavement(spot: Dictionary, lay: Dictionary) -> bool:
 
 func _hidden(lay: Dictionary) -> bool:
 	if lay.has("skit_room"):
-		# As the other kinds: past the reach of `on_screen` it is a few pixels in the haze and may appear.
+		# As the other kinds: past the clear stretch of road it is a few pixels in the haze and may appear.
 		var stage := Vector3(lay["mid"].x, 0.0, lay["mid"].y)
 		stage.y = map.ground_height(stage.x, stage.z) if map != null else 0.0
 		return traffic.beyond_sight(stage) or Skits.hidden(lay, traffic.cam, map)
@@ -1602,7 +1647,7 @@ func _hidden(lay: Dictionary) -> bool:
 
 ## In the picture, and not behind a house: from above the picture is all there is (a roof turns to glass there).
 func _shown(p: Vector3, height: float) -> bool:
-	if not traffic.on_screen(p, height):
+	if not traffic.birth_visible(p, height):
 		return false
 	if map == null or not traffic.through_lens():
 		return true
@@ -1616,6 +1661,9 @@ func _shown(p: Vector3, height: float) -> bool:
 
 
 func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
+	if kind == CAUGHT and not traffic.make_room_for_pasat():
+		_finish_exposure(kind)
+		return false
 	var lay: Dictionary = spot["lay"]
 	var e: int = spot["e"]
 	var lane: int = spot["lane"]
@@ -1885,17 +1933,17 @@ func seen() -> bool:
 	if skits.cast != null:
 		return not _hidden(scene["skit_lay"])
 	for d in scene["drivers"]:
-		if d.active and traffic.on_screen(d.pos, d.size.y):
+		if d.active and traffic.birth_visible(d.pos, d.size.y):
 			return true
 	for row: Array in scene["people"]:
-		if traffic.on_screen(row[0], 1.7):
+		if traffic.birth_visible(row[0], 1.7):
 			return true
 	if scene["kind"] in Pavement.KINDS:
 		for p: Vector3 in pavement.soft.boxes.points():
-			if traffic.on_screen(p, 0.6):
+			if traffic.birth_visible(p, 0.6):
 				return true
 	var m: Vector2 = scene["mid"]
-	return traffic.on_screen(Vector3(m.x, graph.height(int(scene["e"]), float(scene["s0"]) + scene_span(scene["kind"]) * 0.5), m.y), 2.0)
+	return traffic.birth_visible(Vector3(m.x, graph.height(int(scene["e"]), float(scene["s0"]) + scene_span(scene["kind"]) * 0.5), m.y), 2.0)
 
 
 ## Tells the minimap and the sound where the scene is (the siren stops when the scene is over).
@@ -2265,14 +2313,14 @@ func _toast(what: String, n: int, zl := 0, promil := 0.0) -> void:
 func _anchor(i: int) -> Callable:
 	var key := "anchor_%d" % i
 	if not scene.has(key) and scene["kind"] in Pavement.KINDS:
-		scene[key] = pavement.figure.bind(i)
+		scene[key] = func() -> Vector3: return pavement.figure(i) + Vector3.UP * MOUTH
 	if not scene.has(key) and i < 2 and scene.has("argument"):
 		var places: Array = scene["argument"]["at"]
-		scene[key] = func() -> Vector3: return places[i]
+		scene[key] = func() -> Vector3: return (places[i] as Vector3) + Vector3.UP * MOUTH
 	if not scene.has(key):
 		var p: Vector3 = scene["people"][i][0]
 		var y: float = map.ground_height(p.x, p.z) if map != null else 0.0
-		var at := Vector3(p.x, y, p.z)
+		var at := Vector3(p.x, y + MOUTH, p.z)
 		scene[key] = func() -> Vector3: return at
 	return scene[key]
 

@@ -56,6 +56,7 @@ func _initialize() -> void:
 	_waits()
 	_loading_bar()
 	await _title_header()
+	_failed_title_language()
 	await _player_launch()
 	_prompt(true)
 	_prompt(false)
@@ -91,7 +92,7 @@ func _title_header() -> void:
 		vp.add_child(title)
 		_expect((title.picture != "") == pictured, "the loading picture is up only when a tip has one")
 		for size: Vector2i in [Vector2i(2048, 1536), Vector2i(1512, 982), Vector2i(1500, 1000),
-				Vector2i(1920, 1080), Vector2i(2535, 1170), Vector2i(2520, 1080)]:
+				Vector2i(1920, 1080), Vector2i(2535, 1170), Vector2i(2520, 1080), Vector2i(2360, 1640)]:
 			vp.size = size
 			await process_frame
 			var logo := title._logo.get_rect()
@@ -106,6 +107,7 @@ func _title_header() -> void:
 				_expect(logo == Rect2(Vector2(874.5, 18.0), Vector2(786.0, 786.0 / 2.285))
 						and language == Rect2(size.x - 648.0 - Title.SIDE_MARGIN * title._pt, 30.0, 648.0, 132.0), "19.5:9 keeps the iPhone header geometry")
 			_expect(language.end.x <= size.x - Title.SIDE_MARGIN * title._pt + 0.5, "%s the languages touch the side of the screen" % size)
+		await _resume_words_fit(vp, title)
 		title.free()
 	var change := Title.new()
 	change.tips = change.tips.filter(func(tip: Dictionary) -> bool: return tip.get("tag") in ["chairs", "flown"])
@@ -136,6 +138,31 @@ func _title_header() -> void:
 	_expect(opened.size() > 1, "later starts open on different pictures (%s)" % [opened.keys()])
 	_expect(Title.SIDE_MARGIN == load("res://scripts/screen_points.gd").MENU_MARGIN, "the title's side margin is the menus' (MENU_MARGIN)")
 	vp.free()
+
+
+## The action and the save summary each fit on one line, even at tablet widths.
+func _resume_words_fit(vp: SubViewport, title: Title) -> void:
+	var before := Lang.code
+	title.can_resume = true
+	title.auto_go = false
+	title.set_ready()
+	for size: Vector2i in [Vector2i(2048, 1536), Vector2i(1512, 982), Vector2i(1500, 1000),
+			Vector2i(1920, 1080), Vector2i(2535, 1170), Vector2i(2520, 1080), Vector2i(2360, 1640)]:
+		vp.size = size
+		await process_frame
+		for line: String in ["1 495 zł · respekt 180", "1 234 567 zł · respekt 12 800"]:
+			title.resume_line = line
+			for code: String in Lang.CODES:
+				title.choose_language(code)
+				title._layout()
+				var bar := title._go.get_rect().grow(1.0)
+				for label: Label in [title._prompt, title._line]:
+					var width := label.get_theme_font("font").get_string_size(label.text,
+							HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+					_expect(width <= label.size.x + 0.1 and bar.encloses(label.get_rect()),
+							"%s %s title bar fits %s on one line" % [size, code, label.text])
+				_expect(not title._prompt.get_rect().intersects(title._line.get_rect()), "%s %s title bar rows do not overlap" % [size, code])
+	Lang.set_code(before)
 
 
 func _clean() -> void:
@@ -227,6 +254,29 @@ func _boot(args: Array, debug := true) -> Boot:
 	root.add_child(boot)
 	current_scene = boot
 	return boot
+
+
+## A failed launch stays on the title and its message follows both language choices.
+func _failed_title_language() -> void:
+	var before := Lang.code
+	var boot := Boot.new()
+	boot._settings = Settings.new()
+	boot._settings.persistent = false
+	boot._failed = true
+	var title := Title.new()
+	root.add_child(title)
+	Boot.title = title
+	title.problem = "Nie udało się wczytać gry. Zainstaluj ją ponownie."
+	title.language_chosen.connect(boot._on_language_chosen)
+	Lang.set_code(Lang.PL)
+	title.choose_language(Lang.EN)
+	_expect(title._prompt.text == "The game could not be loaded. Please install it again.", "LANG-05: the failed title switches to English")
+	title.choose_language(Lang.PL)
+	_expect(title._prompt.text == "Nie udało się wczytać gry. Zainstaluj ją ponownie.", "LANG-05: the failed title switches back to Polish")
+	Boot.title = null
+	title.free()
+	boot.free()
+	Lang.set_code(before)
 
 
 func _player_launch() -> void:

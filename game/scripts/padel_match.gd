@@ -1093,6 +1093,8 @@ func _notification(what: int) -> void:
 		_hold(true)
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED] and not _away:
 		_hold(false)
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and inside:
+		leave()
 
 
 ## The app goes away (a call, the notification shade): the ball waits, or the rivals would take points off nobody.
@@ -1182,6 +1184,8 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 		return
 	_cards.keyed = false
 	var what := _zone(e.position, _pt())
+	if what == "stick" and _touches.values().has("stick"):
+		return
 	_touches[e.index] = what
 	match what:
 		"howto":

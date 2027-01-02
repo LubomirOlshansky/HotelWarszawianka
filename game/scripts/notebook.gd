@@ -143,6 +143,7 @@ func setup(data: Dictionary, say := false) -> bool:
 	worst.reverse()
 	_build_grid()
 	ready_ok = true
+	settle_full_chapters()
 	var far := PackedStringArray()
 	for w in worst.slice(0, 3):
 		far.append("%s %.0f m" % [w[1], w[0]])
@@ -437,6 +438,25 @@ static func today() -> int:
 	return int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
 
 
+## Chapters whose cards are all in the save but whose reward is not: a save from build 27, closed
+## between the last card and the chapter. Paid once, quietly, at load.
+func settle_full_chapters() -> void:
+	if wallet == null:
+		return
+	for ci in chapters.size():
+		var cid := str(chapters[ci]["id"])
+		var total := chapter_places(ci).size()
+		if total == 0 or found_in(ci) < total or wallet.chapters_done.has(cid):
+			continue
+		wallet.settle(_pay_chapter.bind(cid, today()))
+
+
+## The chapter's mark and its reward, always together inside one save.
+func _pay_chapter(cid: String, day: int) -> void:
+	wallet.chapters_done[cid] = day
+	wallet.pay(CHAPTER_ZL, CHAPTER_RESPECT)
+
+
 ## A place found for the first time: the save, +5 respect, the toast, the sound, the buzz; a
 ## chapter complete pays +50 zł and +30 respect once. False if it was in the notebook already.
 func record(id: String, date := 0) -> bool:
@@ -444,27 +464,33 @@ func record(id: String, date := 0) -> bool:
 		return false
 	var place := places[by_id[id]]
 	var ci := int(place["chapter_i"])
-	wallet.notes[id] = date if date > 0 else today()
-	wallet.pay(0, CARD_RESPECT)
-	var k := found_in(ci)
 	var chapter: Dictionary = chapters[ci] if ci < chapters.size() else {"id": "", "name_pl": "", "name_en": ""}
+	var cid := str(chapter["id"])
+	var total := chapter_places(ci).size()
+	var result: Array = wallet.settle(func() -> Array:
+		wallet.notes[id] = date if date > 0 else today()
+		wallet.pay(0, CARD_RESPECT)
+		var found := found_in(ci)
+		var complete: bool = found >= total and not wallet.chapters_done.has(cid)
+		if complete:
+			_pay_chapter(cid, wallet.notes[id])
+			chapter_done.emit(cid)
+		return [found, complete]
+	)
+	var k: int = result[0]
 	if log_on:
-		print("notes: found %s (chapter %d, %d/%d)" % [id, ci + 1, k, chapter_places(ci).size()])
+		print("notes: found %s (chapter %d, %d/%d)" % [id, ci + 1, k, total])
 	if hud != null:
-		hud.find_toast("NOWY WPIS · %s" % place["name_pl"], "NEW ENTRY · %s · %d/%d" % [place["name_en"], k, chapter_places(ci).size()])
+		hud.find_toast("NOWY WPIS · %s" % place["name_pl"], "NEW ENTRY · %s · %d/%d" % [place["name_en"], k, total])
 	if blip.is_valid():
 		blip.call()
 	Access.buzz(25, 0.3)
-	var cid := str(chapter["id"])
-	if k >= chapter_places(ci).size() and not wallet.chapters_done.has(cid):
-		wallet.chapters_done[cid] = wallet.notes[id]
-		wallet.pay(CHAPTER_ZL, CHAPTER_RESPECT)
+	if result[1]:
 		if log_on:
 			print("notes: chapter %d (%s) complete: +%d zł, +%d respect" % [ci + 1, cid, CHAPTER_ZL, CHAPTER_RESPECT])
 		if hud != null:
 			hud.show_note(Lang.pick("ROZDZIAŁ GOTOWY", "CHAPTER DONE"), "%s: +%d zł, +%d ★" % [Lang.pick(chapter["name_pl"], chapter["name_en"]),
 					CHAPTER_ZL, CHAPTER_RESPECT], Color("#f0b429"))
-		chapter_done.emit(cid)
 	if hud != null:
 		hud.notebook_changed()
 	return true
