@@ -253,7 +253,7 @@ func _act(d: Traffic.Driver, dt: float, kmh: float) -> void:
 	out["state"] = 1
 	out["t"] = 0.0
 	acted += 1
-	life.met_small()
+	life.met_small(FAMILY, d.pos)
 	var generation := d.generation
 	Exposure.report(&"road_life", FAMILY, out["n"], Exposure.Stage.ACTION,
 			func() -> Variant: return d.pos if d.active and d.generation == generation else null, false, "", Exposure.Moment.SMALL)

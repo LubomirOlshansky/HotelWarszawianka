@@ -118,6 +118,9 @@ var dialogue: Node
 ## crowds.gd `amount`: 1, the Low tier's half, 2 for --crowd=2.
 var amount := 1.0
 
+## A sitter had to get out of the player's way.
+signal person_disturbed
+
 ## Counters (the check, the log).
 var flights := 0
 var hops := 0
@@ -426,6 +429,7 @@ func _watch(b: Bench) -> void:
 	if far < NEAR or (speed * 3.6 >= Walkers.DIVE_KMH
 			and Walkers.in_the_way(ahead, lat, speed * LOOK_AHEAD + AHEAD_MORE, HALF_W + WIDE - Walkers.DIVE_PAD)):
 		_flee(b, fwd)
+		person_disturbed.emit()
 	elif not b.passed and speed * 3.6 > PASS_KMH and ahead > -1.0 and ahead < 7.0 and absf(lat) < PASS_NEAR:
 		b.passed = true
 		hops += 1
@@ -449,6 +453,7 @@ func _keep_clear(b: Bench, speed: float) -> void:
 		var d := Vector2(p.pos.x - _car.x, p.pos.z - _car.z)
 		if Walkers.in_the_way(d.dot(fwd), d.dot(side), speed * Walkers.DIVE_LOOK + 2.5, HALF_W):
 			_send(p, _way_out(p.pos, fwd), 0.0)
+			person_disturbed.emit()
 
 
 func _flee(b: Bench, fwd: Vector2) -> void:

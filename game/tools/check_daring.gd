@@ -4,6 +4,7 @@ extends SceneTree
 ## parked car. Run: godot --headless --path game --script res://tools/check_daring.gd
 
 const Daring := preload("res://scripts/daring.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Lang := preload("res://scripts/lang.gd")
 
@@ -39,6 +40,23 @@ class Town extends Traffic:
 		set_physics_process(false)
 	func drivers() -> Array[Traffic.Driver]:
 		return all
+
+## The build context Daring reads when wiring its event producers.
+class Game extends Node:
+	var flags := {"daring_flag": "1", "_crash_auto": false}
+	var car: Car
+	var traffic: Town
+	var wallet: Purse
+	var sfx: Node3D
+	var hud: CanvasLayer
+	var road_life: Node
+	var walkers: Node
+	var life: Node
+	var fans: Node
+	var crowds := {"bench_folk": BenchFolk.new()}
+	var soft_things: Node
+	func _build_ctx() -> Dictionary:
+		return {"world": self}
 
 var problems := 0
 var it: Daring
@@ -97,6 +115,60 @@ func _pass(side: float, v: float, their_v: float, same_way: bool, parked := fals
 func _calm() -> void:
 	for i in ceili(float(it.rules["bank"]["calm"]) * 10.0) + 5:
 		it.step(0.1)
+
+## Use make()'s wiring and go through the bench's reaction and the traffic collision.
+func _disturbances() -> void:
+	it.free()
+	var game := Game.new()
+	car = Car.new()
+	town = Town.new()
+	purse = Purse.new()
+	game.car = car
+	game.traffic = town
+	game.wallet = purse
+	var bench_folk: BenchFolk = game.crowds["bench_folk"]
+	town.bikes = Traffic.BikeRiders.new()
+	for node: Node in [car, town, purse, bench_folk, town.bikes]:
+		game.add_child(node)
+	root.add_child(game)
+	it = Daring.make(game)
+	it.free_drive = func() -> bool: return true
+	it.set_physics_process(false)
+	for i in 6:
+		it.add("close")
+	var bench := BenchFolk.Bench.new()
+	bench.at = Vector3(0.0, 0.0, -9.0)
+	var sitter := BenchFolk.Sitter.new()
+	sitter.pos = bench.at
+	bench.folk.append(sitter)
+	bench_folk.benches[bench.key] = bench
+	bench_folk.vehicle = func() -> Array: return [car.position, 43.2, false]
+	bench_folk.step(1.0 / 60.0)
+	car.position.z = -1.0
+	bench_folk.step(1.0 / 60.0)
+	_want(bench.fled, "the fixture did not scatter the bench")
+	_calm()
+	_want(purse.zl == 0, "a streak was paid after scattering bench sitters")
+
+	var cash := purse.zl
+	for i in 6:
+		it.add("close")
+	var bike := Traffic.Driver.new()
+	bike.kind = Traffic.Kind.BIKE
+	bike.active = true
+	bike.clip = 1.0
+	bike.size = Vector3(0.8, 1.4, 2.0)
+	bike.pos = Vector3(0.0, 0.0, -2.9)
+	town._active.append(bike)
+	town._counts[Traffic.Kind.BIKE] = 1
+	town._hit_prev_pos = Vector3(0.0, 0.0, 0.7)
+	town.player_vel = Vector3(0.0, 0.0, -12.0)
+	town._bike_hits()
+	_want(not bike.active and town.bikes.busy(), "the fixture did not knock the rider off the bike")
+	_calm()
+	_want(purse.zl == cash, "a streak was paid after hitting a bike rider")
+	game.free()
+	it = null
 
 
 func _initialize() -> void:
@@ -161,6 +233,17 @@ func _initialize() -> void:
 	is_free[0] = false  # a chase begins between two looks
 	it.step(1.0 / 60.0)
 	_want(purse.zl == 0 and it.count == 0, "paid in the quarter second after the drive was no longer free")
+
+	_fresh()
+	car.vel = Vector3(0.0, 0.0, -14.0)
+	car.slip = 5.0
+	var hold: float = it.rules["drift"]["hold"]
+	it.step(hold - 0.01)
+	is_free[0] = false  # the slide crosses the threshold before the next look
+	it.step(0.02)
+	_want(car.nitro == 0.0 and it.count == 0, "a slide added nitro after a chase began")
+
+	_disturbances()
 
 	_fresh()
 	var said := FakePill.new()

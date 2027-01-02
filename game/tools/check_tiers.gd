@@ -955,37 +955,48 @@ func _check_late_scripts(main_text: String) -> void:
 	}
 	# _build_places calls jarmark_rides.gd, which loads the kit; road_life.gd's setup loads the other two.
 	var indirect := {"landmarks/jarmark": true, "roof_cargo": true, "kamikaze_taxi": true}
-	var paths := {}
 	var path_const := RegEx.create_from_string('(?m)^const ([A-Z_0-9]+)\\s*:?=\\s*"res://scripts/([\\w/]+)\\.gd"')
-	for hit: RegExMatch in path_const.search_all(main_text):
-		paths[hit.get_string(1)] = hit.get_string(2)
-	var loaded := {}
-	var preloaded := {}
-	var script_call := RegEx.create_from_string('#[^\\n]*|\\b(preload|load)\\s*\\(\\s*(?:"res://scripts/([\\w/]+)\\.gd"|([A-Z_0-9]+))\\s*\\)')
-	for hit: RegExMatch in script_call.search_all(main_text):
-		var name := hit.get_string(2)
-		if name.is_empty():
-			name = paths.get(hit.get_string(3), "")
-		if name.is_empty():
-			continue
-		if hit.get_string(1) == "preload":
-			preloaded[name] = true
-		else:
-			loaded[name] = true
+	var script_call := RegEx.create_from_string('#[^\\n]*|\\b(preload|load)\\s*\\(\\s*(?:"res://scripts/([\\w/]+)\\.gd"|([A-Z_0-9]+))\\s*\\)|\\b(extends)\\s+"res://scripts/([\\w/]+)\\.gd"')
+	var loaded := _script_calls(main_text, path_const, script_call, true)
+	var startup := {"main": true}
+	var todo: Array[String] = ["main"]
+	while not todo.is_empty():
+		var source := FileAccess.get_file_as_string("res://scripts/%s.gd" % todo.pop_back())
+		for name: String in _script_calls(source, path_const, script_call, false):
+			if not startup.has(name):
+				startup[name] = true
+				todo.append(name)
 	for name: String in loaded:
-		if name not in LoadYield.LATE and not exceptions.has(name):
+		if name not in LoadYield.LATE and not startup.has(name) and not exceptions.has(name):
 			problems.append("loading bar: main.gd loads %s but it is missing from LoadYield.LATE" % name)
 	for hit: RegExMatch in RegEx.create_from_string('LoadYield\\.tick\\("[^"]*", "([^"]*)"\\)').search_all(main_text):
 		if hit.get_string(1) not in LoadYield.LATE:
 			problems.append("loading bar: main.gd waits for %s, which is not in LoadYield.LATE, so it doesn't wait" % hit.get_string(1))
 	for late: String in LoadYield.LATE:
 		var path := "res://scripts/%s.gd" % late
-		if preloaded.has(late):
-			problems.append("loading bar: main.gd preloads %s, which is also in LoadYield.LATE" % path)
+		if startup.has(late):
+			problems.append("loading bar: main.gd already reaches %s at startup, but LoadYield.LATE requests it again" % path)
 		if not ResourceLoader.exists(path):
 			problems.append("loading bar: %s is to be read beside the build and is not there" % path)
 		elif not loaded.has(late) and not indirect.has(late):
 			problems.append("loading bar: main.gd does not load %s any more" % path)
+
+
+## Runtime loads are used by the build. Preloads and script bases are needed as a script is read.
+func _script_calls(source: String, path_const: RegEx, script_call: RegEx, runtime: bool) -> Dictionary:
+	var paths := {}
+	for hit: RegExMatch in path_const.search_all(source):
+		paths[hit.get_string(1)] = hit.get_string(2)
+	var found := {}
+	for hit: RegExMatch in script_call.search_all(source):
+		if runtime != (hit.get_string(1) == "load"):
+			continue
+		var name := hit.get_string(2)
+		if name.is_empty():
+			name = hit.get_string(5) if hit.get_string(4) == "extends" else paths.get(hit.get_string(3), "")
+		if not name.is_empty():
+			found[name] = true
+	return found
 
 
 func _zeros(n: int) -> PackedByteArray:

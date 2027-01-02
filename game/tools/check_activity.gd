@@ -257,6 +257,7 @@ func _go() -> void:
 	_focus_wiring()
 	_napkin_lines()
 	_napkin_reload()
+	_napkin_deferred_reload()
 	_pacer_rules()
 	_offer_slot()
 	_opening_admission()
@@ -1559,7 +1560,8 @@ func _napkin_reload() -> void:
 	story.wallet = save
 	story.mark_result("padel", false)
 	reboot.intro = save.intro.duplicate(true)
-	_expect(StoryArc.napkin_due(reboot.intro) == "padel" and reboot.intro.get("qnap_due") is int, "CH-08 a banked result saves the pending napkin note")
+	_expect(StoryArc.napkin_due(reboot.intro) == "padel" and reboot.intro.get(StoryArc.NAPKIN_PENDING + "padel") is int,
+			"CH-08 a banked result saves the pending napkin note")
 	var hud := _hud()
 	var d := Activities.new()
 	d.wallet = reboot
@@ -1572,7 +1574,7 @@ func _napkin_reload() -> void:
 	if restore.is_valid():
 		restore.call(hud)
 		restore.call(hud)
-	_expect(hud.notes.size() == 1 and not reboot.intro.has("qnap_due"), "CH-08 the saved note is shown once when the HUD is free")
+	_expect(hud.notes.size() == 1 and StoryArc.napkin_due(reboot.intro) == "", "CH-08 the saved note is shown once when the HUD is free")
 	var next := Activities.new()
 	save.intro = reboot.intro.duplicate(true)
 	next.wallet = save
@@ -1583,6 +1585,44 @@ func _napkin_reload() -> void:
 	story.free()
 	save.free()
 	reboot.free()
+
+
+## Moving defers the real HUD's long note. Admission on the next launch still is not display.
+func _napkin_deferred_reload() -> void:
+	var save := Fakes.Wallet.new()
+	StoryArc.defer_napkin(save.intro, "padel")
+	var director := Activities.new()
+	director.wallet = save
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_process(false)
+	hud._kmh = 60.0
+	director.restore_napkin(hud)
+	_expect(hud._note_item.is_empty() and hud.messages.queued("note") > 0 and StoryArc.napkin_due(save.intro) == "padel",
+			"CH-08 moving defers the note and keeps the saved debt")
+	hud.free()
+	var reboot := Fakes.Wallet.new()
+	reboot.intro = save.intro.duplicate(true)
+	director = Activities.new()
+	director.wallet = reboot
+	hud = Hud.new()
+	root.add_child(hud)
+	hud.set_process(false)
+	hud._messages_tick(2.1)
+	director.restore_napkin(hud)
+	director.restore_napkin(hud)
+	_expect(not hud._note_item.is_empty() and StoryArc.napkin_due(reboot.intro) == "padel",
+			"CH-08 a reloaded note stays owed until the HUD reports display")
+	hud._layout()
+	hud._process(0.1)
+	_expect(StoryArc.napkin_due(reboot.intro) == "" and reboot.saves == 1,
+			"CH-08 displaying the reloaded note acknowledges it once")
+	hud.messages.complete(hud._note_item)
+	director.restore_napkin(hud)
+	_expect(hud._note_item.is_empty(), "CH-08 an acknowledged note is never shown again")
+	hud.free()
+	reboot.free()
+	save.free()
 
 
 ## The friends' napkin lines (story plan v3): a chapter's first finish (silver or gold) brings one note in

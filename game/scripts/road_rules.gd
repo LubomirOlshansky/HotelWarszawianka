@@ -218,6 +218,10 @@ class Recency:
 		if _visible_for + 0.000001 < VISIBLE_SECONDS:
 			return
 		_credited = true
+		credit(kind, site, major)
+
+	## Record a sighting confirmed by its producer, independent of any observation in progress.
+	func credit(kind: StringName, site: Vector2, major: bool) -> void:
 		seen[kind] = clock
 		_sites[major] = [site, clock]
 		if major:

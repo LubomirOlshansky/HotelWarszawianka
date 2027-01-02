@@ -53,12 +53,14 @@ ARGS = '''static func game_args() -> PackedStringArray:
 \tif OS.get_name() != "Android":
 \t\treturn pick(OS.get_cmdline_user_args(), OS.get_cmdline_args(), OS.is_debug_build(),
 \t\t\t\tOS.has_feature(SMOKE_FEATURE))
-\tvar file := FileAccess.open("%sargs.txt", FileAccess.READ)
+\tvar file := FileAccess.open("@FILES@args.txt", FileAccess.READ)
 \tvar args := PackedStringArray(["--nosave"])
 \tif file != null:
-\t\targs.append_array(file.get_as_text().replace("\\n", " ").replace("\\t", " ").split(" ", false))
-\tprint("test args ", args)
+\t\tvar words := RegEx.create_from_string(r"\\S+")
+\t\tfor word: RegExMatch in words.search_all(file.get_as_text()):
+\t\t\targs.append(word.get_string())
 \tvar tree := Engine.get_main_loop() as SceneTree
+@BENCH_START@\tprint("test args ", args)
 \tif "--frame-log" in args and tree != null and not Engine.has_meta("framelog"):
 \t\tEngine.set_meta("framelog", true)
 \t\ttree.root.add_child.call_deferred((load("res://scripts/zz_framelog.gd") as GDScript).new())
@@ -66,12 +68,40 @@ ARGS = '''static func game_args() -> PackedStringArray:
 '''
 # 2. The fixed bench writes its result to a file beside it, with the count of frames over 33.3 ms.
 REPORT = re.compile(r'^\tprint\("view result ", JSON\.stringify\(report\)\)\n', re.M)
+BENCH_START = '''\tif not Engine.has_meta("phone_bench_started"):
+\t\tfor arg: String in args:
+\t\t\tif not arg.begins_with("--view-bench="):
+\t\t\t\tcontinue
+\t\t\tvar path := ProjectSettings.globalize_path("@FILES@result.json")
+\t\t\tif FileAccess.file_exists(path) and DirAccess.remove_absolute(path) != OK:
+\t\t\t\tpush_error("phone view bench: could not clear the previous result")
+\t\t\t\tif tree != null:
+\t\t\t\t\ttree.quit(1)
+\t\t\t\treturn PackedStringArray(["--nosave"])
+\t\t\tEngine.set_meta("phone_bench_started", true)
+\t\t\tbreak
+'''
 RESULT = '''\tprint("view result ", JSON.stringify(report))
-\tvar result_file := FileAccess.open("%sresult.json", FileAccess.WRITE)
-\tif result_file != null:
+\tif report.get("completed", false):
 \t\treport["over33"] = Array(m._stats.frames).filter(func(x: float) -> bool: return x > 33.3).size()
-\t\tresult_file.store_string(JSON.stringify(report))
-\t\tresult_file.close()
+\t\tvar path := ProjectSettings.globalize_path("@FILES@result.json")
+\t\tvar temp := path + ".tmp"
+\t\tvar result_file := FileAccess.open(temp, FileAccess.WRITE)
+\t\tvar error := FileAccess.get_open_error()
+\t\tif result_file != null:
+\t\t\tvar text := JSON.stringify(report)
+\t\t\tvar wrote := result_file.store_string(text)
+\t\t\tresult_file.close()
+\t\t\tif wrote and FileAccess.get_file_as_string(temp) == text:
+\t\t\t\terror = DirAccess.rename_absolute(temp, path)
+\t\t\telse:
+\t\t\t\terror = ERR_FILE_CANT_WRITE
+\t\tif error != OK:
+\t\t\tif FileAccess.file_exists(temp):
+\t\t\t\tDirAccess.remove_absolute(temp)
+\t\t\tpush_error("phone view bench: could not publish result.json (" + error_string(error) + ")")
+\t\t\tm.get_tree().quit(1)
+\t\t\treturn
 '''
 # 3. The frame log of a guided drive, a script of its own.
 FRAME_LOG = Path(__file__).resolve().parent / "phone_frame_log.gd"
@@ -96,6 +126,14 @@ def once(pattern, new: str, text: str, what: str) -> str:
     return out
 
 
+def reader_source(files: str, fixed_bench: bool) -> str:
+    return ARGS.replace("@BENCH_START@", BENCH_START if fixed_bench else "").replace("@FILES@", files)
+
+
+def result_source(files: str) -> str:
+    return RESULT.replace("@FILES@", files)
+
+
 def prepare(app: str, suffix: str) -> None:
     package = package_of(suffix)
     files = FILES % package
@@ -105,14 +143,24 @@ def prepare(app: str, suffix: str) -> None:
         raise rg.Refused("this commit's export_android.sh has no --release-apk (it came on 2026-12-27, PR #2251)")
     script = once(r"(?m)^DEV_PACKAGE=.*$", "DEV_PACKAGE=" + package, script, "the test package id")
     script = once(r'package/name="Around Warsaw DEV"', 'package/name="AW %s"' % suffix, script, "the test app's name")
-    export.write_text(script, encoding="utf-8")
-    for name, pattern, new in (("release.gd", READER, ARGS), ("dev_harness.gd", REPORT, RESULT)):
-        path = Path(app, "game", "scripts", name)
-        path.write_text(once(pattern, new % files, path.read_text(encoding="utf-8"), name), encoding="utf-8")
-    log = once("@FILES@", files, FRAME_LOG.read_text(encoding="utf-8").replace("fills in @FILES@", "fills in the folder"), "the frame log")
-    Path(app, "game", "scripts", "zz_framelog.gd").write_text(log, encoding="utf-8")
     if Path(app, "game", "data", "stats_key.json").exists():
         raise rg.Refused("a statistics key is in the checkout: a test app must send nothing")
+    scripts = Path(app, "game", "scripts")
+    release = scripts / "release.gd"
+    harness = scripts / "dev_harness.gd"
+    harness_source = harness.read_text(encoding="utf-8")
+    # Older release-APK targets predate the view bench. A target with the bench still needs
+    # exactly one report anchor, so a changed or duplicated anchor stops the build.
+    fixed_bench = bool(REPORT.search(harness_source) or "func _view_frame(" in harness_source)
+    if fixed_bench:
+        harness_source = once(REPORT, result_source(files), harness_source, harness.name)
+    reader = once(READER, reader_source(files, fixed_bench), release.read_text(encoding="utf-8"), release.name)
+    log = once("@FILES@", files, FRAME_LOG.read_text(encoding="utf-8").replace("fills in @FILES@", "fills in the folder"), "the frame log")
+    export.write_text(script, encoding="utf-8")
+    release.write_text(reader, encoding="utf-8")
+    if fixed_bench:
+        harness.write_text(harness_source, encoding="utf-8")
+    (scripts / "zz_framelog.gd").write_text(log, encoding="utf-8")
     print("package: %s\nflags: %sargs.txt" % (package, files))
 
 
@@ -221,7 +269,7 @@ def fetch(a) -> None:
     print("apk=%s\npackage=%s\nflags=%sargs.txt" % (apk, package, FILES % package))
 
 
-def selftest() -> None:
+def selftest_prepare() -> None:
     def refused(fn) -> bool:
         try:
             fn()
@@ -232,10 +280,19 @@ def selftest() -> None:
         assert refused(lambda: package_of(bad)), bad
     assert refused(lambda: full_sha("abc")) and full_sha("a" * 40)
     root = Path(__file__).resolve().parent.parent
-    with tempfile.TemporaryDirectory() as tmp:
-        for name in ("tools/export_android.sh", "game/scripts/release.gd", "game/scripts/dev_harness.gd"):
-            Path(tmp, name).parent.mkdir(parents=True, exist_ok=True)
-            Path(tmp, name).write_text((root / name).read_text(encoding="utf-8"), encoding="utf-8")
+    scratch = root / "build"
+    scratch.mkdir(exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="phone-app-prepare-", dir=scratch))
+    paths = ("tools/export_android.sh", "game/scripts/release.gd", "game/scripts/dev_harness.gd")
+
+    def checkout(changed="", anchor=""):
+        for name in paths:
+            (tmp / name).parent.mkdir(parents=True, exist_ok=True)
+            text = (root / name).read_text(encoding="utf-8")
+            (tmp / name).write_text(text.replace(anchor, "gone") if name == changed else text, encoding="utf-8")
+
+    try:
+        checkout()
         prepare(tmp, "perfa")
         assert "\nDEV_PACKAGE=%s.perfa\n" % PLAY_PACKAGE in Path(tmp, "tools/export_android.sh").read_text()
         got = Path(tmp, "game/scripts/release.gd").read_text()
@@ -244,10 +301,32 @@ def selftest() -> None:
         # An anchor that is gone stops the build: an app that ignores its flags would measure something else.
         for name, anchor in (("tools/export_android.sh", "DEV_PACKAGE="), ("tools/export_android.sh", "Around Warsaw DEV"),
                              ("game/scripts/release.gd", "func game_args"), ("game/scripts/dev_harness.gd", '"view result "')):
-            for each in ("tools/export_android.sh", "game/scripts/release.gd", "game/scripts/dev_harness.gd"):
-                text = (root / each).read_text(encoding="utf-8")
-                Path(tmp, each).write_text(text.replace(anchor, "gone") if each == name else text, encoding="utf-8")
+            checkout(name, anchor)
             assert refused(lambda: prepare(tmp, "perfa")), anchor
+        # The first checkout with --release-apk predates the entire view-bench function.
+        checkout()
+        old_harness = "extends RefCounted\n"
+        (tmp / paths[2]).write_text(old_harness)
+        prepare(tmp, "perflegacy")
+        assert (tmp / paths[2]).read_text() == old_harness
+        assert "args.txt" in (tmp / paths[1]).read_text()
+        assert "--frame-log" in (tmp / paths[1]).read_text()
+        assert (tmp / "game/scripts/zz_framelog.gd").is_file()
+    finally:
+        safe_rmtree(tmp, scratch)
+
+
+def selftest() -> None:
+    selftest_prepare()
+
+    def refused(fn) -> bool:
+        try:
+            fn()
+        except rg.Refused:
+            return True
+        return False
+
+    root = Path(__file__).resolve().parent.parent
     # The Mac's side: another run, other files, another name, another package.
     sha = "a" * 40
     good = {"id": 1, "path": ".github/workflows/" + WORKFLOW, "event": "workflow_dispatch", "head_branch": "main",

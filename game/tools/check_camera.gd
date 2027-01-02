@@ -30,6 +30,7 @@ const Tiers := preload("res://scripts/tiers.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
 const Weather := preload("res://scripts/weather.gd")
 const PlayAsPlayer := preload("res://tools/play_as_player.gd")
+const FrontStage := preload("res://tools/front_stage.gd")
 
 
 ## Hold the worker so the asynchronous request spans two jump-window frames.
@@ -154,6 +155,7 @@ func _street_turns() -> void:
 
 func _init() -> void:
 	Engine.physics_ticks_per_second = PHYSICS_FPS
+	_front_stage_output()
 	if "--steady-only" in OS.get_cmdline_user_args() or "--mount-only" in OS.get_cmdline_user_args():
 		_finish.call_deferred(0.0)
 		return
@@ -269,6 +271,31 @@ func _init() -> void:
 	_classic_sight()
 	_pull_back()
 	_finish.call_deferred(size)
+
+
+## Preview output can fail before rendering, or when a particular image is written.
+func _front_stage_output() -> void:
+	var path := "user://check_camera_front_stage_%d" % OS.get_process_id()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	_expect(file != null, "front preview output fixture can create its placeholder file")
+	if file == null:
+		return
+	file.store_string("keep")
+	file.close()
+	var image := Image.create_empty(1, 1, false, Image.FORMAT_RGB8)
+	_expect(FrontStage.prepare_output("") != OK, "front preview requires an output directory")
+	_expect(FrontStage.prepare_output(path) != OK, "front preview refuses a file as its output directory")
+	var print_errors := Engine.print_error_messages
+	Engine.print_error_messages = false  # The PNG saver logs the expected error below.
+	var refused := FrontStage.write_picture(image, path.path_join("day-fixture.png"))
+	Engine.print_error_messages = print_errors
+	_expect(refused != OK, "front preview propagates a failed PNG write")
+	_expect(FileAccess.get_file_as_string(path) == "keep", "front preview preserves a refused destination")
+	DirAccess.remove_absolute(path)
+	var png := path + ".png"
+	_expect(FrontStage.prepare_output("user://") == OK and FrontStage.write_picture(image, png) == OK
+			and not Image.load_from_file(png).is_empty(), "front preview writes a decodable PNG to a valid destination")
+	DirAccess.remove_absolute(png)
 
 
 func _shadow_coverage() -> void:

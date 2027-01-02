@@ -307,13 +307,17 @@ func _on_game(state: Dictionary) -> void:
 ## Only the visit's first match counts; it is written down at once as the decided first-to-two it is
 ## worth, so the pay is not lost if the app is closed on the result screen (trend_job.gd settles it).
 func _on_finished(us: int, them: int, stats: Dictionary) -> void:
+	# A closed court checkpoint and the activity's payable result are one save boundary.
+	if wallet != null:
+		wallet.hold_save()
 	_save(_open_key(), null)
 	_paid_now = false
-	if not _booked.is_empty() or _mode in PRACTICE:
-		return
-	_booked = [us, them, stats]
-	_paid_now = true
-	_tell(us, them)
+	if _booked.is_empty() and not _mode in PRACTICE:
+		_booked = [us, them, stats]
+		_paid_now = true
+		_tell(us, them)
+	if wallet != null:
+		wallet.release_save()
 
 
 ## What the match on the result screen pays, for that screen: trend_job.gd's own sum for the visit's

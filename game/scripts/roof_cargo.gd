@@ -294,7 +294,7 @@ func _follow(dt: float, v: Array) -> void:
 		_watch.observe(visible, dt, _family(out["kind"]), Vector2(d.pos.x, d.pos.z), false)
 		if not _watch.needs_observation():
 			out["seen"] = true
-			_met_at = life._recency.moving
+			life.met_small(_family(out["kind"]), d.pos)
 			seen += 1
 			life._log("roof cargo: %s seen at %d m after %.0f s" % [out["kind"], roundi(away), out["age"]])
 	if bool(out["seen"]):

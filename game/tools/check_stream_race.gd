@@ -24,6 +24,18 @@ const XMAS_ROOF := Vector2(-963.5, 288.4)
 var problem := ""
 
 
+class CheckedStreamer extends SectorStreamer:
+	var fixture_scene := ""
+	var ordinary_loads := 0
+
+	func _scene_path(key: Vector2i) -> String:
+		return super._scene_path(key) if fixture_scene.is_empty() else fixture_scene
+
+	func _make(key: Vector2i) -> void:
+		ordinary_loads += 1
+		super._make(key)
+
+
 func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_stream_race")
 	_run()
@@ -31,6 +43,14 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	_early_fixture()
+	if problem != "" or "--early-only" in OS.get_cmdline_user_args():
+		if problem == "":
+			print("check_stream_race: OK (early scene handoff bypasses the ordinary loader)")
+		else:
+			print("check_stream_race: FAIL (%s)" % problem)
+		quit(0 if problem == "" else 1)
+		return
 	if not ResourceLoader.exists(SectorStreamer.INDEX_SCENE):
 		print("check_stream_race: FAIL (needs the prebuilt map)")
 		quit(1)
@@ -38,15 +58,25 @@ func _run() -> void:
 	var errors := ErrorTrap.new()
 	OS.add_logger(errors)
 	var world := Node3D.new()
-	var streamer := SectorStreamer.new()
+	var streamer := CheckedStreamer.new()
 	var camera := Camera3D.new()
 	root.add_child(world)
 	root.add_child(streamer)
 	world.add_child(camera)
 	camera.rotation.x = -PI / 2.0
 	streamer.sector_ready.connect(_check_meshes)
+	var rendered := DisplayServer.get_name() != "headless"
+	var was_on := LoadYield.on
+	LoadYield.on = rendered
 	streamer.open(world, true, null, null, GATE)
-	_read_beside_build(streamer)
+	LoadYield.on = was_on
+	if rendered:
+		if streamer._early == null:
+			problem = "read beside the build: the early reader did not start"
+		else:
+			while streamer._early.is_alive():
+				await process_frame
+			_read_beside_build(streamer)
 	for frame in (FRAMES if problem == "" else 0):
 		var car := GATE if frame % 40 < 20 else CITY
 		var away := CITY if car == GATE else GATE
@@ -94,30 +124,66 @@ func _run() -> void:
 
 ## The sectors read beside the build under the title: one that is wanted goes in without a worker and lets go of
 ## what was held for it; the first update after the title lets go of the rest.
-func _read_beside_build(streamer: SectorStreamer) -> void:
-	var near: Array[Vector2i] = []
-	for key: Vector2i in streamer.keys:
-		if near.size() < 2 and streamer._state[key]["s"] == SectorStreamer.QUEUED and int(streamer.map.sector_pieces.get(key, 0)) > 0:
-			near.append(key)
-	streamer.hurry = true
-	streamer._early_run(near)
-	streamer._state[near[0]]["s"] = SectorStreamer.WANTED
+func _read_beside_build(streamer: CheckedStreamer) -> void:
+	streamer._tend_early()
+	var remaining := streamer._early_held.keys()
+	if remaining.size() < 2:
+		problem = "read beside the build: expected held scenes for the requested sector and its neighbour"
+		return
+	var key: Vector2i = remaining.pop_front()
+	var ordinary_before := streamer.ordinary_loads
+	streamer._state[key]["s"] = SectorStreamer.WANTED
 	streamer._poll_worker(Vector3.ZERO)
-	if streamer._state[near[0]]["s"] != SectorStreamer.ADDING or streamer._thread != null:
+	if streamer.ordinary_loads != ordinary_before:
+		problem = "read beside the build: the ordinary loader ran for a held scene"
+		return
+	if streamer._state[key]["s"] != SectorStreamer.ADDING or streamer._thread != null:
 		problem = "read beside the build: the sector was not taken from what was read"
 		return
 	for step in 400:
-		if streamer._state[near[0]]["s"] == SectorStreamer.IN:
+		if streamer._state[key]["s"] == SectorStreamer.IN:
 			break
 		streamer._add_nodes(Time.get_ticks_usec())
 	streamer._tend_early()
-	if streamer._state[near[0]]["s"] != SectorStreamer.IN or streamer._early_held.keys() != [near[1]]:
+	var kept := remaining.all(func(other: Vector2i) -> bool: return streamer._early_held.has(other))
+	if streamer._state[key]["s"] != SectorStreamer.IN or streamer._early_held.has(key) or not kept:
 		problem = "read beside the build: under the title only the sector that is in lets go of its pieces"
 		return
 	streamer.hurry = false
 	streamer._tend_early()
 	if not streamer._early_held.is_empty():
 		problem = "read beside the build: pieces still held after the title"
+
+
+## The headless renderer uses the ordinary loader on the same thread. A small prebuilt scene
+## exercises both choices without a renderer or baked city files.
+func _early_fixture() -> void:
+	var path := "user://check_stream_race_%d.scn" % OS.get_process_id()
+	var node := Node3D.new()
+	var scene := PackedScene.new()
+	var packed := scene.pack(node)
+	node.free()
+	if packed != OK or ResourceSaver.save(scene, path) != OK:
+		problem = "read beside the build: could not save the prebuilt fixture"
+		return
+	var streamer := CheckedStreamer.new()
+	streamer.prebuilt = true
+	streamer.hurry = true
+	streamer.fixture_scene = path
+	streamer.keys.assign([Vector2i.ZERO, Vector2i.RIGHT])
+	var map := SectorStreamer.MapBuilder.new()
+	map.open_maps(streamer.keys, 1)
+	streamer.map = map
+	streamer.add_child(map)
+	streamer._sectors = Node3D.new()
+	map.add_child(streamer._sectors)
+	for key in streamer.keys:
+		streamer._state[key] = {"s": SectorStreamer.QUEUED}
+	root.add_child(streamer)
+	streamer._early_run(streamer.keys)
+	_read_beside_build(streamer)
+	streamer.free()
+	DirAccess.remove_absolute(path)
 
 
 ## Starts adding on the last slot, then makes another sector finish before the first map upload.
