@@ -170,6 +170,8 @@ static func _lamp(b: Body, at: Vector3, r: Vector2, f: Array, back := false) -> 
 	if b.lite:
 		var facing := 1.0 if back else -1.0
 		b.panel(Transform3D.IDENTITY, at + Vector3(0, 0, facing * 0.02), Vector3.RIGHT * r.x * facing, Vector3.UP * r.y, f)
+		# Seen from straight above, the lamp is this.
+		b.panel(Transform3D.IDENTITY, at + Vector3(0, r.y, facing * -0.03), Vector3.RIGHT * r.x, Vector3.FORWARD * 0.05, f)
 	else:
 		b.block(Transform3D.IDENTITY, at + Vector3(0, 0, 0.02 if not back else -0.02), Vector3(r.x * 2.0, r.y * 2.0, 0.08), f)
 
