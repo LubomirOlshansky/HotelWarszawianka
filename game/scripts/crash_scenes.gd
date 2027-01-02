@@ -300,6 +300,8 @@ var _next_kind := {true: "", false: ""}
 ## Asked for by a mission (`promise`): the next small scene is one of these, whatever its clock says.
 var _promised: Array = []
 var _promise_seen := Callable()
+## Searches that found no room for a promised scene since the last one asked for: once each has had its try, the van may go too.
+var _promise_misses := 0
 var _retry_at := {true: 0.0, false: 0.0}
 var _prepared_near := {}
 var _road_request := RouteAhead.Request.new()
@@ -563,6 +565,7 @@ func _tick_van(dt: float) -> void:
 ## player has seen one. The beat and the quiet times still hold. `on_seen` is called then, once. An empty list takes the request back.
 func promise(kinds: Array, on_seen := Callable()) -> void:
 	_promise_seen = on_seen
+	_promise_misses = 0
 	_promised = kinds.filter(func(kind: String) -> bool: return not _is_major(kind))
 	for i in range(_promised.size() - 1, 0, -1):  # another one each game
 		var j := _rng.randi() % (i + 1)
@@ -668,7 +671,8 @@ func _observe(visible: bool, dt: float, promised := false) -> void:
 ## Other road owners only ask while considering a consequential placement.
 func moment_status() -> Dictionary:
 	var kind: String = scene.get("kind", "")
-	return _recency.status(kind != "" and _is_major(kind), kind != "" and not _is_major(kind), _prepared_near)
+	return _recency.status(kind != "" and _is_major(kind), kind != "" and not _is_major(kind), _prepared_near, false,
+			not _promised.is_empty())
 
 
 func _quiet() -> bool:
@@ -680,7 +684,7 @@ func _off_entrances(at: Vector3) -> bool:
 
 
 func _schedule(v: Array, moving: bool) -> void:
-	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0 and _promised.is_empty()
+	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0 and _promise_misses >= _promised.size()
 	var big_due: bool = moving and wait <= 0.0 and _clock >= _retry_at[true]
 	var small_due: bool = moving and (small_wait <= 0.0 or not _promised.is_empty()) and _clock >= _retry_at[false]
 	if not van_due and not big_due and not small_due and _pending.is_empty():
@@ -764,6 +768,10 @@ func _schedule(v: Array, moving: bool) -> void:
 			if _slide > 0:
 				return  # the same stretch a few metres on, next tick: a whole search is too long for one frame
 		Exposure.no_room(&"crash_scenes", _exposure_family(kind))
+		if not van_due and kind in _promised:  # the next of them may fit where this one doesn't
+			_promised.erase(kind)
+			_promised.append(kind)
+			_promise_misses += 1
 		_retry(van_due, _is_major(kind))
 		if not van_due:
 			# Most blocks have no spot for a scene, so the road ahead is read without gaps.

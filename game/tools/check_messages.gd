@@ -521,10 +521,12 @@ func _check_calls() -> void:
 	m.tick(60.0, Messages.FREE)
 	m.call_closed(false)  # rang a minute, then turned down
 	_expect(m.declines == 1 and not m.call_ok(), "a call may ring right after a no")
+	_expect(m.call_far(), "a call right after a no counts as near")
 	m.tick(Messages.CALL_GAP + 1.0, Messages.FREE)
 	_expect(not m.call_ok() and m.offer_ok(), "after a no the next call waits only CALL_GAP (or offers wait for it)")
 	m.tick(Messages.DECLINE_GAP - Messages.CALL_GAP, Messages.FREE)
 	_expect(m.call_ok(), "no call DECLINE_GAP after a no")
+	_expect(not m.call_far(), "a call that may ring counts as far off")
 	m.call_rang()
 	m.call_closed(false)
 	_expect(m.declines == 2 and is_equal_approx(m.gap_now(), Messages.DECLINE_MAX), "two no's don't wait DECLINE_MAX")

@@ -161,6 +161,14 @@ place, about 1 a minute is left.
 The bot cannot prove the rest. Real deliveries with collisions, a reroute and a job starting mid-event
 show that the road stays passable (`play-tester`). PRs 1, 2, 5 and 6 need the audit's GO (per-frame code).
 
+### The filler: roof cargo (2027-01-01)
+
+Every staged small scene needs a free stretch of kerb on the player's way, so bridges, one-lane streets and the run-up
+to a junction could stay empty for minutes. `roof_cargo.gd` needs only a car: after `roof_quiet` moving seconds without
+any moment, one of the town's own cars (or one put out past the readable distance) carries something absurd. It keeps
+its own record, so a load never pushes back a staged scene; it only asks for `APART` seconds on either side. Measure
+with `tools/street_sample.sh --roof=on` against the same call without it.
+
 ## 6. Phone cost
 
 - Draw calls, estimated: pursuit +0 (existing car pools), pavement scenes +1 (boxes), digs +1-2, only while in view.

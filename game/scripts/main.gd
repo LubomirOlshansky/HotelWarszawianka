@@ -370,6 +370,7 @@ var _hints_t := 0.0
 ## The beta's anonymous play stats (play_stats.gd, docs/STATS.md): it listens to the systems' signals.
 var play_stats: PlayStats
 var street_records: Node
+var daring: Node
 static var _stats_launch := PlayStats.Launch.new()  # New Game reloads this scene in the same process.
 var _keep := QualityKeep.new()  # perf thread: manual levels kept, Experimental saved (quality_keep.gd)
 var tape: Node3D  # tape.gd, loaded as it is made (TD-55)
@@ -1937,6 +1938,7 @@ func _build_world() -> void:
 	_build_first10()
 	_build_crash_scenes()
 	street_records = preload("res://scripts/street_records.gd").make(self)
+	daring = load("res://scripts/daring.gd").make(self)
 	await LoadYield.tick("_build_crash_scenes")
 	_build_play_stats()
 	await _load_mark(0.99)
