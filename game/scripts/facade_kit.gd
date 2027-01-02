@@ -152,11 +152,9 @@ func _flooded(mode: float) -> float:
 
 ## Set while a site is built whose drawn low walls all have to stop a car (landmarks/common.gd `_close_low_walls`).
 var _close_low := false
-## Set while a ground floor is drawn: an upright face given no wall coordinates still gets its height over
-## the street, so the lamps light it. Without it a carved stone or a mannequin is black against a lit wall at night.
+## On: an upright face without wall coordinates tells the lamps its height too (carved stone is black at night without it).
 var _lamp_uv := false
-## Lowest height over the street that stone walls report to the lamps. On a pale house the full light at
-## the pavement burns the shops and signs out to white, so the wall below this line is lit as if at it.
+## The lowest height stone walls tell the lamps: a pale house burns its shops and signs out to white at the pavement's own.
 var _lamp_floor := 0.0
 var _low_walls := PackedVector3Array()
 
@@ -178,17 +176,12 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector
 		uc = tu
 	if _flood and _flood_top > 0.0 and top > 0.0:
 		top = _flood_top
-	if _lamp_uv and ua == Vector2(-1, -1) and absf(n.y) < 0.75:
-		ua = Vector2(0.0, a.y - _g)
-		ub = Vector2(0.0, b.y - _g)
-		uc = Vector2(0.0, c.y - _g)
-		top = maxf(a.y, maxf(b.y, c.y)) - _g
-	if _lamp_floor > 0.0 and ua.x >= 0.0 and floorf(_mode) == M_STONE:
-		ua.y = maxf(ua.y, _lamp_floor)
-		ub.y = maxf(ub.y, _lamp_floor)
-		uc.y = maxf(uc.y, _lamp_floor)
-		if top > 0.0:  # the stone's bright top edge is counted from here too
-			top = maxf(top, _lamp_floor + 0.6)
+	var low := _lamp_floor if floorf(_mode) == M_STONE else 0.0
+	if (_lamp_uv and ua == Vector2(-1, -1) and absf(n.y) < 0.75) or (low > 0.0 and ua.x >= 0.0):
+		top = maxf(maxf(top, maxf(a.y, maxf(b.y, c.y)) - _g), low + 0.6 if low > 0.0 else 0.0)
+		ua = Vector2(maxf(ua.x, 0.0), maxf(a.y - _g, low))
+		ub = Vector2(maxf(ub.x, 0.0), maxf(b.y - _g, low))
+		uc = Vector2(maxf(uc.x, 0.0), maxf(c.y - _g, low))
 	var uv2 := Vector2(_flooded(_mode), top)
 	st.set_color(col)
 	st.set_normal(n)
