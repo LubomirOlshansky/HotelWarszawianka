@@ -9,3 +9,4 @@
 
 ## Backlog
 - found: almost no downpipes (1) and house numbers (2) passed the wall survey, because windows drawn on ordinary walls come right up to the party lines; they belong into the facade shader or the front kit.
+- found: positions taken from Mapillary (signs here, bins and small houses before) are CC BY-SA; the game's credits name OpenStreetMap and should name Mapillary too.
