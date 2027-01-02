@@ -63,6 +63,7 @@ var _show_portion := true
 var _skipped := false
 var _skip_t := 0.0
 var _skip_held := false
+var _back_skip_until := -INF
 var _layer: CanvasLayer
 var _root: Control
 ## Screen px a point, from the last layout.
@@ -103,6 +104,7 @@ func open(spec: Dictionary) -> void:
 	_skipped = false
 	_skip_t = 0.0
 	_skip_held = false
+	_back_skip_until = -INF
 	_nav_actions = Gamepad.in_use()
 	_go(Beat.ARRIVE)
 	_lay_out()
@@ -378,8 +380,7 @@ func _process(dt: float) -> void:
 	if _skip_held:
 		_skip_t += dt
 		if _skip_t >= SKIP_S:
-			_skipped = true
-			_go(Beat.DONE)
+			_skip_scene()
 			return
 	else:
 		_skip_t = 0.0
@@ -389,6 +390,12 @@ func _process(dt: float) -> void:
 		_actions[0].call()
 	if inside:
 		_frame()
+
+
+## Both the hold and Android Back finish through the same skip path.
+func _skip_scene() -> void:
+	_skipped = true
+	_go(Beat.DONE)
 
 
 func _frame() -> void:
@@ -448,7 +455,8 @@ func _frame() -> void:
 		_stamp.pivot_offset = _stamp.size * 0.5
 		var s := 1.0 + 0.6 * clampf(1.0 - t / 0.18, 0.0, 1.0)
 		_stamp.scale = Vector2(s, s)
-	_skip.modulate.a = 1.0 if _skip_t <= 0.0 else 0.5 + 0.5 * sin(t * 20.0)
+	var flashing := _skip_t > 0.0 or total < _back_skip_until
+	_skip.modulate.a = 0.5 + 0.5 * sin(t * 20.0) if flashing else 1.0
 
 
 ## The table, the kebab on the scale and the helicopter key on its chain, drawn in art pixels.
@@ -576,6 +584,21 @@ func _press(at: Vector2) -> void:
 			return
 	if _actions.size() == 1 and _actions[0] == _next and beat != Beat.DECLARE and beat != Beat.END:
 		_next()
+
+
+func _notification(what: int) -> void:
+	if not inside:
+		return
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_skip_held = false
+		_skip_t = 0.0
+		_back_skip_until = -INF
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if total < _back_skip_until:
+			_back_skip_until = -INF
+			_skip_scene()
+		else:
+			_back_skip_until = total + 2.0
 
 
 func _input(event: InputEvent) -> void:

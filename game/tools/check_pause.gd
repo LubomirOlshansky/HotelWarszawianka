@@ -18,7 +18,7 @@ extends SceneTree
 ##   B3 the map's ✕: the map is gone and the game is STILL paused under the garage card (before
 ##      TD-20 the city ran on here), and half a second later too;
 ##   B4 the same with Esc closing the map;
-##   B5 Esc closes the garage card: the game runs;
+##   B5 Esc and Android Back each close the garage card: the game runs;
 ##   B6 the map alone: paused while it is up, running after Esc;
 ##   B7 the pause screen (Esc opens it, Esc or Android Back resumes) and its USTAWIENIA route to the settings card: paused while up, running after;
 ##   B8 the HUD hidden (Kemal's counter, padel): Esc and Android Back open nothing, the game runs.
@@ -751,7 +751,12 @@ func _play() -> void:
 	_game.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await _frames(3)
 	_ok(not hud.full_map_open() and _garage_open(), "B4 Android Back closes only the map over the garage")
-	# B5: the garage card goes.
+	# B5: the garage card goes, with Esc and with Android Back.
+	await _key(KEY_ESCAPE)
+	_ok(not _garage_open() and not paused and not p.held(PauseReasons.GARAGE), "B5 Esc did not close the garage card and resume")
+	_game.garage.open_card()
+	await _frames(3)
+	_ok(_garage_open() and paused and p.held(PauseReasons.GARAGE), "B5 the garage card did not reopen for Android Back")
 	_game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await _frames(3)
 	_ok(not _garage_open(), "B5 Android Back did not close the garage card")
@@ -838,7 +843,7 @@ func _play() -> void:
 	await _frames(5)
 	_ok(not hud.full_map_open() and not paused and p.still() == "", "B9 with the HUD hidden, a minimap tap or the map button opened the map or paused the game%s" % p.still())
 	hud.visible = true
-	_finish("the garage card with the map over it, closed by the ✕ and by Esc; the map and the settings card alone; no card or map behind a hidden HUD")
+	_finish("the map over the garage closed by ✕ and Esc, the garage closed by Esc and Android Back, the map and settings alone, no card or map behind a hidden HUD")
 
 
 func _garage_open() -> bool:

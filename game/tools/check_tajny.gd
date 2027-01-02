@@ -40,6 +40,7 @@ extends SceneTree
 
 const Activity := preload("res://scripts/activity.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
+const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Crowds := preload("res://scripts/crowds.gd")
@@ -188,6 +189,8 @@ func _initialize() -> void:
 	_overlapping_choice_input()
 	_delivery_choice()
 	_restored_boar_offer()
+	_drive_treat_reload()
+	_palm_heat()
 	_travel_lines()
 	_dare()
 	await _dare_contacts()
@@ -2283,6 +2286,80 @@ func _opening_reload(w: SaveWallet) -> SaveWallet:
 	for key: String in (data.get_section_keys("jobs") if data.has_section("jobs") else PackedStringArray()):
 		back.jobs[key] = data.get_value("jobs", key)
 	return back
+
+
+## Just drive leaves a street scene pending until it is seen or the scheduler drops it.
+func _drive_treat_reload() -> void:
+	for seen: bool in [true, false]:
+		var w := SaveWallet.new()
+		var t := Tajny.new()
+		root.add_child(t)
+		t.set_process(false)
+		t.wallet = w
+		t._win_ring_at = 0.0
+		t.drive_picked()
+		t.free()
+		var back := _opening_reload(w)
+		w.free()
+		var street := CrashScenes.new()
+		street.wallet = back
+		street.setup(13)
+		var pending: Array = street._promised
+		_expect(pending.size() == Tajny.TREAT.size() and pending.all(func(kind: String) -> bool: return kind in Tajny.TREAT),
+				"Just drive asks again for its street scene on reload")
+		if seen:
+			street.scene = {"kind": Tajny.TREAT[0], "mid": Vector2.ZERO}
+			street._recency.reset_action()
+			street._observe(true, 2.0)
+		else:
+			# No pavement in this fixture, so the scheduler drops unavailable skits.
+			street._due_kind(false)
+		_expect(street._promised.is_empty(), "the resolved street scene leaves the live queue")
+		street.free()
+		var resolved := _opening_reload(back)
+		back.free()
+		var again := CrashScenes.new()
+		again.wallet = resolved
+		again.setup(13)
+		_expect(again._promised.is_empty(), "a %s promise stays cleared on reload" % ("seen" if seen else "dropped"))
+		again.free()
+		resolved.free()
+
+
+## A pull-over freezes the Palm leg's warmth and its one-time street scene crossing.
+func _palm_heat() -> void:
+	var w := SaveWallet.new()
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	var t := _probe(w, hud, dlg)
+	var street := Street.new()
+	root.add_child(street)
+	street.add_to_group("street_scenes")
+	var jobs := Jobs.new()
+	t.jobs = jobs
+	t.stage = Tajny.Stage.TO_PALM
+	t._palm_kerb = {"ring": Vector3.ZERO}
+	t.bribe = 1
+	t.vehicle = func() -> Array: return [Vector3(1500, 0, 0), 60.0, false]
+	t._bag_t = Tajny.PALM_TREAT_AT - 0.25
+	jobs.heat_frozen = true
+	t._run_tick(0.5)
+	_expect(t._bag_t < Tajny.PALM_TREAT_AT and street.asked.is_empty(), "a pull-over freezes the bag and holds its street scene")
+	jobs.heat_frozen = false
+	t._run_tick(0.25)
+	_expect(t._bag_t == Tajny.PALM_TREAT_AT and street.asked == [Tajny.PALM_TREAT], "the resumed clock requests the scene at the crossing")
+	jobs.heat_frozen = true
+	t._run_tick(1.0)
+	jobs.heat_frozen = false
+	t._run_tick(0.5)
+	_expect(t._bag_t == Tajny.PALM_TREAT_AT + 0.5 and street.asked == [Tajny.PALM_TREAT], "the threshold never repeats across a second hold")
+	street.free()
+	t.free()
+	jobs.free()
+	dlg.free()
+	hud.free()
+	w.free()
 
 
 ## The locked chip explains the reward, QUESTS can call for the job, and the first clear's card flies.

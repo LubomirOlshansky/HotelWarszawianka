@@ -76,6 +76,7 @@ extends Node
 ## "dig": a hole in the pavement with a small digger, one digs and three direct.
 
 const RouteAhead := preload("res://scripts/route_ahead.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const ParkingMoves := preload("res://scripts/parking_moves.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
@@ -499,6 +500,8 @@ func setup(seed_value := -1) -> void:
 	_road_request.before = SPAN * 0.5
 	_road_request.end_room = END_ROOM
 	_road_request.side = RouteAhead.Side.RIGHT
+	if wallet is Tajny.Wallet and bool(wallet.keep.get(Tajny.DRIVE_TREAT_KEY, false)):
+		promise(Tajny.TREAT)
 	_log("first big scene in %.0f s, first small one in %.0f s" % [wait, small_wait])
 
 
@@ -561,6 +564,8 @@ func _tick_van(dt: float) -> void:
 ## One of these small kinds, in a drawn order, comes at the next place on the way with room for it, and is asked for again until the
 ## player has seen one. The beat and the quiet times still hold. `on_seen` is called then, once. An empty list takes the request back.
 func promise(kinds: Array, on_seen := Callable()) -> void:
+	if kinds != Tajny.TREAT:
+		_clear_drive_treat()
 	_promise_seen = on_seen
 	_promised = kinds.filter(func(kind: String) -> bool: return not _is_major(kind))
 	for i in range(_promised.size() - 1, 0, -1):  # another one each game
@@ -568,6 +573,13 @@ func promise(kinds: Array, on_seen := Callable()) -> void:
 		var kind: String = _promised[i]
 		_promised[i] = _promised[j]
 		_promised[j] = kind
+
+
+## Just drive keeps its roof scene through a restart, until it is seen or dropped.
+func _clear_drive_treat() -> void:
+	if not _promised.is_empty() and _promised[0] in Tajny.TREAT \
+			and wallet is Tajny.Wallet and wallet.keep.has(Tajny.DRIVE_TREAT_KEY):
+		wallet.keep_set(Tajny.DRIVE_TREAT_KEY, null)
 
 
 ## One tick, `dt` seconds after the last.
@@ -647,6 +659,7 @@ func _observe(visible: bool, dt: float, promised := false) -> void:
 	if _recency.needs_observation():
 		return
 	if kind in _promised:
+		_clear_drive_treat()
 		_promised = []
 		if _promise_seen.is_valid():
 			_promise_seen.call()
@@ -1353,6 +1366,7 @@ func _due_kind(major: bool) -> String:
 		for kind: String in _promised:
 			if float(open.get(kind, 0.0)) > 0.0 and _recency.rested(_exposure_family(kind)):
 				return kind
+		_clear_drive_treat()
 		_promised = []  # seen a moment ago, or not at this hour
 	if major and _clock < _caught_until and _recency.rested(_exposure_family(CAUGHT)):
 		return CAUGHT
