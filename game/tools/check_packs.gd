@@ -25,6 +25,7 @@ const BikeRiders := preload("res://scripts/bike_riders.gd")
 const FigureDetail := preload("res://scripts/figure_detail.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const RiderModels := preload("res://scripts/rider_models.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
 const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const Packs := preload("res://scripts/packs.gd")
@@ -524,7 +525,7 @@ func _check_figures(p: Packs) -> void:
 	Tiers.overrides = {}
 	var limits := {"runner": 300, "roadie": 480, "courier": 420, "corn": 500, "city": 620,
 		"roller": 1120, "moto": 820, "bare_moto": 340, "thrown": 240}
-	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "courier": Props.pedzik_rider(),
+	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "bench": BenchFolk.mesh(), "courier": Props.pedzik_rider(),
 		"corn": CityLife.kukuryznik_mesh(), "city": CityLife.bike_mesh(), "roller": CityLife.scooter_mesh(),
 		"moto": BikeRiders.bike_mesh(), "bare_moto": BikeRiders.bike_mesh(false), "thrown": BikeRiders.rider_mesh(),
 		"runner": p._run_mm.mesh, "roadie": p._ride_mm.mesh}

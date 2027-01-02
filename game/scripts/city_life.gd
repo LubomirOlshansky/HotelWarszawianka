@@ -2480,7 +2480,7 @@ func tick(step: float) -> void:
 	if pedzik_on:
 		_scoot_tick(eye, veh, step)
 	if not veh[2] and vp != Vector3.INF:
-		_bell_tick(p2, float(veh[1]), step)
+		_bell_tick(vp, float(veh[1]), step)
 		_follow_tick(p2, float(veh[1]), step)
 	if kphase == "run" and not _kolka.is_empty():
 		_zajac_tick(vp, float(veh[1]), bool(veh[2]), step)
@@ -4621,15 +4621,17 @@ func horn(at: Vector3) -> void:
 			if dogs_log:
 				print("dogs: a horn at %.0f, %.0f: a %s dog barks" % [at.x, at.z, ["long", "squat", "fluffy"][int(d["shape"])]])
 		if bool(r[1]) and not said:
-			said = true
-			_line_t = t
-			horn_lines += 1
 			var m := d
 			if dialogue != null:
 				var anchor := func() -> Vector3: return m.p3 + Vector3(0, 2.0, 0)
 				var line: Array = dialogue.say_reaction(anchor, "", "dog_walkers", "horn", 4.0, BUBBLE, 2.2, true)
-				if Exposure.active != null and not line.is_empty():
+				if line.is_empty():
+					continue
+				if Exposure.active != null:
 					Exposure.active.record_line(&"city_life", &"dog_horn", m.get_instance_id(), dialogue, anchor, true, "horn")
+			said = true
+			_line_t = t
+			horn_lines += 1
 			if dogs_log:
 				print("dogs: the walker's horn line")
 
@@ -4639,17 +4641,23 @@ func horn(at: Vector3) -> void:
 func _tiny_tick(p: Vector2, kmh: float) -> void:
 	if kmh >= TINY_KMH or t - _tiny_t < TINY_GAP:
 		return
+	var tries := 0
 	for d in _dogs:
 		if d.dog_cast == SOLO or d.p2.distance_to(p) > TINY_NEAR:
 			continue
-		_tiny_t = t
-		tiny_lines += 1
 		var m := d
 		if dialogue != null:
+			tries += 1
 			var anchor := func() -> Vector3: return m.p3 + Vector3(0, 2.3, 0)
 			var line: Array = dialogue.say_reaction(anchor, "", "dog_walkers", DOG_LINES[m.dog_cast], 4.0, BUBBLE, 2.2, true)
-			if Exposure.active != null and not line.is_empty():
+			if line.is_empty():
+				if tries >= 2:
+					return
+				continue
+			if Exposure.active != null:
 				Exposure.active.record_line(&"city_life", &"dog_walker", m.get_instance_id(), dialogue, anchor, false, "tiny")
+		_tiny_t = t
+		tiny_lines += 1
 		if dogs_log:
 			print("dogs: a big guy's tiny-dog line")
 		return
@@ -4704,8 +4712,9 @@ func _aport_tick(veh: Array) -> void:
 # --- the riders: the bell, Rowerilo followed ---------------------------------------------------
 
 ## A car parked on a cycle path for 3 s: a bell and a `cyclists` `lane` line (once per 45 s).
-func _bell_tick(p: Vector2, kmh: float, step: float) -> void:
-	if kmh >= 1.0 or not _on_cycle_path(p):
+func _bell_tick(at: Vector3, kmh: float, step: float) -> void:
+	var p := Vector2(at.x, at.z)
+	if kmh >= 1.0 or not _on_cycle_path(p, at.y):
 		_bell_hold = 0.0
 		return
 	_bell_hold += step
@@ -4713,28 +4722,31 @@ func _bell_tick(p: Vector2, kmh: float, step: float) -> void:
 		return
 	_bell_t = t
 	bells += 1
-	var from := Vector3(p.x, _ground(p), p.y)
+	var from := at
 	var best := 60.0
 	for r in _riders:
 		var d := (r["p2"] as Vector2).distance_to(p)
-		if d < best:
+		var rider_at: Vector3 = r["p3"]
+		if d < best and (map == null or absf(rider_at.y - at.y) <= LaneGraph.ROAD_LEVEL_GAP):
 			best = d
-			from = r["p3"]
+			from = rider_at
 	if sfx != null:
 		sfx.play_at("bike_bell", from + Vector3(0, 1.0, 0))
 	if dialogue != null:
-		var at := from
-		dialogue.say_reaction(func() -> Vector3: return at + Vector3(0, 2.2, 0), "", "cyclists", "lane", 4.0, BUBBLE, 2.2, true)
+		var mouth := from + Vector3(0, 2.2, 0)
+		dialogue.say_reaction(func() -> Vector3: return mouth, "", "cyclists", "lane", 4.0, BUBBLE, 2.2, true)
 	if life_log:
 		print("life: the car parked on a cycle path at %.0f, %.0f for %.0f s: the bell" % [p.x, p.y, _bell_hold])
 
 
-func _on_cycle_path(p: Vector2) -> bool:
+func _on_cycle_path(p: Vector2, car_y: float) -> bool:
 	var c := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
 	for i: int in _cyc_grid.get(c, PackedInt32Array()):
 		var pts := _cyc[i]
 		for j in pts.size() - 1:
-			if Geometry2D.get_closest_point_to_segment(p, pts[j], pts[j + 1]).distance_to(p) <= BELL_NEAR + _cyc_w[i] * 0.5:
+			var q := Geometry2D.get_closest_point_to_segment(p, pts[j], pts[j + 1])
+			if q.distance_to(p) <= BELL_NEAR + _cyc_w[i] * 0.5 \
+					and (map == null or absf(map.deck_height(_cyc_dk[i], q.x, q.y) - car_y) <= LaneGraph.ROAD_LEVEL_GAP):
 				return true
 	return false
 

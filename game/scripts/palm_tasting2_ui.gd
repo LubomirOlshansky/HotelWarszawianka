@@ -10,7 +10,9 @@ extends Node
 signal finished(result: Dictionary)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Lang := preload("res://scripts/lang.gd")
+const LinesFile := preload("res://scripts/lines_file.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Access := preload("res://scripts/access.gd")
 const Tasting := preload("res://scripts/palm_tasting.gd")
@@ -61,6 +63,7 @@ var _show_portion := true
 var _skipped := false
 var _skip_t := 0.0
 var _skip_held := false
+var _back_skip_until := -INF
 var _layer: CanvasLayer
 var _root: Control
 ## Screen px a point, from the last layout.
@@ -82,8 +85,11 @@ var _strip: PanelContainer
 var _who: Label
 var _line: Label
 var _buttons: Array[PanelContainer] = []
+var _choice_ring: Panel
 ## The actions on screen now, one per button.
 var _actions: Array[Callable] = []
+var _picked := 0
+var _nav_actions := false
 
 
 func open(spec: Dictionary) -> void:
@@ -98,6 +104,8 @@ func open(spec: Dictionary) -> void:
 	_skipped = false
 	_skip_t = 0.0
 	_skip_held = false
+	_back_skip_until = -INF
+	_nav_actions = Gamepad.in_use()
 	_go(Beat.ARRIVE)
 	_lay_out()
 	set_process(true)
@@ -126,9 +134,7 @@ static var _group: Array = []
 
 static func _lines() -> Array:
 	if _group.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Tasting.WORDS_PATH))
-		if d is Dictionary:
-			_group = (d as Dictionary).get(GROUP, [])
+		_group = LinesFile.lines(GROUP)
 	return _group
 
 
@@ -202,6 +208,9 @@ func _build() -> void:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.add_theme_color_override("font_color", UiKit.ON_GOLD)
 		_buttons.append(b)
+	_choice_ring = Panel.new()
+	_choice_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_choice_ring)
 	get_viewport().size_changed.connect(_lay_out)
 
 
@@ -289,6 +298,7 @@ func _go(b: Beat) -> void:
 func _set_actions() -> void:
 	var names: Array[String] = []
 	_actions = []
+	_picked = 0
 	match beat:
 		Beat.WEIGH:
 			names = [_words("btn_weigh")]
@@ -370,8 +380,7 @@ func _process(dt: float) -> void:
 	if _skip_held:
 		_skip_t += dt
 		if _skip_t >= SKIP_S:
-			_skipped = true
-			_go(Beat.DONE)
+			_skip_scene()
 			return
 	else:
 		_skip_t = 0.0
@@ -381,6 +390,12 @@ func _process(dt: float) -> void:
 		_actions[0].call()
 	if inside:
 		_frame()
+
+
+## Both the hold and Android Back finish through the same skip path.
+func _skip_scene() -> void:
+	_skipped = true
+	_go(Beat.DONE)
 
 
 func _frame() -> void:
@@ -440,7 +455,8 @@ func _frame() -> void:
 		_stamp.pivot_offset = _stamp.size * 0.5
 		var s := 1.0 + 0.6 * clampf(1.0 - t / 0.18, 0.0, 1.0)
 		_stamp.scale = Vector2(s, s)
-	_skip.modulate.a = 1.0 if _skip_t <= 0.0 else 0.5 + 0.5 * sin(t * 20.0)
+	var flashing := _skip_t > 0.0 or total < _back_skip_until
+	_skip.modulate.a = 0.5 + 0.5 * sin(t * 20.0) if flashing else 1.0
 
 
 ## The table, the kebab on the scale and the helicopter key on its chain, drawn in art pixels.
@@ -531,6 +547,8 @@ func _lay_out() -> void:
 		b.size = button
 		var below := _buttons.size() - 1 - i if _actions.size() > 1 else 0
 		b.position = Vector2(safe.end.x - button.x - gap, safe.end.y - gap - button.y - below * (button.y + gap))
+	_choice_ring.add_theme_stylebox_override("panel", Gamepad.ring(pt))
+	_show_pick()
 	var strip := UiKit.card(pt, 8.0)
 	strip.content_margin_left = 16.0 * pt
 	strip.content_margin_right = 16.0 * pt
@@ -540,6 +558,14 @@ func _lay_out() -> void:
 	_strip.size = Vector2(width, 0.0)
 	_strip.reset_size()
 	_strip.position = Vector2(safe.position.x + gap, safe.end.y - gap - _strip.get_combined_minimum_size().y)
+
+
+## Mark the selected action when the player navigates the choice with keys or a pad.
+func _show_pick() -> void:
+	_choice_ring.visible = _nav_actions and _actions.size() > 1
+	if _choice_ring.visible:
+		_choice_ring.position = _buttons[_picked].position
+		_choice_ring.size = _buttons[_picked].size
 
 
 # --- touch ----------------------------------------------------------------------------------------
@@ -560,6 +586,21 @@ func _press(at: Vector2) -> void:
 		_next()
 
 
+func _notification(what: int) -> void:
+	if not inside:
+		return
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_skip_held = false
+		_skip_t = 0.0
+		_back_skip_until = -INF
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if total < _back_skip_until:
+			_back_skip_until = -INF
+			_skip_scene()
+		else:
+			_back_skip_until = total + 2.0
+
+
 func _input(event: InputEvent) -> void:
 	if not inside:
 		return
@@ -568,6 +609,8 @@ func _input(event: InputEvent) -> void:
 		var e := event as InputEventScreenTouch
 		if e.index == 0:
 			if e.pressed:
+				_nav_actions = false
+				_show_pick()
 				_press(e.position)
 			else:
 				_skip_held = false
@@ -577,11 +620,19 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey or event is InputEventJoypadButton:
 		if event.is_echo():
 			return
+		if event.is_pressed():
+			_nav_actions = true
+			if _actions.size() > 1:
+				if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_left"):
+					_picked = maxi(0, _picked - 1)
+				elif event.is_action_pressed("ui_down") or event.is_action_pressed("ui_right"):
+					_picked = mini(_actions.size() - 1, _picked + 1)
+			_show_pick()
 		var key := event as InputEventKey
 		var pad := event as InputEventJoypadButton
 		if (key != null and key.keycode == KEY_ESCAPE) or (pad != null and pad.button_index == JOY_BUTTON_B):
 			_skip_held = event.is_pressed()
 		elif event.is_pressed() and t >= TAP_S and not _actions.is_empty() and ((key != null and key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER])
 				or (pad != null and pad.button_index == JOY_BUTTON_A)):
-			_actions[0].call()
+			_actions[_picked].call()
 		vp.set_input_as_handled()

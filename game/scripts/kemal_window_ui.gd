@@ -54,6 +54,7 @@ var _t := 0.0
 var _wipe := 1.0
 var _leaving := false
 var _skip_held := false
+var _back_skip_until := -INF
 var _key_skip := false
 var _pad_skip := false
 var _last_phase := -1
@@ -78,6 +79,7 @@ func open(spec: Dictionary) -> void:
 	_skip_held = false
 	_key_skip = false
 	_pad_skip = false
+	_back_skip_until = -INF
 	_last_phase = -1
 	_slapped = false
 	inside = true
@@ -289,6 +291,7 @@ func _say(screen: Vector2) -> void:
 	strip.buttons(names)
 	strip.chips("", middle)
 	strip.skip(_w("skip") if win.phase < Win.Phase.PARAGON else "")
+	strip._skip.modulate.a = 0.65 + 0.35 * sin(_t * 20.0) if _t < _back_skip_until else 1.0
 	var word := ""
 	if win.phase == Win.Phase.SLAP and win.t >= THROW_S:
 		word = "plask"
@@ -378,6 +381,23 @@ static func receipt_rows(w: Win) -> Array:
 
 
 # --- touch --------------------------------------------------------------------------------------
+
+func _notification(what: int) -> void:
+	if not inside:
+		return
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_skip_held = false
+		_key_skip = false
+		_pad_skip = false
+		win.skip_t = 0.0
+		_back_skip_until = -INF
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and not _leaving and win.phase < Win.Phase.PARAGON:
+		if _t < _back_skip_until:
+			_back_skip_until = -INF
+			win.skip()
+		else:
+			_back_skip_until = _t + 2.0
+
 
 func _input(event: InputEvent) -> void:
 	if not inside or _leaving or win == null:

@@ -234,6 +234,7 @@ func _run() -> void:
 	await _check_clear_start(g, map, cam)
 	await _sample_submissions(data, map, cam)
 	await _check_census(g, map, cam)
+	await _check_coming_player(g, map, cam)
 	# The level cases need real ramp, deck and terrain heights: the sector split (verify step
 	# trafficlevels, CI group smoke). The quick tier has only centrum.json.
 	var runtime_levels := "--runtime-levels" in OS.get_cmdline_user_args()
@@ -5858,3 +5859,49 @@ class BlockedTow extends Main:
 
 	func _node_spot(_at: Vector3) -> Array:
 		return [Vector3(40.0, 0.0, 0.0), 0.0]
+
+
+## Play 1 (2027-01-01): a car changed lane into the side of a player coming up from behind it. The
+## old lane-change rule looked only 4 m back for the player's car; one that arrives during the slide
+## keeps the lane too, and one far enough back does not.
+func _check_coming_player(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
+	var edge := -1
+	var nearest := INF
+	for e in g.e_len.size():
+		if g.e_lanes[e] != 2 or g.e_class[e] != 0 or g.e_s1[e] - g.e_s0[e] < 80.0:
+			continue
+		var mid := (g.e_s0[e] + g.e_s1[e]) * 0.5
+		if not g.lateral_move_allowed(e, 0, 1, mid - 20.0, mid + 30.0):
+			continue
+		var distance := g.point_at(e, mid).distance_squared_to(AT)
+		if distance < nearest:
+			nearest = distance
+			edge = e
+	if edge < 0:
+		problems.append("coming player: no two-lane test road")
+		return
+	for behind: float in [14.0, 60.0]:
+		var traffic := UploadTraffic.new()  # the old lane rule, which the game drives by (TOWN_MANNERS off)
+		root.add_child(traffic)
+		traffic.set_process(false)
+		traffic.set_physics_process(false)
+		await traffic.setup(g, map, cam, {})
+		traffic.spawning = false
+		var at := (g.e_s0[edge] + g.e_s1[edge]) * 0.5
+		var d := traffic.add_car(edge, 0, at, 0, Color.WHITE)
+		d.v = 7.0
+		var way := g.direction(edge, at)
+		var flat := g.point_at(edge, at - behind, g.lane_offset(edge, 1))
+		traffic.player_pos = Vector3(flat.x, d.pos.y, flat.y)
+		traffic.player_vel = Vector3(way.x, 0.0, way.y) * 15.0
+		traffic.player_yaw = atan2(-way.x, -way.y)
+		traffic.player_long = Traffic.PLAYER_LONG
+		traffic.player_wide = Traffic.PLAYER_WIDE
+		traffic.player_on_road = true
+		var moved := traffic._change_lane(d, 12.0)
+		if behind < 30.0 and moved:
+			problems.append("coming player: a car moved into the lane of a player arriving from behind")
+		elif behind > 30.0 and not moved:
+			problems.append("coming player: a car refused a lane that the player is far behind in")
+		traffic.queue_free()
+		await process_frame

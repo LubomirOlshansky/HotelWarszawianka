@@ -4,8 +4,8 @@
 ## ~170k lines, all in that set: 1.3 GB on the desktop, past 4 GB on Android, and every Android
 ## phone was killed at launch. Now the landmark parts load one after another (landmarks.gd
 ## `part_scripts`), each freeing its tree before the next. This check loads main.tscn and then the
-## parts, as the game does, and fails when either peak passes its budget, so a new chain, a part
-## preloaded from the game or a hub of big preloads cannot creep back in.
+## parts, and covers the HUD script deferred from main.tscn. It fails when either peak passes its
+## budget, so a new chain, a part preloaded from the game or a hub of big preloads cannot creep back in.
 ##
 ## It also fails when the loaded game KEEPS parse trees (2026-12-27: 108 MB of the 183 MB of code on a
 ## phone). Godot frees a script's tree after compiling unless the trees hold each other in a ring, and
@@ -31,7 +31,7 @@ extends SceneTree
 ## only grows. Room for growth, far under the old numbers.
 const PARTS_PEAK_MB := 350
 const MAIN_PEAK_MB := 800
-## KB kept for each source line of the scripts main.tscn brings in: 0.52 on 2026-12-27, 0.98 with the
+## KB kept for each source line of the scripts the game loads at startup: 0.52 on 2026-12-27, 0.98 with the
 ## rings. New code alone does not move it; the room is a ring of about 13 MB.
 const KEPT_KB_A_LINE := 0.57
 
@@ -57,6 +57,12 @@ func _initialize() -> void:
 	var static_before := OS.get_static_memory_usage()
 	var t1 := Time.get_ticks_msec()
 	var main_scene: Resource = load("res://main.tscn")
+	var main_script := load("res://scripts/main.gd") as Script
+	var hud_path := str(main_script.get_script_constant_map().get("HUD", "")) if main_script != null else ""
+	# The title requests this separately. Keep both script sets resident for the peak and kept-byte samples.
+	var hud_script: Script = load(hud_path) as Script if not hud_path.is_empty() else null
+	if hud_script == null or not ResourceLoader.has_cached(hud_path):
+		problems.append("the startup sample must hold the HUD script alongside main.tscn")
 	var main_peak := OS.get_static_memory_peak_usage() / 1048576
 	var main_ms := Time.get_ticks_msec() - t1
 	var kept := OS.get_static_memory_usage() - static_before
@@ -71,9 +77,9 @@ func _initialize() -> void:
 	if main_scene == null:
 		problems.append("main.tscn did not load")
 	if main_peak > MAIN_PEAK_MB:
-		problems.append("loading main.tscn peaks at %d MB, over %d MB: a script chain or a hub of preloads too big to compile at once (see this file's header)" % [main_peak, MAIN_PEAK_MB])
+		problems.append("loading main.tscn and HUD peaks at %d MB, over %d MB: a script chain or a hub of preloads too big to compile at once (see this file's header)" % [main_peak, MAIN_PEAK_MB])
 	if problems.is_empty():
-		print("check_load_memory: OK (%d landmark parts %d MB peak in %d ms, main.tscn %d MB in %d ms, %.2f KB kept a line)" % [
+		print("check_load_memory: OK (%d landmark parts %d MB peak in %d ms, main.tscn and HUD %d MB in %d ms, %.2f KB kept a line)" % [
 				scripts.size(), parts_peak, parts_ms, main_peak, main_ms, kb_a_line])
 		quit(0)
 	else:

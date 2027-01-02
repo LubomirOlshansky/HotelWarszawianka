@@ -51,6 +51,7 @@ func _initialize() -> void:
 	await process_frame
 	_layout()
 	_pad()
+	_skip_interruptions()
 
 
 func _process(_dt: float) -> bool:
@@ -108,6 +109,44 @@ func _pad() -> void:
 	view.win.t = Win.CARD_S + 0.1
 	view._input(a)
 	_expect(view.win.done(), "C08: A did not acknowledge the kemal window receipt")
+	view.free()
+
+
+## Losing focus releases every skip input; Android Back asks for a second press.
+func _skip_interruptions() -> void:
+	var view := WinUi.new()
+	root.add_child(view)
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_B
+	pad.pressed = true
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	for lost: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+			Node.NOTIFICATION_APPLICATION_PAUSED]:
+		view.open(_spec(true))
+		view._process(0.01)
+		touch.position = view.strip._skip.get_global_rect().get_center()
+		view._input(touch)
+		view._input(key)
+		view._input(pad)
+		view._process(Win.SKIP_S * 0.5)
+		_expect(view.win.skip_t > 0.0 and view._skip_held and view._key_skip and view._pad_skip,
+				"touch, Esc and B hold Skip before notification %d" % lost)
+		view.notification(lost)
+		view._process(Win.SKIP_S)
+		_expect(not view.win.skipped and view.win.skip_t == 0.0, "focus loss %d cancels every skip hold" % lost)
+	view.open(_spec(true))
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(not view.win.skipped, "the first Android Back keeps the scene open")
+	view._process(2.01)
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(not view.win.skipped, "Android Back after two seconds starts a new confirmation")
+	view._process(0.1)
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(view.win.skipped, "a second Android Back within two seconds skips")
 	view.free()
 
 

@@ -58,6 +58,7 @@ func _run() -> void:
 	_quest()
 	await process_frame
 	await _opening()
+	await _paired_reels()
 	if bad.is_empty():
 		print("check_pixel_scenes: OK (%d scenes)" % ids.size())
 	for b in bad:
@@ -224,10 +225,31 @@ func _opening() -> void:
 	_ok(film != null and film.id == "hero_fired" and paused and after[0] == 1, "the opening's film is not up over a stopped game")
 	if film != null:
 		film._age = 1.0
+		film._t = 1.0
 		film.skip()
 	PixelScene.report = Callable()
 	_ok(rows == [["hero_fired", "shown", 0], ["hero_fired", "skipped", 1000]], "the stats of a skipped film: %s" % [rows])
 	_ok(after[0] == 2 and after[1] and not paused, "the opening's film ended: %d times on, paused %s" % [after[0], paused])
+
+
+## The cow's two-reel introduction reports each reel's life and times the skip from the second.
+func _paired_reels() -> void:
+	var rows: Array[Array] = []
+	PixelScene.report = func(id: String, how: String, ms: int) -> void: rows.append([id, how, ms])
+	var film := PixelScene.new(["cow_roof", "cow_beach"])
+	root.add_child(film)
+	film.set_process(false)
+	await process_frame
+	var steps := 0
+	while film.id == "cow_roof" and steps < 1000:
+		film._process(0.1)
+		steps += 1
+	await process_frame
+	film._process(0.08)
+	film.skip()
+	PixelScene.report = Callable()
+	_ok(rows == [["cow_roof", "shown", 0], ["cow_roof", "done", steps * 100],
+			["cow_beach", "shown", 0], ["cow_beach", "skipped", 80]], "each reel reports its own time and outcome: %s" % [rows])
 
 
 class Quest extends Activity:

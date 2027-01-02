@@ -23,18 +23,18 @@ static func _hair(colour: Color) -> Color:
 
 ## A person sitting with the seat surface at `seat` metres, at local x/z `at`: thighs forward,
 ## shins down, a 0.5 m torso, head with hair, arms folded into one wide shirt box. 5 boxes.
-static func _sitter(st: SurfaceTool, xf: Transform3D, at: Vector3, seat: float, colour: Color) -> void:
-	_xbox(st, xf, at + Vector3(0, seat + 0.09, -0.2), Vector3(0.3, 0.16, 0.44), TROUSERS)
-	_xbox(st, xf, at + Vector3(0, seat - 0.2, -0.4), Vector3(0.28, 0.4, 0.14), TROUSERS)
+static func _sitter(st: SurfaceTool, xf: Transform3D, at: Vector3, seat: float, colour: Color, trousers: Color) -> void:
+	_xbox(st, xf, at + Vector3(0, seat + 0.09, -0.2), Vector3(0.3, 0.16, 0.44), trousers)
+	_xbox(st, xf, at + Vector3(0, seat - 0.2, -0.4), Vector3(0.28, 0.4, 0.14), trousers)
 	_xbox(st, xf, at + Vector3(0, seat + 0.43, 0.04), Vector3(0.42, 0.5, 0.26), colour)
 	_xbox(st, xf, at + Vector3(0, seat + 0.9, 0.04), Vector3(0.24, 0.24, 0.24), SKIN)
 	_xbox(st, xf, at + Vector3(0, seat + 1.0, 0.07), Vector3(0.26, 0.09, 0.28), _hair(colour))
 
 
 ## One person on a park bench (seat 0.45 m), facing -Z. ~60 triangles.
-static func add_seated(st: SurfaceTool, xf: Transform3D, colour: Color, seat_height := 0.45) -> void:
+static func add_seated(st: SurfaceTool, xf: Transform3D, colour: Color, seat_height := 0.45, trousers := TROUSERS) -> void:
 	# The arms are folded into the torso box; the sitter helper has 5 boxes.
-	_sitter(st, xf, Vector3.ZERO, seat_height, colour)
+	_sitter(st, xf, Vector3.ZERO, seat_height, colour, trousers)
 
 
 ## A cross-legged figure on the ground (picnic, yoga): crossed legs, torso, head and hair,

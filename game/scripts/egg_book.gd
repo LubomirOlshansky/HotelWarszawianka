@@ -45,7 +45,7 @@ const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Access := preload("res://scripts/access.gd")
 const EGGS_PATH := "res://data/eggs.json"
-const DIALOGUE_PATH := "res://data/dialogue.json"
+const LinesFile := preload("res://scripts/lines_file.gd")
 const CHECK_EVERY := 0.5
 const CELL := 200.0
 const STOP_KMH := 1.0
@@ -101,8 +101,7 @@ func load_eggs() -> bool:
 		egg["n"] = eggs.size() + 1
 		by_id[str(e["id"])] = eggs.size()
 		eggs.append(egg)
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGUE_PATH)) if FileAccess.file_exists(DIALOGUE_PATH) else null
-	_lines = d if d is Dictionary else {}
+	_lines = LinesFile.groups()
 	if wallet != null:
 		wallet.eggs_total = eggs.size()
 	return true

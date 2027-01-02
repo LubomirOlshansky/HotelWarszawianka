@@ -69,13 +69,26 @@ func _rule() -> void:
 	_expect(not Cassettes.reached(2.0, -20.0, true), "the helicopter below the roof: not taken")
 
 
+class SavingRadio extends Fakes.Radio:
+	const SaveWallet := preload("res://scripts/wallet.gd")
+	var wallet: SaveWallet
+
+	func unlock_track(n: int, why := "egg") -> bool:
+		if not super.unlock_track(n, why):
+			return false
+		wallet.stage_track(n, 20270101)
+		wallet.save()
+		return true
+
+
 func _fresh() -> Array:
 	var c := Cassettes.new()
 	c.load_data()
 	var w := Wallet.new()
 	w.persistent = false
 	var hud := Fakes.Hud.new()
-	var radio := Fakes.Radio.new()
+	var radio := SavingRadio.new()
+	radio.wallet = w
 	radio.open = {1: true, 2: true}
 	c.wallet = w
 	c.hud = hud
@@ -105,11 +118,13 @@ func _flow() -> void:
 	c.tick(roof + Vector3(0.0, -25.0, 2.0), false)
 	_expect(not c.is_taken(First10.CASSETTE_ID), "the car in the street below: not taken")
 	var r0 := int(w.respect)
+	var writes := w.write_count()
 	c.tick(roof + Vector3(2.0, 9.0, 1.0), true)
 	_expect(c.is_taken(First10.CASSETTE_ID), "the helicopter low over it takes it")
 	_expect(int(w.respect) == r0 + c.respect, "+%d respect (%d -> %d)" % [c.respect, r0, w.respect])
 	_expect(hud.notes.size() == 1 and str(hud.note_titles[0]).contains("KASETA") and str(hud.note_texts[0]).contains(str(c.entries[i]["line"][0])) and not str(hud.note_texts[0]).contains(str(c.entries[i]["line"][1])),
 			"the card with the Polish line only: %s" % [hud.notes])
+	_expect(w.write_count() == writes + 1 and w.tracks.has(3), "the cassette, respect and track did not write together")
 	_expect(_opened(radio) == [3], "the next locked PÓŁNOC FM track opened: %s" % [_opened(radio)])
 	_expect(not c.take(First10.CASSETTE_ID), "a repeat does nothing")
 	c.tick(roof + Vector3(2.0, 9.0, 1.0), true)

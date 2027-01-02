@@ -59,6 +59,7 @@ func _initialize() -> void:
 	await process_frame
 	_layout()
 	_pad_and_viewport()
+	_android_back()
 
 
 func _process(_dt: float) -> bool:
@@ -148,6 +149,21 @@ func _pad_and_viewport() -> void:
 	view._play("tip")
 	view._play("tip")
 	_expect(balance[0] == 10 - Stand.TIP and view.stand.tipped, "AS01: an open order can still tip once")
+	view.free()
+
+
+## Android Back respects the same exit rules as the counter's buttons.
+func _android_back() -> void:
+	var view := StandUi.new()
+	root.add_child(view)
+	view.open("kemal", true)
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	view._process(StandUi.WIPE_S + 0.01)
+	_expect(view.inside and not view._leaving, "Android Back leaves an unfinished order open")
+	view.stand.phase = Stand.Phase.DONE
+	view.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	view._process(StandUi.WIPE_S + 0.01)
+	_expect(not view.inside, "Android Back leaves the counter after the order")
 	view.free()
 
 

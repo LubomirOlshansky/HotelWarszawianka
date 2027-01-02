@@ -68,6 +68,7 @@ jobs:
           python3 -I tools/release_github.py --selftest
           python3 -I tools/phone_app.py --selftest
           python3 -I tools/store_presets.py --selftest
+          python3 -I tools/opening_play.py --selftest
           python3 -I tools/ci_tier.py --check
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             set -o pipefail
@@ -204,14 +205,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          set +e
-          python3 -I tools/map_pack.py fetch
-          code=$?
-          if [ $code -eq 3 ]; then
-            echo "::warning title=Map pack not published::city setup skipped (tools/map_pack.py: publish the release asset)"
-            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          if python3 -I tools/map_pack.py fetch; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            code=$?
+            if [ "$code" -eq 3 ]; then
+              echo "::error title=Map pack not published::publish the release asset (tools/map_pack.py)"
+            fi
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit "$code"
           fi
-          echo "ready=true" >> "$GITHUB_OUTPUT"; exit $code
 
       - name: The derived map files' cache key
         id: key
