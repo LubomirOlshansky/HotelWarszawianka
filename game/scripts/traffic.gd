@@ -2363,9 +2363,14 @@ func through_lens() -> bool:
 	return _lens
 
 
-## Through a street-level lens `p` is past LENS_SEEN m: something new may stand there though it is in the picture.
+## The clear road depth used when placing or removing vehicles and scenes.
+func lens_birth() -> float:
+	return _lens_birth if street_view else LENS_SEEN
+
+
+## Past the clear stretch of road, a scene may appear in the haze.
 func beyond_sight(p: Vector3) -> bool:
-	return _lens and (p - _cam_o).dot(_cam_forward) > LENS_SEEN
+	return _lens and (p - _cam_o).dot(_cam_forward) > lens_birth()
 
 
 func on_screen(p: Vector3, height: float) -> bool:
@@ -2631,7 +2636,8 @@ func _try_spawn(anywhere: bool) -> bool:
 	# (crazy_route.gd); the draw is made first, so the dice stay the same for every other spawn.
 	if not loud and crazy_count < crazy_target and cls <= 2 and kind != Kind.BUS and _crazy_rng.randf() < CRAZY_CHANCE \
 			and graph.node_scc[graph.e_b[e]] != 0:
-		if pasat_count == 0 and cls <= 1 and _crazy_rng.randf() < CRAZY_PASAT_SHARE and not _free_slots[Kind.TAXI].is_empty():
+		if pasat_count == 0 and cls <= 1 and _crazy_rng.randf() < CRAZY_PASAT_SHARE \
+				and not _free_slots[Kind.TAXI].is_empty() and pasat_on_street() == null:
 			kind = Kind.TAXI
 			shapes = Models.TRAFFIC[kind]
 			shape = Models.TAXI_PASAT
@@ -3106,6 +3112,25 @@ func add_ghost(e: int, lane: int, s: float) -> Driver:
 	d.length = 4.0
 	_start(d, e, lane, s)
 	return d
+
+
+## The one Pasatini shared by roaming traffic, the pursuit and its caught scene.
+func pasat_on_street() -> Driver:
+	for d in _active:
+		if d.active and d.kind == Kind.TAXI and d.shape == Models.TAXI_PASAT:
+			return d
+	return null
+
+
+## Scripted scenes can replace a roaming Pasatini once it is out of the picture.
+func make_room_for_pasat() -> bool:
+	var d := pasat_on_street()
+	if d == null:
+		return true
+	if d.persistent or birth_visible(d.pos, d.size.y, d.length * 0.5):
+		return false
+	remove(d)
+	return true
 
 
 func remove(d: Driver) -> void:
@@ -3790,10 +3815,12 @@ static func _pull_room(o: Driver, brake: float) -> float:
 func body_in(d: Driver, at: Vector3, yaw: float, size: Vector3) -> bool:
 	var fwd := Vector2(-sin(yaw), -cos(yaw))
 	for o in _active:
-		var rel := Vector2(o.pos.x - at.x, o.pos.z - at.z)
-		if o == d or o.ghost or rel.length_squared() > 100.0 or absf(o.pos.y - at.y) > 2.5:
+		var at_o := o.pos + o.hit_shift
+		var rel := Vector2(at_o.x - at.x, at_o.z - at.z)
+		if o == d or o.ghost or rel.length_squared() > 100.0 or absf(at_o.y - at.y) > 2.5:
 			continue
-		if _sat(fwd, size.z, size.x, Vector2(-sin(o.yaw), -cos(o.yaw)), o.length, o.size.x, rel, 0.0):
+		var yaw_o := o.yaw + o.hit_yaw
+		if _sat(fwd, size.z, size.x, Vector2(-sin(yaw_o), -cos(yaw_o)), o.length, o.size.x, rel, 0.0):
 			return true
 	return false
 
@@ -5677,6 +5704,8 @@ func _drive(d: Driver, dt: float) -> void:
 			approach = Manners.plain_bypass(self, d, lead_parked, leader_gap, player_gap, gap, controlled, dt)
 		if approach != -INF:
 			gap = approach
+		elif crossing_ahead(d):
+			d.blocked = 0.0
 		elif not d.ghost and d.v >= 0.5 and player_gap < 30.0 and player_gap <= gap + 0.01 \
 				and Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V:
 			# A clear start (F 2026-12-14): rolling up to the player's standing car, it moves over
@@ -7085,7 +7114,11 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 			var rel := Vector2(player_pos.x, player_pos.z) - graph.point_at(e, at, graph.lane_offset(e, k))
 			if absf(rel.cross(way)) < graph.e_lw[e] * 0.5 + player_wide * 0.5:
 				var al := rel.dot(way)
-				if al > -(player_long + d.length) * 0.5 - 4.0:
+				# One coming up from behind is there by the end of the slide: look back as far as
+				# it closes in that time.
+				var closing := maxf(Vector2(player_vel.x, player_vel.z).dot(way) - d.v, 0.0) \
+						* graph.e_lw[e] / TOWN_LANE_SPEED
+				if al > -(player_long + d.length) * 0.5 - 4.0 - closing:
 					room = minf(room, al - player_tow - (player_long + d.length) * 0.5)
 					if Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V and al < BEHIND_CLEAR:
 						room = 0.0  # nor into the lane of a standing car not far ahead

@@ -144,6 +144,15 @@ func _run() -> void:
 	for i in mini(at_30.size(), at_120.size()):
 		_expect(at_30[i].is_equal_approx(at_120[i]), "birth %d stays at the same place and tick at 30 and 120 fps" % i)
 
+	_weather.amount = 0.0
+	_weather.wet = 0.67
+	var drying := _drive(60)
+	_expect(not drying.is_empty() and _spray._reflecting, "a drying road still makes spray and tail marks after the rain")
+	_weather.wet = WheelSpray.WET_ONSET * 0.5
+	_off("drying below the wetness onset")
+	_weather.amount = 1.0
+	_weather.wet = 0.8
+
 	_traffic_checks()
 	_spray.clear()
 	_spray.births.clear()

@@ -1004,6 +1004,11 @@ func _process(dt: float) -> void:
 		_pose_crowd()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and inside and (_pong == null or not _pong.inside):
+		leave()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not inside or cam == null or (_pong != null and _pong.inside):
 		return

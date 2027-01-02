@@ -172,6 +172,12 @@ func role(at: Vector2) -> String:
 	return "gas"
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree():
+		_tip_gone()
+		leave_pressed.emit()
+
+
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
@@ -184,6 +190,8 @@ func _input(event: InputEvent) -> void:
 			return
 		_tip_gone()
 		var what := role(t.position)
+		if what == "steer" and _holds("steer"):
+			return
 		if what == "steer":
 			_mid = t.position.x
 			_at = _mid

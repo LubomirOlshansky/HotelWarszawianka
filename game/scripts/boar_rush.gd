@@ -143,13 +143,16 @@ var _fcam: FollowCamera
 ## (Vector3) -> bool: on screen.
 var _seen: Callable
 var _lift: Lift
+var _quit_aloft := false
 var _caught := 0
 ## First10 banks the opening handoff with this run’s result.
 var opening_banked: Callable
+var _opening_refused: Callable
 var _aim_group := -1
 var _aim_best := INF
 ## The card at the gong, kept for after the flight ({"head", "body", "zl"}), empty once it has been shown.
 var _told := {}
+var _last_catch := {}
 ## FLY THEM is on the card.
 var _asks := false
 var _lawn_t := 0.0
@@ -260,19 +263,21 @@ func start_from_choice() -> bool:
 
 
 ## Resume the offer if the app closed on the story’s result before its boar button was answered.
-func offer_after_story(answered: Callable) -> void:
+func offer_after_story(taken: Callable, refused: Callable) -> void:
 	if phase != Phase.IDLE or str(start_blocker.call()) != "":
 		return
 	intent = "handoff"
 	_offer()
 	if phase == Phase.OFFER:
-		before_accept = answered
+		before_accept = taken
+		_opening_refused = refused
 
 
 ## A refusal or a normal timeout resolves the restored offer. Withdrawal leaves it pending.
 func _refused(_timed_out: bool) -> void:
-	if intent == "handoff" and before_accept.is_valid():
-		before_accept.call()
+	if intent == "handoff" and _opening_refused.is_valid():
+		_opening_refused.call()
+		_opening_refused = Callable()
 
 
 ## DEV's button and the flag: it starts unless the player is busy.
@@ -454,6 +459,7 @@ func _set_up() -> void:
 	_aim_best = INF
 	_caught = 0
 	_told = {}
+	_last_catch = {}
 	left = seconds
 	_horn = 0.0
 	_landed.clear()
@@ -571,6 +577,10 @@ func _can_fly() -> bool:
 
 ## The zoo's helicopter comes for the trailer; the player has it as soon as it hangs.
 func _fly() -> void:
+	var at := Lift.room(_trailer, map)
+	if not at.is_finite():
+		_no_flight()
+		return
 	stage = Stage.FLY
 	_lawn_t = 0.0
 	_bail_t = 0.0
@@ -590,10 +600,12 @@ func _fly() -> void:
 			if _sfx != null:
 				_sfx.play("boar_squeal"))
 		_lift.down.connect(_on_lawn)
+		_lift.stuck.connect(_no_flight)
 	var p := Vector2(_place["park"][0], _place["park"][1])
 	if _walkers != null and _walkers.has_method("reserve"):
 		_walkers.reserve(KEEP, p, LAWN_FREE)
 	_take_off.call()
+	_trailer.global_position = at
 	_lift.start(_heli, _trailer, herd, map, Vector3(p.x, _ground(p), p.y))
 	_fly_status(0.0)
 	_log("the helicopter comes for %d" % _caught)
@@ -889,6 +901,7 @@ func _bank() -> void:
 		opening_banked.call()
 	wallet.release_save()
 	_told = {"head": head, "body": body, "zl": zl}
+	_last_catch = _told
 	_log("result: %d of %d, %.1f s left, %d zl" % [n, herd.seats.size(), left, zl])
 
 
@@ -899,9 +912,15 @@ func _catch_pay(n: int, first: bool, better: bool) -> int:
 
 
 ## The card at the gong. With a load worth it the zoo's helicopter waits for a word.
-func _result() -> void:
-	var zl: int = _told["zl"]
-	_card(_told["head"], _told["body"], [[_say("pay"), "+" + Wallet.money(zl)]] if zl > 0 else [], _can_fly())
+func _result(offer_flight := true) -> void:
+	var zl: int = _last_catch["zl"]
+	_card(_last_catch["head"], _last_catch["body"], [[_say("pay"), "+" + Wallet.money(zl)]] if zl > 0 else [], offer_flight and _can_fly())
+
+
+## A failed pickup returns to the already paid catch, with no flight button.
+func _no_flight() -> void:
+	_back_to_car()
+	_result(false)
 
 
 ## The card on the lawn: who came along, and a bonus for each (half for those with an umbrella). After the first flight, which
@@ -930,7 +949,7 @@ func _card(head: Array, body: Array, lines: Array, fly: bool) -> void:
 	hud.hide_banner()
 	_banner_t = 0.0
 	var title := boars_words(_caught)
-	card_ticket = {"big": Lang.pick(title[0], title[1]), "lines": lines, "body": true}
+	card_ticket = {"big": title, "lines": lines, "body": true}
 	hud.cue("win" if _caught > 0 else "fail")
 	var buttons := PackedStringArray(["%s|%s" % _say("again"), "OK"])
 	if fly:
@@ -960,8 +979,10 @@ func _auto_button() -> int:
 ## However it ends: the player's car without the trailer, in a lane of Świętokrzyska (the round's start stands among the
 ## Palace's wings, 155 m from a street), no horn, no dots, the city as it was.
 func _ended() -> void:
+	_opening_refused = Callable()
 	if stage == Stage.NONE:
 		return
+	_quit_aloft = stage in [Stage.FLY, Stage.LAWN]
 	_back_to_car()
 	stage = Stage.NONE
 	remove_from_group(GROUP)
@@ -1103,7 +1124,7 @@ func recover_player() -> bool:
 
 
 func _quit_words() -> Array:
-	return _say("quit_flight") if _lift != null else _say("quit")
+	return _say("quit_flight") if _quit_aloft else _say("quit")
 
 
 ## --boar-rush=bot: the wheel, the gas and the horn as a player would hold them, along the data's `bot` way

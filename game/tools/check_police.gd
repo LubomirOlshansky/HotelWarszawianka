@@ -448,6 +448,8 @@ func _run() -> void:
 	_flow()
 	_sources()
 	_check_report()
+	_trap_levels()
+	_first_contact_retry()
 	await _check_halos()
 	await _machine()
 	await _chase_regressions()
@@ -456,6 +458,8 @@ func _run() -> void:
 	await _primary_reply()
 	_caution_date()
 	await _part_two()
+	_zone_levels()
+	_zone_reverse()
 	if _cases == 0:
 		problems.append("no cases ran (police.gd didn't load?)")
 	if problems.is_empty():
@@ -466,6 +470,50 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_police: %d problems" % problems.size())
 		quit(1)
+
+
+class ZoneMap extends Fakes.FlatMap:
+	func in_tunnel(_x: float, _z: float, y: float) -> bool:
+		return y < -2.0
+
+
+## A tunnel's floor and the pedestrian street above it share the polygon, but only one has a cap.
+func _zone_levels() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var zones := PedZones.new(data["ped_zones"])
+	var map := ZoneMap.new()
+	var guards := Guards.new()
+	guards.police = Police.new()
+	guards.zone_cap = true
+	var street := Vector3(-707.55, 0.0, -1405.55)
+	guards.zone = zones.at_road(street - Vector3.UP * 6.0, map)
+	_case("PC08 tunnel below the zone", guards.zone.is_empty() and guards.pill().is_empty(),
+			"the tunnel floor gives neither cap nor zone pill")
+	guards.zone = zones.at_road(street, map)
+	_case("PC08 street in the zone", guards.zone == "oldtown" and not guards.pill().is_empty(),
+			"the street gives both the cap and zone pill")
+	for n: Node in [guards.police, guards, map]:
+		n.free()
+
+
+## Brake into reverse for five seconds both with and without the pedestrian area's cap.
+func _zone_reverse() -> void:
+	var road_car := Car.new()
+	root.add_child(road_car)
+	road_car.set_physics_process(false)
+	for handling: int in [Car.Handling.CRUISE, Car.Handling.GROUNDED]:
+		road_car.set_handling(handling)
+		for cap: float in [PedZones.CAP, INF]:
+			road_car.reset_motion()
+			road_car.zone_cap = cap
+			road_car.braking = true
+			for i in 300:
+				road_car._step(DT)
+			var expected := minf(cap, road_car.reverse_speed)
+			_case("PC09 reverse with zone cap %.2f, handling %d" % [cap, handling],
+					is_equal_approx(-road_car.forward_speed, expected),
+					"reverse %.2f m/s, want %.2f m/s" % [-road_car.forward_speed, expected])
+	road_car.free()
 
 
 func _check_halos() -> void:
@@ -1663,6 +1711,35 @@ func _roadblock() -> void:
 ## Police on the minimap (F 2026-12-22): only a car that can see an offence is a patrol's shield, a
 ## radar shows its strip only while it could stop the car, the V is one mark with its two cars apart
 ## from the chasers' dots, and the limit sign is up and red only when the police near would act.
+## A radar only stops drivers on the officer's level, and authored traps snap to open roads.
+func _trap_levels() -> void:
+	_fresh(true)
+	var city: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var fake_graph: LaneGraph = p.graph
+	p.graph = LaneGraph.new(city["graph"], map)
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Police.TRAPS_PATH))
+	for row: Dictionary in rows["traps"]:
+		if not row.has("officer"):
+			continue
+		var trap: Dictionary = p._trap_from(row)
+		_case("open radar road %d" % row["id"], not trap.is_empty() and p.graph.e_tn[trap["edge"]] < 0,
+				"the officer must snap to an open road")
+	p.graph = fake_graph
+	var u: Unit = _patrol(525.0)
+	u.set_role("trap")
+	var t := {"id": 9, "car": Vector2(525.0, 9.0), "officer": Vector2(522.0, 9.0), "dir": Vector2.RIGHT,
+			"limit": 13.9, "rearm": 0.0, "unit": u, "slot": -1, "known": true, "waving": false}
+	p.traps = [t]
+	car.vel = Vector3(100.0 / 3.6, 0.0, 0.0)
+	car.position.y = -8.0
+	p._traps_frame()
+	_case("radar above another road", p.calm() and p.trap_flashes == 0, "a radar measured through the ceiling")
+	car.position.y = 0.0
+	p._traps_frame()
+	_case("radar on the same road", p.phase == Police.Phase.LIZAK and p.trap_flashes == 1,
+			"an officer on the driver's road should wave the lizak")
+
+
 func _police_map() -> void:
 	_fresh()
 	# A street race sends the patrols home: the traffic level read at every look round must not call them back.
@@ -2481,6 +2558,7 @@ func _part_two() -> void:
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_case("zone cap off by default", not Settings.new().zone_cap and not p.zone_cap and p.guards.pill().is_empty()
 			and g0.role() == "post" and p.guards._whistled.is_empty() and g0.slot >= 0
+			and main_src.contains("ped_zones.at_road(pos, map)")
 			and main_src.contains("car.zone_cap = PedZones.CAP if zone != \"\" and zone_cap_on else INF"),
 			"setting %s, pill %s, guard %s (shown %s), whistles %d" % [Settings.new().zone_cap, p.guards.pill(), g0.role(),
 			g0.slot >= 0, p.guards._whistled.size()])
@@ -2583,6 +2661,30 @@ func _part_two() -> void:
 	_world.free()
 	_world = null
 	print("P14 part two: %d cases" % (_cases - before))
+
+
+## A short dead end exhausts the quick retries. A later open road still gets the first contact.
+func _first_contact_retry() -> void:
+	var road := {"nodes": [480.0, 0.0, 540.0, 0.0, 600.0, 0.0, 2000.0, 0.0],
+			"scc": [1, 1, 1, 1], "ctrl": [], "poles": [], "portals": [], "edges": [
+				{"a": 0, "b": 1, "p": [480.0, 0.0, 540.0, 0.0], "k": "primary", "n": 2, "lw": 3.25,
+					"o": 1.6, "v": 13.9, "s0": 1.0, "s1": 59.0, "name": "Krótka"},
+				{"a": 2, "b": 3, "p": [600.0, 0.0, 2000.0, 0.0], "k": "primary", "n": 2, "lw": 3.25,
+					"o": 1.6, "v": 13.9, "s0": 1.0, "s1": 1399.0, "name": "Długa"}]}
+	_fresh(false, road)
+	traffic.screen = false
+	p._edge = 0
+	p._s = 20.0
+	p._first_wait = 0.0
+	for i in Police.FIRST_TRIES + 1:
+		p._first_frame(2.1)
+	var waiting: bool = p._first.is_empty() and p.first_armed() and is_equal_approx(p._first_wait, Police.FIRST_RETRY)
+	car.position.x = 800.0
+	p._edge = 1
+	p._s = 200.0
+	p._first_frame(Police.FIRST_RETRY + 0.1)
+	_case("first contact retries", waiting and not p._first.is_empty() and p._first_tries == 0,
+			"a dead end spent the first contact's placement retries")
 
 
 ## Use the existing gamepad command when Dialogue Manager offers two actual replies.

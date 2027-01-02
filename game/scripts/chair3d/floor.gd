@@ -970,7 +970,7 @@ func _input(ev: InputEvent) -> void:
 		var modal := _active_sheet()
 		if modal != null:
 			var field := get_viewport().gui_get_focus_owner()
-			if field is LineEdit and code != KEY_ESCAPE:
+			if field is LineEdit and code not in [KEY_ESCAPE, KEY_TAB]:
 				return
 			_page_input("close" if code == KEY_ESCAPE else "", _keyboard_direction(k, code),
 				code in [KEY_ENTER, KEY_SPACE], "key%d" % code, k.pressed)
@@ -1120,16 +1120,18 @@ func _page_input(action: String, direction: int, accept: bool, source: String, d
 	var hits: Dictionary = hud.page_hits() if owner == hud else owner._hits
 	if hits.is_empty():
 		return
-	var actions := hits.keys()
+	var actions: Array = owner.focus_order() if owner.has_method("focus_order") else hits.keys()
 	if down:
 		_use_device("keyboard" if pad_id < 0 else "pad", pad_id)
 	if direction != 0 and down and owner.motion.source.is_empty() and owner.motion.pending.is_empty():
 		var i := actions.find(owner.focused)
 		owner.focused = actions[posmod((0 if direction < 0 and i < 0 else i) + direction, actions.size())]
+		if owner.has_method("focus_field"):
+			owner.focus_field(owner.focused)
 		owner.queue_redraw()
 	elif down and direction == 0:
 		if accept:
-			action = str(owner.focused) if hits.has(owner.focused) else str(actions[0])
+			action = str(owner.focused) if hits.has(owner.focused) else str(hits.keys()[0])
 		if hits.has(action) and owner.motion.press(action, source):
 			owner.focused = action
 			owner.queue_redraw()

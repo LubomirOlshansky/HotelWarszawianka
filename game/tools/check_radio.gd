@@ -25,6 +25,8 @@ extends SceneTree
 ## (tools/verify.sh turns a "radio: WARN" line into a WARN row).
 ##   godot --headless --path game --script res://tools/check_radio.gd
 
+const GreetingClips := preload("res://scripts/greeting_clips.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 const Radio := preload("res://scripts/radio.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -563,6 +565,21 @@ func _host_run(radio: Node, si: int, look: Array, seconds: float, problems: Arra
 ## the weather with the temperature in good Polish ("1 stopień", "22 stopnie", "20 stopni"), a
 ## sign-off, nothing left as {t}; the Polish fits the ticker (at most 160 characters).
 func _check_greeting(problems: Array[String]) -> void:
+	# Headless skips playback, so exercise the tuning connection with the duck already held.
+	var radio := Radio.new()
+	root.add_child(radio)
+	for index: int in [-1, 1]:
+		radio.tune(0, true)
+		var greeting := GreetingClips.new()
+		root.add_child(greeting)
+		greeting._follow(radio)
+		Sfx.duck("greeting")
+		radio.tune(index, true)
+		if not greeting.is_queued_for_deletion() or Sfx.ducked("greeting"):
+			problems.append("retuning to %d left the greeting or its radio duck active" % index)
+		greeting.queue_free()
+		Sfx.release("greeting")
+	radio.queue_free()
 	# The spoken greeting (greeting_clips.gd): every part of the day and every sky has its clip.
 	for part: String in ["morning", "day", "evening", "night"]:
 		for name: String in ["hello_" + part, "bye_" + part]:
