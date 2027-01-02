@@ -503,8 +503,32 @@ static func begin() -> void:
 	_last_ms = Time.get_ticks_msec()
 
 
-static func finish() -> void:
+## Vulkan hands graphics memory to the engine in blocks of up to 256 MB, and a phone clears each one as it gives it. The
+## city after a launch fills its blocks nearly to the brim, so the next block came with the first map sectors of the
+## drive, and the game stood still until it was there: 64 to 92 ms about 3.5 s in on the Nothing Phone, more on a new
+## player's first drive (2027-01-02). Room for that growth is asked for here, under the loading bar, and given back,
+## all but the last piece: an empty block would go back too. Only what a drive takes in its first seconds anyway.
+const ROOM_MB := 64
+static var _room := RID()
+static func make_room() -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd == null or _room.is_valid() or RenderingServer.get_current_rendering_driver_name() != "vulkan":
+		return
+	var t0 := Time.get_ticks_msec()
+	var held: Array[RID] = []
+	for i: int in ROOM_MB:
+		held.append(rd.vertex_buffer_create(1 << 20))
+	_room = held.pop_back()
+	for rid: RID in held:
+		if rid.is_valid():
+			RenderingServer.call_on_render_thread(rd.free_rid.bind(rid))
+	print("graphics memory: room for %d MB in %d ms" % [ROOM_MB, Time.get_ticks_msec() - t0])
+
+
+static func finish(room := true) -> void:
 	on = false
+	if room:
+		make_room()
 	if not _late_left.is_empty() or not _late_coming.is_empty():
 		print("loading bar: %d scripts still to be read beside the build" % (_late_left.size() + _late_coming.size()))
 	_late_left.clear()
@@ -583,6 +607,9 @@ static func after_build() -> void:
 
 ## The game goes (a quit, a restart of its scene; the streamer says so): nothing of ours is left on the workers.
 static func let_go() -> void:
+	if _room.is_valid():
+		RenderingServer.call_on_render_thread(RenderingServer.get_rendering_device().free_rid.bind(_room))
+		_room = RID()
 	_settling = 0
 	for task in _settlers:
 		WorkerThreadPool.wait_for_task_completion(task)
