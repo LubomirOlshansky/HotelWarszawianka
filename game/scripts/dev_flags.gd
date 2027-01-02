@@ -756,6 +756,11 @@ var _spots: Array[Vector3] = []
 var _pass_kind := ""
 
 
+## Whether the camera is the player's to move: no test heading, shot, bench or probe run holds it.
+func free_view(shooting: bool) -> bool:
+	return not _flag_yaw and not shooting and not bench and not probe
+
+
 ## W2 of the walls look: on the prebuilt path the barriers are what bake_city.gd baked
 ## (map/sectors/city.stamp "barrier_look"); when the run's look (the palette's key or
 ## --barriers=) is another, one line says so and the run goes on. Nothing when the stamp is not

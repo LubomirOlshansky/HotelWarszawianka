@@ -1089,7 +1089,7 @@ func _put_at_resume() -> void:
 	else:
 		car.relocate(Transform3D(Basis(Vector3.UP, lane[1]), lane[0]))
 	cam_focus = car.global_position
-	if not flags._flag_yaw and shots.is_empty() and not flags.bench and not flags.probe:
+	if flags.free_view(not shots.is_empty()):
 		_cut_camera()
 
 
