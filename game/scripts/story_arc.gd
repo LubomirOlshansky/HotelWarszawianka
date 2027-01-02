@@ -40,7 +40,9 @@ const GOLD_KEY := "qgold_"
 const SEEN_KEY := "qseen_"
 ## `qnap_<id>`: the chapter's friend has written their line on the napkin (once, at the first finish).
 const NAPKIN_KEY := "qnap_"
+## Older saves have one numbered debt. New debts follow their chapter ids.
 const NAPKIN_DUE := "qnap_due"
+const NAPKIN_PENDING := "qnap_due_"
 ## The opening's id and saved stage and win facts (tajny_klient.gd).
 const TAJNY_KEY := "tajny"
 const TAJNY_DONE := 3
@@ -93,8 +95,13 @@ static func number(id: String) -> int:
 
 ## The chapter whose note is still owed ("" when none).
 static func napkin_due(intro: Dictionary) -> String:
-	var n := int(intro.get(NAPKIN_DUE, 0))
-	return str(ids()[n - 1]) if n >= 1 and n <= ids().size() else ""
+	var chapters_by_id := ids()
+	var legacy := int(intro.get(NAPKIN_DUE, 0))
+	for i in range(1, chapters_by_id.size()):
+		var id: String = chapters_by_id[i]
+		if not intro.has(NAPKIN_KEY + id) and (i + 1 == legacy or intro.has(NAPKIN_PENDING + id)) and str(napkin(id)[0]) != "":
+			return id
+	return ""
 
 
 ## The chapter's story hour (the hour DALEJ jumps to; -1 for an id that is not a chapter).
@@ -257,9 +264,12 @@ static func napkin(id: String) -> Array:
 
 
 ## Save the next note with the result so closing on its card cannot lose it.
-static func defer_napkin(intro: Dictionary, id: String) -> void:
-	if number(id) >= 2 and not intro.has(NAPKIN_KEY + id):
-		intro[NAPKIN_DUE] = number(id)  # the wallet keeps whole numbers in [intro]
+static func defer_napkin(intro: Dictionary, id: String) -> bool:
+	var n := number(id)
+	if n < 2 or intro.has(NAPKIN_KEY + id) or intro.has(NAPKIN_PENDING + id) or n == int(intro.get(NAPKIN_DUE, 0)) or str(napkin(id)[0]) == "":
+		return false
+	intro[NAPKIN_PENDING + id] = 1  # the wallet keeps whole numbers in [intro]
+	return true
 
 
 ## The chapter's friend writes their line now: true the first time (the save gains `qnap_<id>`, so a
@@ -269,7 +279,9 @@ static func write_napkin(intro: Dictionary, id: String) -> bool:
 	if number(id) < 2 or intro.has(NAPKIN_KEY + id) or str(napkin(id)[0]) == "":
 		return false
 	intro[NAPKIN_KEY + id] = true
-	intro.erase(NAPKIN_DUE)
+	intro.erase(NAPKIN_PENDING + id)
+	if int(intro.get(NAPKIN_DUE, 0)) == number(id):
+		intro.erase(NAPKIN_DUE)
 	return true
 
 

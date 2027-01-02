@@ -40,10 +40,12 @@ extends SceneTree
 ## (`--levels=0,1,2 --fields=3,5,7 --kinds=average,pro` pick rows and `--draws=1,2` draws, to run them side by side;
 ## `--trace` prints each car's place second by second). `-- --stands=200:0:90,...` races six rivals past the player's car
 ## standing so many m round the lap, m right of the road's middle, turned so many degrees, and prints a row for each.
+## `-- --scout-only` runs the course survey fixtures without the city.
 
 const EyeView := preload("res://scripts/eye_view.gd")
 const StreetLevel := preload("res://scripts/street_level.gd")
 const CourseScene := preload("res://scripts/closed_course_scene.gd")
+const CourseScout := preload("res://tools/course_scout.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const FineParts := preload("res://scripts/fine_parts.gd")
 const RaceThings := preload("res://scripts/race_things.gd")
@@ -118,10 +120,15 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	_check_scout()
+	if "--scout-only" in OS.get_cmdline_user_args():
+		quit(0 if _problems == 0 else 1)
+		return
 	_bench = RaceBench.new()
 	if not _bench.open(root):
-		print("check_closed_race: OK (skipped: %s)" % _bench.error)
-		quit(0)
+		if _problems == 0:
+			print("check_closed_race: OK (skipped: %s)" % _bench.error)
+		quit(0 if _problems == 0 else 1)
 		return
 	_graph = _bench.graph
 	var stands := _arg("stands", "")
@@ -161,6 +168,74 @@ func _run() -> void:
 	else:
 		print("check_closed_race: %d problem(s)" % _problems)
 	quit(0 if _problems == 0 else 1)
+
+
+## Survey output describes the whole sprint, and a rejected request preserves the last good plot.
+func _check_scout() -> void:
+	var before := _problems
+	var nodes := [0.0, 0.0, 10.4, 0.0, 20.8, 0.0, 20.8, 30.0, 20.8, -30.0]
+	var graph_rows: Array[Dictionary] = []
+	for end: Vector2i in [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3), Vector2i(4, 2), Vector2i(1, 0)]:
+		var a := Vector2(nodes[end.x * 2], nodes[end.x * 2 + 1])
+		var b := Vector2(nodes[end.y * 2], nodes[end.y * 2 + 1])
+		graph_rows.append({"a": end.x, "b": end.y, "p": [a.x, a.y, b.x, b.y],
+			"n": 1, "o": 0.0, "lw": 4.0, "s0": 0.0, "s1": a.distance_to(b), "v": 30.0,
+			"k": "residential", "name": "Aleje Jerozolimskie" if end.x < 2 else "Boczna"})
+	var map := Fakes.FlatMap.new()
+	var graph := LaneGraph.new({"nodes": nodes, "scc": [1, 1, 1, 1, 1], "edges": graph_rows, "ctrl": []}, map)
+	var sprint := ClosedCourse.new()
+	CourseScout._lay_open(sprint, graph, {"id": "fixture", "line": [0.0, 0.0], "gates": [[20.8, 0.0]]})
+	_expect(sprint.error == "", "scout: fixture sprint laid")
+	_expect(2 in sprint.shut and 3 in sprint.shut, "scout: both side streets touching only the finish are shut")
+	for edge: int in [2, 3]:
+		var outward := Vector2.DOWN if edge == 2 else Vector2.UP
+		_expect(sprint.barriers.any(func(bar: Dictionary) -> bool:
+			return bar["edge"] == edge and (bar["out"] as Vector2).dot(outward) > 0.99 \
+				and (bar["at"] as Vector2).dot(outward) > 0.0),
+			"scout: finish barrier on edge %d faces out from the junction" % edge)
+	_expect(CourseScout._street_names(sprint, graph) == PackedStringArray(["Aleje Jerozolimskie 21"]),
+		"scout: one multiword street is printed once, with lengths summed before rounding")
+
+	var path := "user://closed-course-scout-%d.json" % OS.get_process_id()
+	var plot := FileAccess.open(path, FileAccess.WRITE)
+	_expect(plot != null, "scout: can create fixture plot")
+	if plot != null:
+		var saved := "{\"existing\": true}"
+		plot.store_string(saved)
+		plot.close()
+		var repeated := {"id": "repeated", "open": true, "line": [0.0, 0.0],
+			"gates": [[10.4, 0.0], [0.0, 0.0], [10.4, 0.0]]}
+		var result := CourseScout._survey([repeated], graph, {}, path)
+		_expect(result != 0, "scout: repeated directed edge fails the command")
+		_expect(FileAccess.get_file_as_string(path) == saved, "scout: rejected route leaves its existing plot intact")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	map.free()
+
+	var way: Array = []
+	for i in 10:
+		way.append([Vector2(i * 4.0, 0.0), 4.0])
+	for i in range(1, 4):
+		way.append([Vector2(36.0, i * 4.0), 4.0])
+	var bends := CourseScout._bends(way, true)
+	_expect(not bends.is_empty() and bends[0].begins_with("90R@"),
+		"scout: a right angle near the sprint finish uses only sprint points")
+
+	var straight: Array = [[Vector2.ZERO, 4.0], [Vector2(12.0, 0.0), 4.0]]
+	var split := straight.duplicate()
+	straight.append_array([[Vector2(12.0, 0.0), 2.0], [Vector2(28.0, 0.0), 2.0]])
+	for i in range(12, 28):
+		split.append_array([[Vector2(i, 0.0), 2.0], [Vector2(i + 1, 0.0), 2.0]])
+	var tail := [[Vector2(28.0, 0.0), 4.0], [Vector2(48.0, 0.0), 4.0]]
+	straight.append_array(tail)
+	split.append_array(tail)
+	var widths := CourseScout._widths(straight, true)
+	var split_widths := CourseScout._widths(split, true)
+	_expect(widths["tight"] == PackedStringArray(["4.0 m for 16 m @12"]) and widths["tight"] == split_widths["tight"],
+		"scout: splitting a straight into short edges preserves narrow-run start and distance")
+	_expect((split_widths["wide"] as Vector3).y == 8.0 and widths["wide"] == split_widths["wide"],
+		"scout: width percentiles are weighted by distance, not sample density")
+	if _problems == before:
+		print("check_closed_race: course scout fixtures OK")
 
 
 func _lies(c: ClosedCourse, row: Dictionary) -> void:

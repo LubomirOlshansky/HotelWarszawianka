@@ -7,7 +7,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const Messages := preload("res://scripts/messages.gd")
 
 class TestHud extends Fakes.Hud:
-	var messages := Messages.new()
+	func _init() -> void:
+		messages = Messages.new()
 	var flashes := 0
 	var mute := true
 

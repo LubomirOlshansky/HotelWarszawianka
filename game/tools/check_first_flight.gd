@@ -171,7 +171,8 @@ func _held_thumb() -> void:
 
 ## The stub HUD with the message director Kebabulo's caption panel asks.
 class FlyHud extends Fakes.Hud:
-	var messages := Messages.new()
+	func _init() -> void:
+		messages = Messages.new()
 
 
 ## The chapter with SZYBA only counted, its kerb on the real lanes.
