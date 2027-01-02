@@ -175,3 +175,21 @@ The contact sheet rasterizes the same four paint levels onto a flat orthographic
 stays in the reserved wall rectangle, with its bottom at least 2.5 m over the pavement. The site
 survey keeps murals at least 120 m apart and screens known heritage and sacred outlines, hand
 exclusions and baked sign geometry.
+
+### The first drive and Pasaż Wiecha (1 January 2027)
+
+Five rounds on the start's route (Marszałkowska from no. 140 to Aleje, then west) and the passage behind Wars and Sawa,
+each judged from Behind by day and night. A blind critic gave 23 pairs 6.4 of 12 before and 8.3 after, none worse.
+What made the difference, and holds for the next place:
+
+- A tall glass front seen along the street folds into one grey-blue band. Shops need a full-width fascia, two colours each
+  and something that stands out over the pavement: an awning, a square sign, a lit case.
+- Display windows with figures read as a tile chart from the car. Campaign posters 3.6 m wide read as a department store.
+- A name never has two blank neighbours: an empty fascia, panel or advert board looks unfinished at once.
+- A ledge less than a metre deep under a gallery throws a saw-tooth shadow. One flush fascia of 0.40 m has none.
+- Ivy is a closed curtain with a ragged edge, never strings of leaves on a bare mesh.
+- At night every second bay lit is not enough: one dark bay beside the lane looks broken.
+- A name on a low building must face the lane that drives towards it, not only the street it stands on (Śródmieście).
+- The 6 m round the kebab pitch (−1124.5, −272) stay free of trees, benches, parked cars, bollards and people.
+
+Budgets, measured on flat ground: specs `dtc.md`, `wiecha.md`, `marsz140.md`, `scena_relax.md`, `srodmiescie.md`, `jerozolimskie_row.md`.

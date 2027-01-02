@@ -489,6 +489,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	_marks = marks
 	landmark_info = marks.info
 	_load_chain_stores()   # the whole city (--monolithic, check_streaming's reference) has the chain fronts too
+	_load_street_rows()
 	_load_shop_dress()
 	_build_parts(marks, false)
 	_keep_xmas_cells(marks.pick_grid())
@@ -683,7 +684,8 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_index_raised()
 	_make_shared()
 	_load_chain_stores()
-	_load_shop_dress()
+	_load_street_rows()
+	_load_shop_dress(true)
 	# The walls look's switch-on (2026-12-05): every sector build asks GpuQuirks.panels() (city_barriers.gd
 	# build_barriers, under the default look panels), and its first answer reads the adapter's name from
 	# the RenderingServer, a call that waits for the main thread. Read here, on the main thread, before the
@@ -1322,6 +1324,64 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	return root
 
 
+## A renderer-free audit can inspect the row triangles before the wall batches are indexed.
+var street_row_audit: Dictionary = {}
+var _street_rows: RefCounted
+var _row_entrances: Array[Array] = []
+var _row_shop_blanks: Dictionary[FacadeFront, Array] = {}
+
+
+## Prebuilt maps already have the rows. Load the kit only for a runtime build or the baker.
+func _load_street_rows() -> void:
+	if DirAccess.dir_exists_absolute("res://data/street_rows"):
+		_street_rows = load("res://scripts/street_rows.gd").new()
+		_street_rows.read()
+
+
+## Keep row matching local and out of the startup pass that only updates the roof grid.
+func street_rows_near(a: Vector2, b: Vector2) -> bool:
+	return _street_rows != null and _street_rows.near_wall(a, b)
+
+
+## Landmarks/fronts.gd offers the same spans used for the model's window axes.
+func offer_street_wall(a: Vector2, dir: Vector2, n: Vector2, length: float, level: float, style: float,
+		top: float, inset: float, kind: String, covers: Array[Rect2] = [], first := -INF, paints: Array = []) -> void:
+	if _street_rows == null:
+		return
+	if first == -INF:
+		first = HouseTypes.facade_grid(HouseTypes.typed_style(style)).x
+	if first > 0.0 and level + first <= top + 0.015:
+		_street_rows.offer(a, dir, n, length, level + first, inset, kind, covers, paints)
+
+
+## The lowest first-floor line along a front. A wall cut into houses draws only its sections, each with its own
+## storey height, so the front's own line counts only where it is still drawn (no sections, or under a shop band).
+static func _row_first_floor(f: FacadeFront) -> float:
+	if f.shop_band > 0.0 or f.sections.is_empty():
+		return HouseTypes.facade_grid(HouseTypes.typed_style(f.style)).x
+	var line := INF
+	for section in f.sections:
+		line = minf(line, _section_first_floor(section))
+	return line
+
+
+## Where a painted house's first floor starts over its pavement. A section may stretch its storeys to fit the wall.
+static func _section_first_floor(section: RefCounted) -> float:
+	var storey := HouseTypes.facade_grid(HouseTypes.typed_style(section.style)).x
+	return section.wall_height(storey) if section.grid.x > 0.0 else storey
+
+
+## The wall over a row, left to right along the front: [from, to, colour, how much higher its first floor starts
+## than the front's lowest].
+static func _row_paints(f: FacadeFront) -> Array:
+	var out: Array = []
+	var lowest := _row_first_floor(f)
+	for section in f.sections:
+		var line := lowest if f.shop_band > 0.0 else _section_first_floor(section)
+		out.append([section.span.x, section.span.y, section.paint, line - lowest])
+	return out if not out.is_empty() else [[0.0, f.length, f.paint, 0.0]]
+
+
 var _facade_outlines := {}
 var _section_tiles := {}
 var _section_joints: Array[Array] = []
@@ -1480,6 +1540,10 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_add_mesh(flat, flat_material, false)
 		_add_tram_look(tram_new, tram_old, flat_material, "Ground")
 
+	_row_entrances.clear()
+	_row_shop_blanks.clear()
+	if _street_rows != null:
+		_street_rows.begin(_near if _in_sector else Rect2(), _chain_stores, marks.sites, roofs_only)
 	var walls := _new_surface()
 	walls.none = roofs_only
 	var wall_tiles := walls.only
@@ -1552,6 +1616,12 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	_emit_sections(walls)
+	if _street_rows != null:
+		_street_rows.emit(walls, terrain_height, _out, _in_sector, _sector, street_row_audit, note_reach == 0)
+		_resolve_row_shops(walls, wall_tiles)
+		for job in _row_entrances:
+			_emit_row_entrance(walls, job[0], job[1], job[2], job[3], job[4], job[5])
+		_row_entrances.clear()
 	var neon_rows := _neon_rows(walls, marks, keep, wall_tiles)
 	if not _in_sector:
 		print("facade relief: %d bays, %d stair strips, %d balconies, %d triangles (%.1f per 20 m of eligible frontage)" % [
@@ -15737,7 +15807,7 @@ func _build_buildings(st, keep: Array, marks) -> void:
 						mapped = Color.from_string(str(bld["c"]).replace("grey", "gray"), Color.TRANSPARENT)
 					if skin.is_empty() and not bld.has("cut") and not bld.has("pil"):
 						_prepare_facade(front, marks, mapped, HouseTypes.keeps_look(poly), true)
-					if front.entrances or not front.protected or not front.sections.is_empty():
+					if front.entrances or not front.protected or not front.sections.is_empty() or street_rows_near(a, b):
 						face.front = front
 						fronts.append(front)
 			walls.append(face)
@@ -15895,6 +15965,7 @@ func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
 			_osm_wall_piece(st, w, length, 0.0, length, w.lo, w.hi)
 			if w.front != null:
 				_facade_details(w.front, {}, st)
+				_offer_osm_front(w.front)
 			continue
 		var cuts: Array[float] = [0.0, length]
 		for c in covers:
@@ -15924,7 +15995,17 @@ func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
 					_osm_wall_piece(st, w, length, s0, s1, f.x, f.y)
 
 		if w.front != null:
-			_facade_details(w.front, {}, st, covers)
+			_facade_details(w.front, {}, st, covers)  # first: it gives the house its painted sections
+			_offer_osm_front(w.front, covers)
+
+
+## Shared OSM walls can only host a row where the ground-storey face was drawn.
+func _offer_osm_front(f: FacadeFront, covers: Array[Rect2] = []) -> void:
+	var ground_covers: Array[Rect2] = []
+	for cover in covers:
+		if cover.end.y > f.level:
+			ground_covers.append(cover)
+	offer_street_wall(f.a, f.dir, f.n, f.length, f.level, f.style, f.top, 0.0, "OSM", ground_covers, _row_first_floor(f), _row_paints(f))
 
 
 ## PT-82's roofs: parts mapped at one height whose outlines overlap (Kemal's block: three 20.8 m
@@ -16760,6 +16841,9 @@ func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col
 	for f in fronts:
 		f.cornice = f.street and (not f.protected or not f.sections.is_empty()) and _free_eave(f, roof) and _clear_overhang(f, roof_faces)
 		_facade_details(f, dress)
+		if f.row_ceiling > -INF:
+			offer_street_wall(f.a + f.n * f.face, f.dir, f.n, f.length, f.level, f.style, f.row_ceiling,
+					f.bend, "LoD2", [] as Array[Rect2], _row_first_floor(f), _row_paints(f))
 		if f.sections.is_empty():
 			continue
 		var hidden: Dictionary = dress.get_or_add("draw_cut", {})
@@ -16824,8 +16908,11 @@ func _lod2_fronts(marks, pos: PackedVector3Array, col: PackedColorArray, uv: Pac
 		var t := f.triangles[0]
 		f.host = Chunked.tile_of((pos[t] + pos[t + 1] + pos[t + 2]) / 3.0)
 		f.eave = _relief_eave(f.profile)
+		if f.low <= 0.3 and f.bend <= 0.18 and f.paint.a >= 0.75 \
+				and street_rows_near(f.a, f.a + f.dir * f.length):
+			f.row_ceiling = f.eave
 		_prepare_facade(f, marks)
-		if not f.entrances and f.protected and f.sections.is_empty():
+		if not f.entrances and f.protected and f.sections.is_empty() and f.row_ceiling == -INF:
 			continue
 		fronts.append(f)
 	return fronts
@@ -16855,6 +16942,7 @@ class FacadeFront:
 	var cornice: bool
 	var keep_look: bool
 	var bend_section := -1
+	var row_ceiling := -INF
 	var shop_band := -INF
 	var awnings: Dictionary = {}
 	var triangles: Array[int] = []
@@ -16863,26 +16951,22 @@ class FacadeFront:
 	var sections: Array[RefCounted] = []
 
 
-## Index surveyed outline data only for the facade pass. Compact spatial lookup keeps long
-## front planning independent of the OSM building list's numbering in each sector.
+## Index the outlines by position so long fronts can find their original paint and piers.
+func _index_facade_outlines(buildings: Array) -> void:
+	for building: Dictionary in buildings:
+		var poly := _pts(building["p"])
+		if poly.size() < 3:
+			continue
+		var box := HouseTypes.outline_bounds(poly)
+		var entry := [poly, box, building.get("c", ""), HouseTypes.keeps_look(poly)]
+		for x in range(floori(box.position.x / 32.0), floori(box.end.x / 32.0) + 1):
+			for z in range(floori(box.position.y / 32.0), floori(box.end.y / 32.0) + 1):
+				(_facade_outlines.get_or_add(Vector2i(x, z), []) as Array).append(entry)
+
+
 func _facade_context(f: FacadeFront) -> Dictionary:
 	if _facade_outlines.is_empty():
-		var buildings: Array = data.get("buildings", [])
-		# A long survey wall may meet an outline beyond this sector's margin. Both builds
-		# use the unsplit source, read once per builder and released after indexing.
-		if _in_sector and FileAccess.file_exists("res://map/centrum.json"):
-			var source: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-			if source is Dictionary:
-				buildings = source.get("buildings", buildings)
-		for building: Dictionary in buildings:
-			var poly := _pts(building["p"])
-			if poly.size() < 3:
-				continue
-			var box := HouseTypes.outline_bounds(poly)
-			var entry := [poly, box, building.get("c", ""), HouseTypes.keeps_look(poly)]
-			for x in range(floori(box.position.x / 32.0), floori(box.end.x / 32.0) + 1):
-				for z in range(floori(box.position.y / 32.0), floori(box.end.y / 32.0) + 1):
-					(_facade_outlines.get_or_add(Vector2i(x, z), []) as Array).append(entry)
+		_index_facade_outlines(data.get("buildings", []))
 	var search := Rect2(f.a, Vector2.ZERO).expand(f.a + f.dir * f.length).grow(2.0)
 	var mid := f.a + f.dir * f.length * 0.5 - f.n * 0.9
 	var hints := PackedFloat32Array()
@@ -17186,18 +17270,22 @@ func _facade_details(f: FacadeFront, dress: Dictionary, st = null, covers: Array
 		var awnings: Array[Vector2] = []
 		if (kept_base and i == 0) or (not kept_base and entrances and length >= 4.0 \
 				and (not sectioned or not _on_chain_front(at, f.n, length * 0.5))):
-			var extra := f.awnings if kept_base else _section_entrances(f, section, a, length)
-			awnings = extra["awning_spans"]
-			if not (extra["pos"] as Array).is_empty():
-				if section.grid.x > 0.0 and not kept_base:
-					_section_entries.append([f.host, extra])
-				else:
-					var solid := {"pos": PackedVector3Array(extra["pos"]), "nrm": PackedVector3Array(extra["nrm"]),
-							"col": PackedColorArray(extra["col"])}
-					if st == null:
-						_add_dress(dress, solid)
+			var foot := f.a if kept_base else a
+			var span := f.length if kept_base else length
+			if street_rows_near(foot, foot + f.dir * span):
+				_row_entrances.append([f, section, foot, span, kept_base, awnings])
+			else:
+				var extra := f.awnings if kept_base else _section_entrances(f, section, a, length)
+				awnings = extra["awning_spans"]
+				if not (extra["pos"] as Array).is_empty():
+					if section.grid.x > 0.0 and not kept_base:
+						_section_entries.append([f.host, extra])
 					else:
-						_emit_roof_dress(st, solid)
+						var solid := _entrance_arrays(extra)
+						if st == null:
+							_add_dress(dress, solid)
+						else:
+							_emit_roof_dress(st, solid)
 		if (f.entrances or f.street) and f.low <= 0.30 and f.paint.a >= 0.75 and f.bend <= 0.12:
 			if kept_base and i == 0:
 				_note_sign_line(f, f.a, f.length, f.fit, f.style, f.paint, awnings)
@@ -17230,9 +17318,44 @@ func _facade_details(f: FacadeFront, dress: Dictionary, st = null, covers: Array
 					sections[i - 1].paint if i > 0 else section.paint])
 
 
-func _section_entrances(f: FacadeFront, section: RefCounted, a: Vector2, length: float) -> Dictionary:
+## Wait for row ownership before fitting entrances and reporting the remaining awnings to the shops.
+func _emit_row_entrance(walls: Chunked, f: FacadeFront, section: RefCounted, a: Vector2, length: float,
+		kept_base: bool, awnings: Array[Vector2]) -> void:
+	var replaced: Array[Vector2] = _street_rows.replaced_spans(a + f.n * f.face, f.dir, length, f.n)
+	var shift := Vector2.ONE * (a - f.a).dot(f.dir)
+	for blank: Vector2 in _row_shop_blanks.get(f, []):
+		replaced.append(blank - shift)
+	var allowed := func(at: Vector2, half: float) -> bool:
+		var mid := (at - a).dot(f.dir)
+		for span in replaced:
+			if mid + half + 0.15 >= span.x and mid - half - 0.15 <= span.y:
+				return false
+		return true
+	var extra: Dictionary
+	if kept_base:
+		extra = f.awnings if replaced.is_empty() else HouseEntrances.wall(a, f.dir, length, f.n,
+				f.level, f.fit, f.style, f.top, terrain_height, allowed)
+	else:
+		extra = _section_entrances(f, section, a, length, allowed)
+	awnings.append_array(extra["awning_spans"])
+	if (extra["pos"] as Array).is_empty():
+		return
+	if section.grid.x > 0.0 and not kept_base:
+		_emit_section_entrance(walls, f.host, extra)
+	else:
+		_emit_roof_dress(walls, _entrance_arrays(extra))
+	if street_row_audit.has(&"enabled"):
+		(street_row_audit.get_or_add(&"entrances", []) as Array).append([f.n, extra["pos"]])
+
+
+static func _entrance_arrays(extra: Dictionary) -> Dictionary:
+	return {"pos": PackedVector3Array(extra["pos"]), "nrm": PackedVector3Array(extra["nrm"]),
+			"col": PackedColorArray(extra["col"])}
+
+
+func _section_entrances(f: FacadeFront, section: RefCounted, a: Vector2, length: float, allowed := Callable()) -> Dictionary:
 	if section.grid.x <= 0.0:
-		return HouseEntrances.wall(a, f.dir, length, f.n, f.level, section.fit, section.style, f.top, terrain_height)
+		return HouseEntrances.wall(a, f.dir, length, f.n, f.level, section.fit, section.style, f.top, terrain_height, allowed)
 	var virtual_ground := func(x: float, z: float) -> float:
 		var offset := terrain_height(x, z) - f.level
 		# The awning's clearance probe sits 0.95 m out. Test its minimum clearance
@@ -17241,7 +17364,7 @@ func _section_entrances(f: FacadeFront, section: RefCounted, a: Vector2, length:
 			return f.level + section.uv_height(offset + HouseEntrances.AWNING_CLEAR) - HouseEntrances.AWNING_CLEAR
 		return f.level + section.uv_height(offset)
 	var extra := HouseEntrances.wall(a, f.dir, length, f.n, f.level, section.fit, section.style,
-			f.level + section.uv_height(f.top - f.level), virtual_ground)
+			f.level + section.uv_height(f.top - f.level), virtual_ground, allowed)
 	section.fit_mesh(extra, f.level)
 	return extra
 
@@ -17270,16 +17393,20 @@ func _emit_sections(st: Chunked) -> void:
 		st.add_arrays(key, _wall_arrays(tile[0], tile[1], tile[2], tile[3], tile[4]), tile[5])
 	_section_tiles.clear()
 	for entry in _section_entries:
-		var mesh: Dictionary = entry[1]
-		var pos: Array = mesh["pos"]
-		var uv := []
-		var uv2 := []
-		uv.resize(pos.size())
-		uv2.resize(pos.size())
-		uv.fill(SOLID_WALL_UV)
-		uv2.fill(SOLID_WALL_STYLE)
-		st.add_overlay(entry[0], _wall_arrays(pos, mesh["nrm"], mesh["col"], uv, uv2))
+		_emit_section_entrance(st, entry[0], entry[1])
 	_section_entries.clear()
+
+
+## File fitted entrance meshes with the section's wall tile.
+func _emit_section_entrance(st: Chunked, host: Vector2i, mesh: Dictionary) -> void:
+	var pos: Array = mesh["pos"]
+	var uv := []
+	var uv2 := []
+	uv.resize(pos.size())
+	uv2.resize(pos.size())
+	uv.fill(SOLID_WALL_UV)
+	uv2.fill(SOLID_WALL_STYLE)
+	st.add_overlay(host, _wall_arrays(pos, mesh["nrm"], mesh["col"], uv, uv2))
 
 
 ## Parapets or other roof mesh near the wall's eave take precedence. Triangles set
@@ -17418,6 +17545,8 @@ func _finish_wall_relief(walls: Chunked, neon_rows: Array[Array]) -> void:
 		_index_relief_sign(row[1])
 	_reserve_venue_signs()
 	_reserve_chain_fronts()
+	if _street_rows != null:
+		_street_rows.reserve_relief(_index_relief_sign)
 	var tiles := {}
 	for job in _relief_jobs:
 		var key: Vector2i = job[0]
@@ -17483,11 +17612,8 @@ func _finish_wall_relief(walls: Chunked, neon_rows: Array[Array]) -> void:
 ## The bars' and shops' own names hang on walls that the running game finds with rays, after this build.
 ## tools/survey_venue_signs.gd writes those places down, so that no bay or belt covers a name.
 func _reserve_venue_signs() -> void:
-	var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
-	if not rows is Dictionary:
-		return
-	for id: String in rows:
-		var r: Array = rows[id]
+	for id: String in _venue_signs:
+		var r: Array = _venue_signs[id]
 		var n := Vector3(r[2], 0.0, r[3]).normalized()
 		_index_relief_sign(Transform3D(Basis(Vector3(n.z, 0.0, -n.x) * float(r[4]), Vector3.UP * 0.01, n), Vector3(r[0], r[5], r[1])))
 
@@ -17537,8 +17663,11 @@ func _relief_wall(relief: GDScript, a: Vector2, dir: Vector2, length: float, n: 
 		style: float, eave: float, plaster: Color, house_at: Vector2, face := 0.0, plain := false, sectioned := false,
 		cornice := false, joined_section := false, section: RefCounted = null) -> Dictionary:
 	var signs := _relief_sign_spans(a, dir, length, n, level, face)
+	var replaced: Array[Vector2] = []
+	if _street_rows != null:
+		replaced = _street_rows.replaced_spans(a + n * face, dir, length, n)
 	var extra: Dictionary = relief.wall(a, dir, length, n, level, fit, style, eave, plaster, house_at, terrain_height, signs,
-			face, plain, sectioned, cornice, joined_section, section)
+			replaced, face, plain, sectioned, cornice, joined_section, section)
 	_relief_metres += length
 	_relief_counts += extra["counts"] as Vector4i
 	return extra
@@ -20960,6 +21089,8 @@ func _build_street_posts(material: Material) -> void:
 		if not _owns(at) or _posts.on_road(at) \
 				or _prop_room.taken(PropRoom.corners(at, 0.0, Vector2.ONE * RoadPosts.BOLLARD_RADIUS)):
 			continue  # in a lane, or in a trunk, a lamp or a fence that already closes the gap
+		if at.distance_to(FirstScene.KEBAB_PITCH) < FirstScene.KEBAB_PITCH_RADIUS:
+			continue
 		_prop_room.post(at, RoadPosts.BOLLARD_RADIUS)
 		var foot := Vector3(at.x, ground_height(at.x, at.y), at.y)
 		spots.append(Transform3D(Basis.IDENTITY, foot))
@@ -21195,15 +21326,23 @@ var _shop_dress: GDScript
 var _facade_sections: GDScript
 var _house_relief: GDScript
 var _blank_walls: GDScript
+var _venue_signs: Dictionary = {}
 
 
 ## The whole-city and streamed builders call this on the main thread at setup, before any
 ## sector worker. The prebuilt game opens the packed index without calling either setup.
-func _load_shop_dress() -> void:
+func _load_shop_dress(streamed := false) -> void:
 	_facade_sections = load("res://scripts/facade_sections.gd")
 	_house_relief = load("res://scripts/house_relief.gd")
 	_blank_walls = load("res://scripts/blank_walls.gd")
 	_shop_dress = load("res://scripts/ordinary_shop_dress.gd")
+	var survey: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
+	_venue_signs = survey if survey is Dictionary else {}
+	## The full outline can extend beyond a sector's margin. Read it before the worker starts.
+	if streamed and FileAccess.file_exists("res://map/centrum.json"):
+		var source: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+		if source is Dictionary:
+			_index_facade_outlines(source.get("buildings", []))
 
 
 func _note_sign_line(f: FacadeFront, a: Vector2, length: float, fit: Vector2, style: float, plaster: Color,
@@ -21230,7 +21369,7 @@ func _note_sign_line(f: FacadeFront, a: Vector2, length: float, fit: Vector2, st
 			"level": f.level, "storey": storey, "top": f.top - f.level + (60.0 if photo else 0.0),
 			"along": m, "awnings": awnings, "look": shop.look, "section": section,
 			"piers": piers - Vector2.ONE * m, "profile": f.profile, "wall_at": (a - f.a).dot(f.dir) + m,
-			"photo": photo,
+			"photo": photo, "front": f,
 		})
 
 
@@ -21275,6 +21414,78 @@ static func _sign_line(kit: GDScript, shop: Dictionary, word: String) -> Transfo
 	return sign
 
 
+## Compare the painted opening at its piers. Keep the whole ordinary frontage unless
+## the surveyed row takes part of the opening itself.
+func _resolve_row_shops(walls: Chunked, tiles: Rect2i) -> void:
+	if _sign_lines.is_empty():
+		return
+	var retained: Array[Dictionary] = []
+	for shop in _sign_lines:
+		var mid: Vector2 = shop.mid
+		var dir: Vector2 = shop.dir
+		var piers: Vector2 = shop.piers
+		var start := mid + dir * piers.x
+		var width := piers.y - piers.x
+		var covered: Array[Vector2] = []
+		if street_rows_near(start, start + dir * width):
+			covered = _street_rows.replaced_spans(start, dir, width, shop.normal)
+		if covered.is_empty():
+			retained.append(shop)
+			continue
+		var origin := Vector2.ONE * float(shop.wall_at)
+		(_row_shop_blanks.get_or_add(shop.front, []) as Array).append(piers + origin)
+		if _owns_shop_tile(tiles, mid):
+			_paint_row_shop_remainder(walls, shop, start, width, covered)
+			if street_row_audit.has(&"enabled"):
+				(street_row_audit.get_or_add(&"dropped", []) as Array).append(shop)
+	_sign_lines = retained
+
+
+## The base wall still carries the shader's painted shop. Cover its exposed pieces
+## with the same plaster in the wall batch, and keep the row's foreground face clear.
+func _paint_row_shop_remainder(walls: Chunked, shop: Dictionary, start: Vector2, width: float,
+		covered: Array[Vector2]) -> void:
+	covered.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	covered.append(Vector2(width, width))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: Vector2 = shop.normal
+	var dir: Vector2 = shop.dir
+	var normal := Vector3(n.x, 0.0, n.y)
+	var low := float(shop.level) - 0.08
+	var high: float = _shop_dress.wall_height(shop, shop.storey)
+	var from := 0.0
+	var previous := _uv2
+	var painted := false
+	_uv2 = Vector2(Landmarks.M_STONE, -1.0)
+	for span in covered:
+		if span.x > from + 0.001:
+			var a := start + dir * from + n * 0.02
+			var b := start + dir * span.x + n * 0.02
+			_quad(st, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, high, b.y),
+					Vector3(a.x, high, a.y), normal, shop.plaster)
+			painted = true
+		from = maxf(from, span.y)
+	_uv2 = previous
+	if not painted:
+		return
+	var arrays := st.commit_to_arrays()
+	var mid: Vector2 = shop.mid
+	var tile := Chunked.tile_of(Vector3(mid.x, 0.0, mid.y))
+	if walls.add_overlay(tile, arrays) and street_row_audit.has(&"enabled"):
+		shop["blank_wall"] = arrays
+
+
+## A blade occupies only its chosen pier and can be skipped independently of the shop.
+func _row_blocks_blade(shop: Dictionary, blade: Vector2) -> bool:
+	if _street_rows == null or not blade.is_finite():
+		return false
+	var width: float = _shop_dress.BLADE_WIDTH
+	var dir: Vector2 = shop.dir
+	var start: Vector2 = shop.mid + dir * (blade.x - width * 0.5)
+	return street_rows_near(start, start + dir * width) and not _street_rows.replaced_spans(start, dir, width, shop.normal).is_empty()
+
+
 ## Wall details and neon both use the fitted shop row. Neon uses the existing shared batch;
 ## boards and blades go into the wall mesh at the shop's tile, including on a sector edge.
 func _neon_rows(walls: Chunked, marks, keep: Array, wall_tiles: Rect2i) -> Array[Array]:
@@ -21286,8 +21497,7 @@ func _neon_rows(walls: Chunked, marks, keep: Array, wall_tiles: Rect2i) -> Array
 	if _relief_roads.is_empty():
 		var source := index_data if _in_sector else data
 		_relief_roads = _carriage_cells(source.get("roads", []))
-	var venue_data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
-	var venues: Array = venue_data.values() if venue_data is Dictionary else []
+	var venues := _venue_signs.values()
 	var shops: Array[Dictionary] = []
 	for shop in _sign_lines:
 		var at: Vector2 = shop.mid
@@ -21300,6 +21510,8 @@ func _neon_rows(walls: Chunked, marks, keep: Array, wall_tiles: Rect2i) -> Array
 			continue
 		shops.append(shop)
 	_sign_lines.clear()
+	if street_row_audit.has(&"enabled"):
+		street_row_audit[&"shops"] = shops
 	var kit := _shop_dress
 	kit.colour_shops(shops)
 	var anchors := _neon_anchors(kit, marks, keep)
@@ -21331,7 +21543,7 @@ func _neon_rows(walls: Chunked, marks, keep: Array, wall_tiles: Rect2i) -> Array
 					break
 		if sign != Transform3D():
 			neons_by_shop[i] = [word, sign]
-	var fixed := _fixed_neon_words(marks, venue_data)
+	var fixed := _fixed_neon_words(marks, _venue_signs)
 	neons_by_shop = kit.unique_neons(shops, neons_by_shop, fixed)
 	for i: int in neons_by_shop:
 		var word: String = neons_by_shop[i][0]
@@ -21378,6 +21590,10 @@ func _neon_rows(walls: Chunked, marks, keep: Array, wall_tiles: Rect2i) -> Array
 			continue
 		if not has_neon and pick < 0.57 and trade >= 0 and trade < kit.PRIMARY_WORDS and not shop.photo:
 			blade = kit.blade_foot(shop, terrain_height, seed < 0.5)
+			if _row_blocks_blade(shop, blade):
+				blade = Vector2.INF
+			elif blade.is_finite() and street_row_audit.has(&"enabled"):
+				shop["drawn_blade"] = blade.x
 		# Apply the flower display only to a shop whose actual sign sells flowers.
 		var florist: bool = neons_by_shop[i][0] == "KWIATY" if has_neon else trade >= 0 and trade % kit.WORDS_PER_SECTOR == 3
 		if not florist and shop.kind == 3:
@@ -21793,6 +22009,8 @@ func _build_props() -> void:
 	_station_bins = _free_station(&"bin", _station_bins)
 	_use_tree_room(data.get("trees3d", []))  # its outlines of the houses, for `_prop_ground`
 	benches = _prop_room.settle(&"bench", _bench_rows(_open_prop_rows(benches, plots)), _prop_ground)
+	if _street_rows != null:
+		benches = _street_rows.clear_benches(benches)
 	var split := _split_chopin_benches(benches)
 	_props(_shared["bench"], metal, split[0], 0.0, none, true, [], _station_benches, &"prop", 1)
 	_props(_shared["bench_chopin"], metal, split[1], 0.0, none, true)
@@ -21821,7 +22039,7 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
-	StreetAds.build(self, shelters)
+	StreetAds.build(self, shelters, _marks.ad_wall_ground)
 
 
 ## The tram stops' own benches and bins that don't stand in a lamp or a fence, filed so that the map's keep off them.
@@ -21832,7 +22050,8 @@ func _free_station(kind: StringName, spots: Array[Transform3D]) -> Array[Transfo
 		var yaw := atan2(t.basis.z.x, t.basis.z.z)
 		if not _prop_room.taken(PropRoom.corners(at, yaw, PropRoom.HALF[kind] - Vector2.ONE * 0.06)):
 			_prop_room.box(kind, at, yaw)
-			out.append(t)
+			if kind != &"bench" or _street_rows == null or not _street_rows.bench_at(at, yaw):
+				out.append(t)
 	return out
 
 

@@ -2049,6 +2049,7 @@ func _build_life(data: Dictionary, world: Node3D, promo_script: GDScript) -> voi
 	walkers.weather = weather
 	world.add_child(walkers)
 	await walkers.setup(map, cam, traffic, data, Exposure.place_owner_seed(1611, 11))
+	walkers.reserve(&"kebab_pitch", Crowds.FirstScene.KEBAB_PITCH, Crowds.FirstScene.KEBAB_PITCH_RADIUS)
 	await LoadYield.tick("walkers.setup")
 	if flags.solo_site != "":
 		walkers.visible = false  # a landmark alone (--solo): no people either

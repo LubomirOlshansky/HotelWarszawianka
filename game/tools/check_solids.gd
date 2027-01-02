@@ -384,7 +384,9 @@ const TOTAL := 43589
 ## own outline instead of LoD2's many-sided one; the garage ramps' hoods add a few faces. Measured on the join with main.
 ## 2027-01-02 (map batch 5, #2375): +2938 (42969 -> 45907), the kerbside cars of street_cars.json are written again
 ## (batch 3 foresaw about 2950). `--record` on a fresh bake of the join.
-const TOTAL_TYPED := 45907
+## 2027-01-02 (street rows, PR 2378, joined with #2375): +440 (45907 -> 46347), landmark faces in (-2, 0): the fronts of Wars, Sawa
+## and Junior and Pasaż Wiecha's stair towers stand out and are solid. By class on a fresh full bake, both paths equal.
+const TOTAL_TYPED := 46347
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

@@ -27,6 +27,8 @@ const M_GLASS := 12.0
 const M_LIT := M_PAVILION + 0.875
 const M_COOL := M_PAVILION + 0.9375
 const M_DARK := M_PAVILION + 0.96875
+## The taller of the two Świętokrzyska M2 vents, on the Marszałkowska side of the square.
+const SWIETOKRZYSKA_VENT := Vector2(-1072.5, -103.8)
 
 const GLASS := Color(0.22, 0.29, 0.33)
 const STEEL := Color(0.27, 0.29, 0.31)
@@ -214,7 +216,11 @@ static func build(mb, st, use: String, poly: PackedVector2Array, ground: float, 
 			_frame(mb, st, poly, top - 1.3, top - 0.25, wall, 0.3)
 			_slab(mb, st, poly, 0.08, top - 0.25, top, roof)
 			if front >= 0 and h > 3.4:
-				_leaf(mb, st, Face.new(poly, front), 0.0, 0.95, ground + 0.02, ground + 2.05, wall.darkened(0.3))
+				var lane := Face.new(poly, front)
+				_leaf(mb, st, lane, 0.0, 0.95, ground + 0.02, ground + 2.05, wall.darkened(0.3))
+				if Geometry2D.is_point_in_polygon(SWIETOKRZYSKA_VENT, poly):
+					_vent_grille(mb, st, lane, top)
+					_vent_grille(mb, st, Face.new(poly, posmod(front - 1, poly.size())), top)
 		"metro_vent_tower":
 			# The louvred vent towers (the round slatted ones by Stadion Narodowy): slats all the way up.
 			_prism(mb, st, poly, ground - 0.4, ground + 0.4, wall.darkened(0.3), M_STONE, h)
@@ -285,6 +291,17 @@ class Face:
 	func at(u: float, y: float, d: float) -> Vector3:
 		var p := mid + along * u + out * d
 		return Vector3(p.x, y, p.y)
+
+
+## A dark air opening with steel blades beneath the existing cap.
+static func _vent_grille(mb, st, face: Face, top: float) -> void:
+	var half := face.length * 0.5 - 0.32
+	var sill := top - 2.42
+	_pane(mb, st, face, -half, half, sill, top - 0.35, 0.045, STEEL)
+	_pane(mb, st, face, -half + 0.10, half - 0.10, sill + 0.10, top - 0.45, 0.065, Color("#20252a"))
+	for i in 8:
+		var y := sill + 0.19 + i * 0.23
+		_pane(mb, st, face, -half + 0.10, half - 0.10, y, y + 0.09, 0.085, Color("#60666a"))
 
 
 ## A flat piece on a wall, from u0 to u1 along it and y0 to y1 up, `d` metres proud of it.
