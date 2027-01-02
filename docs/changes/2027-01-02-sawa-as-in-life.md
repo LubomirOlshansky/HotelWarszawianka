@@ -4,6 +4,7 @@
 - Sawa’s shopfronts sit in a dark glass band by day and light up after dusk. ROSOMAK comes before KROMKA, and TRZY PASKI has a lit running boot display.
 - The link has recessed gift windows and a clearer TAK MAKS sign at night. The small PÓŁ CENY sign sits below the Christmas lights.
 - Two warm rooms show behind the TAK MAKS glass at night. A red frame lights all the way around the link, and the entrance has a lit double door. TRZY PASKI's ceiling and back wall light up white.
+- TAK MAKS has a clearer entrance sign and a mannequin in the lit window beside the door. TRZY PASKI has higher shelves, bright clothes and a warm till. More shoppers gather along the pavement.
 
 ## Backlog
 
@@ -22,6 +23,7 @@
 - fixed: The link’s street-side returns have charcoal rooms and low warm strips. The 2.88 m bay facing the south approach has a recessed gift display. Dark upper panes and four small warm lights set off the white TAK MAKS lettering, with room beside the last S.
 - fixed: The TRZY PASKI backing and coloured shoe fronts get about half again as much night glow from 72 to 98 m. PÓŁ CENY’s heavy white letters sit on the red portal lintel, with 0.27 m between the signboard and the longest icicle.
 - fixed: The black jamb on the northbound approach is now a clothes display beside the recessed TAK MAKS doors. The flanks have cooler, dimmer glazing, and TRZY PASKI's back wall and fixtures give about twice their previous night light from 72 to 98 m.
+- fixed: The small TAK MAKS sign clears the entrance recess. The upper rooms now show a faint warm trace at night, and the three-bar panels have a grey-brown daytime backing.
 
 ## Evidence
 
@@ -32,4 +34,5 @@
 - The final ground-floor pass uses the existing building, campaign and ground batches. The local terrain check counts 42,334 building, 14 prints, 814 fringe and 6,830 granite triangles, for 49,992 total. The local granite count is higher than the earlier 5,926 with the same paving code. The same-map build adds 299 building triangles.
 - The link, night displays and lintel follow-up measures 43,511 triangles on flat ground, up 299 from 43,212. The site still uses four building mesh tiles.
 - The recessed entrance and night lighting measure 44,059 triangles on flat ground, up 548 from 43,511. The site uses the same four building mesh tiles.
+- The 72–120 m pass adds 164 building triangles in the same four tiles. Rays to all seven letters on the small TAK MAKS sign cleared the built DTC mesh from 22 m out and 5 m above street grade, at 25 m north of the sign, directly in front and 25 m south.
 - Lamp locations came from `game/map/centrum.json` and the lamp trailer in `game/map/lights.bin`, through `MapBuilder.lamps_in`. The two posts on this kerb are at x,z (−904.4, 227.3) and (−895.1, 253.3), at 69.65 m and 97.26 m along the façade. The trailer adds no posts by the relocated trees. The moved trees are 3.59 m from the nearest drum and 1.80 m from the nearest lamp respectively.

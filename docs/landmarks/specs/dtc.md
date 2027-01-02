@@ -177,13 +177,14 @@ along Marszałkowska from the north corner. The shop data still uses the strip s
 where 106 m equals 103.1 m of façade. On the mapped street ROSOMAK spans about 37–43 m
 and KROMKA follows at 43–47 m. PÓŁ CENY has display bays either side of that pair.
 
-The latest driving review passed five of six sections and flagged the 100–120 m ground floor.
-The September 2024 and November 2026 photos show two warm rooms behind the link glass and
-a recessed entrance under the red canopy. The TAK MAKS double door is 2.36 m wide and 2.50 m
-back. Its small sign sits above the leaves and a lit strip runs from the threshold to the
-pavement. Clothes turn into the recess on both sides, including the jamb seen first on the
-northbound kerb approach. The car walls follow the displays and recessed shopfront.
-Upstairs each floor has an amber-beige back, dimmer room edges and two ceiling-light rows.
+The last driving review passed five of six sections and flagged the 100–120 m ground floor.
+The September 2024 and November 2026 photos show a recessed entrance below the red canopy
+and nearly black upper glass with a faint warm trace of two rooms. The TAK MAKS double door
+is 2.36 m wide and 2.50 m back. The small sign hangs at the recess mouth, 0.55 m south of the
+door centre. A lit strip runs from the threshold to the pavement. The display immediately
+north of the door has its own pale back wall, ceiling light and mannequin. Clothes also
+turn into the recess on both sides. The car walls follow the displays and recessed shopfront.
+Upstairs the amber room backs use 0.03–0.07 linear gain, with two rows of small ceiling points.
 Dark mullions and the dark slab separate the glow. The white TAK MAKS letters sit in front
 of the glazing with at least 0.35 m clearance to the red frame, which lights on all four sides.
 
@@ -195,10 +196,10 @@ of the glazing with at least 0.35 m clearance to the red frame, which lights on 
 | 34–45.5 | Blue-grey clear bays, pale slab edges, short white lights and red sales floors after dark | Wide white-and-red ROSOMAK first, then green KROMKA |
 | 45.5–58 | Scarlet PÓŁ CENY campaign, illustrated pigeon | KROMKA gives way to clothes rails and the red PÓŁ CENY entrance at 52, with two lit picture panels and white lettering on the lintel |
 | 58–71 | Pale green frost by day, almost black at night | Advertising column around 60, then the first TRZY PASKI sports bays |
-| 71–86 | Flat charcoal field, three wide diagonals cropped at the bottom | Wide TRZY PASKI panes, shoes on white steps, one tree near 80 |
-| 86–99 | Blue-grey clear bays with two lines of white letters | A lit 2.4 × 1.4 m shoe screen, grey backing and shoe displays with a stronger night lift, 0.62 m shop capitals and three slanted bars beside the entrance |
-| 99–106 | Frosted glass meets the south return and the cool, dim link flank | Glazed displays beside the link. The southernmost tree's seat turns across the kerb to clear the oval planter |
-| 106–121 | Blue-grey by day, two warm rooms after dusk. White TAK MAKS letters sit inside the 0.25 m lit red frame | Recessed double glass door, clothes rails, lit threshold and low planted bowls out front |
+| 71–86 | Grey-brown field by day (#6f6861), nearly black at night, with the three wide diagonals cropped at the bottom | Pale transoms, stocked shelves, colour blocks of clothes and four shoppers on the pavement near 78 mapped metres |
+| 86–99 | Blue-grey clear bays with two lines of white letters | A lit 2.4 × 1.4 m shoe screen, pale shelves with shoes and boxes, a warm till, 0.62 m shop capitals and three slanted bars beside the entrance |
+| 99–106 | Frosted glass meets the south return and the cool, dim link flank | Lit displays at the arcade return and beside the link. The southernmost tree's seat turns across the kerb to clear the oval planter |
+| 106–121 | Blue-grey by day, near-black glass with a faint warm trace after dusk. White TAK MAKS letters sit inside the 0.25 m lit red frame | Canopy sign, recessed double door and lit clothes bays. Two groups of four shoppers, with one walking along the glass |
 
 The opaque clear bays show two shallow sales floors with blue-grey backs, pale edges and
 columns. Two rows of white ceiling lights show in each floor. The frost uses four rows of
@@ -209,12 +210,12 @@ return. Pavilion fittings rise only where their full footprint fits. A closed ri
 the link's lower west roof to its passage-side cap, 0.85 m higher.
 
 The shop fronts sit 4.65 m back under a dark soffit with round downlights, a high transom
-and pale piers. From the north corner to 72 mapped metres their backs and reveals read as
-one charcoal band by day, with slight changes in hue. The night-only faces use the old room
-swatches with the lamp mode scaled to the existing membrane glow. From 72 to 98 mapped metres,
-TRZY PASKI's back wall and ceiling read white at night, with about twice the previous
-emission at the wall and fixtures. The coloured shoe fronts, dark plinths and pale soles
-retain their tones. Its screen uses flat coloured quads in the building mesh
+and pale piers. North of TRZY PASKI the backs and reveals read as a charcoal band by day,
+with slight changes in hue. Across the 62–101.5 m sports shop the lighter transoms and
+backing expose four levels of supported shelves, with shoes and boxes reaching head height.
+Bright clothing racks break up the shoe displays. After dusk the back wall lights between
+the shelves, small bright points dot the ceiling, and the till wall warms the southern end.
+The screen uses flat coloured quads in the building mesh
 and shows a zebra crossing and a running boot. The north-east return has a continuous shop-height
 display across the old 4.90 m closure and adjoining 1.42 m pier, under the soffit and above the plinth.
 Entrances are spaced about 8–10 m along the department stores, with closer pairs between
@@ -355,9 +356,9 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 | letters | Sawa's shop and upper names | White tenant strokes, with red lettering on the pale ROSOMAK lightbox | Day and night | Font triangles in the shared building mesh |
 | screen | North stair advertising drum and TRZY PASKI window | Orange boar, star and type blocks on the drum. A crossing and a running boot in the sports window | Day and night | Existing M_PAVILION and M_MEMBRANE faces |
 | edges | TAK MAKS upper frame and Sawa's soffit fringe | Saturated red over the full perimeter and white Christmas drops | Night, with the white drops only during Christmas | M_NIGHT_LAMP on the surround, switched fringe in the opaque campaign draw |
-| lobby | TAK MAKS upper glass | Two amber-beige rooms, back walls about one third as bright as the white letters at their centres, dark pane grid and slab | Dusk through dawn | M_NIGHT_LAMP on the room surfaces, M_LAMP on the word |
-| lobby | TAK MAKS ground floor and link flanks | Warm entrance leaves and threshold, cool subdued flank panes and clothes displays | Dusk through dawn | Existing M_STONE, M_MEMBRANE and M_NIGHT_LAMP |
-| lobby | TRZY PASKI, 72–98 m | White back wall and ceiling, dark plinths and coloured goods | Dusk through dawn | M_NIGHT_LAMP over the day finishes |
+| lobby | TAK MAKS upper glass | Faint amber room backs, dark pane grid and slab, small ceiling points | Dusk through dawn | M_NIGHT_LAMP on the room surfaces, M_LAMP on the word |
+| lobby | TAK MAKS ground floor and link flanks | Warm entrance leaves and threshold, lit clothes bays, cool subdued flank panes | Dusk through dawn | Existing M_STONE, M_MEMBRANE and M_NIGHT_LAMP |
+| lobby | TRZY PASKI, 62–101.5 m | Bright wall behind the shelves, paired ceiling points and a warm till wall | Dusk through dawn | M_NIGHT_LAMP over the day finishes |
 
 By day and in rain: the frosted west panes read pale green-blue by day and near-black green
 at night. The dark west soffit frames the warm shop light and the wet pale pavement.
@@ -386,6 +387,10 @@ The recessed entrance and night lighting bring DTC to 44,059 triangles on flat g
 an increase of 548. The site still uses four building mesh tiles and the existing shader modes.
 On the city's terrain the count is 43,181 building triangles, 14 prints, 814 fringe triangles
 and 6,830 granite triangles, for 50,839 total.
+
+The 72–120 m pass adds 164 building triangles. DTC measures 44,223 triangles on flat ground
+and 51,003 on the city's terrain including the prints, fringe and granite. The four building
+tiles and the pavement crowd cell keep their existing surfaces.
 
 ## 8. Parts table
 
