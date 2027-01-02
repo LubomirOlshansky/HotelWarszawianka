@@ -35,8 +35,9 @@ const CASE_FOOT := 0.6
 const CASE_DEPTH := 0.12
 ## The shelter's poster end (map_builder.gd's shelter mesh): the case's middle and the picture over both faces.
 const SHELTER_AT := Vector3(2.08, 1.32, 0.1)
-const SHELTER_FACE := 0.088
-const SHELTER_PICTURE := Vector2(1.11, 1.66)
+## The deepest lit strip in FurnitureModels.shelter is 0.35 m deep and the widest face is 1.14 m wide.
+const SHELTER_FACE := 0.35 * 0.5 + 0.008
+const SHELTER_PICTURE := Vector2(1.16, 1.66)
 
 
 ## One sector's triangles.
@@ -144,9 +145,10 @@ static func case(t: Tile, xf: Transform3D, ad: int) -> void:
 				cell(ad if side > 0 else ad + 3))
 
 
-## The pictures on a shelter's poster end; `xf` is the shelter's own transform.
-static func shelter_pictures(t: Tile, xf: Transform3D) -> void:
-	var ad := posmod(roundi(xf.origin.x * 3.0) + roundi(xf.origin.z * 7.0), POSTERS)
+## The pictures on a shelter's poster end. The original map row keeps its atlas choice after a platform snap.
+static func shelter_pictures(t: Tile, xf: Transform3D, mapped_at := Vector2.INF) -> void:
+	var at := Vector2(xf.origin.x, xf.origin.z) if mapped_at == Vector2.INF else mapped_at
+	var ad := posmod(roundi(at.x * 3.0) + roundi(at.y * 7.0), POSTERS)
 	for side: int in [1, -1]:
 		var n := xf.basis.x * side
 		t.face(xf * (SHELTER_AT + Vector3(SHELTER_FACE * side, 0.0, 0.0)), n, SHELTER_PICTURE.x, SHELTER_PICTURE.y,
@@ -204,13 +206,11 @@ static func build(map, shelters: Array, wall_ground := {}) -> void:
 	for i in range(0, shelters.size() - 2, 3):
 		var x := float(shelters[i])
 		var z := float(shelters[i + 1])
-		if only and sector_of(x, z) != key:
+		var xf: Transform3D = map.shelter_transform(x, z, float(shelters[i + 2]))
+		var sector := sector_of(xf.origin.x, xf.origin.z)
+		if only and sector != key:
 			continue
-		var y: float = map.terrain_height(x, z)
-		var top: float = map.platform_top(x, z)
-		if not is_nan(top):
-			y = maxf(y, top)
-		shelter_pictures(_tile(tiles, sector_of(x, z)), Transform3D(Basis(Vector3.UP, float(shelters[i + 2])), Vector3(x, y, z)))
+		shelter_pictures(_tile(tiles, sector), xf, Vector2(x, z))
 	for row: Array in map._ad_cases:
 		var x := float(row[0])
 		var z := float(row[1])
