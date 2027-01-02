@@ -83,6 +83,9 @@ const STREET_EXIT := 30.0
 ## The walkers move this often (s), while the dawn crowd is near the view.
 const WALK_TICK := 0.1
 const QUEUE_GAP := 0.7
+## A loose street queue needs room for each turned figure to read from the driver's view.
+const TREND_GAP := 0.90
+const TREND_JITTER := 0.06
 ## Seconds between two rewrites of a crowd's size (vision 4.5: "rewritten every 20-40 s").
 const REWRITE := Vector2(20.0, 40.0)
 ## The door: one rejection every 30-60 s with a queue of DOOR_MIN or more on screen.
@@ -2057,7 +2060,8 @@ func _place_site(s: Dictionary) -> void:
 					line.append(v - out * maxf(w * 0.5 - 0.45, 0.0))
 			s["door"] = door
 			s["out"] = out
-			s["line"] = _resample(line, QUEUE_GAP, int(s["max"]) * 2 + 2)
+			var gap := TREND_GAP if s["kind"] == "trend" else QUEUE_GAP
+			s["line"] = _resample(line, gap, int(s["max"]) * 2 + 2)
 		"steps":
 			_place_steps(s)
 		"plan_c", "chill", "office":
@@ -2091,8 +2095,9 @@ func _place_gate(s: Dictionary) -> void:
 	if s.has("out"):
 		out = s["out"]  # a gate that says which way is the street (SYRENKA: the along runs the other way)
 	var line := PackedVector2Array()
+	var gap := TREND_GAP if s["kind"] == "trend" else QUEUE_GAP
 	for k in int(s["max"]) * 2 + 2:
-		line.append(gate + out * float(s.get("out_m", SMOLA_OUT)) + along * (float(s.get("start", 2.2)) + k * QUEUE_GAP))
+		line.append(gate + out * float(s.get("out_m", SMOLA_OUT)) + along * (float(s.get("start", 2.2)) + k * gap))
 	s["door"] = gate + out * 0.6
 	s["out"] = out
 	s["line"] = line
@@ -2900,7 +2905,7 @@ func _figures(s: Dictionary) -> Array:
 			# Loop MW-4: the trend's queue, bright clothes, nobody at the door.
 			var line: PackedVector2Array = s["line"]
 			for k in mini(n, line.size() - 1):
-				var p := line[k] + Vector2(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.12))
+				var p := line[k] + Vector2(rng.randf_range(-TREND_JITTER, TREND_JITTER), rng.randf_range(-TREND_JITTER, TREND_JITTER))
 				var to := (line[maxi(k - 1, 0)] - line[k + 1]).normalized()
 				var shirt := Color(BRIGHT[rng.randi() % BRIGHT.size()])
 				if str(s["id"]) in GELATO and (_month_now >= 11 or _month_now <= 3):

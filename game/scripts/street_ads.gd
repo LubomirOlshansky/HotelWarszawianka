@@ -33,8 +33,9 @@ const CASE_FOOT := 0.6
 const CASE_DEPTH := 0.12
 ## The shelter's poster end (map_builder.gd's shelter mesh): the case's middle and the picture over both faces.
 const SHELTER_AT := Vector3(2.08, 1.32, 0.1)
-const SHELTER_FACE := 0.088
-const SHELTER_PICTURE := Vector2(1.11, 1.66)
+## The widest lit strip is 0.35 m deep. Leave 8 mm over each face of it.
+const SHELTER_FACE := 0.183
+const SHELTER_PICTURE := Vector2(1.16, 1.66)
 
 
 ## One sector's triangles.

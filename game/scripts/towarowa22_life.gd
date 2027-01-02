@@ -11,6 +11,7 @@ extends "res://scripts/place.gd"
 ## Props are the shared ones (props.gd); nothing here names a brand.
 
 const Props := preload("res://scripts/props.gd")
+const ParkLife := preload("res://scripts/park_props_life.gd")
 
 ## The quarter's street grid (landmarks/towarowa.gd TQ_O, TQ_S, TQ_T): `s` from Pańska to
 ## Srebrna, `t` from Towarowa to Miedziana.
@@ -144,15 +145,15 @@ func build() -> void:
 				Props.add_cafe_set(st, xf, Color(CANOPIES[k % CANOPIES.size()]))
 				# Two chairs at local z = -0.6 and +0.6: people in two of three sets.
 				if k % 4 != 3:
-					_seated(st, xf, Vector3(0.0, 0.0, -0.6), k, false)
+					_seated(st, xf, Vector3(0.0, 0.0, -0.575), k, true, 0.46)
 				if k % 4 != 1:
-					_seated(st, xf, Vector3(0.0, 0.0, 0.6), k + 5, true)
+					_seated(st, xf, Vector3(0.0, 0.0, 0.575), k + 5, false, 0.46)
 			"bench":
 				Props.add_long_bench(st, xf, float(item[4]))
 				if count % 2 == 0:
 					_seated(st, xf, Vector3(-0.5, 0.0, -0.05), count, false)
 					if float(item[4]) > 2.8:
-						_seated(st, xf, Vector3(0.45, 0.0, -0.05), count + 3, true)
+						_seated(st, xf, Vector3(0.45, 0.0, -0.05), count + 3, false)
 			"planter":
 				_bed(st, xf, Color(item[4]))
 			"heater":
@@ -162,7 +163,7 @@ func build() -> void:
 			"dock":
 				Props.add_bike_dock(st, xf, int(item[4]))
 			"stand":
-				_person(st, xf, int(item[4]), 1.0)
+				_person(st, xf, int(item[4]))
 		count += 1
 	_park_seats(st)
 	pour(st, true, "Towarowa22Life")
@@ -177,20 +178,20 @@ func _bed(st: SurfaceTool, xf: Transform3D, flower: Color) -> void:
 		Props._xbox(st, xf, Vector3((k - 2) * 0.55, 0.9, 0.0), Vector3(0.3, 0.26, 0.4), flower)
 
 
-## One person (props.gd's, 84 triangles) at `xf`, shirt `k`, scaled `h` tall (1.0 standing).
-func _person(st: SurfaceTool, xf: Transform3D, k: int, h: float) -> void:
-	var b := xf.basis * Basis.from_scale(Vector3(PERSON, PERSON * h, PERSON))
+## One standing person at `xf`, dressed in the quarter's colours.
+func _person(st: SurfaceTool, xf: Transform3D, k: int) -> void:
+	var b := xf.basis.scaled(Vector3.ONE * PERSON)
 	Props.add_person(st, Transform3D(b, xf.origin), Color(SHIRTS[k % SHIRTS.size()]), Color(TROUSERS[k % TROUSERS.size()]))
 
 
-## A person sitting at a chair or on a bench: the standing figure squashed to 0.64 and set so the
-## hips meet the seat (0.46 m); `flip` turns them to face the other way across the table.
-func _seated(st: SurfaceTool, xf: Transform3D, off: Vector3, k: int, flip: bool) -> void:
+## Sit with the thighs above the seat and the shins past its front. Café chairs face the table.
+func _seated(st: SurfaceTool, xf: Transform3D, off: Vector3, k: int, flip: bool, seat := 0.48) -> void:
 	var f := xf
-	f.origin += xf.basis * off + Vector3.UP * 0.1
+	f.origin += xf.basis * off
 	if flip:
 		f.basis = xf.basis * Basis(Vector3.UP, PI)
-	_person(st, f, k + 3, 0.64)
+	var colour := k + 3
+	ParkLife.add_seated(st, f, Color(SHIRTS[colour % SHIRTS.size()]), seat, Color(TROUSERS[colour % TROUSERS.size()]))
 
 
 ## The park's benches beside the winding paths, facing them, and the lamps between.

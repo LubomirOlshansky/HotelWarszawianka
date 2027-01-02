@@ -2149,13 +2149,14 @@ static func add_tram_shelter(st: SurfaceTool, xf: Transform3D) -> void:
 		_xbox(st, xf, Vector3(x, 1.25, 0.78), Vector3(0.09, 2.5, 0.09), red)
 	_xbox(st, xf, Vector3(-1.95, 1.25, -0.42), Vector3(0.07, 2.5, 0.07), red)
 	# The network map in the back, and the poster case at the end: a sun over a two-tone ground.
+	# LIT_SIGN keeps its own colours at night; a window's tag makes the whole case one pale sheet.
 	_xbox(st, xf, Vector3(0.95, 1.3, 0.79), Vector3(0.9, 1.24, 0.05), graphite)
 	_xbox(st, xf, Vector3(0.95, 1.3, 0.79), Vector3(0.8, 1.12, 0.13), Color("#e7e4d6"))
 	_xbox(st, xf, Vector3(0.95, 1.42, 0.79), Vector3(0.5, 0.05, 0.21), Color("#3f74b5"))
 	_xbox(st, xf, Vector3(1.95, 1.2, 0.12), Vector3(0.14, 1.95, 1.3), graphite)
-	_xbox(st, xf, Vector3(1.95, 1.28, 0.12), Vector3(0.22, 1.55, 1.13), Color("#e8603f"), LIT_WINDOW)
-	_xbox(st, xf, Vector3(1.95, 0.74, 0.12), Vector3(0.3, 0.42, 1.05), Color("#27566f"), LIT_WINDOW)
-	_xbox(st, xf, Vector3(1.95, 1.54, 0.12), Vector3(0.3, 0.5, 0.5), Color("#f1e7cf"), LIT_WINDOW)
+	_xbox(st, xf, Vector3(1.95, 1.28, 0.12), Vector3(0.22, 1.55, 1.13), Color("#e8603f"), Models.LIT_SIGN)
+	_xbox(st, xf, Vector3(1.95, 0.74, 0.12), Vector3(0.3, 0.42, 1.05), Color("#27566f"), Models.LIT_SIGN)
+	_xbox(st, xf, Vector3(1.95, 1.54, 0.12), Vector3(0.3, 0.5, 0.5), Color("#f1e7cf"), Models.LIT_SIGN)
 	_xbox(st, xf, Vector3(-0.2, 0.46, 0.5), Vector3(2.2, 0.06, 0.38), Color("#8a6a45"))
 	for x: float in [-1.1, 0.7]:
 		_xbox(st, xf, Vector3(x, 0.22, 0.5), Vector3(0.06, 0.44, 0.3), graphite)

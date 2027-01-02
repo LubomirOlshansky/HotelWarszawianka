@@ -6,6 +6,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_street_details.gd
 
 const StreetDetails := preload("res://scripts/street_details.gd")
+const FirstScene := preload("res://scripts/first_scene.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const MAX_TRIS_CELL := 25000
 const KINDS := ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter",
@@ -48,6 +50,7 @@ func _torn_sides(draw: Callable) -> int:
 
 
 func _init() -> void:
+	_check_kerb_tubs()
 	var items := StreetDetails.load_items()
 	_expect(items.size() > 0, "street_details.json has no items")
 	_expect(items.size() <= StreetDetails.MAX_ITEMS, "%d items, over %d" % [items.size(), StreetDetails.MAX_ITEMS])
@@ -101,3 +104,47 @@ func _init() -> void:
 	else:
 		print("street_details: OK")
 		quit(0)
+
+
+## Keep the whole tub on the pavement, clear of the kerb slabs and the bus bay's paint.
+func _check_kerb_tubs() -> void:
+	var path := "res://map/centrum.json"
+	if not FileAccess.file_exists(path):
+		return
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for s: float in FirstScene.TUBS:
+		var centre := FirstScene.tub_at(s)
+		# The bowl is 1.7 m long and the bush can reach 0.74 m across the street frame.
+		var half := Vector2(FirstScene.TUB_SIZE.x * 0.5, 0.74)
+		var footprint := PackedVector2Array()
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			footprint.append(centre + corner.x * half.x * FirstScene.FRAME_S + corner.y * half.y * FirstScene.FRAME_T)
+		var closest := INF
+		for key: String in ["carriage", "kerbs", "markings"]:
+			for row: Dictionary in data[key]:
+				if key == "markings" and row["k"] not in ["stopzz", "stopkerb"]:
+					continue
+				var points: Array = row["p"]
+				var ring := PackedVector2Array()
+				for i in range(0, points.size(), 2):
+					ring.append(Vector2(points[i], points[i + 1]))
+				if key == "carriage" and Geometry2D.is_point_in_polygon(centre, ring):
+					closest = minf(closest, -half.y)
+				var margin := 0.0
+				if key == "kerbs":
+					margin = MapBuilder.KERB_W
+				elif key == "markings":
+					margin = maxf(MapBuilder.STOPZZ_W, MapBuilder.STOPKERB_W) * 0.5
+				for i in ring.size() if key == "carriage" else ring.size() - 1:
+					var a := ring[i]
+					var b := ring[(i + 1) % ring.size()]
+					if not Rect2(a, Vector2.ZERO).expand(b).grow(3.0).has_point(centre):
+						continue
+					if Geometry2D.is_point_in_polygon(a, footprint) or Geometry2D.is_point_in_polygon(b, footprint):
+						closest = minf(closest, -margin)
+					for j in footprint.size():
+						var c := footprint[j]
+						var e := footprint[(j + 1) % footprint.size()]
+						var pair := Geometry2D.get_closest_points_between_segments(a, b, c, e)
+						closest = minf(closest, pair[0].distance_to(pair[1]) - margin)
+		_expect(closest >= 0.05, "tub at %s: %.2f m clearance to asphalt, kerb or bus-stop paint" % [centre, closest])
