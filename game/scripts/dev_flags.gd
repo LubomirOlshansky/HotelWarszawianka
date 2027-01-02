@@ -68,6 +68,8 @@ var _flag_pitch := false
 ## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
 ## 3 the rising chase, 4 the top that follows, 5 behind, 6 inside, 7 high), over the saved one; -1 the saved one.
 var camera_view := -1
+## --near-cars=off keeps traffic's plain bodies behind the car, to compare the frame in one build;
+## --near-cars=log prints how many detailed cars were drawn.
 ## --glass=off|noblades|simple|debug exercises the cabin pane without changing weather.
 var glass := ""
 var zone_cap_flag := -1
@@ -313,6 +315,12 @@ var wedding_flag := ""
 ## on the timer), =loop (one after another), =0 (none), =on (on the timer in a test run too).
 var pursuit_flag := ""
 var motorcade_flag := ""
+## Road life (roof_cargo.gd): --roof=now or =<load> (a car with that on its roof at once, out of the beat), =0 (none), =on.
+var roof_flag := ""
+## Road life (kamikaze_taxi.gd): --kamikaze=now, =stop or =turn (one taxi after another, out of the beat), =0 (none), =on.
+var kamikaze_flag := ""
+## The streak for daring driving (daring.gd): --daring=0 (none), =on (in a test run too), =log (on, with a line for each thing).
+var daring_flag := ""
 var boar_crossing_flag := ""
 var elka_flag := -1.0
 var elka_stall := false
@@ -1561,6 +1569,12 @@ func parse_with(args: PackedStringArray) -> void:
 			pursuit_flag = arg.trim_prefix("--pursuit=")
 		elif arg.begins_with("--motorcade="):
 			motorcade_flag = arg.trim_prefix("--motorcade=")
+		elif arg.begins_with("--daring="):
+			daring_flag = arg.trim_prefix("--daring=")
+		elif arg.begins_with("--kamikaze="):
+			kamikaze_flag = arg.trim_prefix("--kamikaze=")
+		elif arg.begins_with("--roof="):
+			roof_flag = arg.trim_prefix("--roof=")
 		elif arg == "--elka=stall":
 			elka_stall = true
 		elif arg.begins_with("--elka="):
@@ -1711,6 +1725,10 @@ func parse_with(args: PackedStringArray) -> void:
 			free_roam = true
 		elif arg == "--garage-log":
 			garage_log = true
+		elif arg == "--near-cars=off":
+			preload("res://scripts/near_cars.gd").off = true
+		elif arg == "--near-cars=log":
+			preload("res://scripts/near_cars.gd").log_on = true
 		elif arg == "--film-car":
 			preload("res://scripts/models.gd").film_body = true  # videos only: film_car.gd's Bolonez
 		elif arg.begins_with("--upgrades="):

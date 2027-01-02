@@ -2049,7 +2049,10 @@ func _spots(c: Control, s: Vector2) -> Array:
 			high = top
 		return [[bottom, UP], [beside_low, UP]] if _card_bottom else [[high, DOWN], [beside, DOWN]]
 	if c == _challenge:
-		return [[bottom, UP], [beside_low, UP]]
+		# Behind the car and inside it the bottom centre is the player's own car and the road before it: the
+		# invitation stands where every other question does, on the right under the job's row.
+		var low := [[bottom, UP], [beside_low, UP]]
+		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y + _status.size.y + GAP * pt), DOWN]] + low if _street_speech else low
 	if c == _banner:
 		var mid := Vector2(cx - s.x * 0.5, _screen.y * 0.5 - s.y - 50.0 * pt)
 		return [[mid, UP], [mid, DOWN]]
@@ -9812,6 +9815,11 @@ func call_ok() -> bool:
 	return messages.call_ok()
 
 
+## A friend's call can't ring for a while yet, after a no (messages.gd `call_far`).
+func call_far() -> bool:
+	return messages.call_far()
+
+
 ## Callers with their own timing use the current driving context for ring admission.
 func ring_ok(over_order := false) -> bool:
 	messages.tick(0.0, context_now(), _kmh)
@@ -9922,7 +9930,8 @@ func _messages_tick(dt: float, covered := false) -> void:
 			messages.complete(_toast_item)
 	if _challenge.visible:
 		_cta_t += dt
-		_challenge.pivot_offset = _challenge.size * 0.5
+		# Beside the right edge it grows inwards, or the pop would leave the screen.
+		_challenge.pivot_offset = _challenge.size * Vector2(1.0 if _challenge.position.x > _safe.get_center().x else 0.5, 0.5)
 		var pop := clampf(1.0 - _cta_t / 0.35, 0.0, 1.0)
 		_challenge.scale = Vector2.ONE * (1.0 + 0.18 * pop * pop + 0.03 * (0.5 + 0.5 * sin(_cta_t * 5.0)))
 
