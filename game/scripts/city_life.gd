@@ -121,6 +121,10 @@ const GANG_CARS_R := 60.0
 ## A closed lane: seen this far ahead, and the first rider stops this far before it (m).
 const GANG_WORKS_LOOK := 26.0
 const GANG_WORKS_ROOM := 5.0
+## Past the clear depth of the picture: half the longest column and a little (m).
+const GANG_BEYOND := 12.0
+## A gang can start farther out than the other riders, so it is kept farther out too (m).
+const GANG_KEEP := 320.0
 const GANG_LEAN_OUT := 4.0
 const GANG_CIRCLE_R := 1.16
 const GANG_CIRCLE_T := 9.6
@@ -4896,7 +4900,7 @@ func _keep_mob(eye: Vector2) -> void:
 		if m.corn_crash != null:
 			continue
 		var ended := m.gang_ride != null and (m.s >= m.length - 2.0 or (_gang_stop < INF and m.go < 0.1))
-		if m.p2.distance_to(eye) > NEAR_R or ((old or ended or m.v <= 0.0) and not _seen(m)):
+		if m.p2.distance_to(eye) > (GANG_KEEP if m.gang_ride != null else NEAR_R) or ((old or ended or m.v <= 0.0) and not _seen(m)):
 			_mob.remove_at(i)
 			_full = true
 	if _mob.is_empty():
@@ -4971,10 +4975,22 @@ func _gang_tick_road(vp: Vector3, car2: Vector2, cv: Vector2, yaw: float, kmh: f
 	var speed := 4.9
 	if not toward and (not forced or kmh > 14.0):
 		speed = clampf(kmh / 3.6 - 1.3, 0.8, 6.0)
-	for k in (1 if forced else 5):
-		var dist := 45.0 if forced else 68.0 + 14.0 * k
+	var tries: Array[float] = [45.0]
+	if not forced:
+		tries = [68.0, 82.0, 96.0, 110.0, 124.0]
+		# A straight street shows all of those: the last try is past what this graphics level draws clearly.
+		if is_instance_valid(view) and view is Traffic:
+			var town := view as Traffic
+			var clear := (town.view_centre + town.view_ahead * town.birth_front - car2).dot(fwd) + GANG_BEYOND
+			if clear > 124.0:
+				tries.append(clear)
+	for dist in tries:
 		var hit := graph.snap(car2 + fwd * dist, 21.0, fwd, false, true, true, true, vp.y)
-		if not hit.is_empty() and _birth_gang(int(hit[0]), float(hit[2]), n, speed, toward, forced):
+		var pace := speed
+		if not toward and dist > 100.0:
+			# Far ahead they ride slower, so the car is with them in about 25 s.
+			pace = minf(speed, maxf(3.0, kmh / 3.6 - (dist - 40.0) / 25.0))
+		if not hit.is_empty() and _birth_gang(int(hit[0]), float(hit[2]), n, pace, toward, forced):
 			_gang_drive = 0.0
 			_gang_toward = not toward
 			_gang_test_at = t + GANG_TEST_EVERY
@@ -5041,12 +5057,19 @@ func _birth_gang(edge: int, at_s: float, n: int, speed: float, toward: bool, for
 		m.b2 = m.p2
 		m.b3 = m.p3
 		m.byaw = atan2(-r.velocity.x, -r.velocity.y)
-		if (not forced and _seen(m)) or not _gang_space(m.p3) or _in_town_car(m.b3):
+		if (not forced and _born_seen(m.p3)) or not _gang_space(m.p3) or _in_town_car(m.b3):
 			_mob.clear()
 			return false
 		_mob.append(m)
 	_announce_mob(_mob[0])
 	return true
+
+
+## Would a rider born here show? Up to the depth where this graphics level still draws clearly, as for cars.
+func _born_seen(at: Vector3) -> bool:
+	if is_instance_valid(view) and view is Traffic:
+		return (view as Traffic).birth_visible(at, 1.8, 1.0)
+	return on_screen.is_valid() and bool(on_screen.call(at, 1.8))
 
 
 func _in_town_car(at: Vector3) -> bool:
@@ -5352,7 +5375,6 @@ func _announce_mob(lead: Mover) -> void:
 				if rider in _mob and rider.vis:
 					points.append(rider.p3)
 			return points, MOB_LIFE, false, 0.0, Exposure.Moment.SMALL)
-	_seen_mob = true
 	if lead.gang_ride == null:
 		_scoot_say(lead, "mob", false)
 	if life_log:
@@ -5439,6 +5461,8 @@ func _watch_moment(player: Vector3, step: float) -> void:
 		if (m.stun > 0.0 and m in _scoots) or m in _mob:
 			there = true
 			in_view = in_view or _in_view(m, player.y)
+	# The radio talks of a gang only once the driver had it in view.
+	_seen_mob = _seen_mob or (in_view and _moment == MOB)
 	_recency.observe(in_view, step, _moment, at, false)
 	if not there or not _recency.needs_observation():
 		if _recency.needs_observation():

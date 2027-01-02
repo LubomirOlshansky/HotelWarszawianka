@@ -626,6 +626,7 @@ func _check_day_gang(life: CityLife, graph: LaneGraph) -> void:
 	life._mob.clear()
 	life.on_screen = func(_p: Vector3, _h: float) -> bool: return true
 	_expect(not life._birth_gang(e, s, 5, 4.9, false, false) and life._mob.is_empty(), "a natural gang was born in view")
+	_check_gang_sight(life, e, s, at, dir)
 	life.on_screen = func(_p: Vector3, _h: float) -> bool: return false
 	life._recency = CityLife.Rules.Recency.new()
 	life._gang_try_at = 0.0
@@ -710,6 +711,41 @@ func _check_day_gang(life: CityLife, graph: LaneGraph) -> void:
 
 ## A car left at the kerb, one that crawls just under the speed that knocks them over, and the
 ## town's own cars are ridden round, never through (films and code read, 2027-01-01).
+## A gang starts past the clear depth of the picture, and the radio hears of it once it was seen.
+func _check_gang_sight(life: CityLife, e: int, s: float, at: Vector2, dir: Vector2) -> void:
+	var old: Node = life.view
+	var dice := life._rng.state  # the rides below keep their own throws
+	var town := CityLife.Traffic.new()
+	town._lens = true
+	town.street_view = true
+	town._cam_forward = Vector3(dir.x, 0, dir.y)
+	town._cam_x = Vector3(-dir.y, 0, dir.x)
+	town._cam_y = Vector3.UP
+	town._tan_y = 0.6
+	town._aspect = 2.0
+	town._lens_birth = 180.0
+	life.view = town
+	for far: float in [140.0, 205.0]:
+		life._mob.clear()
+		var eye := at - dir * far
+		town._cam_o = Vector3(eye.x, 3.0, eye.y)
+		_expect(life._birth_gang(e, s, 5, 4.9, false, false) == (far > 180.0), "a gang's birth %.0f m ahead with a clear depth of 180 m" % far)
+	life.view = old
+	town.free()
+	life._seen_mob = false
+	life._stage_moment(CityLife.MOB, life._mob)
+	for m in life._mob:
+		m.vis = false
+	life._watch_moment(Vector3.ZERO, 0.5)
+	_expect(not life._seen_mob, "the radio heard of a gang nobody saw")
+	life._mob[0].vis = true
+	life._watch_moment(Vector3(at.x, life._mob[0].p3.y, at.y), 0.5)
+	_expect(life._seen_mob, "the radio missed a gang in view")
+	life._seen_mob = false
+	life._mob.clear()
+	life._rng.state = dice
+
+
 func _check_standing_car(life: CityLife, graph: LaneGraph, e: int, s: float) -> void:
 	var was_kmh := life._car_kmh
 	var was_level := life._car_level

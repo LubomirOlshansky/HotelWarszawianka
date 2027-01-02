@@ -1,5 +1,8 @@
 - Kukuryźnik gangs weave along Warsaw's kerbs by day and night. A bump sends scooters and riders tumbling, and everyone gets back up.
 
+## Backlog
+- found: a lone scooter never overtakes a car that holds a steady 50 km/h, since its top speed is 14 m/s (`SCOOT_TOP`, `OVERTAKE_PLUS` in `city_life.gd`).
+
 ## Roadmap
 
 - ticked: "City life: Kukuryźnik e-scooter riders (F, 2026-11-19)"
@@ -15,3 +18,4 @@
 - A second play test drove into them while they were getting up: the car went through. They now fly again from where they are, keep out of a car that stands or creeps, and run round it to the scooter (`_check_down` in `check_kukuryznik.gd`). The grumble comes while they still sit and stays its full 4 s, hit from the front and from behind.
 - A code read found four faults, now fixed and guarded. Town cars drove through the gang: riders squeeze past them along the kerb, and a car brakes for a rider in its way or on the ground (`street_riders` in `traffic.gd`; `check_traffic_bodies`, `check_kukuryznik`). A car at just under 12 km/h went through them. The way back to the scooter could lead through a wall. A stopped police-scooter rider had colours on the wrong parts and no phone. In two drives of 73 s with cars sent at the gang, 53 meetings and none through.
 - A second read, of everything that merges together: the gang would have ridden into a lane closed by road works. It now stops before one, queued, also when the works come up after it, and is never born at one. Its riders, lying down too, also count for cars that want to move over beside them.
+- A third read: a gang could appear at once far up a straight street on Medium and High, and the radio told of gangs nobody had met. It now starts past the depth that the graphics level draws clearly, as cars do, and the radio waits until the driver has had it in view (`_check_gang_sight`). At 40 random kerbs a place was found at 22 on Medium and 19 on High (24 and 23 before), tried again every 5 s.
