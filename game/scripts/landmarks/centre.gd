@@ -5677,9 +5677,10 @@ func _sawa_sales(bay: Vector2, y0: float, y1: float, v: float, red: bool, link :
 				# Light the room itself. A deeper back and two rows at different depths
 				# stay visible through the existing mullions as the car passes.
 				var edge_distance := mini(i, count - 1 - i)
-				room_gain = lerpf(0.32, 0.74, smoothstep(0.0, 2.0, float(edge_distance)))
+				# Low on purpose: the white letters in front must stay the brightest thing (at 0.74 they drowned).
+				room_gain = lerpf(0.06, 0.15, smoothstep(0.0, 2.0, float(edge_distance)))
 				_sawa_night_fill(Vector2(left, right), floor_y + 0.21, ceiling,
-						v - depth, Color("#c8ab89"), room_gain)
+						v - depth, Color("#c98f55"), room_gain)
 			if red:
 				_kquad(left + 0.09, right - 0.09, floor_y + 0.29, ceiling - 0.08,
 						v - depth + 0.032, Color("#a92c30"), M_NIGHT_LAMP)
@@ -5694,7 +5695,7 @@ func _sawa_sales(bay: Vector2, y0: float, y1: float, v: float, red: bool, link :
 				_kquad(u - half, u + half, light_y, light_y + 0.102, light_v, lamp, M_LAMP)
 				if link:
 					_sawa_night_fill(Vector2(u - half, u + half), light_y, light_y + 0.102,
-							light_v, Color("#ead0a8"), room_gain * (1.15 if row == 0 else 0.96))
+							light_v, Color("#ead0a8"), room_gain * (4.0 if row == 0 else 3.0))
 		for side: float in [bay.x + 0.07, bay.y - 0.07]:
 			_kbox(side - 0.07, side + 0.07, v - depth, v - 0.042, floor_y + 0.21,
 					ceiling, Color("#7d8e95"))
