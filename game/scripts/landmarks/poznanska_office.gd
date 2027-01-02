@@ -16,6 +16,7 @@ const POZ_STONE := Color("#b9bab6")
 const POZ_GLASS := Color("#3d5f66")
 const POZ_FRAME := Color("#55656a")
 const POZ_FELT := Color("#6c6f70")
+const POZ_WARM := Color("#a8885c")
 const POZ_COLUMN_R := 0.33
 
 ## The floors above, their street line out over the pavement.
@@ -154,17 +155,35 @@ func _poz_front() -> void:
 		w = kit_front_out(runs[i][0], runs[i][1], west)
 		kit_night("office_late")
 		kit_use(Use.RETAIL)
-		kit_shop_band(0.15, w - 0.15, _g + 0.35, _g + 3.5, 1.7, POZ_GLASS.lightened(0.18))
+		# The restaurant's glass is warm, the others cool.
+		kit_shop_band(0.15, w - 0.15, _g + 0.35, _g + 3.5, 1.7, POZ_WARM if i == 3 else POZ_GLASS.lightened(0.18))
+		for k in maxi(1, roundi((w - 0.3) / 1.7)) + 1:
+			var post := 0.15 + (w - 0.3) / maxi(1, roundi((w - 0.3) / 1.7)) * k
+			kit_ledge(post - 0.05, post + 0.05, _g + 0.1, 3.4, POZ_WHITE, 0.07)
 		kit_curtain(0.15, w - 0.15, _g + 3.75, _g + 6.4, 1.7, 2.65, POZ_GLASS, POZ_FRAME, POZ_FRAME)
 		kit_ledge(0.05, w - 0.05, _g + 3.5, 0.25, POZ_FRAME, 0.1)
 		if i == 0:
 			# The post office's red board.
 			kit_ledge(0.2, w - 0.2, _g + 3.35, 0.75, Color("#a92a22"), 0.22)
 			_poz_sign("POCZTA", w * 0.5, _g + 3.52, Color("#f1ece0"), M_STONE)
+		elif i == 2:
+			_poz_door(w * 0.5)
 		elif i == 3:
 			# Between two columns, so that neither cuts the word from straight ahead.
-			kit_ledge(w * 0.5 - 1.25, w * 0.5 + 1.25, _g + 3.35, 0.65, Color("#33383a"), 0.2)
-			_poz_sign("OBIADY", w * 0.5, _g + 3.48, Color("#f4e8c8"), M_STONE)
+			kit_ledge(w * 0.5 - 1.25, w * 0.5 + 1.25, _g + 3.3, 0.75, Color("#f0e6cc"), 0.2)
+			_poz_sign("OBIADY", w * 0.5, _g + 3.47, Color("#7a2a1e"), M_STONE)
+			_poz_door(w * 0.18)
+
+
+## A glazed double door in a dark frame, its two handles light.
+func _poz_door(u: float) -> void:
+	kit_ledge(u - 1.0, u + 1.0, _g + 0.05, 2.85, Color("#22282b"), 0.09)
+	var face := _face
+	_face = face + 0.09
+	for side: float in [-0.45, 0.45]:
+		kit_lobby(u + side - 0.36, u + side + 0.36, 2.6, Color("#d8c89a"))
+		kit_ledge(u + side * 0.25 - 0.03, u + side * 0.25 + 0.03, _g + 1.0, 0.7, POZ_WHITE, 0.16)
+	_face = face
 
 
 ## Letters on a board: kit_letters draws just off the wall, which is inside a board this deep.
