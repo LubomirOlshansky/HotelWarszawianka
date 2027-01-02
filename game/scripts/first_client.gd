@@ -5,8 +5,8 @@ extends MeshInstance3D
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Models := preload("res://scripts/models.gd")
-const PAVILION_SPOT := Vector2(-1200.4, -96.65)
-const APPROACH := Vector2(-0.951, 0.309)
+const MUSEUM_SPOT := Vector2(-1007.4, 46.6)
+const APPROACH := Vector2(0.312, 0.950)
 ## Metres right of a moved ring where the search starts, and how many steps of a metre it goes out.
 const KERB_FIRST := 3.2
 const KERB_STEPS := 14
@@ -45,7 +45,7 @@ func _ready() -> void:
 	scale = Vector3.ONE * 1.35
 
 
-## The original ring uses the surveyed gap in the bays. A moved ring takes the nearest free pavement
+## The museum's ring has its own spot on the wide pavement by the corner. A moved ring takes the nearest free pavement
 ## on the road's right: the car may have stopped in any lane, so he steps out until no lane is near.
 func place(map: Node3D, ring: Vector3, heading := APPROACH, original := false, graph: LaneGraph = null) -> void:
 	_home = ring
@@ -53,8 +53,8 @@ func place(map: Node3D, ring: Vector3, heading := APPROACH, original := false, g
 	var kerb := Vector2(ring.x, ring.z) + heading * 4.0 + right * KERB_FIRST
 	var spots: Array[Vector2] = []
 	if original:
-		spots.append(PAVILION_SPOT)
-		kerb = PAVILION_SPOT
+		spots.append(MUSEUM_SPOT)
+		kerb = MUSEUM_SPOT
 	for out in KERB_STEPS:
 		for along: float in [0.0, 2.0, -2.0]:
 			spots.append(kerb + right * out + heading * along)

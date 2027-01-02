@@ -12,7 +12,8 @@ player's defaults (tools/playtest.py PLAYER_FLAGS), presses what is on the scree
 On Linux it draws through xvfb: a headless game holds the street's events back (dev_flags.gd test_run).
 
 What it asks, and nothing about the order, the words, the pay or the length of a scene, because those change:
-  1. the title takes a tap, the pedals come, and the car moves and turns under the thumbs;
+  1. the title takes a tap, the pedals come, and the car moves under the thumbs; it turns under them too, in the
+     first delivery or in the picked quest (the first road is straight since 2027-01-01);
   2. while driving, the car has its physics, medium collisions and breakable fences, and the view drawn is
      the player's own, from behind;
   3. the first delivery is paid, once;
@@ -47,17 +48,21 @@ sys.path.insert(0, str(ROOT / "tools"))
 import playtest  # noqa: E402
 
 # Seconds of play from one stage to the next. Wide on purpose: they say "stuck", not "slow".
-LIMITS = {"title": 90.0, "drive": 420.0, "paid": 60.0, "picked": 90.0, "story": 600.0,
+# The story has room for two lost turns: this driver runs into the queue at a light, is pushed out of its lane and goes
+# round the block (about 110 s each on Rondo Czterdziestolatka). A car that stays put is STALL_S's to catch.
+LIMITS = {"title": 90.0, "drive": 420.0, "paid": 60.0, "picked": 90.0, "story": 900.0,
           "to_boars": 40.0, "boars": 40.0, "retry": 15.0, "to_story": 150.0,
           "boar_round": 100.0, "retry_round": 100.0, "free_drive": 30.0}
 IDLE_S = 30.0
 STALL_S = 45.0
 STALL_M = 10.0
-MOVES_MAX = 300
+MOVES_MAX = 400
 MOVED_M = 20.0
 TURNED_DEG = 20.0
 DARE_M = 300
 FREE_M = 20.0
+AFTER_M = 60.0  # minimum driving after the opening choice
+STRAIGHT_M = 1200.0  # and no farther than this without one bend
 ANYWHERE = (633.0, 300.0)  # the middle of the screen: the title and a film take a tap there
 HUD_ROW = 80.0
 PAID = 1  # Wallet.FIRST_WIN_PAID
@@ -157,6 +162,8 @@ class Player:
         self.round_ticked = False
         self.free_from: float | None = None
         self.headings: list[float] = []
+        self.bend = 0.0  # the widest turn of the first delivery
+        self.quest_from: float | None = None
         self.zl = 0
         self.kebabs_before = 0
         self.looked = False  # the choice has been on the screen for a while: a press in its first moment picks nothing
@@ -207,7 +214,8 @@ class Player:
         if g.get("feedback_open"):
             raise Stop("the feedback form opened during the route")
         if t - self.since > LIMITS[self.stage]:
-            raise Stop(f"{LIMITS[self.stage]:.0f} s after '{self.stage}' the next step had not come")
+            raise Stop(f"{LIMITS[self.stage]:.0f} s after '{self.stage}' the next step had not come"
+                       f" (at {g['x']:.0f}, {g['z']:.0f} after {self.metres:.0f} m, {g.get('left_m', 0.0):.0f} m to go)")
         moved = self.follow_car(g, passed)
         driving = g["pedals"] and not g["paused"] and not g["title"]
         if driving:
@@ -222,12 +230,15 @@ class Player:
             if g["first_win"] != PAID or g["zl"] <= self.zl:
                 raise Stop(f"the first delivery ended without its pay ({self.zl} zł before, {g['zl']} zł now)")
             self.check_settlement(g)
-            if self.metres < MOVED_M or self.turned() < TURNED_DEG:
-                raise Stop(f"paid, but the player drove {self.metres:.0f} m and turned {self.turned():.0f}°")
+            if self.metres < MOVED_M:
+                raise Stop(f"paid, but the player drove {self.metres:.0f} m")
             if self.behind < 3:
                 raise Stop(f"paid, but the player had the view from behind in only {self.behind} moving drive replies")
+            self.bend = self.turned()
             self.zl = g["zl"]
             self.reach("paid", t)
+        if self.quest_from is not None and self.metres - self.quest_from > STRAIGHT_M:
+            self.require_turn()
         move = self.choice(a, g, t) or self.quest(a, driving, t, moved)
         if move is None:
             return None
@@ -262,6 +273,11 @@ class Player:
         if paid != 1:
             raise Stop("the first delivery ended without a kebab payment")
 
+    def require_turn(self) -> None:
+        bend = max(self.bend, self.turned())
+        if bend < TURNED_DEG:
+            raise Stop(f"{self.metres:.0f} m driven and the car turned only {bend:.0f}°")
+
     def quest(self, a: dict, driving: bool, t: float, moved: float) -> dict | None:
         """Follow the chosen quest and its handoff through the real controls."""
         g = a["game"]
@@ -270,6 +286,8 @@ class Player:
             if g["activity"] and g["activity"] != expected:
                 raise Stop(f"the {self.pick} was picked and '{g['activity']}' is on")
             if g["activity"] == expected and driving:
+                self.quest_from = self.metres
+                self.headings.clear()  # a film can put the car down facing another way
                 self.reach("story" if self.pick == "story" else "boars", t)
         if self.stage == "story":
             return self.story(a, driving, t)
@@ -283,10 +301,13 @@ class Player:
             if driving and g["activity"] == STORY and g.get("goal_source") and not g["card"]:
                 if self.free_from is None:
                     self.free_from = self.metres
-                if self.metres - self.free_from >= FREE_M and moved > 0.0:
+                    self.bend = max(self.bend, self.turned())
+                    self.headings.clear()
+                free = self.metres - self.free_from >= FREE_M and moved > 0.0
+                if free and self.metres - self.quest_from > AFTER_M and max(self.bend, self.turned()) >= TURNED_DEG:
                     self.marks["kebabulo_handoff"] = t
                     return None
-                return {"do": "drive", "s": 5.0}
+                return self.go_on(a, driving)
             self.free_from = None
             invite = [head.split("\n")[0] for head in words("tajny_head", "invites")]
             if screen_label(a, invite) and (go := button(a, words("tajny_go", "invites"))):
@@ -304,6 +325,8 @@ class Player:
                 return touch(go["at"])
             return {"do": "wait", "s": 1.0}
         if self.stage == "free_drive":
+            if driving and len(g["answers"]) > 1:  # the next friend may ring at once: not now, this player wants to drive
+                return {"do": "tap", "what": g["answers"][-1].split(" / ")[0]}
             if driving and not g["activity"] and not g["card"] and not g.get("horn") and g["camera_owner"] == "player":
                 if self.free_from is None:
                     self.free_from = self.metres
@@ -338,6 +361,9 @@ class Player:
         if go := button(a, words("boars_next")):
             if not self.dare_won or g.get("tajny_paid") != 1:
                 raise Stop("the boar handoff came without the completed dare and one story payment")
+            if self.metres - self.quest_from <= AFTER_M:
+                raise Stop(f"the player drove no more than {AFTER_M:.0f} m before the boar handoff")
+            self.require_turn()
             self.reach("to_boars", t)
             return touch(go["at"])
         if g.get("tajny_paid"):
@@ -527,7 +553,8 @@ def _good(pick: str) -> list[dict]:
     else:
         invite = shown(t, "GO UNDERCOVER / FOR A KEBAB", card="invite", pedals=False)
         invite["screen"].append({"text": "I'M IN!", "at": [200, 100], "button": True, "off": False})
-        run += [invite, _answer(t + 1, activity=STORY), _answer(t + 6, activity=STORY, x=FREE_M)]
+        run += [invite, _answer(t + 1, activity=STORY), _answer(t + 6, activity=STORY, z=40.0),
+                _answer(t + 11, activity=STORY, x=40.0, z=40.0, heading_deg=90.0)]
     return run
 
 
@@ -567,6 +594,11 @@ def selftest() -> int:
         (run[i] if key == "screen" else run[i]["game"])[key] = value
         if want not in (got := _verdict("story", run)):
             bad.append(f"{name}: {got}")
+    run = _good("story")
+    for i, a in enumerate(run[8:11], 1):
+        a["game"].update(x=80.0, z=120.0 + 15.0 * i)
+    if "drove no more than 60 m" not in (got := _verdict("story", run)):
+        bad.append(f"story without driving after the choice: {got}")
     run = _good("story")[:results[0] + 1]
     for item in run[-1]["screen"]:
         item["off"] = True
@@ -597,6 +629,11 @@ def selftest() -> int:
                        "off": True, "rect": [636, 500, 135, 492]}]
     if (got := Player("story").counter(tall)) != touch([703, 530]):
         bad.append(f"a tall counter label: {got}")
+    caller = Player("story")
+    caller.stage = "free_drive"
+    ring = _answer(1, activity="", card="Bartek", answers=["ANSWER", "NOT NOW"])
+    if (got := caller.quest(ring, True, 1.0, 0.0)) != {"do": "tap", "what": "NOT NOW"}:
+        bad.append(f"a call in the free drive: {got}")
     run = _good("boars")
     run[-1]["game"]["x"] = run[-2]["game"]["x"]
     if (got := _verdict("boars", run)) != "not finished":
@@ -631,6 +668,20 @@ def selftest() -> int:
     run = [dict(a, game=dict(a["game"], x=0.0, z=0.0, heading_deg=0.0)) for a in _good("story")]
     if "the player drove 0 m" not in (got := _verdict("story", run)):
         bad.append(f"a standing car: {got}")
+    # A film changes the heading by 90°, then only a turn while driving can satisfy the check.
+    for pick in QUESTS:
+        straight = _good(pick)
+        for i, a in enumerate(straight):
+            a["game"]["heading_deg"] = 0.0 if i < 7 else 90.0
+        bend = copy.deepcopy(straight)
+        bend[9 if pick == "story" else -1]["game"]["heading_deg"] = 150.0
+        if (got := _verdict(pick, bend)) != "OK":
+            bad.append(f"a bend only after the first delivery ({pick}): {got}")
+        if pick == "boars":
+            straight += [_answer(straight[-1]["t"] + 5 * (i + 1), activity=STORY, heading_deg=90.0,
+                                 x=40.0 + 80.0 * (i + 1), z=40.0) for i in range(16)]
+        if "turned only 0°" not in (got := _verdict(pick, straight)):
+            bad.append(f"a car that never turns ({pick}): {got}")
     run = [dict(a, game=dict(a["game"], camera="classic", camera_owner="mission")) for a in _good("story")]
     if "view from behind in only" not in (got := _verdict("story", run)):
         bad.append(f"a scene's camera all the way: {got}")

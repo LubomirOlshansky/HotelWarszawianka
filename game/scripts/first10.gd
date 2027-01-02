@@ -112,16 +112,14 @@ const WINDOWS := {
 const DUE_ON := {"garage": "Mirek's sells the wallet a car and no story chapter waits (garage.gd can_buy)"}
 ## Seconds a due beat may wait for the guide's pacing (a job since the last intro, NEXT_GAP s free).
 const DUE_GRACE := 120.0
-## Where a guided run starts (main.gd `_guide_start`): the northbound carriageway of Marszałkowska
-## between Złota and Sienkiewicza, facing north up the street, the first stand (jobs.gd FIRST_STAND)
-## ~35 m ahead on the right-hand pavement. Build 20 T1 (B20-4, F 2026-12-08: "the first kebab stand
-## ~20 m in front of the player") moved the START to (-1068.2, -195.4) beside the Świętokrzyska stand;
-## F 2026-12-14 (build 21 test): the start stays where it was, the STAND moves to it (kebab_stands.json
-## "marszalkowska_start"; check_first10 holds this spot). The map's spawn (centrum.json) faces south;
-## the bench and the other test runs keep that one.
-const START := Vector2(-961.6, 95.0)
-## Compass degrees (main.gd `start_heading`): along the carriageway, north-north-west.
-const START_HEADING := 339.8
+## Where a guided run starts (main.gd `_guide_start`): the southbound carriageway of Marszałkowska between Królewska
+## and Świętokrzyska, the first stand (jobs.gd FIRST_STAND) ~35 m ahead on the right-hand pavement and the Museum of
+## Modern Art straight on, 370 m away (F 2027-01-01, the new first two minutes: one straight road, no turn before the
+## first pay). Until then it was northbound by Sienkiewicza, and the kebab went round the corner to a made-up pavilion.
+## check_first10 and check_delivery hold this spot.
+const START := Vector2(-1135.4, -319.6)
+## Compass degrees (main.gd `start_heading`): along the carriageway, south-south-east.
+const START_HEADING := 160.2
 const FINGER_IDLE := 4.0
 ## Onboarding phase 2 (13 Dec): on the first-win path the finger comes sooner (the car already faces
 ## the stand; a new player who does nothing for 2 s needs the controls, not the skyline).
@@ -390,6 +388,7 @@ var _slow_last_d := INF  # the last tick's distance to the stand's ring: closing
 ## The guided door's cue: the last tick's distance, and told once this delivery.
 var _door_last_d := INF
 var _door_told := false
+var _door_still := 0.0  # s without moving on the way to the door
 ## Back after a long gap (`welcome_due`): armed at `begin`, spent on the cue or on the first drive.
 var _welcome := false
 ## --first-race: Janusz rolls up this many seconds into the run, whatever the guide (screenshots,
@@ -743,9 +742,6 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 		elif guide or first_win:
 			_lesson_step = LessonSteps.LessonStep.GAS
 	director.race_committed.connect(_on_lesson_race_committed)
-	if jobs != null and "turn_line_ok" in jobs:
-		# The STEER cue says the turn itself; the vendor's line would hold its reading slot.
-		jobs.turn_line_ok = func() -> bool: return _lesson_step != LessonSteps.LessonStep.STEER
 	if opening_story != null:
 		link_tajny(opening_story)
 	if ctx.flags.end_card_flag:
@@ -1528,7 +1524,8 @@ func _door_tick() -> void:
 	var on: bool = jobs.first_on() and int(jobs.stage) == Jobs.Stage.DELIVER
 	var at: Vector3 = jobs.target_position() if on else Vector3.INF
 	if at == Vector3.INF:
-		if up in ["door_lift", "door_brake"]:
+		_door_still = 0.0
+		if up in ["door_lift", "door_brake", "door_go"]:
 			hud.coach_off(up)
 		_door_last_d = INF
 		_door_told = false  # told once per delivery, as the comment says (14 Dec review)
@@ -1536,7 +1533,16 @@ func _door_tick() -> void:
 	var d := Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length()
 	var closing := d < _door_last_d
 	_door_last_d = d
-	var cue := door_cue(d, (car.vel as Vector3).length(), closing, up in ["door_lift", "door_brake"])
+	var speed := (car.vel as Vector3).length()
+	# Let go for the pickup's film and not pressed again since: GAS once more, for a car standing far from the door.
+	_door_still = _door_still + TICK if speed < MOVING else 0.0
+	if _door_still >= FIRST_FINGER_IDLE and d >= SLOW_NEAR:
+		hud.coach("door_go", _lesson_words(LESSON_STEPS[LessonSteps.LessonStep.GAS], false, 0), hud.gas_target(), 4.0)
+		return
+	if up == "door_go":
+		hud.coach_off(up)
+		return
+	var cue := door_cue(d, speed, closing, up in ["door_lift", "door_brake"])
 	if cue == "":
 		if up in ["door_lift", "door_brake"]:
 			hud.coach_off(up)
@@ -1834,9 +1840,12 @@ func back() -> bool:
 func _pick_delivery(index: int) -> void:
 	if _delivery_screen == null:
 		return
-	_delivery_screen.hide()
-	_delivery_screen.queue_free()
+	# Forgotten before it hides: hiding lets go of a button under a resting finger (the thumb on the slider), and that
+	# press came back in here as a pick of its own and won.
+	var screen := _delivery_screen
 	_delivery_screen = null
+	screen.hide()
+	screen.queue_free()
 	delivery_pause.call(false)
 	wallet.hold_save()
 	var pick := DeliveryPick.DRIVE

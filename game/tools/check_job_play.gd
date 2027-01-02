@@ -2179,8 +2179,8 @@ func _s_j_names() -> void:
 		return
 	_ok(q.first_pick(-1) == {}, "J: first_pick(-1) is empty")
 	var pick: Dictionary = q.first_pick(fs)
-	_ok(pick.get("id") == "n1272611815" and float(pick.get("road", INF)) <= 450.0,
-			"J: the first order's door is the Świętokrzyska pavilion (%s, %.0f m)" % [pick.get("name", ""), pick.get("road", 0.0)])
+	_ok(pick.get("id") == Jobs.FIRST_DOOR_ID and float(pick.get("road", INF)) <= 450.0,
+			"J: the first order's door is the museum (%s, %.0f m)" % [pick.get("name", ""), pick.get("road", 0.0)])
 	q.pin_first(fs)
 	ring = _stand(fs)["ring"]
 	_at(Vector2(ring.x, ring.z))
@@ -2230,7 +2230,7 @@ func _s_j_names() -> void:
 	_close_result()
 	q.start_kebab(fs)
 	_sync()
-	_ok(float(q._order["road"]) >= 400.0 and int(q.pinned) == -1, "J: after it was delivered, the next order there is an ordinary one (400 m or more)")
+	_ok(float(q._order["road"]) >= JobPlaces.DELIVERY_MIN and not bool(q._order.get("first", false)) and int(q.pinned) == -1, "J: after it was delivered, the next order there is an ordinary one (%.0f m)" % float(q._order["road"]))
 	_turn_down()
 	var other := 1 if fs != 1 else 0
 	q.pin_first(fs)
@@ -4763,10 +4763,6 @@ func _attempts() -> void:
 
 ## Real vendor speech shares the destination's slot and the real receipt controls the call delay.
 func _guided_handover_caption() -> void:
-	_ok(Jobs.first_turn_due({"side": -1, "exit": 0, "dist_m": 40.0})
-			and not Jobs.first_turn_due({"side": 1, "exit": 0, "dist_m": 40.0})
-			and not Jobs.first_turn_due({"side": -1, "exit": 0, "dist_m": 90.0}),
-			"the Pawilon line waits for a nearby left turn")
 	_rig(true, {}, {"messages": true})
 	var hud := r.hud as MessageHud
 	hud.messages.decision_up = hud.cards_up
@@ -4830,7 +4826,7 @@ func _guided_handover_caption() -> void:
 
 
 ## F 2026-12-26: the two pixel scenes round the guided first order. The drive waits for the first, the receipt and
-## the pay for the second, each comes once, and only for the pavilion they are about.
+## the pay for the second, each comes once, and only for the museum they are about.
 func _s_o_films() -> void:
 	_rig()
 	var q: Jobs = r.q
@@ -4880,6 +4876,7 @@ func _s_o_films() -> void:
 	_deliver()
 	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_hung" and r.hud.card == "", "G: at the door the second scene comes before the receipt")
 	_ok(r.wallet.payments.size() == 1 and owed == [1], "G: an app closed during the scene keeps the pay and the owed call (%d payments, %s)" % [r.wallet.payments.size(), owed])
+	_ok(int(r.wallet.keep.get(Jobs.EXHIBIT_KEY, 0)) >= 1, "G: the museum's kebab and its time are kept with the pay (%s)" % r.wallet.keep)
 	_skip_film(q)
 	_ok(_stage() == 3 and r.wallet.payments.size() == 1 and owed == [1] and r.hud.card != "", "G: then the receipt, with nothing paid twice")
 	client = q._first_client
@@ -4929,7 +4926,7 @@ func _s_o_guided() -> void:
 	_f()
 	_ok(_stage() == 2 and bool(q._order.get("first", false)) and int(q.pinned) == -1, "G: the pull-in hands the guided order over: the drive is on (stage %d)" % _stage())
 	_ok(is_equal_approx(_stand(fs)["marker"].radius, Jobs.PULL_IN - 1.0), "G: after it the stand's circle is an ordinary one")
-	_ok(q._order.get("id") == "n1272611815", "G: the ticketless handover sends the player to the Świętokrzyska pavilion")
+	_ok(q._order.get("id") == Jobs.FIRST_DOOR_ID, "G: the ticketless handover sends the player to the museum")
 	_ok(r.hud.card == "", "G: no ticket to answer (%s)" % r.hud.card)
 	var said := r.hud.toasts.slice(t0)
 	_ok(said.size() == 1 and str(said[0]).begins_with("KURS #001 · ") and str(r.hud.toasts_en[-1]).begins_with("JOB #001 · "),
@@ -4950,7 +4947,7 @@ func _s_o_guided() -> void:
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
 	_ok(_stage() == 2 and r.hud.card == "", "G: back at the stand, handed over again with no ticket (stage %d)" % _stage())
-	_ok(q._order.get("id") == "n1272611815", "G: the retry goes back to the pavilion")
+	_ok(q._order.get("id") == Jobs.FIRST_DOOR_ID, "G: the retry goes back to the museum")
 	# Review 15 Dec C12: a missed turn. The road left jumps up (a long one-way loop) and then shrinks along the
 	# loop while the straight line grows: the guided order must not be dropped for being "no closer".
 	var loop_stub := RoadStub.new(q.graph)
@@ -5227,6 +5224,7 @@ func _first_helps() -> void:
 		var now := Vector3(q._order["ring"])
 		_ok(said.slice(0, 2) == ["way", "closer"] and now != was and q._beacon.position.distance_to(now) < 1.0 and q.first_on(),
 				"H(%s): the customer came closer (%s)" % [how, said])
+		_ok(bool(q._order.get("turn_spoken", false)), "H(%s): the museum's own road is no longer spoken of once he stands elsewhere" % how)
 		if client != null:
 			var spot := client.global_position
 			var lane := _graph.direction(q._order["edge"], q._order["s"])
@@ -5313,7 +5311,7 @@ func _short_order() -> void:
 	_at(Vector2(home.x, home.z), 0.0, atan2(-dir.x, -dir.y))
 	_f()
 	var offer := q.short_offer()
-	_ok(not offer.is_empty() and float(offer["road"]) <= Jobs.SHORT_STAND, "S: a stand near the Pawilon (%s)" % [offer.get("road")])
+	_ok(not offer.is_empty() and float(offer["road"]) <= Jobs.SHORT_STAND, "S: a stand near the museum (%s)" % [offer.get("road")])
 	_ok(q.take_short(offer) and q.pointing(), "S: it shows the way to the stand")
 	_ok(q.short_on(), "S: and says it is on its way there")
 	var i := q.next_stand

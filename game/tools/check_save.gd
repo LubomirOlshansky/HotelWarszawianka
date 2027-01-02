@@ -47,6 +47,7 @@ const ErrorTrap := preload("res://scripts/error_trap.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const Jobs := preload("res://scripts/jobs.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -99,6 +100,7 @@ func _initialize() -> void:
 	_damaged()
 	_mended()
 	_previous_game()
+	_museum_kebab()
 	_interrupted_new_game()
 	_android_backup()
 	_settlement()
@@ -1661,6 +1663,54 @@ func _previous_game() -> void:
 	_expect(not w.previous_ready() and not w.restore_previous() and _bytes(prev) == before, "--nosave restores a game")
 	w.free()
 	_drop(prev)
+	_clean_bad()
+
+
+## The first kebab on the museum's wall (jobs.gd EXHIBIT_KEY, 2027-01-01): its time and the first pay are one write, so an app
+## killed round the delivery has both or neither; an unfinished start begins again, a finished one never does; NEW GAME takes
+## the banner down, and the previous game and the save's copy bring it back.
+func _museum_kebab() -> void:
+	var key := Jobs.EXHIBIT_KEY
+	_clean_bad()
+	var w := _launch()
+	w.save()
+	w.keep_progress("other", 1)  # on the way: nothing of the delivery is written yet
+	w.flush()
+	var before := _bytes(_scratch_bad)
+	w.keep_progress(key, 39)  # jobs.gd `_kebab_result`: the time, then the pay that writes it
+	_expect(_bytes(_scratch_bad) == before, "the banner's time is written before the pay")
+	w.free()  # killed between the two
+	w = _launch()
+	_expect(w.zl == 0 and not w.keep.has(key) and First10.first_win_due(w), "killed before the pay: not a clean start again (%s)" % w.summary())
+	w.keep_progress(key, 39)
+	w.pay(100, 0, "kebab")
+	w.free()  # killed right after the pay, before anything else is written
+	w = _launch()
+	_expect(w.zl == 100 and w.keep.get(key) == 39 and not First10.first_win_due(w) and not First10.first_launch(w),
+			"killed after the pay: the start comes again, or the pay or the banner is lost (%s)" % w.summary())
+	w.flush()
+	w.free()
+	var whole := _bytes(_scratch_bad)
+	_put(_scratch_bad, whole.slice(0, whole.size() / 2))
+	w = _launch()
+	_expect(w.zl == 100 and w.keep.get(key) == 39, "a damaged save's copy lost the banner (%s)" % w.summary())
+	_expect(w.start_over() and not w.keep.has(key) and First10.first_win_due(w), "NEW GAME keeps the banner")
+	w.free()
+	w = _launch()
+	_expect(not w.keep.has(key), "NEW GAME's file keeps the banner")
+	_expect(w.restore_previous(), "the previous game with a banner was refused")
+	w.free()
+	w = _launch()
+	_expect(w.zl == 100 and w.keep.get(key) == 39, "the previous game lost its banner (%s)" % w.summary())
+	w.free()
+	# A save from before the banner, its first kebab delivered elsewhere: no banner, and no new start.
+	_clean_bad()
+	w = _launch()
+	w.pay(85, 0, "kebab")
+	w.free()
+	w = _launch()
+	_expect(w.zl == 85 and not w.keep.has(key) and not First10.first_win_due(w), "an older finished save starts again or gets a banner (%s)" % w.summary())
+	w.free()
 	_clean_bad()
 
 

@@ -239,8 +239,10 @@ func _find_turns() -> void:
 	turns = []
 	var l := total()
 	# A short tail to a kerbside stop is part of the arrival, outside the turn cues.
+	var stop_edge := -1
 	if ids.size() >= 2 and ids[-1] < 0 and ids[-2] >= 0 and l - cum[-2] < ENTRANCE_M:
 		l = cum[-2]
+		stop_edge = ids[-2]
 	var ring_from := 0 if not ids.is_empty() and _is_ring(ids[0]) else -1
 	for k in range(1, pts.size()):
 		if not ids.is_empty():
@@ -254,7 +256,8 @@ func _find_turns() -> void:
 				continue
 			if on_ring:
 				continue
-		if l - cum[k] < 1.0:
+		# The last points before the tail bend with it: still the stop, on the road the car is on.
+		if l - cum[k] < (ENTRANCE_M if stop_edge >= 0 and ids[k] == stop_edge and ids[k - 1] == stop_edge else 1.0):
 			continue
 		var deg := _bend(k, k)
 		if cum[k] < TURN_ARM:

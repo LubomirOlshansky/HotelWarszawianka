@@ -154,8 +154,7 @@ func _run() -> void:
 				var door: Array = p["door"]
 				jobs.get("_addresses").append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
 						"office": p.has("o"), "d": String(p.get("d", ""))})
-			"food":
-				jobs._add_first_customer(p)
+	jobs._add_first_customer()
 	# What the map load does with the address book: cells only, no door snapped to a lane yet.
 	jobs._index_addresses()
 	_expect(jobs._address_lanes.is_empty(), "map load snaps no address door (%d snapped)" % jobs._address_lanes.size())
@@ -481,8 +480,8 @@ func _check_first_route(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> Strin
 	if i < 0:
 		return "no first stand"
 	var order := jobs._make_kebab_order(i, 0, true)
-	_expect(order.get("id") == "n1272611815" and bool(order.get("reached", false)),
-			"the opening stand must send the guided order to the reachable Świętokrzyska pavilion")
+	_expect(order.get("id") == Jobs.FIRST_DOOR_ID and bool(order.get("reached", false)),
+			"the opening stand must send the guided order to the reachable museum")
 	if order.is_empty() or not bool(order.get("reached", false)):
 		return "no reachable guided order"
 	var h := deg_to_rad(First10.START_HEADING)
@@ -502,8 +501,8 @@ func _check_first_route(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> Strin
 	var pickup := jobs.stand_ring(i)
 	_check_first_leg(line, spawn[0], heading, edge, goal, "spawn")
 	var turn := _check_first_leg(line, Vector2(pickup.x, pickup.z), heading, edge, goal, "pickup")
-	if turn.x >= 0:
-		_check_first_paint(graph, data, turn.x, turn.y)
+	_check_left_lane(graph, data)
+	_expect(turn.x < 0, "the first delivery is one straight street, no turn to miss (%d → %d)" % [turn.x, turn.y])
 	return "%s, %.0f m from pickup" % [order["name"], order["road"]]
 
 
@@ -528,15 +527,12 @@ func _check_first_leg(line: RouteLine, at: Vector2, heading: Vector2, goal_edge:
 			_expect(allowed, "%s: no lane permits %d → %d" % [label, prev, edge])
 			if turn.x < 0 and absf(deg) >= RouteTrack.TURN_DEG:
 				turn = Vector2i(prev, edge)
-				_expect(deg < 0.0 and graph.e_name[prev] == "Marszałkowska" and graph.e_name[edge] == "Świętokrzyska",
-						"%s: the first turn should be left at Świętokrzyska (%.1f° at %d → %d)" % [label, deg, prev, edge])
 		prev = edge
 	_expect(not path.is_empty() and path[-1].distance_to(goal) < 0.5 and prev == goal_edge,
 			"%s: the first-delivery route must end at the ring" % label)
 	var track := RouteTrack.new(graph)
 	track.set_route(path, line.ids)
-	_expect(turn.x >= 0 and not track.turns.is_empty() and int(track.turns[0]["side"]) == -1,
-			"%s: the first navigation cue must point left" % label)
+	_expect(track.turns.is_empty(), "%s: a navigation cue on the straight way to the museum (%s)" % [label, track.turns])
 	for cue in track.turns:
 		_expect(absf(float(cue["deg"])) < RouteTrack.UTURN_DEG,
 				"%s: the first-delivery line bends back %.1f°" % [label, cue["deg"]])
@@ -546,7 +542,22 @@ func _check_first_leg(line: RouteLine, at: Vector2, heading: Vector2, goal_edge:
 func _check_first_stop(graph: LaneGraph, edge: int, s: float, goal: Vector2, reach: float) -> void:
 	var kerb := graph.point_at(edge, s, graph.lane_offset(edge, graph.e_lanes[edge] - 1))
 	_expect(kerb.distance_to(goal) < reach - StopAssist.INSIDE,
-			"the westbound kerb lane reaches the guided stop and its assist")
+			"the kerb lane reaches the guided stop and its assist")
+
+
+## The left lane of northbound Marszałkowska lets a driver turn left at Świętokrzyska and go
+## straight on, and is painted so. The first delivery went that way until 2027-01-01; players still do.
+func _check_left_lane(graph: LaneGraph, data: Dictionary) -> void:
+	var seen := 0
+	for e in graph.e_name.size():
+		if graph.e_name[e] != "Marszałkowska" or graph.direction(e, graph.e_s1[e]).y > -0.5:
+			continue
+		for f in graph.node_out[graph.e_b[e]]:
+			var deg := rad_to_deg(graph.direction(e, graph.e_s1[e]).angle_to(graph.direction(f, graph.e_s0[f])))
+			if graph.e_name[f] == "Świętokrzyska" and deg < -RouteTrack.TURN_DEG and deg > -135.0:
+				_check_first_paint(graph, data, e, f)
+				seen += 1
+	_expect(seen == 1, "one way turns left from northbound Marszałkowska into Świętokrzyska (%d)" % seen)
 
 
 func _check_first_paint(graph: LaneGraph, data: Dictionary, approach: int, left: int) -> void:
@@ -686,7 +697,7 @@ func _check_fronts(jobs: Jobs, rings: Array[Vector2], origin: Array) -> String:
 			_expect(str(stands[i]["tag"]) == "" and jobs.stand_points()[i].x > 1.0e5 and (jobs.stand_frames()[i][0] as Vector3).x > 1.0e5,
 					"gone stand %d can still get a tag, a courier or a guest" % i)
 			_expect(jobs.stand_trips(Vector2(stands[i]["ring"].x, stands[i]["ring"].z), true, i).is_empty(), "gone stand %d is offered for a trip" % i)
-	_expect(n["booth"] <= 4, "%d stands are booths; the rest belong in houses" % n["booth"])
+	_expect(n["booth"] <= 5, "%d stands are booths; the rest belong in houses" % n["booth"])
 	return "%d in houses, %d booths, %d gone" % [n["front"], n["booth"], n["gone"]]
 
 

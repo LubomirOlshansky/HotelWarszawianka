@@ -1262,6 +1262,8 @@ func parse_with(args: PackedStringArray) -> void:
 			no_save = true
 		elif arg == "--free":
 			free_roam = true
+		elif arg == "--far-palace=0":
+			load("res://scripts/far_palace.gd").on = false
 		elif arg == "--no-ghost":
 			no_ghost = true
 		elif arg.begins_with("--camview="):

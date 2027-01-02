@@ -66,12 +66,13 @@
 		{"id": "senatorska", "street": "Senatorska 12", "ll": [52.24509, 21.011037], "w": 5.5},
 		{"id": "plac_trzech_krzyzy", "street": "Plac Trzech Krzyży 3", "ll": [52.227615, 21.022475], "w": 5.5},
 		{"id": "wilcza", "street": "Wilcza 70", "ll": [52.223561, 21.008168], "w": 5.5},
-		{"id": "marszalkowska_start", "street": "Marszałkowska by Sienkiewicza (the first stand, ~35 m ahead of the new game's start, F 2026-12-14; w 10: Marszałkowska is wide, 5.5 put the kiosk on the asphalt, check_delivery off_road)", "ll": [52.233466, 21.009843], "w": 10.0},
+		{"id": "marszalkowska_start", "street": "Marszałkowska by Sienkiewicza (the first stand until 2027-01-01, F 2026-12-14; w 10: Marszałkowska is wide, 5.5 put the kiosk on the asphalt, check_delivery off_road)", "ll": [52.233466, 21.009843], "w": 10.0},
 		{"id": "czackiego", "street": "Tadeusza Czackiego 3/5", "ll": [52.237026, 21.01512], "w": 5.5},
 		{"id": "szczygla", "street": "Szczygla 8", "ll": [52.234847, 21.021903], "w": 5.5},
 		{"id": "sw_barbary", "street": "Świętej Barbary 2", "ll": [52.227509, 21.010639], "w": 5.5},
 		{"id": "senatorska_26", "street": "Senatorska 26", "ll": [52.24306, 21.005538], "w": 5.5},
 		{"id": "kredytowa", "street": "Kredytowa 3", "ll": [52.237984, 21.011522], "w": 5.5},
-		{"id": "dobra", "street": "Dobra 87", "ll": [52.24604, 21.019592], "w": 5.5}
+		{"id": "dobra", "street": "Dobra 87", "ll": [52.24604, 21.019592], "w": 5.5},
+		{"id": "marszalkowska_museum", "street": "Marszałkowska before Świętokrzyska, southbound (the first stand since 2027-01-01, ~35 m ahead of the new game's start, the museum straight on)", "ll": [52.236535, 21.007389], "w": 10.0}
 	]
 }

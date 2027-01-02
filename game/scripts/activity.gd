@@ -1316,18 +1316,19 @@ func show_talk(talk: PixelTalk, then: Callable) -> bool:
 	return true
 
 
-## `scene` over the stopped game, the HUD away; when it ends all is as it was and `then` comes.
-func _raise(scene: PixelScene, then: Callable) -> void:
+## `scene` over the stopped game, the HUD away; when it ends all is as it was and `then` comes. `stop`: what stops the
+## game for it, when the city has to stay drawn under it (GameCtx.live_up).
+func _raise(scene: PixelScene, then: Callable, stop := _scene_up) -> void:
 	var hud_was: bool = hud.visible
 	# The HUD hears no finger go up under the pause: a ▼ or GAS held into the scene stayed pressed after it.
 	hud.release_all()
 	hud.visible = false
-	_scene_up.call(true)
+	stop.call(true)
 	pixel_scenes = scene
 	pixel_scenes.finished.connect(func() -> void:
 		pixel_scenes = null
 		hud.visible = hud_was
-		_scene_up.call(false)
+		stop.call(false)
 		then.call())
 	# Beside the HUD, not under this activity: some live in the city's own viewport (rave.gd), which isn't drawn now.
 	hud.add_sibling(pixel_scenes)

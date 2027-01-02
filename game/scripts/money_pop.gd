@@ -43,6 +43,7 @@ var _next := 0
 
 
 func _ready() -> void:
+	add_to_group("money_pop")  # museum_reveal.gd shows the pay itself and hides these
 	for k in POPS:
 		var l := Label3D.new()
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -108,6 +109,14 @@ func pop(amount: int) -> void:
 	_place(slot)
 	l.visible = true
 	set_process(true)
+
+
+## Ends the pops now: their sum was shown elsewhere (the game stands still in a film, so they would come after it).
+func drop() -> void:
+	_age.fill(LIFE)
+	for l in _labels:
+		l.visible = false
+	set_process(false)
 
 
 func _process(dt: float) -> void:

@@ -2762,7 +2762,7 @@ for s in $want; do
 		teleport) skip_prebuilt "run: teleport" || game teleport 3000 '^teleport test: OK' --teleport-test --no-police --prebuilt ;;
 		# First scene items 6-7: at the start, after 15 s of play: walkers on Marszałkowska's busy
 		# pavements, people at the start's furniture, a tram's bell as it passes, the square's bed.
-		firstlife) GAME_GRACE=60 game firstlife 1200 '^first life: OK' --first-life --at=-961.6,95 --heading=339.8 ;;
+		firstlife) GAME_GRACE=60 game firstlife 1200 '^first life: OK' --first-life --at=-1135.4,-319.6 --heading=160.2 ;;
 		rain) game rain-night 600 "" --weather=rain --time=night ;;
 		prebuilt) skip_prebuilt "run: prebuilt-night" || game prebuilt-night 600 "" --prebuilt --time=night ;;
 		# Tech-debt TD-15: the game started as a player starts it (boot.gd: the title up, the game's

@@ -383,6 +383,8 @@ const S30_FLOOR := 2.8
 const S30_FLOORS := 7
 const S30_LENGTH := 128.8
 const S30_PORTAL := Vector2(118.0, 121.5)
+## Not MUZEUM: since 2027-01-01 the first kebab goes to the real museum, 340 m on.
+const S30_NAME := "GALERIA"
 const S30_TOTEM := Vector2(-1205.1, -97.2)
 const S30_APPROACH := Vector2(-0.951, 0.309)
 
@@ -614,10 +616,10 @@ func _s30_gallery(u0: float, u1: float, foot: float, posts: Array) -> void:
 ## `stretch` widens the letters where the driver sees the wall at a slant, like words painted on a road.
 func _s30_gallery_name(u: float, foot: float, stretch := 1.0) -> void:
 	const HEIGHT := 1.2
-	var half := (PixelFont.width("MUZEUM") * HEIGHT / 7.0) * 0.5 * stretch + 0.35
+	var half := (PixelFont.width(S30_NAME) * HEIGHT / 7.0) * 0.5 * stretch + 0.35
 	_kbox(u - half, u + half, 0.70, 0.92, foot + 4.45, foot + 6.10, S30_YELLOW)
 	_kquad(u - half, u + half, foot + 4.45, foot + 6.10, 0.945, S30_YELLOW, S30_FLOOD)
-	_s30_letters("MUZEUM", u, foot + 4.68, HEIGHT, stretch, 0.955)
+	_s30_letters(S30_NAME, u, foot + 4.68, HEIGHT, stretch, 0.955)
 
 
 func _s30_letters(text: String, u: float, y: float, height: float, stretch: float, face: float) -> void:
@@ -734,6 +736,6 @@ func _s30_totem() -> void:
 		var across := right * side
 		kit_front(S30_TOTEM - across * 0.75, S30_TOTEM + across * 0.75)
 		_kquad(0.12, 1.38, foot + 0.45, foot + 5.24, 0.20, S30_ART_WALL, M_MEMBRANE)   # a street lamp stands beside it: a low glow is enough
-		for i in 6:
-			_s30_letters("MUZEUM"[i], 0.75, foot + 3.56 - i * 0.60, 0.48, 2.0, 0.21)
+		for i in S30_NAME.length():
+			_s30_letters(S30_NAME[i], 0.75, foot + 3.62 - i * 0.51, 0.42, 2.0, 0.21)
 		_s30_exhibit(0.74, foot + 4.66, 0.22, 1.12)

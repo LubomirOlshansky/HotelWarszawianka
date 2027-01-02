@@ -95,7 +95,7 @@ func _run() -> void:
 	_hint_timing(20.0)
 	_hint_timing(40.0)
 	_roundabout_exit()
-	_first_delivery_turn(data["pois"], map)
+	_pavilion_turn(data["pois"])
 	_offroad_connector()
 	_blocked_tail()
 	rng.seed = 20261203
@@ -381,23 +381,20 @@ func _check_mark_exit(tr: TargetRoute, track: RouteTrack, turn: Dictionary, hud:
 				[past, turn["junction"], tr._next, tr.hint_side, tr.hint_exit, tr.on_route, tr._off_d, tr.straight])
 
 
-func _first_delivery_turn(pois: Array, map: RoadMap) -> void:
-	var jobs := Jobs.new()
-	jobs.graph = graph
-	jobs.map = map
+## A left off Marszałkowska at a wide crossing (the first delivery went here until 2027-01-01).
+func _pavilion_turn(pois: Array) -> void:
+	var door := {}
 	for poi: Dictionary in pois:
 		if poi.get("id") == "n1272611815":
-			jobs._add_first_customer(poi)
+			door = {"at": Vector2(poi["door"][0], poi["door"][1])}
 			break
-	var door: Dictionary = jobs._first_customer
-	jobs.free()
-	_expect(not door.is_empty(), "the pavilion has a delivery destination")
+	_expect(not door.is_empty(), "the pavilion on Świętokrzyska is on the map")
 	if door.is_empty():
 		return
-	var ring: Vector3 = door["ring"]
-	var goal := Vector2(ring.x, ring.z)
+	var hit := graph.snap(door["at"], 30.0, Vector2.ZERO, true, true, true)
+	var goal := graph.point_at(hit[0], hit[2], graph.lane_offset(hit[0], graph.e_lanes[hit[0]] - 1) + 0.75)
 	var line := RouteLine.new(graph)
-	line.to_lane(door["edge"], door["s"], goal)
+	line.to_lane(hit[0], hit[2], goal)
 	var approach := 4965
 	var hud := GuideHud.new()
 	var tr := _lens_guide(hud)

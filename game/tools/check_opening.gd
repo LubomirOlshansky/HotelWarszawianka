@@ -1,7 +1,7 @@
 extends SceneTree
 ## The opening's shot of the car (camera_shots.gd, docs/design/opening-flyover.md), without the map: sampled at 60
 ## frames a second for a car at the guide's start, from above (`open_view`) and from the street (`street_view`):
-## - it is short: OPEN_TIME at most MAX_TIME s (PLAN-v3, 31 Dec 2026);
+## - it is short: OPEN_TIME at most MAX_TIME s (2 in PLAN-v3; 3 since the Palace opens it, 1 Jan 2027);
 ## - its last picture is exactly the driver's own view: no cut at the hand-off;
 ## - it is smooth: no frame moves the lens more than MAX_STEP m or turns it more than MAX_TURN degrees, and the first
 ##   and last frames hardly move;
@@ -16,7 +16,7 @@ const Main := preload("res://scripts/main.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Hud := preload("res://scripts/hud.gd")
 const FPS := 60.0
-const MAX_TIME := 2.0
+const MAX_TIME := 3.0
 const MAX_STEP := 0.4
 const MAX_TURN := 2.5
 const NEAREST := 3.5
@@ -35,7 +35,7 @@ class OpenStreet extends Fakes.FlatMap:
 		return PackedFloat32Array()
 
 
-func _init() -> void:
+func _initialize() -> void:
 	_run.call_deferred()
 
 
@@ -45,6 +45,8 @@ func _run() -> void:
 	for heading: float in [First10.START_HEADING, First10.START_HEADING + 180.0, First10.START_HEADING - 360.0]:
 		_above(heading)
 		_street(heading)
+		_street(heading, true)
+	_far_palace()
 	_end_reason()
 	await _inside_handoff()
 	if _problems == 0:
@@ -104,7 +106,8 @@ func _inside_handoff() -> void:
 	game.hud = Hud.new()
 	game.play_stats = Main.PlayStats.new()
 	game.moments = Shots.new()
-	for node: Node in [game.cam, game.car, game.heli, game.sun, game.map, game.hud, game.play_stats, game.moments]:
+	game.tod = Main.TimeOfDay.new()
+	for node: Node in [game.cam, game.car, game.heli, game.sun, game.map, game.hud, game.play_stats, game.moments, game.tod]:
 		world.add_child(node)
 	game.hud.hide()
 	game.moments.setup(game.cam, world)
@@ -156,13 +159,41 @@ func _above(heading: float) -> void:
 	_smooth("from above", ways, Transform3D(basis, car))
 
 
-func _street(heading: float) -> void:
+## The Palace at the street's end (far_palace.gd): there from the start to just short of the museum, always nearer than the
+## lens's far end and bigger than nothing, and nowhere else: not at its own foot, not on the next street.
+func _far_palace() -> void:
+	var cam := Camera3D.new()
+	var palace := Shots.FarPalace.new()
+	root.add_child(cam)
+	root.add_child(palace)
+	cam.fov = Eyes.HIGH_FOV
+	var h := deg_to_rad(First10.START_HEADING)
+	var south := Vector2(sin(h), -cos(h))
+	for far: float in [140.0, 440.0]:
+		cam.far = far
+		if Shots.FarPalace.share(First10.START, far) < 0.9:
+			_fail("the Palace is missing from the new player's first view (lens %.0f m)" % far)
+		for at: Vector2 in [Vector2(-1214.0, 200.0), Vector2(-900.0, -260.0), Vector2(-985.0, 90.0), Vector2(0.0, 0.0)]:
+			if Shots.FarPalace.share(at, far) > 0.0:
+				_fail("the far Palace shows at %s (lens %.0f m)" % [at, far])
+		for m in range(0, 300, 20):
+			var p := First10.START + south * m
+			var share := Shots.FarPalace.share(p, far)
+			cam.global_transform = Transform3D(Basis.looking_at(Vector3(south.x, -0.3, south.y)), Vector3(p.x, GROUND + 7.0, p.y))
+			palace.follow(cam, share, GROUND)
+			if share > 0.1 and (cam.to_local(palace.global_position).z < -far or palace.scale.x < 0.02 or not palace.visible):
+				_fail("the far Palace at %d m: %.0f m deep of %.0f, size %.2f" % [m, -cam.to_local(palace.global_position).z, far, palace.scale.x])
+	cam.free()
+	palace.free()
+
+
+func _street(heading: float, from_palace := false) -> void:
 	var car := Vector3(First10.START.x, GROUND, First10.START.y)
 	var basis := Basis.from_euler(Vector3(deg_to_rad(-Eyes.HIGH_DOWN), deg_to_rad(heading), 0.0))
 	var home := Transform3D(basis, car + Vector3(basis.z.x, 0.0, basis.z.z).normalized() * Eyes.HIGH_BACK + Vector3.UP * Eyes.HIGH_UP)
 	var ways: Array[Transform3D] = []
 	for i in _frames() + 1:
-		var xf := Shots.street_view(Shots.open_share(i / FPS), car, home)
+		var xf := Shots.street_view(Shots.open_share(i / FPS), car, home, from_palace)
 		ways.append(xf)
 		if xf.origin.y < car.y + 0.8 or xf.origin.distance_to(car) < NEAREST:
 			_fail("from the street: frame %d stands at %s" % [i, xf.origin - car])

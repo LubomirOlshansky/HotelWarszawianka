@@ -55,6 +55,8 @@ var _reported_end := false
 var _reel: PixelReel
 var _says: Array = []
 var _hold := 1.0
+## The film ends after this many pictures (0: all of them): only its beginning is wanted (jobs.gd, before museum_reveal.gd).
+var first_frames := 0
 var _corner := ""
 var _said := -2
 var _back: ColorRect
@@ -245,15 +247,14 @@ func _lay_out_notes(screen: Vector2, safe: Rect2, pt: float) -> void:
 ## Fills the screen when that costs little of the picture, else fits it between bars; the words stand at
 ## the bottom of the safe area.
 func _lay_out() -> void:
-	if _reel == null:
-		return
 	var screen := get_viewport().get_visible_rect().size
-	var art := Vector2(_reel.size)
-	var fill := maxf(screen.x / art.x, screen.y / art.y)
-	var fit := minf(screen.x / art.x, screen.y / art.y)
-	_picture.size = art * (fill if fit / fill >= 1.0 - CROP else fit)
-	# With bars above and below, the lower one is the bigger: the words stand on it, not on the picture.
-	_picture.position = ((screen - _picture.size) * Vector2(0.5, 0.2 if _picture.size.y < screen.y else 0.5)).round()
+	if _reel != null:
+		var art := Vector2(_reel.size)
+		var fill := maxf(screen.x / art.x, screen.y / art.y)
+		var fit := minf(screen.x / art.x, screen.y / art.y)
+		_picture.size = art * (fill if fit / fill >= 1.0 - CROP else fit)
+		# With bars above and below, the lower one is the bigger: the words stand on it, not on the picture.
+		_picture.position = ((screen - _picture.size) * Vector2(0.5, 0.2 if _picture.size.y < screen.y else 0.5)).round()
 	var at := ScreenPoints.measure(screen)
 	var pt: float = at["pt"]
 	var safe: Rect2 = at["safe"]
@@ -317,10 +318,11 @@ func _process(dt: float) -> void:
 	_age += step
 	_t += step
 	var n := int(_t * _reel.fps)
-	if n >= _reel.frames.size() and _t >= _reel.frames.size() / _reel.fps + _hold:
+	var count := mini(first_frames, _reel.frames.size()) if first_frames > 0 else _reel.frames.size()
+	if n >= count and _t >= count / _reel.fps + _hold:
 		_next()
 		return
-	_show(mini(n, _reel.frames.size() - 1))
+	_show(mini(n, count - 1))
 	for c in _notes:
 		c["panel"].modulate.a = 1.0 if _t >= c["from"] and _t < c["to"] else 0.0
 	var said := -1

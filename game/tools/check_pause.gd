@@ -591,6 +591,10 @@ func _menu_snapshot() -> void:
 			"open Pause freezes the original timer while a fresh model uses the current heat")
 	main.jobs._heat = 0.25
 	_ok(PauseMenu.model_of(main).now.consequence == "No tip. The fare still counts.", "cold delivery explains the fare")
+	main.jobs._order["first"] = true
+	main.jobs._heat = 1.0
+	_ok(main.jobs.keeps_hot() and PauseMenu.model_of(main).now.consequence == main.jobs.heat_hint()[1], "the first kebab, which stays hot, is told to have no tip")
+	main.jobs._order.erase("first")
 	main.hud.markers.destination = Vector2(500, 0)
 	_ok(PauseMenu.model_of(main).now.distance == "265 m", "an unrelated route cannot supply the delivery distance")
 	main.stories.defs[0].at = Vector2(265, 0)

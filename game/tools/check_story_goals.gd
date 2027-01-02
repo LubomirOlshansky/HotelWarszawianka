@@ -38,7 +38,7 @@ const KNOWN := {
 }
 
 ## The new player's first delivery ends here (jobs.gd FIRST_DOOR_NAME), and the road from it to Kemal's stop is at most this (m).
-const PAWILON := Vector2(-1203.0, -93.0)
+const MUSEUM := Vector2(-1009.0, 43.0)
 const SHOP_ROAD_M := 1450.0
 
 var _goals: Array[Dictionary] = []
@@ -207,11 +207,11 @@ func _both_sides(graph: LaneGraph, shop: Dictionary, palm_at: Vector2) -> void:
 		_rule(false, "Kemal's street has no other carriageway any more")
 		return
 	var lanes: Array = [[e, s], across]
-	var stops := Tajny.shop_stops(graph, ring, e, s, PAWILON, Vector2.ZERO)
+	var stops := Tajny.shop_stops(graph, ring, e, s, MUSEUM, Vector2.ZERO)
 	var from_home := stops[0]
-	var home := graph.snap(PAWILON, START_SNAP, Vector2.ZERO, true)
+	var home := graph.snap(MUSEUM, START_SNAP, Vector2.ZERO, true)
 	var metres := Tajny.road_to(graph, home, across[0], across[1])
-	_goal("Tajny klient leg 1 / Kemal's from across the street", from_home, PAWILON)
+	_goal("Tajny klient leg 1 / Kemal's from across the street", from_home, MUSEUM)
 	_rule(from_home.distance_to(graph.point_at(across[0], across[1], 0.0)) < from_home.distance_to(ring) and metres < SHOP_ROAD_M,
 			"from the Pawilon the stop is across the street and %.0f m away (limit %.0f; his own kerb %.0f)" % [
 			metres, SHOP_ROAD_M, Tajny.road_to(graph, home, e, s)])

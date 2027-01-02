@@ -2112,15 +2112,15 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 	await places.build(map, ctx, flags.solo_site)
 
 
-## First scene (docs/design/first-scene.md item 6): a start on Marszałkowska between
-## Świętokrzyska and the Eastern Wall's stores puts a tram in the first frame: one northbound
-## rolling up from behind the car (it passes in the first seconds), one southbound coming down
+## First scene (docs/design/first-scene.md item 6): a start on Marszałkowska between Królewska
+## and the Eastern Wall's stores puts a tram in the first frame: one rolling up from behind the car
+## (it passes in the first seconds and then runs beside the first drive), one coming down
 ## the street ahead. They are two of the city's trams, taken from where they were.
 ## 2026-11-02 (items 6-7): placed again when play begins (the title's tap starts the fly-in or the
 ## opening flyover, a camera cut), `lead` seconds earlier along their rails, so they are where the
 ## first frame wants them when the camera reaches the car, not long gone while the title was up;
 ## the first of them to pass the car rings its bell (trams.gd greet).
-const FIRST_SCENE := Rect2(-1080.0, -160.0, 200.0, 420.0)
+const FIRST_SCENE := Rect2(-1180.0, -340.0, 300.0, 600.0)
 ## F's LIM photos (2026-11-06): Centrum LIM's street face (its west corner, along it eastwards,
 ## out towards Aleje Jerozolimskie) and the busy bands [s0, s1, t0, t1] in that frame: the arcade
 ## and the pavement, then the Dworzec Centralny tram platforms; the box where the boost applies.
@@ -2143,9 +2143,11 @@ func _first_scene_trams(lead := 0.0) -> void:
 	var at := Vector2(car.global_position.x, car.global_position.z)
 	if flying or not FIRST_SCENE.has_point(at) or trams == null or trams.trams.size() < 2:
 		return
-	var up_ok := trams.place_near(trams.trams[0], at, -18.0 - FIRST_UP_V * lead, MARSZALKOWSKA_NORTH, FIRST_UP_V)
-	var down_ok := trams.place_near(trams.trams[1], at + MARSZALKOWSKA_NORTH * (110.0 + FIRST_DOWN_V * lead), 0.0,
-			-MARSZALKOWSKA_NORTH, FIRST_DOWN_V)
+	var along := MARSZALKOWSKA_NORTH
+	if Vector2(-sin(car.rotation.y), -cos(car.rotation.y)).dot(along) < 0.0:
+		along = -along
+	var up_ok := trams.place_near(trams.trams[0], at, -18.0 - FIRST_UP_V * lead, along, FIRST_UP_V)
+	var down_ok := trams.place_near(trams.trams[1], at + along * (110.0 + FIRST_DOWN_V * lead), 0.0, -along, FIRST_DOWN_V)
 	var greet: Array[Trams.Tram] = []
 	if up_ok:
 		greet.append(trams.trams[0])
@@ -2739,7 +2741,7 @@ func _build_crowds(data: Dictionary, world: Node3D) -> void:
 # --- the garage loop ---------------------------------------------------------------------------
 
 ## The first-10 polish: a run that will get the guide (a normal launch or --first10 on a fresh
-## save, with no other start asked for) starts at First10.START, facing north up Marszałkowska to
+## save, with no other start asked for) starts at First10.START, facing south down Marszałkowska to
 ## the first stand. Set before the city is built, so the sectors round it come in first.
 func _guide_start() -> void:
 	if start_at != Vector3.INF or start_heading != INF or not (flags.first10_flag or flags.show_title or flags.opening_drive):
@@ -7087,7 +7089,7 @@ func _pose_camera(dt: float) -> void:
 		cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving, pitch)
 	if lens and (fcam.eyed() or fcam.switching):
 		_view_yaw = eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
-		if moments != null: moments.street_frame(cam, car.get_global_transform_interpolated().origin)
+		if moments != null: moments.street_frame(cam, car.get_global_transform_interpolated().origin, fcam.behind() and not fcam.switching, tod.lights_on)
 		if crash_fx != null: crash_fx.shake_lens(cam, eyes.inside())
 	else:
 		fcam.street_yaw = INF
