@@ -12,7 +12,7 @@ extends Node
 ## city empty, --race=N races rival N at once, --rival=N puts rival N just ahead,
 ## --bench drives through the traffic and prints the average frame time,
 ## --time=day|dusk|night sets the time of day,
-## --radio=0..4 picks the station (0 = off; loop MW-5: --station=polnoc by name), --notitle skips the title screen and
+## --radio=0..3 picks the station (0 = off; loop MW-5: --station=polnoc by name), --notitle skips the title screen and
 ## --title shows it even with the testing flags. Side jobs and easter eggs (v0.65):
 ## --kebab=N starts kebab order N, --sloik[=K] the słoiki run (K jars already
 ## broken), --heat=X the kebab's starting heat, --host-in=S the radio host's first

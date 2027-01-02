@@ -8,8 +8,7 @@ Each track has a **Title**, a **Style** field (at most 200 characters, checked),
 Putting a song on the radio: save it as `data/raw/music/<station_id>/<name>.mp3` with a
 `<name>.txt` sidecar (licence line, title, artist), then `python3 -I tools/add_music.py --station=<id>`
 (see README "Adding music"). Aim for 1:30 to 3:00. Check the song tool's licence (a paid plan that
-allows a published game) before a release. Stations: `nocna_fm` = KEBAB FM 87,3, `rondo_fm` = RONDO FM 86,6,
-`mordor_fm` = MORDOR FM 108,8, `polnoc_fm` = PÓŁNOC FM 86,0.
+allows a published game) before a release. Stations: `nocna_fm` = KEBAB FM 87,3, `mordor_fm` = MORDOR FM 108,8, `polnoc_fm` = PÓŁNOC FM 86,0.
 
 Metatags in the lyrics (`[Verse]`, `[Chorus]`) are Suno syntax; keep them.
 
@@ -17,8 +16,8 @@ Metatags in the lyrics (`[Verse]`, `[Chorus]`) are Suno syntax; keep them.
 
 ## The beta radio (F, 2026-11-02): KEBAB FM + MORDOR FM, instrumental only
 
-The beta has two stations (`"lineup"` in `game/data/radio.json`; RONDO FM and PÓŁNOC FM are
-hidden until it is removed): **KEBAB FM** plays vaporwave, **MORDOR FM** plays minimal techno.
+The beta has two stations (`"lineup"` in `game/data/radio.json`; PÓŁNOC FM is
+out of the lineup: the club and the 02:00 beat tune it): **KEBAB FM** plays vaporwave, **MORDOR FM** plays minimal techno.
 **Music only, no words** (F, 2026-11-02): eight instrumental tracks each, no vocals, no
 jingles, no voice clips. The vocal songs, idents and the announcer (`docs/design/sound.md`) wait
 for later. Nothing names a station: the name is only on screen (the RADIO chip, the ticker).
@@ -117,49 +116,6 @@ Instrumental (no lyrics). Leave the Lyrics field empty or write `[Instrumental]`
 Dzień dobry, Warszawo!
 Pachnie całe miasto, gdy gramy my!
 ```
-
----
-
-## RONDO FM 86,6 (cyan; the roundabout at 3 AM, cool synthwave)
-
-### R1 · Rondo Dmowskiego 3 A.M. (full version)
-**Style:** `synthwave, night drive, arpeggiated synths, gated reverb drums, cold neon mood, male whisper vocal, 100 bpm, polish`
-
-```
-[Verse]
-Trzecia nad ranem, światła w kółko,
-czterdzieści pasów, jedno marzenie.
-Taksówka z pustym wnętrzem czeka,
-na rondzie nikt nie wie, kto ma pierwszeństwo.
-
-[Chorus]
-Kręcę się wokół, wokół, wokół,
-Rondo, Rondo, trzecia w nocy.
-Wszystkie drogi wiodą tu,
-nikt nie wie, w którą stronę wyjść.
-```
-
-### R2 · Zielone na skrzyżowaniu
-**Style:** `dark synth pop, pulsing bass, crisp snare, airy female vocal, melancholic, urban, 112 bpm, polish`
-
-```
-[Verse]
-Czerwone, żółte, zielone, znowu czerwone,
-w oknie autobusu moja twarz.
-Mijam ten sam billboard trzeci raz,
-a miasto śpi, jak gdyby nic się nie stało.
-
-[Chorus]
-Zielone na skrzyżowaniu,
-jedź, zanim zgaśnie.
-Zielone na skrzyżowaniu,
-ktoś na mnie czeka, a ja nie wiem kto.
-```
-
-### R3 · Nocny autobus (instrumental)
-**Style:** `instrumental, chillwave, shimmering pads, soft side-chained bass, tape wobble, rainy window, dreamy, 90 bpm`
-
-Instrumental.
 
 ---
 
