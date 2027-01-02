@@ -527,7 +527,11 @@
     ["Rysiek z Mokotowa zgłosił dziś sto czterdzieści aut na chodnikach. Chodniki dziękują, auta nie.", "Rysiek from Mokotów reported 140 cars on pavements today. The pavements say thanks, the cars don't.", {"short": ["Rysiek: 140 zgłoszeń. Chodniki dziękują.", "Rysiek: 140 reports. Pavements: thanks!"]}],
     ["Skrytkomat na rogu ma sześćdziesiąt skrytek. Działa jedna, ale za to jaka pewna siebie.", "The Skrytkomat on the corner has sixty lockers. One works, but it's very sure of itself.", {"short": ["60 skrytek, działa jedna. Pewna siebie.", "60 lockers, one works. And it's smug."]}],
     ["{street}: koniec pościgu. Pasatini stoi, silnik jeszcze gada.", "{street}: the chase is over. The Pasatini has stopped, its engine is still talking.", {"only": "caught", "short": ["{street}: po pościgu.", "{street}: chase over."]}],
-    ["{street}: drogówka dogoniła Pasatini. Kierowca twierdzi, że prowadził.", "{street}: traffic police caught up with a Pasatini. The driver says he was in the lead.", {"only": "caught", "short": ["{street}: złapali go.", "{street}: they got him."]}]
+    ["{street}: drogówka dogoniła Pasatini. Kierowca twierdzi, że prowadził.", "{street}: traffic police caught up with a Pasatini. The driver says he was in the lead.", {"only": "caught", "short": ["{street}: złapali go.", "{street}: they got him."]}],
+    ["{street}: prawy pas zajęty. Przy młocie jeden, przy odbiorze dźwięku pięciu.", "{street}: right lane closed. One on the drill, five on sound duty.", {"only": "works", "short": ["{street}: prawy pas zajęty.", "{street}: right lane closed."]}],
+    ["{street}: prawy pas zajęty, termin podany. Dzień się zgadza, rok jeszcze ustalają.", "{street}: right lane closed, deadline set. They agree on the day. The year is in talks.", {"only": "works", "short": ["{street}: termin jest. Rok w toku.", "{street}: deadline day, year pending."]}],
+    ["{street}: prawy pas rozkopany. Ekipa znalazła dół, szukają zamawiającego.", "{street}: right lane dug up. The crew found the hole. Now for the customer.", {"only": "works", "short": ["{street}: wykop szuka klienta.", "{street}: trench seeks customer."]}],
+    ["{street}: prawy pas zajęty, wyszła rura. Na mapie w tym miejscu jest legenda.", "{street}: right lane closed, a pipe came up. On the map, that spot is the legend.", {"only": "works", "short": ["{street}: rura wyszła spod legendy.", "{street}: pipe pops up under map key."]}]
   ],
   "kebab_order": [
     [
@@ -9338,6 +9342,18 @@
     ["Biorę to! Genialne!", "I’m keeping it! Brilliant!", {"only": "film_yes", "short": ["Biorę to! Genialne!", "I’m keeping it! Brilliant!"]}],
     ["Tu miała być zatoka. Jest dla jednego pasażera.", "It’s a parking bay. Seats one.", {"only": "scooter", "short": ["Zatoka dla jednego.", "Parking for one."]}],
     ["Miejsce jest. Trzeba je tylko podnieść.", "There’s your space. Just have to lift it.", {"only": "scooter_lift", "short": ["Podnieś to miejsce.", "Pick up that parking space."]}]
+  ],
+  "works_scene": [
+    ["Piąty patrzy. Pan szósty?", "Five watching. Make it six?", {"only": "crew"}],
+    ["Zmiana warty przy dziurze.", "Changing the hole guard.", {"only": "crew"}],
+    ["Ty kopiesz, my asekurujemy.", "You dig. We stand by.", {"only": "crew"}],
+    ["Termin jest na odwrocie.", "Deadline's on the back.", {"only": "crew"}],
+    ["Kalendarz już zamówiony.", "Calendar's on order.", {"only": "crew"}],
+    ["Kto zamówił drugą dziurę?", "Who ordered a second hole?", {"only": "crew"}],
+    ["Zlecenie? Poszło pod piach.", "The work order? Buried it.", {"only": "crew"}],
+    ["Ta rura ma własną mapę.", "That pipe has its own map.", {"only": "crew"}],
+    ["Rura? W papierach tu trawa.", "Pipe? The plans say grass.", {"only": "crew"}],
+    ["Pan jej nie widzi. My też nie.", "You see no pipe. Nor do we.", {"only": "crew"}]
   ],
   "dig_scene": [
     ["Przerwa. Od rana.", "Break time. Since this morning.", {"only": "break"}],

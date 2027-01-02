@@ -569,7 +569,8 @@ func _hub_tick(hour: float, day: int, view: Vector2, car: Vector2, flying: bool)
 			"coming":
 				if age >= arrive + float(plan[i][1]) + 120.0:
 					_leave(i, b, car, flying)  # never got in (a jam): it gives up
-				elif d.halting and absf(d.off - d.off_target) < 0.05:
+				elif d.halting and absf(d.off - d.off_target) < 0.05 \
+						and not graph.works_at(Vector2(d.pos.x, d.pos.z), d.length * 0.5):
 					traffic.park(d, d.edge, d.s, d.pos, d.yaw)
 					b["state"] = "parked"
 					b["in"] = age
@@ -620,6 +621,8 @@ func _in_picture(p: Vector3) -> bool:
 func _bring(i: int, b: Dictionary, at_once: bool) -> void:
 	var bay: Dictionary = bays[i]
 	var at: Vector3 = bay["at"]
+	if graph.works_at(Vector2(at.x, at.z), 7.5):
+		return
 	at.y = map.ground_height(at.x, at.z) if map != null else 0.0
 	var park: bool = at_once or not _in_picture(at)
 	var e: int = bay["e"]
@@ -633,9 +636,12 @@ func _bring(i: int, b: Dictionary, at_once: bool) -> void:
 				break
 			var ue: int = up[0]
 			var us := clampf(float(up[1]), graph.e_s0[ue] + 2.0, graph.e_s1[ue] - 2.0)
-			var q := graph.point_at(ue, us, graph.lane_offset(ue, graph.e_lanes[ue] - 1))
-			if not _in_picture(Vector3(q.x, at.y, q.y)) and traffic._lane_clear(ue, graph.e_lanes[ue] - 1, us, 16.0, q):
-				from = [ue, graph.e_lanes[ue] - 1, us]
+			var ul := graph.open_lane(ue, graph.e_lanes[ue] - 1, us - 16.0, graph.e_s1[ue], LaneGraph.VehicleClass.BUS)
+			if ul < 0:
+				continue
+			var q := graph.point_at(ue, us, graph.lane_offset(ue, ul))
+			if not _in_picture(Vector3(q.x, at.y, q.y)) and traffic._lane_clear(ue, ul, us, 16.0, q):
+				from = [ue, ul, us]
 				break
 		if from.is_empty():
 			return  # no spot out of sight yet: next tick
@@ -835,9 +841,12 @@ func _call_bus(i: int, car3: Vector3) -> void:
 				break
 			var ue: int = up[0]
 			var us := clampf(float(up[1]), graph.e_s0[ue] + 2.0, graph.e_s1[ue] - 2.0)
-			var q := graph.point_at(ue, us, graph.lane_offset(ue, graph.e_lanes[ue] - 1))
-			if not _in_picture(Vector3(q.x, car3.y, q.y)) and traffic._lane_clear(ue, graph.e_lanes[ue] - 1, us, 16.0, q):
-				pick = traffic.add_bus(ue, graph.e_lanes[ue] - 1, us)
+			var ul := graph.open_lane(ue, graph.e_lanes[ue] - 1, us - 16.0, graph.e_s1[ue], LaneGraph.VehicleClass.BUS)
+			if ul < 0:
+				continue
+			var q := graph.point_at(ue, us, graph.lane_offset(ue, ul))
+			if not _in_picture(Vector3(q.x, car3.y, q.y)) and traffic._lane_clear(ue, ul, us, 16.0, q):
+				pick = traffic.add_bus(ue, ul, us)
 				if pick != null:
 					pick.v = graph.e_speed[ue] * 0.6
 				break

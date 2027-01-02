@@ -99,6 +99,9 @@ func _parts_a_frame(kit: Kit) -> void:
 		var t := Time.get_ticks_usec()
 		kit.step(0.016, Vector3(0, 0, 60), Callable())
 		worst = maxi(worst, Time.get_ticks_usec() - t)
+		if not kit.visible:
+			for box: CollisionShape3D in kit._boxes:
+				_expect(box.disabled, "a barrier became solid before the kit appeared")
 	_expect(kit.visible, "six steps did not lay it out")
 	print("check_works_kit: the longest part took %d us" % worst)
 	kit.clear()

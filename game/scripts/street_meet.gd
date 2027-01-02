@@ -2667,6 +2667,13 @@ func _cordon_reach(c: Vector3, out: Vector3) -> float:
 	ray.exclude = [car.get_rid()]
 	for reach: float in [CORDON_FROM, CORDON_FROM * 0.75, CORDON_FROM * 0.55]:
 		var clear := true
+		for along in range(floori(CORDON_R), ceili(reach) + 1, 4):
+			var p := c + out * float(along)
+			if graph.works_at(Vector2(p.x, p.z), 3.0):
+				clear = false
+				break
+		if not clear:
+			continue
 		for side: float in [-1.2, 1.2]:
 			var across := Vector3(-out.z, 0.0, out.x) * side
 			ray.from = c + out * (reach + 2.5) + across
@@ -2862,9 +2869,9 @@ func _glides(dt: float) -> void:
 		var g: Dictionary = r["glide"]
 		if g.is_empty():
 			continue
-		g["t"] = float(g["t"]) + dt
-		var t: float = g["t"]
+		var t := float(g["t"]) + dt
 		if t < 0.0:
+			g["t"] = t
 			continue
 		var k := clampf(t / float(g["dur"]), 0.0, 1.0)
 		var from: Vector3 = g["from"]
@@ -2872,6 +2879,9 @@ func _glides(dt: float) -> void:
 		var into_ring := String(g["then"]) == "ring"
 		# Into the ring the car comes in at speed and brakes; off the plaza it pulls away from a stop.
 		var p := from.lerp(to, 1.0 - (1.0 - k) * (1.0 - k) if into_ring else k * k * (3.0 - 2.0 * k))
+		if graph.works_at(Vector2(p.x, p.z), 3.0):
+			continue
+		g["t"] = t
 		var dir := to - from
 		var yaw := atan2(-dir.x, -dir.z)
 		if into_ring:
@@ -3253,6 +3263,9 @@ func _show_second_meet(after_race := false) -> void:
 				_put_node(r["node"], slot, yaw)
 			continue
 		r["glide"] = {}
+		if graph.works_at(Vector2(slot.x, slot.z), 3.0):
+			_ring_late.append({"r": r, "slot": slot, "yaw": yaw})
+			continue
 		traffic.park(d, int(door["e"]), float(door["s"]), slot, yaw, -1)
 		if r["node"] != null:
 			_put_node(r["node"], slot, yaw)
@@ -3289,6 +3302,9 @@ func _ring_late_step(now := false) -> void:
 			continue
 		var slot: Vector3 = late["slot"]
 		var yaw: float = late["yaw"]
+		if graph.works_at(Vector2(slot.x, slot.z), 3.0):
+			kept.append(late)
+			continue
 		if d != null and d.active and not late.get("in", false) and traffic.on_screen(d.pos, 2.0):
 			var way := Vector2(d.pos.x - slot.x, d.pos.z - slot.z).length()
 			if now or way <= RING_GLIDE_M:

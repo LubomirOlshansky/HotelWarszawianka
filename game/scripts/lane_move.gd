@@ -6,4 +6,4 @@ extends RefCounted
 ## and its swept body, and a recovery keeps the body visible until it is back in lane.
 enum Move { FOLLOW, PREPARE, SIGNAL_AND_CHECK, COMMIT, CROSS, SETTLE, RECOVER, DISPLACED }
 ## Higher values win. A committed owner is checked before any of these intentions.
-enum MoveReason { OVERTAKE, RETURN, BALANCE, SCENE_RETURN, BLOCKED, OBSTACLE, MERGE, BUS_STOP, SIREN }
+enum MoveReason { OVERTAKE, RETURN, BALANCE, SCENE_RETURN, WORKS_RETURN, BLOCKED, OBSTACLE, MERGE, BUS_STOP, SIREN }

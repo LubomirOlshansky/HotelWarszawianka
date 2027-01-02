@@ -304,6 +304,9 @@ var crash_log := false
 ## up, the same every run); --parking-log prints what they do.
 var parking_flag := ""
 var parking_log := false
+## --lane-works=SHARE: how many of the big street scenes are road works that close a lane (crash_scenes.gd):
+## 0 none, which also never loads them, 1 all of them where the street has room. Below 0: the game's own share.
+var lane_works_flag := -1.0
 ## --parcels=SHARE: how often a small street scene is the parcel avalanche, with no other scene beside the
 ## kerb; 0 is none at all (a bench of one build with and without it). Under 0: the game's own shares.
 var parcels_flag := -1.0
@@ -1408,6 +1411,8 @@ func parse_with(args: PackedStringArray) -> void:
 			place_scenes_flag = arg.trim_prefix("--place-scenes=")
 		elif arg.begins_with("--crash="):
 			crash_flag = arg.trim_prefix("--crash=")
+		elif arg.begins_with("--lane-works="):
+			lane_works_flag = clampf(arg.trim_prefix("--lane-works=").to_float(), 0.0, 1.0)
 		elif arg.begins_with("--parking="):
 			parking_flag = arg.trim_prefix("--parking=")
 		elif arg == "--parking-log":

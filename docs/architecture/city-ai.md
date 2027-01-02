@@ -29,6 +29,7 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      │                   laweta loading a car off the pavement (VAN pool shapes 2-3); a taxi
      │                   check's passenger hails the player (rides.gd offer_stranded), a courier's
      │                   van on its hazards, or a night sobriety check (road_rules.gd sober_*)
+     │    ├─ lane_works.gd     finds, stages and closes one kerb lane, loaded on first use
      │    └─ pavement_scenes.gd  its kinds that need no lane: finds the free room beside the kerb and
      │                   plays the scene (a courier's stack goes over, boxes: loose_boxes.gd;
      │                   a scooter stop, a wheel clamp, a dog with a bag, a second
@@ -367,6 +368,15 @@ traffic Driver because the campus paths are not in the lane graph.
   owners (`Rules.introduce`) and gives them one quiet test (`_build_crash_scenes`: a race, a chase, the
   first lesson, a story scene). `tools/street_beat.py` prints the rate, the quiet, the repeats and the
   misses from `tools/street_sample.sh` reports.
+- **Passing roadworks** (`lane_works.gd`). The major beat gives them a 45% share before recency.
+  Behind the car they are sought 190 to 330 m up the road (`WORKS_UNSEEN`, `WORKS_SEARCH`; farther at the two best graphics levels): nearer, an open
+  street already shows the place. After six searches without room any big kind gives the beat to another (works
+  after two), and none start while a promised scene is still to come. Works keep looking every other search until a block is long enough.
+  The stage checks mapped tram alignments, stop approaches and bays, junctions and crossings,
+  mission entrances, and the live strip. It waits for buses already on that edge. The lane and
+  the kit appear and clear together. The scheduler uses the whole site's view when it stages
+  and clears it. Traffic reserves the merge before the taper and can return to the kerb once
+  past the strip. `check_lane_works --long` compares BUSY flow across twelve streets.
 - **Cars out of driveways** (`parking_moves.gd`). `crash_scenes.gd` makes it and passes the horn on. It
   is not a street moment and takes no slot in the beat: it is ordinary traffic. `tools/parking_moves.py`
   makes the 862 places from the map, `game/tools/parking_survey.gd` sweeps each path through the built

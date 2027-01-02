@@ -478,6 +478,7 @@ func shown_track() -> RouteTrack:
 
 ## Read-only encounter geometry from the actual displayed travel path, including a provisional
 ## reroute. Ask at placement time. Empty when the current target has no measured route.
+## It reaches `distance` metres ahead: a caller that looks farther than the usual (road works) says so.
 func route_snapshot(distance := RouteAhead.MAX_DISTANCE) -> Dictionary:
 	if not route_snapshot_valid(_measured_leg, _route_revision):
 		return {}

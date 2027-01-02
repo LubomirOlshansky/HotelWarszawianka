@@ -2,7 +2,7 @@ extends Node3D
 ## The kit of road works that take a lane (F, 31 Dec 2026: "study how road works look"): what stands on the ground,
 ## drawn from real Warsaw sites of 2026 (Solidarności / Jana Pawła II, rondo de Gaulle'a, plac Zawiszy). A
 ## curved row of water barriers, red and white by turns, leads the lane away from the kerb; striped boards on
-## rubber feet stand outside it, one leans and one has been knocked flat; a yellow line runs along it and the old
+## rubber feet stand outside it, one leans; a yellow line runs along it and the old
 ## white dashes before it are crossed out; mesh fence along the pavement; a sand heap, a trench, pipes, a digger
 ## that digs, one man with a jackhammer and the rest of the crew watching him.
 ##
@@ -19,9 +19,9 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 
 ## The shapes, four a family: a barrier, 1 m of painted line, the jackhammer, a worker's helmet and vest band;
-## a striped board, a fence panel, the no-entry disc, the works triangle; the digger, its boom, its stick
+## a striped board, a fence panel, the arrow board, the works triangle; the digger, its boom, its stick
 ## with the bucket, the yard (heap, trench, pipes, toilet).
-enum { BARRIER, LINE, HAMMER, HELMET, BOARD, FENCE, NO_ENTRY, TRIANGLE, DIGGER, BOOM_ARM, STICK_ARM, HEAPS }
+enum { BARRIER, LINE, HAMMER, HELMET, BOARD, FENCE, ARROW, TRIANGLE, DIGGER, BOOM_ARM, STICK_ARM, HEAPS }
 enum { FLOW, POSTS, YARD }
 const CAPS := [128, 32, 4]
 
@@ -36,19 +36,24 @@ const LEAD_IN := 9.0
 const LEAD_OUT := 4.5
 ## The yellow line keeps this far outside the row (m), and LIFT over the ground: the drawn road stands up to
 ## about 0.2 m over it (closed_course_scene.gd PAINT_Y).
-const LINE_OUT := 0.68
+const LINE_OUT := 0.76
 const LINE_WIDE := 0.14
 const LIFT := 0.24
 const BOARD_EVERY := 5
-const BOARD_OUT := 0.47
+const BOARD_OUT := 0.56
 const FENCE_AT := 1.75
 const PANEL := 3.5
 const CREW := 6
 ## The yard's middle from the site's start, and the digger's from there (m).
-const YARD_AT := 12.2
+const YARD_AT := 13.6
 const DIGGER_AT := 6.6
 const DIGGER_ACROSS := -0.85
 const HEAPS_LONG := 9.0
+## The arrow board behind the end of the lead-in, and the warning sign on the pavement well before the site.
+const ARROW_AT := Vector2(6.6, -0.62)
+const SIGN_AT := Vector2(-20.0, 0.55)
+## The yard may slide on from YARD_AT to this far before the site's end (m).
+const YARD_ROOM := 14.5
 
 const RED := Color("#d8262b")
 const WHITE := Color("#f6f3ec")
@@ -83,6 +88,10 @@ var length := 0.0
 ## The crew: where each one stands, his way to look, his vest (the caller draws the figures; 0 has the jackhammer).
 var crew: Array[Vector3] = []
 var crew_yaw := PackedFloat32Array()
+## Each man's turn and hop as last drawn.
+var _posed := PackedVector2Array()
+var _steps := 0
+var _rested := false
 
 var _sets: Array[MultiMeshInstance3D] = []
 var _bufs: Array[PackedFloat32Array] = []
@@ -101,29 +110,84 @@ var _t := 0.0
 var _burst := -1
 var _odd := false
 ## The parts of a new site still to lay out.
-var _todo: Array = []
+var _todo: Array[Callable] = []
+var _build := Thread.new()
+var _warm_tools: Array[SurfaceTool] = []
+var _yards: Array[ArrayMesh] = []
+var _unfurnished := false
+var _has_digger := true
+var _fittings := {}
+var _draw_crew := PackedByteArray()
 
 
-func _init() -> void:
+func _init(late := false) -> void:
 	name = "WorksKit"
+	visible = false
+	if late and _build.start(_make_tools) == OK:
+		return
 	for f in 3:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		InstanceBuffers.prepare(mm)
-		mm.mesh = Models.family(shapes(f))
-		mm.instance_count = CAPS[f]
-		mm.visible_instance_count = 0
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = Models.material()
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		add_child(mmi)
-		_sets.append(mmi)
-		var buf := PackedFloat32Array()
-		buf.resize(CAPS[f] * 16)
-		_bufs.append(buf)
+		var mesh := Models.family(shapes(f))
+		_add_family(f, mesh)
+		if f == YARD:
+			_yards.append(mesh)
+	_finish_build()
+
+
+## The triangle work needs no renderer. Commit one family per driving frame.
+func _make_tools() -> Array[SurfaceTool]:
+	var tools: Array[SurfaceTool] = []
+	for f in 3:
+		tools.append(Models.family_tool(shapes(f)))
+	tools.append(Models.family_tool(shapes(YARD, false)))
+	return tools
+
+
+func warm() -> bool:
+	if _body != null:
+		return true
+	if _build.is_started():
+		if _build.is_alive():
+			return false
+		_warm_tools = _build.wait_to_finish()
+		return false
+	if not _warm_tools.is_empty():
+		var f := 4 - _warm_tools.size()
+		var mesh := (_warm_tools.pop_front() as SurfaceTool).commit()
+		if f < 3:
+			_add_family(f, mesh)
+		if f >= YARD:
+			_yards.append(mesh)
+		return false
+	_finish_build()
+	return true
+
+
+func _exit_tree() -> void:
+	if _build.is_started():
+		_build.wait_to_finish()
+
+
+func _add_family(f: int, mesh: ArrayMesh) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	InstanceBuffers.prepare(mm)
+	mm.mesh = mesh
+	mm.instance_count = CAPS[f]
+	mm.visible_instance_count = 0
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = Models.material()
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(mmi)
+	_sets.append(mmi)
+	var buf := PackedFloat32Array()
+	buf.resize(CAPS[f] * 16)
+	_bufs.append(buf)
+
+
+func _finish_build() -> void:
 	_body = StaticBody3D.new()
 	_body.name = "WorksBody"
 	_body.set_meta(&"solid", &"prop")
@@ -136,34 +200,58 @@ func _init() -> void:
 		_boxes.append(shape)
 	crew.resize(CREW)
 	crew_yaw.resize(CREW)
-	visible = false
+	_posed.resize(CREW)
+	_draw_crew.resize(CREW)
 
 
 ## Works along `kerb` (the kerb's line on the ground plan, with the traffic, the pavement on its right), from its
 ## first point. `height` is the map's ground_height. The same `seed_value` gives the same site. It is laid out a part
 ## a frame by the next six calls of `step` and shows with the last (`at_once`: here and now), so it costs a driving
 ## frame no more than a few tenths of a millisecond.
-func place(kerb: PackedVector2Array, long: float, seed_value: int, height: Callable, at_once := false) -> void:
+func place(kerb: PackedVector2Array, long: float, seed_value: int, height: Callable, at_once := false, fittings := {}, staged := false) -> void:
 	clear()
+	_fittings = fittings
 	_kerb = kerb
 	_height = height
-	_cum = PackedFloat32Array([0.0])
-	for i in range(1, kerb.size()):
-		_cum.append(_cum[i - 1] + kerb[i].distance_to(kerb[i - 1]))
+	_cum = PackedFloat32Array()
+	var stations: PackedFloat32Array = fittings.get("stations", PackedFloat32Array())
+	if stations.is_empty():
+		_cum.append(0.0)
+		for i in range(1, kerb.size()):
+			_cum.append(_cum[i - 1] + kerb[i].distance_to(kerb[i - 1]))
+	else:
+		var origin: float = fittings["origin"]
+		for s: float in stations:
+			_cum.append(s - origin)
 	length = clampf(minf(long, _cum[_cum.size() - 1]), SHORTEST, LONGEST)
 	var pick := absi(hash(seed_value))
 	_paint = DIGGERS[pick % DIGGERS.size()]
 	_t = 0.0
 	_burst = -1
-	_todo = [_row.bind(pick), _marks, _fences, _yard.bind(pick), _people.bind(pick), _show]
+	_steps = 0
+	_rested = false
+	_posed.fill(Vector2.INF)
+	_todo = [_row.bind(pick), _marks, _fences, _yard.bind(pick), _people.bind(pick)]
+	if not staged:
+		_todo.append(show_site)
 	if at_once:
 		while not _todo.is_empty():
 			(_todo.pop_front() as Callable).call()
 
 
-func _show() -> void:
+func prepared() -> bool:
+	return length > 0.0 and _todo.is_empty()
+
+
+## Bodies and meshes appear together with the lane closure.
+func show_site() -> void:
+	# The site stays where it is, so its bounds are set once.
+	var box := AABB(spot(Vector2.ZERO), Vector3.ZERO).expand(spot(Vector2(length, 0.0))).expand(spot(Vector2(length * 0.5, 0.0)))
 	for f in 3:
 		_send(f)
+		_sets[f].multimesh.custom_aabb = box.grow(20.0 if f != YARD else 8.0)
+	for i in _solids:
+		_boxes[i].disabled = false
 	visible = true
 
 
@@ -186,6 +274,8 @@ func step(dt: float, player: Vector3, figure: Callable) -> void:
 	if not _todo.is_empty():
 		(_todo.pop_front() as Callable).call()
 		return
+	if not visible:
+		return
 	_t += dt
 	_odd = not _odd
 	if _odd:
@@ -201,21 +291,37 @@ func step(dt: float, player: Vector3, figure: Callable) -> void:
 		if away < EARSHOT:
 			hammered.emit(crew[0])
 	var shake := 0.035 * sin(_t * 90.0) if works else 0.0
-	_put_at(FLOW, _hammer, HAMMER, crew[0] + _look(crew_yaw[0]) * 0.42 + Vector3.UP * absf(shake),
-			Basis(Vector3.UP, crew_yaw[0]), RED)
+	# Only what moved is written and sent: the hammer while it runs, the men's slow turning ten times a second.
+	var moved := works or not _rested
+	_rested = not works
+	_steps += 1
+	if moved:
+		_put_at(FLOW, _hammer, HAMMER, crew[0] + _look(crew_yaw[0]) * 0.42 + Vector3.UP * absf(shake),
+				Basis(Vector3.UP, crew_yaw[0]), RED)
 	var to := player - crew[0]
 	for i in CREW:
+		if not _draw_crew[i]:
+			continue
 		# They all look at the player when he stops beside them; else at the one who works.
 		var yaw := atan2(-to.x, -to.z) if stared else crew_yaw[i]
 		var hop := absf(shake) if i == 0 else 0.0
 		if i > 0 and not stared:
+			if _steps % 3 != 0 and _posed[i].is_finite():
+				continue
 			yaw += 0.18 * sin(_t * 0.7 + i * 2.1)
+		var pose := Vector2(yaw, hop)
+		if pose.is_equal_approx(_posed[i]):
+			continue
+		_posed[i] = pose
+		moved = true
 		if figure.is_valid():
-			figure.call(i, crew[i], yaw, hop, Pedestrians.POSE_CATCH if i == 0 and not stared else Pedestrians.POSE_STILL, VESTS[i])
+			figure.call(i, crew[i], yaw, hop, Pedestrians.POSE_STILL, VESTS[i])
 		_put_at(FLOW, _hats + i, HELMET, crew[i] + Vector3.UP * hop, Basis(Vector3.UP, yaw), HATS[i])
-	_dig(fposmod(_t / ROUND_TIME, 1.0))
-	_send(FLOW)
-	_send(YARD)
+	if moved:
+		_send(FLOW)
+	if _has_digger:
+		_dig(fposmod(_t / ROUND_TIME, 1.0))
+		_send(YARD)
 
 
 ## The point of the site at `p` (along, across) on the ground.
@@ -265,7 +371,7 @@ func _row(pick: int) -> void:
 		if (i * 5 + pick) % 7 != 0:
 			red = not red
 		_put(BARRIER, (ground[i - 1] + ground[i]) * 0.5, _along(ground[i - 1], ground[i]) * Basis(Vector3.UP, slip * 0.05), RED if red else WHITE)
-	# Boards on the traffic's side, close together where the lane is led away; one leans, one lies.
+	# Boards on the traffic's side, close together where the lane is led away; one leans back.
 	var boards: Array[Vector3] = []
 	var i := 1
 	while i < pts.size() - 1:
@@ -273,14 +379,10 @@ func _row(pick: int) -> void:
 		boards.append(spot(pts[i] + Vector2(side.y, -side.x) * BOARD_OUT))
 		i += 2 if pts[i].x < LEAD_IN else BOARD_EVERY
 	var leans := 1 + pick % 3
-	var lies := boards.size() - 2 - (pick / 7) % 2
 	for k in boards.size():
 		var turn := Basis(Vector3.UP, _yaw_at(k * 1.0))
 		if k == leans:
-			turn = turn * Basis(Vector3.FORWARD, 0.42)
-		elif k == lies:
-			turn = turn * Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, -1.5)
-			boards[k].y += 0.12
+			turn = turn * Basis(Vector3.RIGHT, -0.2)
 		_put(BOARD, boards[k], turn, WHITE)
 	# What a car meets: the row in stretches of three modules.
 	i = 0
@@ -323,35 +425,53 @@ func _fences() -> void:
 	while s + PANEL < length - 1.0:
 		var a := spot(Vector2(s, FENCE_AT))
 		var b := spot(Vector2(s + PANEL, FENCE_AT))
-		_put(FENCE, (a + b) * 0.5, _along(a, b), WHITE)
+		if s not in _fittings.get("skip_fence", []):
+			_put(FENCE, (a + b) * 0.5, _along(a, b), WHITE)
 		s += PANEL + 0.06
-	_put(NO_ENTRY, spot(Vector2(4.6, -0.55)), Basis(Vector3.UP, _yaw_at(4.6)), WHITE)
-	_put(TRIANGLE, spot(Vector2(-6.0, 0.55)), Basis(Vector3.UP, _yaw_at(0.0)), WHITE)
+	if not _fittings.get("skip_arrow", false):
+		_put(ARROW, spot(ARROW_AT), Basis(Vector3.UP, _yaw_at(ARROW_AT.x)), WHITE)
+	if not _fittings.get("skip_sign", false):
+		_put(TRIANGLE, spot(SIGN_AT), Basis(Vector3.UP, _yaw_at(0.0)), WHITE)
 
 
 func _yard(pick: int) -> void:
-	var a := spot(Vector2(YARD_AT - HEAPS_LONG * 0.5, -1.2))
-	var b := spot(Vector2(YARD_AT + HEAPS_LONG * 0.5, -1.2))
+	var bare: bool = _fittings.get("skip_toilet", false)
+	if bare != _unfurnished and _yards.size() == 2:
+		_sets[YARD].multimesh.mesh = _yards[int(bare)]
+		_unfurnished = bare
+	var yard: float = _fittings.get("yard", YARD_AT)
+	var a := spot(Vector2(yard - HEAPS_LONG * 0.5, -1.2))
+	var b := spot(Vector2(yard + HEAPS_LONG * 0.5, -1.2))
 	_put(HEAPS, (a + b) * 0.5, _along(a, b), WHITE)
-	_solid(spot(Vector2(YARD_AT - 4.3, -1.2)), spot(Vector2(YARD_AT - 1.9, -1.2)), Vector3(2.0, 1.3, 0.0))
+	_solid(spot(Vector2(yard - 4.3, -1.2)), spot(Vector2(yard - 1.9, -1.2)), Vector3(2.0, 1.3, 0.0))
 	# The digger faces the trench, so the driver who comes up sees its arm.
-	var c := YARD_AT + DIGGER_AT
+	var c := yard + DIGGER_AT
 	var rear := spot(Vector2(c + 1.6, DIGGER_ACROSS))
 	var front := spot(Vector2(c - 1.6, DIGGER_ACROSS))
 	_digger = Transform3D(_along(rear, front), (rear + front) * 0.5)
+	_has_digger = _fittings.get("digger", true)
+	if not _has_digger:
+		return
 	_used[YARD] = 4
 	_solid(front, rear, Vector3(2.2, 2.4, 0.0))
 	_dig((pick % 10) * 0.1)
 
 
+static func crew_marks(yard := YARD_AT) -> Array[Vector2]:
+	var man := Vector2(yard - 1.0, -0.55)
+	return [man, man + Vector2(-0.9, 1.25), man + Vector2(0.2, 1.55), man + Vector2(1.35, 1.4),
+			man + Vector2(2.5, 1.1), Vector2(yard + 9.4, 0.7)]
+
+
 func _people(pick: int) -> void:
-	var man := Vector2(YARD_AT - 1.0, -0.55)
-	var places := [man, man + Vector2(-0.9, 1.25), man + Vector2(0.2, 1.55), man + Vector2(1.35, 1.4),
-			man + Vector2(2.5, 1.1), Vector2(YARD_AT + 9.4, 0.7)]
-	crew[0] = spot(man)
+	var places: Array[Vector2] = _fittings.get("crew", crew_marks())
+	crew[0] = spot(places[0])
 	for i in CREW:
-		crew[i] = spot(places[i])
-		var to := crew[0] - crew[i] if i > 0 else spot(man + Vector2(1.0, -0.7)) - crew[0]
+		_draw_crew[i] = int(places[i].is_finite())
+		crew[i] = spot(places[i]) if _draw_crew[i] else Vector3.INF
+		if not _draw_crew[i]:
+			continue
+		var to := crew[0] - crew[i] if i > 0 else spot(places[0] + Vector2(1.0, -0.7)) - crew[0]
 		crew_yaw[i] = atan2(-to.x, -to.z)
 	# One has turned his back to it all.
 	crew_yaw[1 + pick % 4] += 2.4
@@ -360,7 +480,10 @@ func _people(pick: int) -> void:
 	_used[FLOW] += 1 + CREW
 	_put_at(FLOW, _hammer, HAMMER, crew[0] + _look(crew_yaw[0]) * 0.42, Basis(Vector3.UP, crew_yaw[0]), RED)
 	for i in CREW:
-		_put_at(FLOW, _hats + i, HELMET, crew[i], Basis(Vector3.UP, crew_yaw[i]), HATS[i])
+		if _draw_crew[i]:
+			_put_at(FLOW, _hats + i, HELMET, crew[i], Basis(Vector3.UP, crew_yaw[i]), HATS[i])
+		else:
+			_put_at(FLOW, _hats + i, HELMET, crew[0], Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), HATS[i])
 
 
 ## The digger and its arm at `share` of a round.
@@ -388,8 +511,8 @@ func _dig(share: float) -> void:
 
 
 func _on_kerb(s: float) -> Vector2:
-	if s <= 0.0:
-		return _kerb[0] + _way(0.0) * s
+	if s <= _cum[0]:
+		return _kerb[0] + _way(s) * (s - _cum[0])
 	for i in range(1, _cum.size()):
 		if s <= _cum[i]:
 			return _kerb[i - 1].lerp(_kerb[i], (s - _cum[i - 1]) / maxf(_cum[i] - _cum[i - 1], 0.001))
@@ -445,8 +568,6 @@ func _send(f: int) -> void:
 	var mm := _sets[f].multimesh
 	InstanceBuffers.send(mm.get_rid(), _bufs[f])
 	mm.visible_instance_count = _used[f]
-	var box := AABB(spot(Vector2.ZERO), Vector3.ZERO).expand(spot(Vector2(length, 0.0))).expand(spot(Vector2(length * 0.5, 0.0)))
-	mm.custom_aabb = box.grow(20.0 if f != YARD else 8.0)
 
 
 func _solid(a: Vector3, b: Vector3, size: Vector3) -> void:
@@ -456,16 +577,15 @@ func _solid(a: Vector3, b: Vector3, size: Vector3) -> void:
 	(shape.shape as BoxShape3D).size = Vector3(size.x, size.y, a.distance_to(b) + size.z)
 	var turn := _along(a, b)
 	shape.global_transform = Transform3D(turn, (a + b) * 0.5 + turn.y * size.y * 0.5)
-	shape.disabled = false
 	_solids += 1
 
 
 # --- the shapes -----------------------------------------------------------------------------------------------
 
 ## A family's four shapes: every one draws all the parts in turn and hides those that are not its own.
-static func shapes(family: int) -> Array:
-	var parts: Array = [[_barrier, _line, _jackhammer, _helmet], [_board, _fence, _no_entry, _triangle],
-			[_digger_body, _boom, _stick, _heaps]][family]
+static func shapes(family: int, toilet := true) -> Array:
+	var parts: Array = [[_barrier, _line, _jackhammer, _helmet], [_board, _fence, _arrow_board, _triangle],
+			[_digger_body, _boom, _stick, _heaps.bind(toilet)]][family]
 	var out := []
 	for own in 4:
 		var s := Models.Shape.new()
@@ -595,17 +715,23 @@ static func _disc(s: Models.Shape, y: float, r: float, z: float, sides: int, tur
 		s.tri(at.call(0), at.call(k), at.call(k + 1), f, Vector3(0, 0, -1.0 if back else 1.0))
 
 
-## B-1: a white disc with a red ring, "not for site traffic" on the plate under it (bigger than life).
-static func _no_entry(s: Models.Shape) -> void:
-	s.box(Vector3(0, 1.35, 0), Vector3(0.07, 2.7, 0.07), Models.fin(STEEL))
-	s.box(Vector3(0, 0.08, 0), Vector3(0.7, 0.16, 0.5), Models.fin(CONCRETE))
-	_disc(s, 2.65, 0.52, 0.05, 10, 0.0, Models.fin(RED))
-	_disc(s, 2.65, 0.38, 0.062, 10, 0.0, Models.fin(WHITE))
-	_disc(s, 2.65, 0.52, 0.04, 10, 0.0, Models.fin(Color("#9a9ea3")), true)
-	s.box(Vector3(0, 1.88, 0.03), Vector3(0.74, 0.42, 0.04), Models.fin(WHITE))
-	for k in 3:
-		s.quad(Vector3(-0.27, 1.76 + k * 0.11, 0.056), Vector3(0.27 - k * 0.05, 1.76 + k * 0.11, 0.056),
-				Vector3(0.27 - k * 0.05, 1.8 + k * 0.11, 0.056), Vector3(-0.27, 1.8 + k * 0.11, 0.056), Models.fin(DARK), Vector3(0, 0, 1))
+## The arrow board on its trailer: what tells a driver 60 m off that the lane is gone and which way to go round. A
+## black panel on two posts, amber lamps in an arrow to the left that blink with the boards' lamps.
+static func _arrow_board(s: Models.Shape) -> void:
+	var steel := Models.fin(STEEL)
+	s.box(Vector3(0, 0.5, -0.1), Vector3(1.5, 0.22, 1.0), Models.fin(Color("#f2a51c")))
+	for x: float in [-0.78, 0.78]:
+		s.box(Vector3(x, 0.3, -0.1), Vector3(0.16, 0.6, 0.6), Models.fin(DARK))
+	for x: float in [-0.5, 0.5]:
+		s.box(Vector3(x, 1.1, -0.06), Vector3(0.09, 1.1, 0.09), steel)
+	s.box(Vector3(0, 2.25, -0.03), Vector3(2.0, 1.44, 0.1), Models.fin(Color("#c9ccd0")))
+	s.quad(Vector3(-0.94, 1.59, 0.03), Vector3(0.94, 1.59, 0.03), Vector3(0.94, 2.91, 0.03), Vector3(-0.94, 2.91, 0.03),
+			Models.fin(Color("#17181b")), Vector3(0, 0, 1))
+	var lamp := Models.fin(Color("#ffb21e"), Models.BLINK)
+	for p: Vector2 in [Vector2(-0.7, 0.0), Vector2(-0.35, 0.0), Vector2(0.0, 0.0), Vector2(0.35, 0.0), Vector2(0.7, 0.0),
+			Vector2(-0.46, 0.25), Vector2(-0.22, 0.49), Vector2(-0.46, -0.25), Vector2(-0.22, -0.49)]:
+		var at := Vector3(p.x, 2.25 + p.y, 0.045)
+		s.quad(at + Vector3(0, -0.17, 0), at + Vector3(0.17, 0, 0), at + Vector3(0, 0.17, 0), at + Vector3(-0.17, 0, 0), lamp, Vector3(0, 0, 1))
 
 
 ## A-14, men at work: a yellow triangle in a red edge, the man with the shovel in five strokes.
@@ -677,7 +803,7 @@ static func _boom(s: Models.Shape) -> void:
 					Vector3(0.14 * side, a.y + a.z, a.x), paint, Vector3(side, 0, 0))
 			s.quad(Vector3(-0.14, a.y + a.z * side, a.x), Vector3(0.14, a.y + a.z * side, a.x), Vector3(0.14, b.y + b.z * side, b.x),
 					Vector3(-0.14, b.y + b.z * side, b.x), paint, Vector3(0, side, 0))
-	s.box(Vector3(0, 0.66, -BOOM * 0.62), Vector3(0.12, 0.12, BOOM * 0.5), Models.fin(STEEL))
+	s.box(Vector3(0, 0.57, -BOOM * 0.44), Vector3(0.12, 0.12, BOOM * 0.3), Models.fin(STEEL))
 
 
 ## The stick and the bucket; the paint is what lies in the bucket.
@@ -717,7 +843,7 @@ static func _heap(s: Models.Shape, at: Vector3, r: Vector2, tall: float, sides: 
 
 ## The yard, HEAPS_LONG along -z, x to the pavement (the kerb is 1.2 m from its middle): the sand heap at its
 ## near end, the trench with broken asphalt round it, orange pipes, and the blue toilet up on the pavement.
-static func _heaps(s: Models.Shape) -> void:
+static func _heaps(s: Models.Shape, toilet: bool) -> void:
 	var near := HEAPS_LONG * 0.5
 	_heap(s, Vector3(-0.05, -0.05, near - 1.3), Vector2(1.15, 1.55), 1.55, 8, Models.fin(SAND), Models.fin(SAND.darkened(0.1)))
 	# The dirt they carried about: a ragged pale patch over the asphalt.
@@ -746,6 +872,8 @@ static func _heaps(s: Models.Shape) -> void:
 			ring.append(c + Vector2.from_angle(TAU * q / 6.0) * 0.14)
 		_sweep(s, ring, -4.4, -1.2, pipe)
 	# TOJ TOJ on the pavement.
+	if not toilet:
+		return
 	var blue := Models.fin(Color("#2f6fb0"))
 	s.box(Vector3(2.15, 1.15, -3.6), Vector3(1.05, 2.2, 1.05), blue)
 	s.box(Vector3(2.15, 2.32, -3.6), Vector3(1.12, 0.14, 1.12), Models.fin(WHITE))

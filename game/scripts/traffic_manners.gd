@@ -871,7 +871,7 @@ class LaneMoves:
 		var now := traffic.graph.clock
 		if d.move_state >= Move.SIGNAL_AND_CHECK:
 			return d.move_reason == reason and d.move_state <= Move.SETTLE
-		var works := reason == MoveReason.MERGE and _ends_at_works(traffic.graph, d, d.lane)
+		var works := reason == MoveReason.WORKS_RETURN or (reason == MoveReason.MERGE and _ends_at_works(traffic.graph, d, d.lane))
 		if now < d.move_retry or not _eligible(traffic, d, works):
 			return false
 		if d.move_request >= 0:
@@ -1348,6 +1348,16 @@ class LaneMoves:
 		if lane >= 0 and absi(lane - d.lane) == 1:
 			request(traffic, d, MoveReason.MERGE, lane, 0.0, end - d.s - d.length * 0.5)
 
+	## Past the obstruction, fill the reopened kerb lane through the ordinary gap check.
+	func offer_works_return(traffic: Traffic, d: Traffic.Driver) -> void:
+		var g := traffic.graph
+		var e := d.edge
+		var kerb := g.e_lanes[e] - 1
+		var rear := d.s - d.length * 0.5
+		if d.lane == kerb - 1 and d.move_state == Move.FOLLOW and d.route.is_empty() and _ordinary_horn_driver(d) \
+				and g.lane_closed(e, kerb, rear - 46.0, rear - 2.0) and not g.lane_closed(e, kerb, rear - 2.0, d.s + 8.0):
+			request(traffic, d, MoveReason.WORKS_RETURN, kerb, 0.0)
+
 	## How near its nose may come to the works: room for the arc, and less once it steers.
 	static func works_gap(d: Traffic.Driver) -> float:
 		return MIN_BYPASS_GAP if d.move_state >= Move.CROSS and d.move_state <= Move.SETTLE else APPROACH_GAP
@@ -1474,7 +1484,8 @@ class LaneMoves:
 						or (d.move_wait_since == first.move_wait_since and d.generation < first.generation))):
 					first = d
 			_remove_request(first)
-			var works := first.move_reason == MoveReason.MERGE and _ends_at_works(traffic.graph, first, first.lane)
+			var works := first.move_reason == MoveReason.WORKS_RETURN \
+					or (first.move_reason == MoveReason.MERGE and _ends_at_works(traffic.graph, first, first.lane))
 			if (works or uses_lane_reservation(traffic, first)) and _eligible(traffic, first, works):
 				# Cold tables get one warmup frame. Rejected intentions get a staggered retry.
 				if traffic.graph.road_rules_ready(first.edge):
@@ -1720,8 +1731,9 @@ class LaneMoves:
 			return
 		if d.move_state == Move.DISPLACED:
 			return
-		var works_merge := d.move_reason == MoveReason.MERGE and _ends_at_works(graph, d, d.move_from_lane)
-		if not (works_merge or uses_lane_reservation(traffic, d)) or d.daze > 0.0 or d.back != Traffic.BACK_NONE:
+		var works := d.move_reason == MoveReason.WORKS_RETURN \
+				or (d.move_reason == MoveReason.MERGE and _ends_at_works(graph, d, d.move_from_lane))
+		if not (works or uses_lane_reservation(traffic, d)) or d.daze > 0.0 or d.back != Traffic.BACK_NONE:
 			interrupt(traffic, d, true)
 			return
 		if d.move_state != Move.SIGNAL_AND_CHECK:

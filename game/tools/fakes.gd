@@ -1034,6 +1034,9 @@ class FlatMap extends Node3D:
 	func crown_over(x: float, z: float) -> bool:
 		return under_crown or tree_at.distance_to(Vector2(x, z)) < tree_m
 
+	func crown_covers(x: float, _y: float, z: float) -> bool:
+		return crown_over(x, z)
+
 
 class Car extends Node3D:
 	signal bumped(collider: Object, speed: float)

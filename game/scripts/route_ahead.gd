@@ -23,8 +23,9 @@ class Request:
 	var reach := 0.0
 	## No farther than this (m); only what may stand far up the street asks for more.
 	var limit := MAX_DISTANCE
-	## How far apart the samples are (m).
+	## How far apart the samples are (m), and how many places at most.
 	var sample := SAMPLE_DISTANCE
+	var most := MAX_CANDIDATES
 	var span := 0.0
 	var before := 0.0
 	var end_room := 0.0
@@ -86,7 +87,7 @@ static func _unguided(g: LaneGraph, road: Array, speed: float, req: Request,
 			var at := s + sample - walked
 			var travel := g.point_at(edge, at, g.lane_offset(edge, lane))
 			_add(g, edge, lane, at, sample / speed, travel, req, {}, result)
-			if result.size() >= MAX_CANDIDATES:
+			if result.size() >= req.most:
 				return
 			sample += req.sample
 		walked += room
@@ -176,7 +177,7 @@ static func _guided(g: LaneGraph, snapshot: Dictionary, road: Array, player: Vec
 				var p := a.lerp(b, (sample - cum[i]) / length)
 				var s := g.project(edge, p)
 				_add(g, edge, lane, s, (sample - start) / speed, p, req, snapshot, result)
-				if result.size() == MAX_CANDIDATES:
+				if result.size() == req.most:
 					return
 				sample += req.sample
 			d = next_d
