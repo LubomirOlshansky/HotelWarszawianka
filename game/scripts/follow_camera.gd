@@ -753,8 +753,15 @@ func approach(cam: Camera3D, car: Vector3, high: Transform3D, high_fov: float, n
 		cam.size = height
 		# The lens takes over close to the car, in front of every house this far camera looks past. They went in one frame:
 		# the near plane comes down with the flight, so the same houses have left the picture before the change.
-		cam.near = maxf(1.0, distance - distance * pow(HANDOFF_CLEAR / distance, travel / HANDOFF))
-		cam.global_transform = Transform3D(axes, centre + axes.z * distance)
+		var near_depth := distance - distance * pow(HANDOFF_CLEAR / distance, travel / HANDOFF)
+		var eye := centre + axes.z * distance
+		if axes.z.y > 0.0:
+			# The bottom ray reaches the car's road level before the centre ray does.
+			var half_height := cam.get_camera_projection().get_viewport_half_extents().y
+			var bottom_y := eye.y - axes.y.y * half_height
+			near_depth = minf(near_depth, (bottom_y - car.y - 0.02) / axes.z.y)
+		cam.near = maxf(1.0, near_depth)
+		cam.global_transform = Transform3D(axes, eye)
 		return
 	var depth := lerpf(21.0, offset.z, b)
 	var span := lerpf(height, 2.0 * offset.z * tan(deg_to_rad(high_fov) * 0.5), b)
@@ -1135,11 +1142,14 @@ func _open_at_once(roofs: Object, basis: Basis, pos: Vector3) -> void:
 	crown_open = 1.0 if crown_hits[0] else 0.0
 
 
-## The panels painted on a wall use the same hole as the wall underneath them.
+## Wall panels and street ads use the same hole as the buildings.
 func _ghost_walls(map: Node3D) -> Array[ShaderMaterial]:
 	var walls: Array[ShaderMaterial] = [map.building_material]
 	if map.marks_material != null:
 		walls.append(map.marks_material)
+	var ads: ShaderMaterial = map.ghost_ads()
+	if ads != null:
+		walls.append(ads)
 	return walls
 
 

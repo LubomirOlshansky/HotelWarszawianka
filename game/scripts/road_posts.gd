@@ -530,7 +530,7 @@ func sync_solids(dt: float) -> void:
 					if near > reach * reach:
 						continue
 					var radius := rows[row + 3] * SOLID_SCALE + SKIN
-					if _box_distance(delta, right, back, half) <= radius * radius:
+					if _box_distance(delta, right, back, half) <= radius * radius and not _armed(cell.sector, row):
 						continue
 					# A predicted contact takes priority over posts along the sides of the sweep.
 					var contact := radius + 0.15
@@ -549,6 +549,15 @@ func sync_solids(dt: float) -> void:
 					_best_cell[i] = cell
 					_best_row[i] = row
 	_place_pool()
+
+
+## The spawn clearance veto applies before arming. A body already blocking the car
+## must stay armed when the box reaches the clearance margin.
+func _armed(sector: Sector, row: int) -> bool:
+	for i in POOL:
+		if _body_sector[i] == sector and _body_row[i] == row:
+			return true
+	return false
 
 
 func _place_pool() -> void:

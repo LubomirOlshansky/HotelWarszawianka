@@ -621,11 +621,13 @@ func _notification(what: int) -> void:
 		_pad_skip = false
 		tasting.skip_t = 0.0
 		_back_skip_until = -INF
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and not _leaving and tasting.phase < Tasting.Phase.CARD:
-		if _t < _back_skip_until:
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and not _leaving:
+		if tasting.phase == Tasting.Phase.CARD:
+			_tap()
+		elif tasting.phase < Tasting.Phase.CARD and _t < _back_skip_until:
 			_back_skip_until = -INF
 			tasting.skip()
-		else:
+		elif tasting.phase < Tasting.Phase.CARD:
 			_back_skip_until = _t + 2.0
 
 
@@ -640,8 +642,7 @@ func _input(event: InputEvent) -> void:
 			_pad_skip = button.pressed
 		if button.pressed and (button.button_index == JOY_BUTTON_A
 				or (button.button_index == JOY_BUTTON_B and tasting.phase == Tasting.Phase.CARD)):
-			if tasting.tap():
-				_cue("tick")
+			_tap()
 		vp.set_input_as_handled()
 	elif event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
@@ -651,8 +652,8 @@ func _input(event: InputEvent) -> void:
 		if e.pressed:
 			if _skip_rect.has_point(c) and tasting.phase < Tasting.Phase.CARD:
 				_skip_held = true
-			elif tasting.tap():
-				_cue("tick")
+			else:
+				_tap()
 		else:
 			_skip_held = false
 		vp.set_input_as_handled()
@@ -665,9 +666,13 @@ func _input(event: InputEvent) -> void:
 		if k.keycode == KEY_ESCAPE:
 			_key_skip = k.pressed
 		elif k.pressed and (k.keycode == KEY_SPACE or k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER):
-			if tasting.tap():
-				_cue("tick")
+			_tap()
 		vp.set_input_as_handled()
+
+
+func _tap() -> void:
+	if tasting.tap():
+		_cue("tick")
 
 
 # --- the pen --------------------------------------------------------------------------------------

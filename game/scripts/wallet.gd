@@ -232,7 +232,10 @@ static func _num(v: Variant, default: Variant) -> Variant:
 
 
 func load_save() -> void:
-	if not persistent or not FileAccess.file_exists(path):
+	if not persistent:
+		return
+	_finish_new_game()
+	if not FileAccess.file_exists(path):
 		return
 	var cfg := ConfigFile.new()
 	var why := read_whole(path, cfg)
@@ -804,7 +807,11 @@ func _save_config() -> ConfigFile:
 
 ## Track the result of an atomic write, including a failed replacement from New Game.
 func _write_config(cfg: ConfigFile) -> void:
-	save_error = SafeFile.write(cfg, path)
+	_record_write(SafeFile.write(cfg, path))
+
+
+func _record_write(error: Error) -> void:
+	save_error = error
 	if save_error == OK:
 		_saved_frame = Engine.get_process_frames()
 	else:
@@ -901,7 +908,8 @@ func previous_ready() -> bool:
 		return false
 	if _previous < 0:
 		var cfg := ConfigFile.new()
-		_previous = int(FileAccess.file_exists(previous_path()) and read_whole(previous_path(), cfg) == ""
+		_previous = int(not FileAccess.file_exists(_outgoing_path())
+				and FileAccess.file_exists(previous_path()) and read_whole(previous_path(), cfg) == ""
 				and int(_num(cfg.get_value("save", "version", 1), 1)) <= VERSION)
 	return _previous == 1
 
@@ -918,7 +926,7 @@ func _parked_path() -> String:
 ## previous, so the step can be taken back. Nothing is written after it (`blocked`): main.gd loads
 ## the scene, and with it the save, again. False with both files as they were.
 func restore_previous() -> bool:
-	if not previous_ready():
+	if not persistent or newer or blocked or not _finish_new_game() or not previous_ready():
 		return false
 	flush()
 	if save_error != OK:
@@ -961,31 +969,65 @@ func has_progress() -> bool:
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and (session.is_empty() or session.keys() == [SEEN_AT]))  # the stamp alone is no progress
 
 
-## Save and resume: "NOWA GRA" copies the existing file to previous_path(), then replaces it.
-## Keep the live career when either write fails or the file is protected. With --nosave, clear
-## the live career without touching the disk.
+func _new_path() -> String:
+	return path.get_basename() + ".new.cfg"
+
+
+func _outgoing_path() -> String:
+	return path.get_basename() + ".outgoing.cfg"
+
+
+## The fresh candidate is consumed by the atomic replacement of the active save. While it
+## still exists, the previous slot must stay as it was. Discard the outgoing copy first so
+## another interruption during cleanup cannot be mistaken for a successful replacement.
+func _finish_new_game() -> bool:
+	var fresh := _new_path()
+	var outgoing := _outgoing_path()
+	if not FileAccess.file_exists(fresh):
+		if not FileAccess.file_exists(outgoing):
+			return true
+		if SafeFile.move(outgoing, previous_path()) != OK:
+			return false
+		_previous = -1
+		return true
+	if FileAccess.file_exists(outgoing) and DirAccess.remove_absolute(ProjectSettings.globalize_path(outgoing)) != OK:
+		return false
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(fresh)) == OK
+
+
+## Save and resume: keep the two existing careers until "NOWA GRA" has committed the fresh one.
+## With --nosave, clear the live career in memory.
 func start_over() -> bool:
 	if newer or blocked:
 		return false
-	# Keep live progress, including a career that has never been written successfully.
-	if persistent and has_progress():
-		flush()
-		if save_error != OK:
-			return false
-	# A second NEW GAME on an untouched career must not replace the real one kept before it.
-	if persistent and FileAccess.file_exists(path) and (has_progress() or not FileAccess.file_exists(previous_path())):
-		var copied := SafeFile.copy(path, previous_path())
-		if copied != OK:
-			print("wallet: could not copy %s to %s (%s); no new game, the record is as it was" % [path, previous_path(), error_string(copied)])
-			return false
-	# Astra bug hunt 2026-12-07 A21: commit the fresh file before clearing the live career.
 	if persistent:
+		if not _finish_new_game():
+			return false
+		# Keep live progress, including a career that has never been written successfully.
+		var progressed := has_progress()
+		if progressed:
+			flush()
+			if save_error != OK:
+				return false
 		var fresh := new()
 		fresh._extra = _extra
 		fresh.intro[DELIVERY_CHOICE_KEY] = 0
 		var cfg: ConfigFile = fresh._save_config()
 		fresh.free()
-		_write_config(cfg)
+		# A second NEW GAME on an untouched career keeps the real one in the previous slot.
+		if FileAccess.file_exists(path) and (progressed or not FileAccess.file_exists(previous_path())):
+			if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(previous_path())):
+				return false
+			var err := SafeFile.write(cfg, _new_path())
+			if err == OK:
+				err = SafeFile.copy(path, _outgoing_path())
+			if err == OK:
+				err = SafeFile.move(_new_path(), path)
+			_record_write(err)
+			if not _finish_new_game():
+				push_warning("wallet.gd: New Game file cleanup or previous career promotion is pending")
+		else:
+			_write_config(cfg)
 		if save_error != OK:
 			return false
 	reset(false)

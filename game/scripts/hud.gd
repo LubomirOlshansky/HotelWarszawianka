@@ -6096,12 +6096,12 @@ func show_side_card(title: String, body: String, buttons: PackedStringArray, acc
 	if _call_mode:
 		_set_call_mode(false)
 	var width := side_card_width()
-	# A side ticket must fit the actual column on a 4:3 display. Let its words wrap when needed.
-	if optional:
-		# The car stands a few points off the centre after a turn, and this card never covers it: at the full
-		# width it then waited for room until its time was up (hunt 24: LATER on the first receipt, no card).
-		width = minf(width, (_safe.end.x - maxf(car_zone().end.x, _cue_car_zone().end.x)) / pt - 2.0 * EDGE - CAR_DRIFT)
-	_set_card_width(width)
+	# Outside, the projected car can drift into the column after a turn (hunt 24).
+	if optional and not _nav_inside:
+		var room := (_safe.end.x - maxf(car_zone().end.x, _cue_car_zone().end.x)) / pt - 2.0 * EDGE - CAR_DRIFT
+		_set_card_width(clampf(room, 200.0, width))
+	else:
+		_set_card_width(width)
 	_side_call = true
 	show_card(title, body, buttons, accent, false, title_en, body_en, stacked)
 	_card_optional = optional

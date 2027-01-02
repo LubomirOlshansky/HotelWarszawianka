@@ -126,7 +126,8 @@ class RescueHud extends Fakes.Hud:
 	## The world the two beacons stand in (child 0 the pickup's, child 1 the drop-off's).
 	var world: Node3D
 	## The message director the rescue line tells when a call rings (`hud.get("messages")`).
-	var messages := RescueMessages.new()
+	func _init() -> void:
+		messages = RescueMessages.new()
 
 	func cards_up() -> bool:
 		return super() or (full_map != null and full_map.is_open())

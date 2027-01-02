@@ -100,6 +100,7 @@ var list: Array[Activity] = []
 ## The save (wallet.gd), for the chapters' run marks ("Dokończymy?"); null in checks without one.
 var wallet: Node
 var _napkin_checked := false
+var _napkin_queued := ""
 ## The clock the inbox counts by, in seconds (real time; a check passes its own).
 var now: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 var wall_now: Callable = func() -> float: return Time.get_unix_time_from_system()
@@ -213,14 +214,18 @@ func _story_mark(id: String, on: bool) -> void:
 ## note waits behind the run's own cards (hud.gd `show_note`, the message director).
 func _napkin_line(a: Activity) -> void:
 	var id := a.ended_story
-	if a.end_how != "done" or a.ended_result == Activity.Result.NONE or wallet == null:
+	if a.end_how != "done" or a.ended_result == Activity.Result.NONE or wallet == null or StoryArc.number(id) < 2:
 		return
-	_show_napkin(id, a.hud)
+	if StoryArc.defer_napkin(wallet.intro, id):
+		wallet.save()
+	_napkin_checked = false
+	if a.hud != null:
+		restore_napkin(a.hud)
 
 
 ## On launch, deliver a note saved on the previous session's result card once the HUD is free.
 func restore_napkin(hud: CanvasLayer) -> void:
-	if _napkin_checked or wallet == null or current() != null or not hud.visible or hud.cards_up():
+	if _napkin_checked or _napkin_queued != "" or wallet == null or current() != null or not hud.visible or hud.cards_up():
 		return
 	_napkin_checked = true
 	var id := StoryArc.napkin_due(wallet.intro)
@@ -229,15 +234,28 @@ func restore_napkin(hud: CanvasLayer) -> void:
 
 
 func _show_napkin(id: String, hud: CanvasLayer) -> void:
-	if not StoryArc.write_napkin(wallet.intro, id):
-		return
-	wallet.save()
+	var shown := _napkin_caption.bind(true)
+	if not hud.messages.caption_displayed.is_connected(shown):
+		hud.messages.caption_displayed.connect(shown)
+		hud.messages.caption_discarded.connect(_napkin_caption.bind(false))
+	_napkin_queued = id
 	var c := StoryArc.chapter(id)
 	var head := QuestBook.fmt("napkin_added", [c.get("friend", ["", ""])])
 	var line: Array = StoryArc.napkin(id)
-	print("activities: napkin line for %s" % id)
-	if hud != null:
-		hud.show_note(Lang.pick(head[0], head[1]), "%d. %s" % [StoryArc.number(id), Lang.pick(line[0], line[1])], NAPKIN_PAPER)
+	hud.show_note(Lang.pick(head[0], head[1]), "%d. %s" % [StoryArc.number(id), Lang.pick(line[0], line[1])],
+			NAPKIN_PAPER, Messages.INFO, "", "", StoryArc.NAPKIN_PENDING + id)
+
+
+## The message director acknowledges the first visible frame, including after a queue delay.
+func _napkin_caption(item: Dictionary, displayed: bool) -> void:
+	if _napkin_queued == "" or item.get("objective_id", "") != StoryArc.NAPKIN_PENDING + _napkin_queued:
+		return
+	var id := _napkin_queued
+	_napkin_queued = ""
+	_napkin_checked = false
+	if displayed and StoryArc.write_napkin(wallet.intro, id):
+		wallet.save()
+		print("activities: napkin line for %s" % id)
 
 
 ## A race, or a story scene (a card that holds the player), is on: the street stages nothing (main.gd

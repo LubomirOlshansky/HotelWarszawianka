@@ -142,7 +142,47 @@ func _check_hits() -> void:
 		# PT-44: the end of a low wall or a stop's shelter, hard to see from the car, is no dead stop.
 		await _hit("wall's end", 0.2, s, false, &"struct_wall")
 	await _hit("two posts", 0.75, 14.0, true)
+	await _bus_corners()
 	_check_let_go()
+
+
+## A thin post inboard of the bus's corner needs the wider static slip. At the actual
+## front corner the outside turn can pivot, even though the hatch's nose is 2 m back.
+func _bus_corners() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var car := Car.new()
+	car.set_model("ogorek")
+	car.collide = CollideRules.MID
+	world.add_child(car)
+	car.set_physics_process(false)
+	var post := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.1, 2.0, 0.1)
+	shape.shape = box
+	post.add_child(shape)
+	world.add_child(post)
+	for pivot: bool in [false, true]:
+		car.position = Vector3.ZERO
+		post.position = Vector3(car.half.x - 0.1 if pivot else 0.43, 1.0, -car.half.y - 0.25)
+		await physics_frame
+		car.velocity = Vector3.FORWARD * 20.0
+		car.move_and_slide()
+		if car.get_slide_collision_count() != 1:
+			_problems.append("bus corner fixture: expected one nose contact")
+			continue
+		if pivot:
+			car._n_hist.assign([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+			car._corner_pivot(Vector3.FORWARD * 20.0, Vector3.BACK.rotated(Vector3.UP, -PI / 3.0),
+					Vector3.FORWARD, 20.0)
+			if car.pivots == 0:
+				_problems.append("bus pivot did not recognise its own front corner")
+		else:
+			car._slide_hits.assign([car.get_slide_collision(0)])
+			if not car._corner_slip(20.0, 1.0 / 60.0, 1):
+				_problems.append("bus slip did not clear the post inboard of its front corner")
+	world.free()
 
 
 ## The player's own word ends the turn that a hit still owes, and so do the brake, parking and another preset.

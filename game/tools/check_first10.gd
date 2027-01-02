@@ -2985,4 +2985,5 @@ class ToyHud extends Fakes.Hud:
 
 
 class QuietHud extends ToyHud:
-	var messages := Messages.new()
+	func _init() -> void:
+		messages = Messages.new()

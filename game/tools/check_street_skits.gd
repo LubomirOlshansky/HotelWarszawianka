@@ -5,8 +5,10 @@ extends SceneTree
 
 const Skits := preload("res://scripts/street_skits.gd")
 const Crashes := preload("res://scripts/crash_scenes.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const Cast := preload("res://scripts/scene_cast.gd")
 const Props := preload("res://scripts/scene_props.gd")
+const ScenePeople := preload("res://scripts/scene_people.gd")
 const Models := preload("res://scripts/models.gd")
 const Pavement := preload("res://scripts/pavement_scenes.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -46,12 +48,16 @@ func _go() -> void:
 	root.size = Vector2i(960, 540)
 	await _fixture()
 	var catalogue: Dictionary = Skits.catalog()["kinds"]
+	for style: Array in ScenePeople.ROLES.values():
+		_expect(int(style[0]) >= 0 and int(style[0]) < (1 << ScenePeople.LOOK_COUNT), "person look exceeds its bits")
 	var expected := ["pizza_car", "kebab_car", "pierog_car", "three_couriers", "minute_van", "locker",
 			"melons", "sofa", "inspector", "tow_owner", "film_set", "scooter_spot"]
 	_expect(catalogue.size() == expected.size() and expected.all(func(id: String) -> bool: return catalogue.has(id)), "catalogue fixtures")
 	_check_words(catalogue)
 	var enabled := []
 	for kind: String in catalogue:
+		for row: Dictionary in catalogue[kind]["cast"]:
+			_expect(row.has("thing") or ScenePeople.ROLES.has(row.get("role", "")), "%s/%s has no person role" % [kind, row["id"]])
 		if Skits.weight(kind) > 0.0:
 			var room := Skits.room(kind)
 			_expect(room.x <= Pavement.ALONG * 2.0 + .001 and room.y <= Pavement.STRIP + .001, kind + " exceeds old kerb strip")
@@ -62,6 +68,7 @@ func _go() -> void:
 	_check_switches()
 	_check_owner(enabled)
 	_check_preparation()
+	_check_kemal_after_just_drive()
 	_check_rollback()
 	await _check_city_fit(enabled)
 	for problem: String in problems.values():
@@ -254,26 +261,25 @@ func _check_approach(cast: Cast, lay: Dictionary) -> void:
 	var people := []
 	for i in members.size():
 		if cast._is_person[i] != 0:
-			people.append([_bounds("person", cast._pose[i]), _draw_transform(cast, i).affine_inverse()])
+			var look := int(cast._outfit[i] / 16.0)
+			people.append([_bounds("person", cast._pose[i], look), _draw_transform(cast, i).affine_inverse()])
 	for name: String in names:
 		var i: int = cast._ids[name]
 		var pose := _draw_transform(cast, i)
 		var rear := kind == "three_couriers"
 		var normal := pose.basis.z.normalized() * (1.0 if rear else -1.0)
 		_expect(normal.dot(-driving) > .98, "%s/%s faces away from the approach" % [kind, name])
-		# Check points on the real panels and toppings. Empty corners of a round
-		# pizza's enclosing rectangle are allowed to have somebody behind them.
-		for part: Array in Props.boxes(members[i]["thing"]):
-			var centre: Vector3 = part[0]
-			var half: Vector3 = part[1] * .5
-			for u: float in [-.8, 0.0, .8]:
-				for v: float in [-.8, 0.0, .8]:
-					var p := pose * (centre + Vector3(u * half.x, v * half.y, half.z if rear else -half.z))
-					for person: Array in people:
-						var bounds: AABB = person[0]
-						var inverse: Transform3D = person[1]
-						_expect(bounds.intersects_segment(inverse * eye, inverse * p) == null,
-								"%s/%s is covered from 20 m on the driving approach" % [kind, name])
+		# Test the actual panels and toppings, including the curved outline.
+		var face := Vector3.BACK if rear else Vector3.FORWARD
+		var panels: PackedVector3Array = Props.skit_geometry(members[i]["thing"], face)[1]
+		_expect(not panels.is_empty(), "%s/%s has no panel facing the approach" % [kind, name])
+		for point: Vector3 in panels:
+			var p := pose * point
+			for person: Array in people:
+				var bounds: AABB = person[0]
+				var inverse: Transform3D = person[1]
+				_expect(bounds.intersects_segment(inverse * eye, inverse * p) == null,
+						"%s/%s is covered from 20 m on the driving approach" % [kind, name])
 
 
 func _draw_transform(cast: Cast, i: int) -> Transform3D:
@@ -292,9 +298,11 @@ func _swept(cast: Cast, lay: Dictionary, drivers: Array) -> void:
 		if from.basis.x.length_squared() < .001:
 			continue
 		var id: String = row.get("thing", "person")
-		var bounds := _bounds(id, int(cast._pose[i]))
+		var pose := int(cast._pose[i])
+		var look := int(cast._outfit[i] / 16.0) if person else 0
+		var bounds := _bounds(id, pose, look)
 		var roof_extra := float(cast.spec.get("roof_overhang", 0.0)) if row["id"] == "roof" else 0.0
-		var points: PackedVector3Array = _person_points[clampi(int(cast._pose[i]), 0, 3)] if person else _prop_points[id]
+		var points: PackedVector3Array = _person_points[Vector2i(pose, look)] if person else _prop_points[id]
 		_box(cast.spec["id"], row["id"], bounds, from, lay, points, roof_extra)
 	if cast._body != null:
 		var box: BoxShape3D = cast._body.get_child(0).shape
@@ -309,24 +317,27 @@ func _swept(cast: Cast, lay: Dictionary, drivers: Array) -> void:
 				"parked skit car is wide or points across the kerb")
 
 
-func _bounds(id: String, pose: int) -> AABB:
-	var key := "%s/%d" % [id, pose]
+func _bounds(id: String, pose: int, look := 0) -> AABB:
+	var key := "%s/%d/%d" % [id, pose, look]
 	if not _model_bounds.has(key):
 		var b := AABB()
 		if id == "person":
-			var poses := [{}, Props.SKIT_ARMS_UP, Props.SKIT_POINT, Models.PERSON_SIT]
-			var shape := Models.person_shape(poses[clampi(pose, 0, 3)])
-			_person_points[clampi(pose, 0, 3)] = shape.pos
-			b = AABB(shape.pos[0], Vector3.ZERO)
-			for v: Vector3 in shape.pos:
+			var shape := ScenePeople.shape(ScenePeople.POSES[ScenePeople.Family.SKIT][clampi(pose, 0, 3)])
+			var visible_points := PackedVector3Array()
+			for i in shape.pos.size():
+				if ScenePeople.shows(shape.uv[i], look):
+					visible_points.append(shape.pos[i])
+			_person_points[Vector2i(pose, look)] = visible_points
+			b = AABB(visible_points[0], Vector3.ZERO)
+			for v: Vector3 in visible_points:
 				b = b.expand(v)
 		else:
-			var points := PackedVector3Array()
-			for box: Array in Props.boxes(id):
-				var part := AABB(box[0] - box[1] * .5, box[1])
-				b = b.merge(part) if b.has_volume() else part
-				for corner in 8:
-					points.append(part.get_endpoint(corner))
+			var points: PackedVector3Array = Props.skit_geometry(id)[0]
+			_expect(not points.is_empty(), id + " has no prop geometry")
+			if not points.is_empty():
+				b = AABB(points[0], Vector3.ZERO)
+				for point: Vector3 in points:
+					b = b.expand(point)
 			_prop_points[id] = points
 		_model_bounds[key] = b
 	return _model_bounds[key]
@@ -495,9 +506,11 @@ func _check_preparation() -> void:
 	_expect(_crashes.scene.is_empty() and _crashes._pending.is_empty(), "a new target did not cancel the prepared skit")
 	_crashes.entrance_near = Callable()
 	_crashes._retry_at[false] = 0.0
-	_crashes._next_kind[false] = "film_set"
+	_crashes._next_kind[false] = "three_couriers"
+	_crashes.hour = func() -> float: return 1.99
 	_crashes.step(.5)
-	_crashes.hour = func() -> float: return 23.0
+	_expect(_crashes._pending.get("kind", "") == "three_couriers", "three couriers did not prepare just before closing")
+	_crashes.hour = func() -> float: return 2.0
 	_crashes.step(.5)
 	_expect(_crashes.scene.is_empty() and _crashes._pending.is_empty(), "closed hours did not cancel the prepared skit")
 	_crashes.hour = func() -> float: return 12.0
@@ -512,34 +525,92 @@ func _check_promise() -> void:
 	_crashes.small_wait = INF
 	_crashes._next_kind[false] = "film_set"
 	_crashes.promise(["crash", "pizza_car"], func() -> void: told[0] += 1)
-	_expect(_crashes._promised == ["pizza_car"], "a mission may ask for a small scene only: %s" % [_crashes._promised])
+	var request := _crashes._active_promise()
+	_expect(request != null and request.kinds == ["pizza_car"], "a mission may ask for a small scene only")
 	_crashes.step(.5)
 	_expect(_crashes._pending.get("kind", "") == "pizza_car", "a promised scene waited for the draw: %s" % [_crashes._pending.get("kind", "")])
 	_crashes._cancel_prepared()
-	_expect(_crashes._promised == ["pizza_car"] and told[0] == 0, "a promised scene nobody saw was forgotten")
+	_expect(_crashes._active_promise() == request and told[0] == 0, "a promised scene nobody saw was forgotten")
 	_crashes.test_flag("pizza_car,400,0", Vector2(359, 0), Vector2.RIGHT)
 	_crashes._recency.reset_action()
 	for i in 20:
 		_crashes._observe(true, 0.1)
-	_expect(_crashes._promised.is_empty() and told[0] == 1, "a promised scene that was seen is asked for again (%d told)" % told[0])
+	_expect(_crashes._active_promise() == null and told[0] == 1, "a promised scene that was seen is asked for again (%d told)" % told[0])
 	_crashes.clear()
 	_crashes.promise(["pizza_car"])
-	_expect(_crashes._due_kind(false) != "pizza_car" and _crashes._promised.is_empty(), "the same scene promised twice within its rest")
+	_expect(_crashes._due_kind(false) != "pizza_car" and _crashes._active_promise() == null, "the same scene promised twice within its rest")
 	# One that finds no room gives its turn to the next, and the van waits for one round only.
 	_crashes._recency = Crashes.Rules.Recency.new()
 	_crashes.promise(["pizza_car", "film_set"])
-	var first: String = _crashes._promised[0]
+	request = _crashes._active_promise()
+	var first: String = request.kinds[0]
 	_expect(bool(_crashes.moment_status()["small_owed"]), "the others are not told of a promised scene")
 	_crashes.entrance_near = func(_at: Vector2, _far: float) -> bool: return true  # no room anywhere
 	for i in 2:
-		_expect(_crashes._promise_misses == i, "the van goes before every promised scene had its try")
+		_expect(request.misses == i, "the van goes before every promised scene had its try")
 		_crashes._slide = Pavement.SLIDES.size() - 1
 		_crashes._retry_at[false] = 0.0
 		_crashes.step(.5)
-		_expect((_crashes._promised[0] == first) == (i == 1), "a promised scene without room is tried first again")
+		_expect((request.kinds[0] == first) == (i == 1), "a promised scene without room is tried first again")
 	_crashes.entrance_near = Callable()
 	_crashes.promise([])
 	_expect(not bool(_crashes.moment_status()["small_owed"]), "a request taken back is still owed")
+	_check_cancel_promise()
+
+
+## An ended mission takes its placement and callback with it even while Just drive is still owed.
+func _check_cancel_promise() -> void:
+	_crashes._recency = Crashes.Rules.Recency.new()
+	_crashes._retry_at[false] = 0.0
+	_crashes.promise(Tajny.TREAT, Callable(), Tajny.DRIVE_TREAT_OWNER)
+	var told := [0]
+	var tell := func() -> void: told[0] += 1
+	_crashes.promise(["three_couriers"], tell, Tajny.PALM_TREAT_OWNER)
+	_crashes.step(.5)
+	_expect(_crashes._pending.get("kind", "") == "three_couriers", "the Palm promise prepares before the Just drive scene")
+	_crashes.cancel_promise(Tajny.PALM_TREAT_OWNER)
+	var remaining := _crashes._active_promise()
+	_expect(_crashes._pending.is_empty() and remaining != null and remaining.owner == Tajny.DRIVE_TREAT_OWNER,
+			"quitting clears the Palm preparation and leaves the Just drive scene queued")
+	_crashes.promise(["three_couriers"], tell, Tajny.PALM_TREAT_OWNER)
+	_crashes.test_flag("three_couriers,400,0", Vector2(359, 0), Vector2.RIGHT)
+	_expect(not _crashes.scene.is_empty(), "the Palm promise places a scene before the player sees it")
+	_crashes.cancel_promise(Tajny.PALM_TREAT_OWNER)
+	_expect(_crashes.scene.is_empty() and told[0] == 0, "quitting takes the placed Palm scene and its callback with it")
+	_crashes.cancel_promise(Tajny.DRIVE_TREAT_OWNER)
+
+
+func _check_kemal_after_just_drive() -> void:
+	_crashes._recency = Crashes.Rules.Recency.new()
+	_crashes.promise(Tajny.TREAT, Callable(), Tajny.DRIVE_TREAT_OWNER)
+	_crashes.test_flag("pizza_car,400,0", Vector2(359, 0), Vector2.RIGHT)
+	_expect(not _crashes.scene.is_empty(), "Just drive did not place a roof-food skit")
+	if _crashes.scene.is_empty():
+		return
+	_crashes._recency.reset_action()
+	_crashes._observe(true, 2.0)
+	_expect(not _crashes._recency.rested(&"roof_food"), "the seen Just drive scene did not put roof food to rest")
+	_crashes.clear()
+	var tajny := Tajny.new()
+	root.add_child(tajny)
+	tajny.set_process(false)
+	tajny.phase = Tajny.Phase.RUN
+	tajny.stage = Tajny.Stage.TO_SHOP
+	tajny._treat_due = true
+	_crashes.add_to_group(Crashes.SCENES_GROUP)
+	tajny._dare_tick(1.0, 60.0, false)
+	var next := _crashes._due_kind(false)
+	_expect(next != "" and Skits.family(next) != &"roof_food" and bool(_crashes.moment_status()["small_owed"]),
+			"the Kemal drive loses its promised scene while the Just drive roof food rests")
+	if next != "":
+		_expect(_crashes.place(Vector2(359, 0), Vector2.RIGHT, true, Vector2(400, 0), next), "the alternative Kemal scene did not place")
+		if not _crashes.scene.is_empty():
+			_crashes._observe(true, 2.0)
+			_expect(_crashes._active_promise() == null and tajny._dare_say.is_empty(), "an alternative fulfills the scene without a line about roof food")
+			_crashes.clear()
+	_crashes.cancel_promise(Tajny.SHOP_TREAT_OWNER)
+	_crashes.remove_from_group(Crashes.SCENES_GROUP)
+	tajny.free()
 
 
 func _check_rollback() -> void:
