@@ -1251,6 +1251,8 @@ func _street_district_legs(needed: float, points: PackedVector2Array, edges: Pac
 		return false
 	var from: Array = inside[dice.randi() % inside.size()]
 	var length := 0.0
+	var legs: Array[Array] = []  # where each leg began: [place, points before it, metres before it]
+	var stuck := 0
 	for turn in 400:
 		if length >= needed + 100.0:
 			return true
@@ -1265,7 +1267,21 @@ func _street_district_legs(needed: float, points: PackedVector2Array, edges: Pac
 				break
 		var old := points.size()
 		if goal[0] == from[0] or not _street_leg(from, goal, points, edges):
+			stuck += 1
+			if stuck < 12:
+				continue
+			stuck = 0  # no road leads out of here: take the last leg back, or start elsewhere
+			if legs.is_empty():
+				from = inside[dice.randi() % inside.size()]
+				continue
+			var last: Array = legs.pop_back()
+			from = last[0]
+			points.resize(last[1])
+			edges.resize(last[1])
+			length = last[2]
 			continue
+		stuck = 0
+		legs.append([from, old, length])
 		for i in range(maxi(old, 1), points.size()):
 			length += points[i - 1].distance_to(points[i])
 		from = goal
