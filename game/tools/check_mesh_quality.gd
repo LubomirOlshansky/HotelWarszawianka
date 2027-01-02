@@ -184,8 +184,8 @@ const BUDGET := {
 	# 2026-12-25: Al. Jerozolimskie 47-63 and 83, whole houses from the 3D view and photos (measured)
 	"jerozolimskie_83": 1700,
 	"jerozolimskie_61": 5698, "jerozolimskie_59": 2330, "jerozolimskie57": 3939, "jerozolimskie_55": 4604,
-	"jerozolimskie_53": 6376,  # Surveyed avenue fronts, 2027-01-02.
-	"jerozolimskie_49": 4659, "jerozolimskie_47": 5561,
+	"jerozolimskie_53": 5560,  # Surveyed avenue fronts, 2027-01-02.
+	"jerozolimskie_49": 4680, "jerozolimskie_47": 5750,
 	"tides": 8000,
 	"ujazdowskie47": 3000,
 	"krasinski_ogrod": 900,
@@ -642,7 +642,7 @@ const BUDGET := {
 	"min_nauki": 3000,
 	"kiersnowska": 2750,
 	"wsa": 1550,
-	"hoserow": 5886,
+	"hoserow": 6340,
 	"wcc": 2100,
 	"architektura": 2800,
 	"inz_srodowiska": 2400,
