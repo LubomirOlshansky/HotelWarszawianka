@@ -6246,7 +6246,7 @@ func _dtc_rear(outline: PackedVector2Array, shop: PackedVector2Array, g: float, 
 				var colour := Color(str(colours[(column + row * 3 + row / 2) % colours.size()]))
 				# The glass trim reflects sky. Its coloured backing uses the existing dim
 				# diffuse glow, which preserves the pane colour through the evening.
-				_dtc_rear_pane(a + 0.055, b - 0.055, y, y + 2.34, lip + 0.03, colour, M_PAVILION + 0.96875)
+				kit_pavilion_pane(a + 0.055, b - 0.055, y, y + 2.34, lip + 0.03, colour, M_PAVILION + 0.96875)
 				_kquad(a + 0.13, b - 0.13, y + 0.075, y + 2.265, lip + 0.059, colour, M_MEMBRANE)
 	var banner: Dictionary = store.get("east_banner", {})
 	if not banner.is_empty():
@@ -6311,18 +6311,6 @@ func _dtc_rear_returns(span: Vector2, inner: float, outer: float, g: float, colo
 	_wall(_w(span.y, outer), _w(span.y, inner), grade.y - 0.35, g + DTC_BASE, -_a * side, colour)
 
 
-## Each pane is one sample of the shared pavilion glass, inside its shader mullions.
-func _dtc_rear_pane(u0: float, u1: float, y0: float, y1: float, depth: float, colour: Color, mode: float) -> void:
-	var a := _w(u0, depth)
-	var b := _w(u1, depth)
-	var keep := _mode
-	_mode = mode
-	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
-			Vector3(_b.x, 0.0, _b.y), colour, Vector2(0.24, 0.47), Vector2(0.84, 0.47),
-			Vector2(0.84, 3.7), Vector2(0.24, 3.7), y1 - _g)
-	_mode = keep
-
-
 ## The mesh covering the stair enclosure reads between the heavier floor rails.
 func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: PackedVector2Array) -> void:
 	var steel := Color("#3a3e40")
@@ -6356,7 +6344,7 @@ func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: Pack
 	for k in 2 + index % 2:
 		var u := mid - 1.45 + k * 1.32
 		_kquad(u - 0.52, u + 0.52, g + 7.85, g + 9.08, front + 0.09, steel.darkened(0.25))
-		_dtc_rear_pane(u - 0.44, u + 0.44, g + 7.94, g + 9.0, front + 0.12, Color("#e6b977"), DTC_WARM_GLASS)
+		kit_pavilion_pane(u - 0.44, u + 0.44, g + 7.94, g + 9.0, front + 0.12, Color("#e6b977"), DTC_WARM_GLASS)
 		_kquad(u - 0.031, u + 0.031, g + 7.94, g + 9.0, front + 0.15, mesh)
 	_kbox(mid + 2.65, mid + 3.7, front + 0.025, front + 0.26, g + 8.03, g + 8.77, silver.darkened(0.28))
 	for k in 4:
@@ -8685,7 +8673,7 @@ const WIECHA_WIDOK_FRONTS := [
 
 ## The pavilions' own west faces replace the old ground-storey prism panels. Keep a simple
 ## dark glazed wall on the service sides and keep the existing collision outline.
-func _wiecha_front_edge(out: Vector2, width: float) -> bool:
+func _wiecha_faces_west(out: Vector2, width: float) -> bool:
 	return out.dot(WIECHA_FRONT) > 0.8 and width > 3.0
 
 
@@ -8698,7 +8686,7 @@ func _wiecha_ground(outline: PackedVector2Array, idx: int, g: float) -> void:
 		if idx == WIECHA_WIDOK and _wiecha_coffee_edge(width):
 			_wiecha_coffee_corner(width, g)
 			continue
-		if not _wiecha_front_edge(out, width):
+		if not _wiecha_faces_west(out, width):
 			if idx == WIECHA_WIDOK:
 				_wiecha_pier(0.0, width, g, WIECHA_CLINKER)
 			else:
@@ -9009,7 +8997,7 @@ func _wiecha_life(outline: PackedVector2Array, idx: int, g: float) -> void:
 		var b := outline[(i + 1) % outline.size()]
 		var out := _out(outline, a, b)
 		var width := kit_front_out(a, b, out)
-		if width < 3.0 or _wiecha_front_edge(out, width):
+		if width < 3.0 or _wiecha_faces_west(out, width):
 			continue
 		var coffee := _wiecha_coffee_span(width) if idx == WIECHA_WIDOK and _wiecha_coffee_edge(width) else Vector2.ZERO
 		var count := maxi(1, roundi(width / WIECHA_BAY))

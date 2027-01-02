@@ -1074,6 +1074,10 @@ class BuilderMap extends Node3D:
 				f["rim"] = 0.0
 			_sunk.append(mb.sunk_entry(f, 0.0, 10.0))
 
+	## map_builder.gd's window axes on a wall.
+	func _bay_fit(seat: float, length: float, bay: float) -> Vector2:
+		return load("res://scripts/map_builder.gd")._bay_fit(seat, length, bay)
+
 	## No lanes here, so no traffic ever brushes a stop's railing.
 	func stop_rail_clear(_a: Vector2, _b: Vector2, _y: float) -> bool:
 		return true
