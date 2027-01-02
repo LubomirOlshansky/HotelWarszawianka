@@ -113,7 +113,7 @@ const vec3 INNER_NIGHT = vec3(0.15, 0.15, 0.24);
 // (never a beam over the car, nor a cable cut off in the air where the lens begins to see), and at THIN_FAR.y.
 // `pixel`: metres a pixel covers there. `gone`: no shadow, which was a chain of stains on the road.
 const vec2 THIN_NEAR = vec2(12.0, 18.0);
-const vec2 THIN_FAR = vec2(70.0, 100.0);
+const vec2 THIN_FAR = vec2(150.0, 220.0);
 const float THIN_PIXELS = 1.3;
 vec3 thin_wire(vec3 at, vec2 uv, float away, float pixel, float lens, float gone) {
 	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01;
