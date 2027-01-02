@@ -193,10 +193,12 @@ func _poz_front() -> void:
 		elif i == 2:
 			_poz_door(w * 0.5)
 		elif i == 3:
-			# Between two columns, so that neither cuts the word from straight ahead.
-			kit_ledge(w * 0.5 - 1.25, w * 0.5 + 1.25, _g + 3.3, 0.75, Color("#f0e6cc"), 0.2)
-			_poz_sign("OBIADY", w * 0.5, _g + 3.47, Color("#7a2a1e"), M_STONE)
 			_poz_door(w * 0.18)
+
+	# The lunch board hangs from column to column: on the wall behind them, one cuts the word.
+	w = kit_front_out(POZ_COLUMNS[2], POZ_COLUMNS[3], west)
+	kit_ledge(POZ_COLUMN_R - 0.05, w - POZ_COLUMN_R + 0.05, _g + 3.3, 0.75, Color("#f0e6cc"), 0.2)
+	_poz_sign("OBIADY", w * 0.5, _g + 3.47, Color("#7a2a1e"), M_STONE)
 
 
 ## A glazed double door in a dark frame, its two handles light.
