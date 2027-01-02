@@ -34,6 +34,7 @@ A better blind score is not enough there: the street has to be known as itself.
 1. Take the 3D view from above and the map, and draw the plan by squares: which street is where, what stands between the houses, monuments, stops.
 2. Mark every entrance, gate and shop on it, from street photos.
 3. For each house one word: **leave**, **type** (rows 1 to 4), **real** (row 5) or **model** (row 6), with the reason.
+   Shops and cafés inside a house get their own word by what people recognise: **hand**, **detail**, **chain** or **ordinary** (skill `real-fronts`, "By hand or ordinary").
 4. List what the street lacks: shops, signs, billboards, trees, stops.
 
 Write it as text, wall by wall, left to right in metres: opening, trade, sign, awning, colours, year of the photo. Then a builder who may not see the pictures

@@ -139,6 +139,86 @@ static func settled() -> bool:
 	return true
 
 
+## One small copy of every kind of thing in the city, drawn before the drive. A kind is what the engine makes a
+## pipeline for: a shader, its mesh's vertex layout and what each instance carries. The engine makes one the first
+## time a kind is SEEN, so a joke poster, a bench and a shop's screen each made theirs in the middle of a drive, and
+## the Nothing Phone stood still for 78 to 173 ms at the poster (2026-12-31). The city has far more kinds than the
+## start's view shows; hidden things count too, as most only wait to be near.
+## Under the title's build, and in the phones' measured drives, which start without one.
+static func draw_kinds(view: SubViewport, flags: RefCounted) -> void:
+	if DisplayServer.get_name() == "headless" or flags.no_kinds or not (on or flags.view_bench != ""):
+		return
+	var from := Time.get_ticks_msec()
+	var before := pipeline_counts()
+	var cam := view.get_camera_3d()
+	var stand := Node3D.new()
+	for copy in kinds_in(view):
+		stand.add_child(copy)
+	cam.add_child(stand)
+	stand.position.z = -maxf(1.0, cam.near * 2.0)
+	stand.scale = Vector3.ONE * KIND_SCALE
+	var mode := view.render_target_update_mode
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS  # drawn even while nothing shows the view
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await RenderingServer.frame_post_draw
+	view.render_target_update_mode = mode
+	print("pipelines: %d kinds drawn in %d ms · %s" % [stand.get_child_count(), Time.get_ticks_msec() - from, pipelines_line("with them", before)])
+	stand.queue_free()
+
+
+## Even a 512 m sector is then smaller than a pixel of it.
+const KIND_SCALE := 0.0001
+
+
+## A copy of the first of each kind under `root`, shown or not. Skinned meshes are left out: a copy would need
+## its skeleton.
+static func kinds_in(root: Node) -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	var seen := {}
+	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		var single := node as MeshInstance3D
+		var many: MultiMesh = (node as MultiMeshInstance3D).multimesh if node is MultiMeshInstance3D else null
+		var mesh: Mesh = many.mesh if many != null else (single.mesh if single != null and single.skin == null else null)
+		if mesh == null:
+			continue
+		var fresh := false
+		for i in mesh.get_surface_count():
+			var mat: Material = node.material_override
+			if mat == null and single != null:
+				mat = single.get_surface_override_material(i)
+			if mat == null:
+				mat = mesh.surface_get_material(i)
+			var look: Object = (mat as ShaderMaterial).shader if mat is ShaderMaterial else mat
+			var kind := [look, (mesh as ArrayMesh).surface_get_format(i) if mesh is ArrayMesh else 0, node.cast_shadow,
+					many != null, many != null and many.use_colors, many != null and many.use_custom_data]
+			fresh = fresh or not seen.has(kind)
+			seen[kind] = true
+		if not fresh:
+			continue
+		var copy: GeometryInstance3D
+		if many != null:
+			var one := MultiMesh.new()
+			one.transform_format = many.transform_format
+			one.use_colors = many.use_colors
+			one.use_custom_data = many.use_custom_data
+			one.mesh = mesh
+			one.instance_count = 1
+			if one.transform_format == MultiMesh.TRANSFORM_3D:
+				one.set_instance_transform(0, Transform3D.IDENTITY)
+			copy = MultiMeshInstance3D.new()
+			(copy as MultiMeshInstance3D).multimesh = one
+		else:
+			copy = MeshInstance3D.new()
+			(copy as MeshInstance3D).mesh = mesh
+			for i in mesh.get_surface_count():
+				(copy as MeshInstance3D).set_surface_override_material(i, single.get_surface_override_material(i))
+		copy.material_override = node.material_override
+		copy.cast_shadow = node.cast_shadow
+		copy.extra_cull_margin = 16.0
+		out.append(copy)
+	return out
+
+
 ## Whether the engine started with no saved pipelines: `driver` is the rendering driver, `noted` whether
 ## the last launch left a file the engine takes (`KEPT_NOTE`). Vulkan only: Metal's are kept by the
 ## system, where the game can't see them.

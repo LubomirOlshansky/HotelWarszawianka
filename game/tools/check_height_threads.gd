@@ -11,7 +11,8 @@ extends SceneTree
 ## the approaches' corridors (inside a ground profile and outside one), while a second thread reads
 ## the heights inside ground profiles as fast as it can, then builds the sectors round the points
 ## (the streamer's real work). Each main-thread read must equal the same read made with no other
-## thread running. Prints `check_height_threads: OK`, else the count and exit 1. From the map index
+## thread running. It also holds that map_builder.gd starts no group-task workers of its own (the
+## seams' workers crashed, signal 11 in `_seam_gather`). Prints `check_height_threads: OK`, else the count and exit 1. From the map index
 ## alone, ~40 s.
 ##   godot --headless --path game --script res://tools/check_height_threads.gd [-- --seconds=S]
 
@@ -46,6 +47,11 @@ func _initialize() -> void:
 			seconds = float(a.trim_prefix("--seconds="))
 	if not FileAccess.file_exists(INDEX_JSON):
 		print("check_height_threads: no map/index.json: run tools/setup_map.sh once")
+		quit(1)
+		return
+	# The seams read the deck stores; on group-task workers that died with signal 11 (2027-01-02).
+	if "add_group_task" in FileAccess.get_file_as_string("res://scripts/map_builder.gd"):
+		print("check_height_threads: map_builder.gd reads the map on group-task workers again (it crashed)")
 		quit(1)
 		return
 	map = MapBuilder.new()

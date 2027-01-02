@@ -6453,6 +6453,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--end-card` | loop 3h slice 4: the end card ("Dzięki za grę! / Thanks for playing!") at once, whatever the save (screenshots) |
 | `--first-race` | loop 3h slice 4: Pani Halina rolls up behind the car a second in, for the guided first race (the prompt, then the race to the Palm on her gentle day; screenshots, the race's feel) |
 | `--hint=ID` | `--hint=view` shows the camera callout on a safe drive until the player closes it or uses the button. For a spotlight screenshot, use stop, reverse, minimap, heli, climb or land. These appear immediately and stay up. `steer_left` / `steer_right` hold the first delivery's STEER cue up instead, with `--probe` too, so its cost can be measured standing still: the same place with and without the flag |
+| `--no-kinds` | the start without the one small copy of every kind of thing (load_yield.gd `draw_kinds`), to compare the hitches of a drive and the length of a start |
 | `--no-hints` | first hour step 6: no hint in play this run (the bench, the probe and the demo have none anyway) |
 | `--map-coach` | map guidance (2026-11-16, hints.gd `use_flags`): the full map's coach marks (scroll the list, hold a spot, tap a place) show as if never seen; open the map with `--fullmap=1400` for a shot. The map's "?" button plays them again |
 | `--no-room` | the start without asking for the drive's first graphics memory under the loading bar (load_yield.gd `make_room`), to compare the first seconds of a drive on a phone |
