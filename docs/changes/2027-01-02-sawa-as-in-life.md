@@ -2,6 +2,7 @@
 - White Christmas lights run along the canopy. The sports shop has lit shoe displays and a zebra-crossing sign, the north corner has a lit shop window, and the TAK MAKS frame glows red.
 - PÓŁ CENY posters keep their coat folds and bright lettering after dark. People gather in small arcade groups later in the evening.
 - Sawa’s shopfronts sit in a dark glass band by day and light up after dusk. ROSOMAK comes before KROMKA, and TRZY PASKI has a lit running boot display.
+- The link has recessed gift windows and a clearer TAK MAKS sign at night. The small PÓŁ CENY sign sits below the Christmas lights.
 
 ## Backlog
 
@@ -17,6 +18,8 @@
 - fixed: Sawa’s painted-looking backs and door reveals read as charcoal by day. The red entrance has heavier PÓŁ CENY lettering and the upper TAK MAKS glass has cooler light with the name shifted south.
 - fixed: The blank north-east closure, its pier and the short west-side return carry lit display cases. The sports shop has a brighter southern back wall and a screen with a crossing and running boot.
 - fixed: Two clipped trees move 1.40 m south with their colliders. The last seat turns across the kerb and sits 0.12 m north of its trunk to clear the next planter. The orange drum print has a boar, star and type blocks.
+- fixed: The link’s street-side returns have charcoal rooms and low warm strips. The 2.88 m bay facing the south approach has a recessed gift display. Dark upper panes and four small warm lights set off the white TAK MAKS lettering, with room beside the last S.
+- fixed: The TRZY PASKI backing and coloured shoe fronts get about half again as much night glow from 72 to 98 m. PÓŁ CENY’s heavy white letters sit on the red portal lintel, with 0.27 m between the signboard and the longest icicle.
 
 ## Evidence
 
@@ -25,4 +28,5 @@
 - Round 4 emits 48,536 triangles on the city's terrain, including 814 for the switched fringe and 5,926 for the granite.
 - The previous pass reported 49,114 triangles on the city's terrain, an increase of 578 in the existing building tiles.
 - The final ground-floor pass uses the existing building, campaign and ground batches. The local terrain check counts 42,334 building, 14 prints, 814 fringe and 6,830 granite triangles, for 49,992 total. The local granite count is higher than the earlier 5,926 with the same paving code. The same-map build adds 299 building triangles.
+- The link, night displays and lintel follow-up measures 43,511 triangles on flat ground, up 299 from 43,212. The site still uses four building mesh tiles.
 - Lamp locations came from `game/map/centrum.json` and the lamp trailer in `game/map/lights.bin`, through `MapBuilder.lamps_in`. The two posts on this kerb are at x,z (−904.4, 227.3) and (−895.1, 253.3), at 69.65 m and 97.26 m along the façade. The trailer adds no posts by the relocated trees. The moved trees are 3.59 m from the nearest drum and 1.80 m from the nearest lamp respectively.

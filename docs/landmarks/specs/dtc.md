@@ -171,12 +171,17 @@ beside the north-facing POMARAŃCZ sign. A thin red strip follows the TAK MAKS l
 the drum at 60 m moves 1.5 m south with its collider. The four southern arcade groups use the
 street curve through 19:00, then taper from 0.95 at 20:00 to 0.1 at midnight.
 
-**Final ground-floor round.** On the 120 m review run the ground floor scored 4/5 at
+**Previous ground-floor round.** On the 120 m review run the ground floor scored 4/5 at
 20–40 and 60–80 m, and 3/5 at 0–20, 40–60, 80–100 and 100–120 m. Measure those ranges
 along Marszałkowska from the north corner. The shop data still uses the strip scale,
 where 106 m equals 103.1 m of façade. On the mapped street ROSOMAK spans about 37–43 m
-and KROMKA follows at 43–47 m. PÓŁ CENY has display bays either side of that pair, with
-0.55 m heavy white capitals over the red portal. The projected signs keep their shop colours.
+and KROMKA follows at 43–47 m. PÓŁ CENY has display bays either side of that pair.
+
+The latest driving review passed five of six sections and flagged the 100–120 m ground floor.
+The link's street-side flanks now use charcoal display rooms with gifts and subdued warm strips.
+The first bay is 2.88 m wide, with the backing recessed 0.68 m from the face beside the red canopy.
+In the upper link, two small warm strips per floor show through dark night panes. The white
+TAK MAKS letters have at least 0.35 m clearance inside the red sides.
 
 | Strip metres | Upper wall, 6.3–16.9 m | Ground floor or pavement |
 | --- | --- | --- |
@@ -184,12 +189,12 @@ and KROMKA follows at 43–47 m. PÓŁ CENY has display bays either side of that
 | 4–16.5 | Scarlet PÓŁ CENY campaign, illustrated boar | LOTNY KOT toys and POMARAŃCZ gifts, with projected signs |
 | 16.5–34 | Pale green frost by day, almost black at night | White ZAWIJAS, PÓŁ CENY sales boards and mannequins, three round planters and a grey drum with a pale cap and an orange boar poster |
 | 34–45.5 | Blue-grey clear bays, pale slab edges, short white lights and red sales floors after dark | Wide white-and-red ROSOMAK first, then green KROMKA |
-| 45.5–58 | Scarlet PÓŁ CENY campaign, illustrated pigeon | KROMKA gives way to clothes rails and the red PÓŁ CENY entrance at 52 with two lit picture panels |
+| 45.5–58 | Scarlet PÓŁ CENY campaign, illustrated pigeon | KROMKA gives way to clothes rails and the red PÓŁ CENY entrance at 52, with two lit picture panels and white lettering on the lintel |
 | 58–71 | Pale green frost by day, almost black at night | Advertising column around 60, then the first TRZY PASKI sports bays |
 | 71–86 | Flat charcoal field, three wide diagonals cropped at the bottom | Wide TRZY PASKI panes, shoes on white steps, one tree near 80 |
-| 86–99 | Blue-grey clear bays with two lines of white letters | A lit 2.4 × 1.4 m shoe screen, grey backing with a gentle night lift, shoe displays, 0.62 m shop capitals and three slanted bars beside the entrance |
-| 99–106 | Frosted glass meets the south return | Glazed return behind the soffit and the southernmost tree, with its seat turned across the kerb to clear the oval planter |
-| 106–121 | Blue-grey glass and cool lit sales floors behind the 0.25 m red frame. TAK MAKS shifts 0.9 m south | Deep, cool-toned entrance with clothes rails and low planted bowls out front |
+| 86–99 | Blue-grey clear bays with two lines of white letters | A lit 2.4 × 1.4 m shoe screen, grey backing and shoe displays with a stronger night lift, 0.62 m shop capitals and three slanted bars beside the entrance |
+| 99–106 | Frosted glass meets the south return | Charcoal display bays beside the link. The southernmost tree's seat turns across the kerb to clear the oval planter |
+| 106–121 | Blue-grey by day, dark with a few warm lights after dusk. White TAK MAKS letters sit inside the 0.25 m red frame | Deep, cool-toned entrance with clothes rails and low planted bowls out front |
 
 The opaque clear bays show two shallow sales floors with blue-grey backs, pale edges and
 columns. Two rows of white ceiling lights show in each floor. The frost uses four rows of
@@ -202,8 +207,9 @@ the link's lower west roof to its passage-side cap, 0.85 m higher.
 The shop fronts sit 4.65 m back under a dark soffit with round downlights, a high transom
 and pale piers. From the north corner to 72 mapped metres their backs and reveals read as
 one charcoal band by day, with slight changes in hue. The night-only faces use the old room
-swatches with the lamp mode scaled to the existing membrane glow. TRZY PASKI lifts only its
-southern 80–100 m backing after dark. Its screen uses flat coloured quads in the building mesh
+swatches with the lamp mode scaled to the existing membrane glow. From 72 to 98 mapped metres,
+TRZY PASKI lifts the backing and the coloured shoe fronts by about half again after dusk. The
+dark plinths and pale soles retain their tones. Its screen uses flat coloured quads in the building mesh
 and shows a zebra crossing and a running boot. The north-east return has a continuous shop-height
 display across the old 4.90 m closure and adjoining 1.42 m pier, under the soffit and above the plinth.
 Entrances are spaced about 8–10 m along the department stores, with closer pairs between
@@ -213,7 +219,8 @@ opaque campaign surface. Two windows beside the return print glow red over the l
 shops at night. White ink and the large striped sign use less night emission.
 The switched winter fringe follows the street-side lower lips of the slab and the set-back
 link for about 120 m. Its 0.07 m drops range from 0.15 to 0.45 m long with an uneven repeating
-rhythm, spaced about 0.30 m apart. Each drop carries two bright knots on one quad.
+rhythm, spaced about 0.30 m apart. Each drop carries two bright knots on one quad. The small
+PÓŁ CENY board sits on the portal lintel 0.27 m below the longest drop, with 0.43 m white capitals.
 The IBM Plex Sans lettering is triangulated in the shared building surface, with each projecting
 shop sign ahead of its pier line. The KROMKA and ROSOMAK boards sit 0.35 m lower for clearance
 under the wire in the opposite carriageway view.
@@ -343,7 +350,7 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 | letters | Sawa's shop and upper names | White tenant strokes, with red lettering on the pale ROSOMAK lightbox | Day and night | Font triangles in the shared building mesh |
 | screen | North stair advertising drum and TRZY PASKI window | Orange boar, star and type blocks on the drum. A crossing and a running boot in the sports window | Day and night | Existing M_PAVILION and M_MEMBRANE faces |
 | edges | TAK MAKS upper frame and Sawa's soffit fringe | Deep red perimeter and white Christmas drops | Night, with the white drops only during Christmas | Existing diffuse glow and switched fringe in the opaque campaign draw |
-| lobby | Link-side passage grid | Muted amber by the link | Dusk through dawn | Existing Sawa pane colours |
+| lobby | Link returns and TAK MAKS upper glass | Charcoal rooms, low warm display strips and four small warm upper lights | Dusk through dawn | M_STONE and M_NIGHT_LAMP on the existing building surface |
 
 By day and in rain: the frosted west panes read pale green-blue by day and near-black green
 at night. The dark west soffit frames the warm shop light and the wet pale pavement.
@@ -364,6 +371,9 @@ The final ground-floor pass measures 42,334 building triangles, 14 prints, 814 s
 fringe triangles and 6,830 granite triangles on this worktree's map, for 49,992 total.
 The previous model on the same map emitted 42,035 building triangles. The displays, the sports
 screen and the drum art use the existing building batch and shader modes.
+
+The link, night displays and lintel follow-up adds 299 triangles on the same flat ground,
+from 43,212 to 43,511 DTC triangles. The geometry uses the existing building tiles and shader modes.
 
 ## 8. Parts table
 
