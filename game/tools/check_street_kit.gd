@@ -165,15 +165,13 @@ func _wall_fixture() -> void:
 	_need(e.prove(outside) == "wall site", "wall corridor guard")
 
 
-## `flag`: --gfx for this build, "" for none. `low`: the launch is at Low or Blocks (main.gd's ctx).
-func _build(map: Node3D, flag: String, low := false) -> Dictionary:
-	Tiers.overrides = Tiers.parse_overrides(flag) if not flag.is_empty() else {}
+func _build(map: Node3D, enabled: bool) -> Dictionary:
+	Tiers.overrides = Tiers.parse_overrides("street_kit=%d" % int(enabled))
 	var hub := Places.new()
 	var details := Details.new()
 	hub.add_child(details)
 	details.hub = hub
 	details.map = map
-	details.ctx = {"low": low}
 	details.build()
 	hub._merge()
 	var cells := {}
@@ -275,14 +273,11 @@ func _run() -> void:
 	var before := {}
 	var after := {}
 	for city in [Fakes.BuilderMap.new(), Fakes.PhoneMap.new()]:
-		before = _build(city, "street_kit=0")
-		after = _build(city, "street_kit=1")
+		before = _build(city, false)
+		after = _build(city, true)
 		_need(before.cells.keys() == after.cells.keys(), "zero added Places draws")
 		_need(before.body == after.body, "drive-through kit added a collision shape")
 		_need(int(after.tris) - int(before.tris) == total, "all kit geometry reached the cell meshes")
-		_need(_build(city, "", true) == before, "Low draws the street without the kit, whole otherwise")
-		_need(_build(city, "") == after, "Medium and up draw the kit")
-		_need(_build(city, "street_kit=1", true) == after, "--gfx=street_kit=1 brings the kit back at Low")
 		city.free()
 	for entry: Dictionary in Places.TABLE:
 		if entry.key == "street_details":

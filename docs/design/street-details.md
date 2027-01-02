@@ -141,7 +141,7 @@ archive's flags table if any.
 
 ## Street kit for the opening drive
 
-The kit fills the 30 m corridors along Marszałkowska, Aleje Jerozolimskie, Nowy Świat and Świętokrzyska. It uses the existing 256 m street-detail cells and the actors' material on both city paths. All kit pieces are drive-through. Low and Blocks leave the kit out (`tiers.gd` `street_kit`); a changed level counts from the next start. Test the opening drive with `--gfx=street_kit=0` to hide it, or `=1` to show it at Low.
+The kit fills the 30 m corridors along Marszałkowska, Aleje Jerozolimskie, Nowy Świat and Świętokrzyska. It uses the existing 256 m street-detail cells and the actors' material on both city paths. All kit pieces are drive-through. Test the opening drive with `--gfx=street_kit=0` to hide them.
 
 `tools/street_kit_seen.json` credits Mapillary map features (CC BY-SA 4.0) and records supported sign detections last seen since 1 January 2018. The baker prefers newer detections and merges plates of the same class within 12 m on the same kerb. It searches for a kerb within 12 m and can slide the pole by up to 8 m in 1 m steps. The mapped traffic direction sets the side and face. A D-6 sits on the right of its crossing approach, 0.6 to 1.5 m before the stripes. B-2 and D-3 require the corresponding end of a mapped one-way street. A pole can carry more than one plate.
 

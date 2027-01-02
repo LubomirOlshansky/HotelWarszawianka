@@ -104,8 +104,7 @@ func build() -> void:
 			cells[key] = []
 		(cells[key] as Array).append(item)
 	var kit_cells := {}
-	# The level as main.gd hands it over: places are built before the quality level is applied.
-	if bool(Tiers.value(Tiers.LOW if bool(ctx.get("low", false)) else Tiers.HIGH, "street_kit", true)):
+	if bool(Tiers.value(Tiers.HIGH, "street_kit", true)):
 		for item: Array in load_kit():
 			var key := cell_of(item)
 			(kit_cells.get_or_add(key, []) as Array).append(item)
