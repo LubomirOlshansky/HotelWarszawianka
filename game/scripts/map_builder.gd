@@ -745,34 +745,35 @@ func _make_seams() -> void:
 		if not bool(_fills[fi]["s"]):
 			_seam_pieces.append(_fills[fi])  # an approach: it raises the ground to its profile (PT-41's slits)
 			_seam_fill_of.append(fi)
-	# Every piece on its own worker (the readers only read: every other store is frozen by now), each
-	# into its own list, joined in piece order: the same seams on any number of cores.
-	_seam_out.clear()
-	_seam_out.resize(_seam_pieces.size())
-	var task := WorkerThreadPool.add_group_task(_seam_piece, _seam_pieces.size(), -1, true, "TD-31 seams")
-	WorkerThreadPool.wait_for_group_task_completion(task)
-	for quads: PackedFloat32Array in _seam_out:
+	# On this thread, one piece after another. One worker a piece (WorkerThreadPool) was 3x faster, but
+	# the workers died with signal 11 in `_seam_gather`, reading the shared deck stores, about once in
+	# some tens of builds (CI, 1-2 Jan 2027). Phones load the saved seams; only the bake and the runtime
+	# city pay. check_height_threads holds it.
+	# All computed first, added after: `_seam_level` reads the seams there are, so a piece must not
+	# see an earlier piece's.
+	var made: Array[PackedFloat32Array] = []
+	for pi in _seam_pieces.size():
+		made.append(_seam_piece(pi))
+	for quads in made:
 		for o in range(0, quads.size(), 12):
 			_add_seam([Vector2(quads[o], quads[o + 1]), Vector2(quads[o + 3], quads[o + 4]),
 					Vector2(quads[o + 6], quads[o + 7]), Vector2(quads[o + 9], quads[o + 10])],
 					[quads[o + 2], quads[o + 5], quads[o + 8], quads[o + 11]])
 	_seam_pieces.clear()
-	_seam_out.clear()
 
 
 var _seam_pieces: Array[Dictionary] = []
 var _seam_fill_of := PackedInt32Array()
-var _seam_out: Array[PackedFloat32Array] = []
 
 
-## The seams out of piece pi's sides and ends (a worker task: writes only _seam_out[pi]).
-func _seam_piece(pi: int) -> void:
+## The seams out of piece pi's sides and ends, 12 floats a quad.
+func _seam_piece(pi: int) -> PackedFloat32Array:
 	var d: Dictionary = _seam_pieces[pi]
 	var pts: PackedVector2Array = d["pts"]
 	var hs: PackedFloat32Array = d["h"]
 	var quads := PackedFloat32Array()
 	if hs.size() != pts.size() or pts.size() < 2 or d.get("at_grade", false):
-		return
+		return quads
 	var self_deck := pi if pi < _decks.size() else -1
 	var cand: Array[Dictionary] = []
 	var cand_k := PackedInt32Array()
@@ -805,7 +806,7 @@ func _seam_piece(pi: int) -> void:
 			var across := maxi(1, ceili((l + r) / SEAM_ALONG))  # evenly, both corners included
 			for i in across + 1:
 				_seam_from(e + n * lerpf(-l, r, float(i) / across), out, n, he, cand, cand_k, quads, true)
-	_seam_out[pi] = quads
+	return quads
 
 
 ## The other pieces' segments near the stretch a..b (from the deck and approach cells within its

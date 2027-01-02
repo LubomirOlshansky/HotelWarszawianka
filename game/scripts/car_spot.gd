@@ -13,6 +13,12 @@ const PLACEMENT_STEP := 4.0
 const PLACEMENT_SAMPLES := 12
 
 
+## The room `car` needs: its own footprint (`car.half`) and PLACEMENT_MARGIN.
+static func box_size(car: PhysicsBody3D) -> Vector3:
+	var half: Vector2 = car.get("half")
+	return Vector3(half.x * 2.0 + PLACEMENT_MARGIN, 1.0, half.y * 2.0 + PLACEMENT_MARGIN)
+
+
 ## `blockers` are nodes with `overlaps_car_box(pose, size)` whose bodies may be off (traffic,
 ## soft things, trams); null entries are skipped.
 static func find(car: PhysicsBody3D, map: Node, blockers: Array, p: Vector3, yaw: float) -> Vector3:
@@ -29,8 +35,7 @@ static func _rings(car: PhysicsBody3D, map: Node, blockers: Array, p: Vector3, y
 	var space := car.get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
-	var half: Vector2 = car.get("half")  # car.gd's own size; a check's stand-in car has one too
-	box.size = Vector3(half.x * 2.0 + PLACEMENT_MARGIN, 1.0, half.y * 2.0 + PLACEMENT_MARGIN)
+	box.size = box_size(car)
 	query.shape = box
 	query.exclude = [car.get_rid()]
 	var r := 0.0
