@@ -38,6 +38,8 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 
 ## Moving wall-clock diagnostic. "live" leaves input, physics and city events alone.
 var view_bench := ""
+## --no-kinds: the start without load_yield.gd `draw_kinds`, to compare a phone's hitches and its start.
+var no_kinds := false
 var street_report := false
 var street_geometry_only := false
 var traffic_census := false
@@ -1770,6 +1772,8 @@ func parse_with(args: PackedStringArray) -> void:
 			first_race_flag = true
 		elif arg.begins_with("--hint="):
 			hint_flag = arg.trim_prefix("--hint=")
+		elif arg == "--no-kinds":
+			no_kinds = true
 		elif arg == "--no-hints":
 			no_hints = true
 		elif arg == "--map-coach":
