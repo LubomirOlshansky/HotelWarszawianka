@@ -7,7 +7,7 @@ extends RefCounted
 ## road_life.gd owns it and steps it at 4 Hz, on the beat of the small moments (road_rules.gd): it comes only
 ## after QUIET moving seconds without any other moment, so the staged scenes keep their turn (one that waits for the
 ## player longer than PATIENCE no longer holds the street empty, nor does a siren nobody has met). It takes a town car on
-## the player's road that is out of sight or too far to read, going the same way or coming towards them, or puts one
+## the player's road that is outside the clear view, going the same way or coming towards them, or puts one
 ## out there. The car drives slowly until the load has been seen, then it is ordinary traffic again. No card, no
 ## toast, no pay. Each load rests as any kind of moment does, and they come in a shuffled order.
 ##
@@ -27,23 +27,25 @@ static var QUIET: float = Pacer.num("street_moments", "roof_quiet")
 static var FIRST: float = Pacer.num("street_moments", "roof_first")
 ## Seconds between two looks for a car.
 const LOOK := 1.5
-## Where a car may take its load: metres ahead of the player. In the picture only from UNREAD on (traffic.gd
-## LENS_READS is 70: nearer than that a thing can be told for what it is).
+## Where a car may take its load from above, metres ahead of the player. The lens looks beyond its clear stretch.
 const AHEAD := Vector2(40.0, 120.0)
 ## One coming towards them may be this far.
 const COMING := 175.0
-const UNREAD := 92.0
+## Give approaching cars room before the encounter, and let a met load retire when it draws away out of sight.
+const SEPARATION := 92.0
 const SIDE := 14.0
 ## Its share of the town's speed until it has been seen: the player catches up, and one coming towards them
 ## is in the picture for 3 s.
 const PACE := 0.45
+## While it is too far to read through the street lens (SEPARATION) one ahead crawls, so they meet sooner.
+const CRAWL := 0.2
 ## Seconds it goes on like that once it has been seen.
 const SHOWN := 5.0
 ## Then it pulls away, so that it makes room for the next thing.
 const LEAVE := 1.3
 ## One that still rides in the picture HOLD s after it was seen (the same queue at a light) is old news: another may come.
 const HOLD := 18.0
-## It was never met: over after LIFE s, or once it is BEHIND m behind, or FAR m off.
+## The ordinary time to give up on an unobserved load. A longer street-lens approach gets more time.
 const LIFE := 50.0
 ## Every CHECK s a driving player must have come CLOSER m nearer, or it turned off: over, and another at once.
 const CHECK := 6.0
@@ -111,14 +113,17 @@ func frame() -> void:
 
 func _place(load: Dictionary) -> void:
 	var d: Traffic.Driver = load["d"]
-	if d.active and d.generation == int(load["generation"]):
-		(load["node"] as MeshInstance3D).global_transform = Transform3D(Basis(Vector3.UP, d.yaw + d.hit_yaw + (PI if load["flip"] else 0.0)),
-				d.pos + d.hit_shift + Vector3.UP * (d.size.y - 0.04))
+	var node: MeshInstance3D = load["node"]
+	## A newly sent or culled car has no submitted row. Its load should wait with it.
+	node.visible = _rides(load) and d.row >= 0
+	if node.visible:
+		var roof := Transform3D(Basis(Vector3.UP, PI) if load["flip"] else Basis.IDENTITY, Vector3.UP * (float(load["top"]) - 0.01))
+		node.global_transform = d.drawn * roof
 
 
 func step(dt: float, v: Array) -> void:
 	_watch.advance(dt, float(v[1]) / 3.6 >= Rules.PACING_SPEED)
-	if not past.is_empty() and (not _rides(past) or _unread((past["d"] as Traffic.Driver).pos, v[0])):
+	if not past.is_empty() and (not _rides(past) or _unread((past["d"] as Traffic.Driver).pos)):
 		_drop(past, "met")
 		past = {}
 	if active() and past.is_empty() and float(out["shown"]) > HOLD:
@@ -215,8 +220,10 @@ func _send(v: Array) -> bool:
 	life.traffic.add_child(node)
 	var towards := Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) < 0.0
 	out = {"d": d, "generation": d.generation, "kind": _next, "n": sent, "node": node, "pace": d.pace(), "age": 0.0, "seen": false,
-			"shown": 0.0, "spoke": false, "answered": false, "try_at": 0.0, "music": 0.0, "check": CHECK, "from": d.pos.distance_to(me), "flip": towards and _next != &"kayak" and _next != &"tree"}
+			"shown": 0.0, "spoke": false, "answered": false, "try_at": 0.0, "music": 0.0, "check": CHECK, "from": d.pos.distance_to(me), "top": life.traffic.roof_height(d), "coming": towards, "flip": towards and _next != &"kayak" and _next != &"tree"}
 	_ready = null
+	d.drawn = Transform3D(Basis(Vector3.UP, d.yaw), d.pos)
+	life.traffic.carriers.append(d)
 	d.persistent = true
 	d.set_pace(Vector2.ONE * PACE)
 	_watch.reset_action()
@@ -230,24 +237,30 @@ func _send(v: Array) -> bool:
 	return true
 
 
-## Out of the picture, or so far off that nobody can tell what is on it.
-func _unread(at: Vector3, me: Vector3) -> bool:
-	return not life.traffic.on_screen(at, TALL) or (life.traffic.through_lens() and at.distance_to(me) > UNREAD)
+## Cargo can hang over either end. In the street lens guard its full bounds above a town car's roof.
+func _unread(at: Vector3) -> bool:
+	var traffic: Traffic = life.traffic
+	var height := 2.0 + RoofModels.BOUNDS.end.y if traffic.through_lens() else TALL
+	return not traffic.birth_visible(at, height, RoofModels.BOUNDS.size.z * 0.5)
 
 
+## A load may come onto a car that is there already from LENS_SEEN on, where it is a few dots; a whole car only out of sight.
 func _town_car(me: Vector3, way: Vector2) -> Traffic.Driver:
 	var best: Traffic.Driver
 	var best_cost := INF
-	for d: Traffic.Driver in life.traffic.drivers():
+	var traffic: Traffic = life.traffic
+	var reach := traffic.scene_reach(AHEAD.y)
+	var coming := maxf(COMING, reach)
+	for d: Traffic.Driver in traffic.drivers():
 		if d.kind != Traffic.Kind.CAR or d.persistent or d.parked or d.ghost or d.crazy != 0 or d.node != null or d.dress != Traffic.DRESS_NONE \
-				or d.race_accel > 0.0 or d.tag != "" or d.edge < 0 or absf(d.pos.y - me.y) > Traffic.BODY_LEVEL_GAP or life.graph.e_tn[d.edge] >= 0:
+				or d.race_accel > 0.0 or d.tag != "" or d.edge < 0 or traffic.short_roof(d) or absf(d.pos.y - me.y) > Traffic.BODY_LEVEL_GAP or life.graph.e_tn[d.edge] >= 0:
 			continue
 		var rel := Vector2(d.pos.x - me.x, d.pos.z - me.z)
 		var along := rel.dot(way)
-		if along < AHEAD.x or along > COMING or absf(rel.cross(way)) > SIDE or not _unread(d.pos, me):
+		if along < AHEAD.x or along > coming or absf(rel.cross(way)) > SIDE or not (_unread(d.pos) or (traffic.through_lens() and d.pos.distance_to(me) > Traffic.LENS_SEEN)):
 			continue
 		var facing := Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way)
-		if absf(facing) < 0.9 or (facing < 0.0 and along < UNREAD) or (facing > 0.0 and along > AHEAD.y):
+		if absf(facing) < 0.9 or (facing < 0.0 and along < SEPARATION) or (facing > 0.0 and along > reach):
 			continue
 		var cost := along if facing > 0.0 else along + 60.0
 		if cost < best_cost:
@@ -258,18 +271,21 @@ func _town_car(me: Vector3, way: Vector2) -> Traffic.Driver:
 
 ## None of the town's will do: one put on the player's way, where they can't see it appear.
 func _new_car(me: Vector3, way: Vector2, speed: float) -> Traffic.Driver:
-	var ask := RouteAhead.Request.new()
-	ask.arrival = Vector2(AHEAD.x / speed, AHEAD.y / speed)
-	ask.reach = AHEAD.y
-	ask.surfaces = RouteAhead.Surface.GROUND | RouteAhead.Surface.DECK
 	var traffic: Traffic = life.traffic
 	var graph: LaneGraph = life.graph
+	var reach := traffic.scene_reach(AHEAD.y)
+	var ask := RouteAhead.Request.new()
+	ask.arrival = Vector2(AHEAD.x / speed, reach / speed)
+	ask.reach = reach
+	ask.limit = reach
+	ask.surfaces = RouteAhead.Surface.GROUND | RouteAhead.Surface.DECK
+	## A visible sample must not use up one of RouteAhead's eight candidate slots.
+	ask.suitable = _unread
 	for c: Dictionary in RouteAhead.candidates(graph, {}, me, way, speed, ask):
 		var e: int = c["edge"]
 		var s: float = c["s"]
 		var lane: int = c["lane"]
-		var q := graph.point_at(e, s, graph.lane_offset(e, lane))
-		if not _unread(Vector3(q.x, graph.height(e, s), q.y), me) or not traffic.lane_free(e, lane, s - 9.0, s + 9.0, 0.0):
+		if not traffic.lane_free(e, lane, s - 9.0, s + 9.0, 0.0):
 			continue
 		var shape: int = life._rng.randi_range(0, 3)
 		var paints: Array = Models.TRAFFIC[Traffic.Kind.CAR][shape]["paint"]
@@ -297,6 +313,8 @@ func _follow(dt: float, v: Array) -> void:
 			_met_at = life._recency.moving
 			seen += 1
 			life._log("roof cargo: %s seen at %d m after %.0f s" % [out["kind"], roundi(away), out["age"]])
+		if not bool(out["coming"]):
+			d.set_pace(Vector2.ONE * (CRAWL if life.traffic.through_lens() and away > SEPARATION else PACE))
 	if bool(out["seen"]):
 		out["shown"] = float(out["shown"]) + dt
 		if float(out["shown"]) > SHOWN:
@@ -315,12 +333,17 @@ func _follow(dt: float, v: Array) -> void:
 			lost = float(out["from"]) - away < CLOSER
 			out["check"] = CHECK
 			out["from"] = away
-	# Nobody looks, or it is too far to tell: the load goes and the car is the town's again.
-	if not _unread(d.pos, me):
+	## Keep the load until it leaves the clear view, even after its time or distance runs out.
+	if not _unread(d.pos):
 		return
 	var b: Vector3 = life.car.global_basis.z
 	var along := Vector2(d.pos.x - me.x, d.pos.z - me.z).dot(-Vector2(b.x, b.z))
-	if lost or (bool(out["seen"]) and (along < -BEHIND or away > UNREAD)) or float(out["age"]) > LIFE or along < -BEHIND * 2.0 or away > FAR or life._quiet():
+	var traffic: Traffic = life.traffic
+	var reach := traffic.scene_reach(AHEAD.y)
+	## Give the extra approach distance time at the minimum closing pace the progress check accepts.
+	var patience := LIFE + (reach - AHEAD.y) * CHECK / CLOSER
+	var far := maxf(FAR, reach + 20.0)
+	if lost or (bool(out["seen"]) and (along < -BEHIND or away > SEPARATION)) or float(out["age"]) > patience or along < -BEHIND * 2.0 or away > far or life._quiet():
 		end("met" if out["seen"] else "not met")
 
 
@@ -368,6 +391,7 @@ func _drop(load: Dictionary, why: String) -> void:
 		var d: Traffic.Driver = load["d"]
 		d.set_pace(load["pace"])
 		d.persistent = false
+	life.traffic.carriers.erase(load["d"])
 	(load["node"] as Node).queue_free()
 	Exposure.report(&"road_life", _family(load["kind"]), load["n"], Exposure.Stage.CLEARED)
 	if not bool(load["seen"]):
