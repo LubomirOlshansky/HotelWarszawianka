@@ -823,7 +823,8 @@ func _result() -> void:
 	var n := crew.aboard()
 	var all := n == Balance.COUNT
 	var eased := mini(n, road.waiting())
-	card_ticket = {"big": _pick("count") % [eased, Balance.COUNT], "lines": [[_say("falls"), str(falls)], [_say("riders"), "%d/%d" % [road.riders(), road.joggers.size()]], [_say("spare"), _clock(left)]], "body": true}
+	var count := _say("count")
+	card_ticket = {"big": [count[0] % [eased, Balance.COUNT], count[1] % [eased, Balance.COUNT]], "lines": [[_say("falls"), str(falls)], [_say("riders"), "%d/%d" % [road.riders(), road.joggers.size()]], [_say("spare"), _clock(left)]], "body": true}
 	hud.cue("win" if eased > 0 else "fail")
 	show_side_card(_say("name"), _say("none" if n == 0 else "empty" if eased == 0 else "bushes" if eased < n else ("some" if not all else ("clean" if falls == 0 else "few" if falls <= FEW else "all"))),
 			PackedStringArray(["%s|%s" % _say("again"), "OK"]))

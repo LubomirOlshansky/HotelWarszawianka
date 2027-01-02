@@ -3020,23 +3020,23 @@ func _srd_arcade(width: float, lane_side: bool) -> void:
 		var mid := (u0 + u1) * 0.5
 		var v := SRD_RECESS
 		if lane_side:
-			_srd_panes(u0 + 0.12, u1 - 0.12, _g + 2.62, _g + 3.49, v, 2, glass, 0.12)
+			kit_split_panes(u0 + 0.12, u1 - 0.12, _g + 2.62, _g + 3.49, v, 2, glass, 0.12, SRD_GLAZING)
 		var upper_sill := _g + (3.61 if lane_side else 2.58)
-		_srd_panes(u0 + 0.12, u1 - 0.12, upper_sill, head - 0.15, v, 2, glass)
+		kit_split_panes(u0 + 0.12, u1 - 0.12, upper_sill, head - 0.15, v, 2, glass, 0.075, SRD_GLAZING)
 		if bay in [1, 3]:
 			var door_half := 1.10 if lane_side else 0.95
 			var door_sill := foot + (0.14 if lane_side else 0.24)
 			var door_head := _g + (2.38 if lane_side else 2.40)
 			var side_sill := foot + (0.38 if lane_side else 0.14)
-			_srd_panes(mid - door_half, mid + door_half, door_sill, door_head, v + 0.037, 2, glass)
-			_srd_panes(u0 + 0.12, mid - door_half - 0.09, side_sill, _g + 2.48, v, 1, glass)
-			_srd_panes(mid + door_half + 0.09, u1 - 0.12, side_sill, _g + 2.48, v, 1, glass)
+			kit_split_panes(mid - door_half, mid + door_half, door_sill, door_head, v + 0.037, 2, glass, 0.075, SRD_GLAZING)
+			kit_split_panes(u0 + 0.12, mid - door_half - 0.09, side_sill, _g + 2.48, v, 1, glass, 0.075, SRD_GLAZING)
+			kit_split_panes(mid + door_half + 0.09, u1 - 0.12, side_sill, _g + 2.48, v, 1, glass, 0.075, SRD_GLAZING)
 			if lane_side:
 				for side: float in [-1.0, 1.0]:
 					var handle := mid + side * 0.29
 					_kquad(handle - 0.045, handle + 0.045, _g + 1.14, _g + 1.53, v + 0.08, SRD_IRON)
 		else:
-			_srd_panes(u0 + 0.12, u1 - 0.12, foot + 0.30, _g + 2.48, v, 2, glass)
+			kit_split_panes(u0 + 0.12, u1 - 0.12, foot + 0.30, _g + 2.48, v, 2, glass, 0.075, SRD_GLAZING)
 		if lane_side:
 			if bay == 2:
 				_srd_timetable(mid - 1.02, v, Color("#e9bf38"))
@@ -3045,15 +3045,6 @@ func _srd_arcade(width: float, lane_side: bool) -> void:
 				_srd_poster(mid - 0.55, v, 1 if bay == 0 else 4)
 	if lane_side:
 		_srd_east_letters(width * 0.5)
-
-
-## Size the glass inside each real iron opening. The gaps expose the dark frame.
-func _srd_panes(left: float, right: float, y0: float, y1: float, v: float, count: int,
-		glass := SRD_GLASS, gap := 0.075) -> void:
-	var pitch := (right - left + gap) / count
-	for i in count:
-		var u := left + i * pitch
-		_kquad(u, u + pitch - gap, y0, y1, v, glass, SRD_GLAZING)
 
 
 ## Yellow departures and white arrivals, with large ruled rows visible through the arcade.
@@ -3102,7 +3093,7 @@ func _srd_portal(width: float, aleje: bool, shop: bool) -> void:
 	var pitch := (head - foot - 0.31) / rows
 	for row in rows:
 		var y := foot + 0.12 + pitch * row
-		_srd_panes(left + 0.27, right - 0.27, y, y + pitch - 0.07, recess, columns)
+		kit_split_panes(left + 0.27, right - 0.27, y, y + pitch - 0.07, recess, columns, SRD_GLASS, 0.075, SRD_GLAZING)
 	if shop:
 		_kbox(left + 0.28, right - 0.28, -0.57, -0.29, _g + 2.32, _g + 3.12, Color("#a32728"))
 		kit_face(-0.29)

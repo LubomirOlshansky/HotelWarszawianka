@@ -2351,7 +2351,7 @@ func _build_scena_relax(site: Dictionary) -> void:
 	var g := _g
 	var concrete := Color("#b9b6ad")
 	_prism(ring, g - 0.3, g + 4.0, Color("#2e3c44"), concrete, M_STONE, M_STONE)
-	_relax_passage_windows(ring, g)
+	_relax_passage_shop(ring, g)
 	_prism(ring, g + 4.0, g + 5.2, concrete, concrete, M_STONE, M_STONE)
 	_prism(ring, g + 5.2, g + 14.0, Color("#918e87"), Color("#77756f"), M_STONE, M_STONE)
 	_o = Vector2(-889.4, 117.9)
@@ -2375,7 +2375,7 @@ func _build_scena_relax(site: Dictionary) -> void:
 
 ## The west wall reads from north to south. Put the shop by the mouth of the passage
 ## and the poster case farther along the stretch behind the first café tables.
-func _relax_passage_windows(ring: PackedVector2Array, g: float) -> void:
+func _relax_passage_shop(ring: PackedVector2Array, g: float) -> void:
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]

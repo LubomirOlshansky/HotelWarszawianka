@@ -387,7 +387,8 @@ const TOTAL := 43589
 ## 2027-01-02 (street rows, PR 2378, joined with #2375): +440 (45907 -> 46347), landmark faces in (-2, 0): the fronts of Wars, Sawa
 ## and Junior and Pasaż Wiecha's stair towers stand out and are solid. By class on a fresh full bake, both paths equal.
 ## Then +80 (46347 -> 46427): the plant boxes at the feet of the five stair towers are solid, a car climbed over them.
-const TOTAL_TYPED := 46427
+## 2027-01-02 (the light batch 5, #2375): -2938 (46427 -> 43489), the kerbside cars of street_cars.json are written empty again.
+const TOTAL_TYPED := 43489
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

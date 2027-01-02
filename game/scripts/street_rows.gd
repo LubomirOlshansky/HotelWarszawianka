@@ -250,6 +250,31 @@ func emit(walls: Chunked, ground: Callable, root: Node3D, in_sector: bool, secto
 		root.set_meta(Meta.VENUE_SIGNS, venue_signs)
 
 
+## What stops the car at a row that took a photo front: its face and the two returns, each two triangles. Such a front
+## hangs 0.3 m before the house's own colliders and the row 0.33 m before that, so the bonnet went into the shop windows
+## (Mokotowska 46 and 58, Wilcza 19, 2027-01-02). Other rows lie on the wall that is solid already.
+func solid_faces(ground: Callable, in_sector: bool, sector: Vector2i) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for row in _active:
+		if row.host == null or row.host.kind != "photo front" or (in_sector and row.sector != sector):
+			continue
+		var host := row.host
+		var a := host.a + host.axis * row.span.x
+		var b := host.a + host.axis * row.span.y
+		var front := host.out * PROUD
+		var foot: float = minf(ground.call(a.x, a.y), ground.call(b.x, b.y)) - 1.0
+		var corners: Array[Vector2] = [a, a + front, b + front, b]
+		for i in 3:
+			var p := corners[i]
+			var q := corners[i + 1]
+			var low_p := Vector3(p.x, foot, p.y)
+			var low_q := Vector3(q.x, foot, q.y)
+			var top_p := Vector3(p.x, host.top, p.y)
+			var top_q := Vector3(q.x, host.top, q.y)
+			out.append_array([low_p, low_q, top_q, low_p, top_q, top_p])
+	return out
+
+
 ## The measured unit centres, signs and awnings all use the same fit. Their thresholds use
 ## the pavement at each unit. Only the plinth is trimmed to the profile between them.
 func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictionary:

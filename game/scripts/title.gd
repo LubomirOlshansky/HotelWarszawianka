@@ -552,17 +552,34 @@ func _place_bar_words(gold: bool) -> void:
 		aside_w = UiKit.measure_text(_aside.text, UiKit.T_HINT, _pt, _aside.get_theme_font("font")).x + 2.0
 	var room := r.size.x - 2.0 * pad - (aside_w + 12.0 * _pt if aside_w > 0.0 else 0.0)
 	var line_w := 0.0
+	var font := _prompt.get_theme_font("font")
+	var stacked := false
 	if _line.visible and gold:
 		line_w = UiKit.measure_text(_line.text, UiKit.T_META, _pt, _line.get_theme_font("font")).x + 2.0
 		room -= line_w + 12.0 * _pt
+		stacked = UiKit.measure_text(_prompt.text, UiKit.T_META, _pt, font).x > room
+		if stacked:
+			room = r.size.x - 2.0 * pad
 	var size_pt := UiKit.T_NAME
-	var font := _prompt.get_theme_font("font")
 	while size_pt > UiKit.T_META and UiKit.measure_text(_prompt.text, size_pt, _pt, font).x > room:
 		size_pt -= 1.0
 	_prompt.add_theme_font_size_override("font_size", UiKit.px(size_pt, _pt))
 	var pw := minf(UiKit.measure_text(_prompt.text, size_pt, _pt, font).x + 2.0, maxf(room, 0.0))
-	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if pw >= room else TextServer.AUTOWRAP_OFF
-	if gold or _aside.text == "":
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if not stacked and pw >= room else TextServer.AUTOWRAP_OFF
+	if stacked:
+		_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_prompt.position = Vector2(r.position.x + pad, r.position.y)
+		_prompt.size = Vector2(room, 30.0 * _pt)
+		var summary_pt := UiKit.T_META
+		var summary_room := r.size.x - 16.0 * _pt
+		var summary_font := _line.get_theme_font("font")
+		while summary_pt > 10.0 and UiKit.measure_text(_line.text, summary_pt, _pt, summary_font).x > summary_room:
+			summary_pt -= 1.0
+		_line.add_theme_font_size_override("font_size", UiKit.px(summary_pt, _pt))
+		_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_line.position = r.position + Vector2(8.0, 30.0) * _pt
+		_line.size = Vector2(summary_room, 20.0 * _pt)
+	elif gold or _aside.text == "":
 		# Centred: the word, then the save's line after it.
 		var whole := pw + (line_w + 12.0 * _pt if line_w > 0.0 else 0.0)
 		var x := r.position.x + (r.size.x - whole) * 0.5

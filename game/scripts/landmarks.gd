@@ -3793,8 +3793,21 @@ func aviation_for_halos() -> PackedVector3Array:
 	return points
 
 
+## A part keeps the shared state of its last call (`_run`), so each of the 130 parts held the whole surface of the
+## last sector it drew in: 80 MB a sector in December, 150 in January, 10 GB over a whole-city build (2027-01-02).
+func _let_go() -> void:
+	var done := {}
+	for o: Object in _owners.values():
+		if done.has(o):
+			continue
+		done[o] = true
+		for n: StringName in [&"st", &"xmas_st", &"_xm_st", &"block_fit"]:
+			o.set(n, null)
+
+
 ## `only` (the mesh-quality check, loop 0.1): build just the site with this key.
 func build(surface, near := Rect2(), only := "") -> void:
+	_let_go()
 	st = surface
 	# What this build keeps: a sector's own tiles (chunked_surface.gd `only`) when it has them,
 	# else `near`; the market skips the parts that reach none of it (jarmark.gd _jm_here).

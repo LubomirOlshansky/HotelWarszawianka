@@ -86,6 +86,11 @@ func _show_ready(alpha: float) -> void:
 		b.modulate.a = alpha
 
 
+## Back follows the same quiet period as the on-screen Drive action.
+func back() -> void:
+	_press(DISMISS)
+
+
 func _press(index: int) -> void:
 	if _quiet >= GRACE:
 		picked.emit(index)

@@ -22,7 +22,6 @@ const KEBAB_PITCH := Vector2(-1124.5, -272.0)
 const KEBAB_PITCH_RADIUS := 6.0
 ## The passage side of the department stores, shared with the Christmas curtains.
 const WIECHA_BACK_GLASS := 60.1
-const WIECHA_GARDEN_T := 64.1
 ## Half the oblong planter's depth across the passage.
 const WIECHA_GARDEN_HALF_DEPTH := 0.365
 ## [kind, s, t, extra]: extra is a colour for planters, parasols and the column. Each faces the
@@ -78,12 +77,12 @@ const ITEMS := [
 	["stone", -63.2, 74.1, ""],
 	# Pasaż Wiecha. Keep the café tables against the walls, outside the middle six metres.
 	# The eleven low planted boxes share this surface so building cut-away leaves them solid.
-	["garden", -160.0, WIECHA_GARDEN_T, "#d87f88"], ["garden", -155.4, WIECHA_GARDEN_T, "#e8b858"],
-	["garden", -146.0, WIECHA_GARDEN_T, "#e6d9ca"], ["garden", -139.4, WIECHA_GARDEN_T, "#d87f88"],
-	["garden", -130.4, WIECHA_GARDEN_T, "#e8b858"], ["garden", -24.0, WIECHA_GARDEN_T, "#e6d9ca"],
-	["garden", -21.0, WIECHA_GARDEN_T, "#d87f88"], ["garden", -14.0, WIECHA_GARDEN_T, "#e8b858"],
-	["garden", -9.5, WIECHA_GARDEN_T, "#e6d9ca"], ["garden", -5.5, WIECHA_GARDEN_T, "#d87f88"],
-	["garden", 5.0, WIECHA_GARDEN_T, "#e8b858"],
+	["garden", -160.0, 64.1, "#d87f88"], ["garden", -155.4, 64.1, "#e8b858"],
+	["garden", -146.0, 64.1, "#e6d9ca"], ["garden", -139.4, 64.1, "#d87f88"],
+	["garden", -130.4, 64.1, "#e8b858"], ["garden", -24.0, 64.1, "#e6d9ca"],
+	["garden", -21.0, 64.1, "#d87f88"], ["garden", -14.0, 64.1, "#e8b858"],
+	["garden", -9.5, 64.1, "#e6d9ca"], ["garden", -5.5, 64.1, "#d87f88"],
+	["garden", 5.0, 64.1, "#e8b858"],
 	["planter", 80.5, 74.1, "#e8a6b8"],
 	["cafe", 84.0, 74.0, "#f4f2ec"], ["cafe", 90.0, 74.0, "#f4f2ec"], ["cafe", 96.0, 74.0, "#f4f2ec"],
 	["planter", 101.0, 74.1, "#ffd23f"],

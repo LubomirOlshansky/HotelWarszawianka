@@ -179,7 +179,7 @@ func _check_mesh(map: TestMap, mesh: Array, run: PackedVector2Array, kind: Look.
 	for i in range(0, points.size(), 3):
 		var cross := (points[i + 2] - points[i]).cross(points[i + 1] - points[i])
 		var normal := normals[i]
-		var side := layers[i].y == map.L_RAIL
+		var side: bool = layers[i].y == map.L_RAIL and absf(normal.y) < 0.5  # a rail's head lies in its sides' layer
 		if side:
 			sides_seen = true
 			var middle := (points[i] + points[i + 1] + points[i + 2]) / 3.0
@@ -204,7 +204,7 @@ func _check_mesh(map: TestMap, mesh: Array, run: PackedVector2Array, kind: Look.
 			if layer == map.L_BALLAST or layer == map.L_GREEN:
 				bed_seen = bed_seen or absf(above - bed_h) < EPS
 				_need(above <= bed_h + EPS, label + " exceeds its driving height")
-			if layer == Beds.L_STEEL:
+			if layer == Beds.L_STEEL and not side:
 				rail_seen = rail_seen or absf(above - bed_h - rail_h) < EPS
 				_need(above <= bed_h + rail_h + EPS, label + " has a rail above its profile")
 	_need(start_seen and end_seen and bed_seen and rail_seen and sides_seen, label + " is missing part of its profile")

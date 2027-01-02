@@ -1013,12 +1013,10 @@ func _parked_mesh() -> void:
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var triangles := indices.size() / 3
-	_expect(mesh.get_surface_count() == 1 and triangles <= 176, "parked mesh: one surface within 176 triangles")
+	_expect(mesh.get_surface_count() == 1 and indices.size() == 96, "parked mesh: 32 indexed triangles in one surface")
 	for i in uv.size():
-		_expect((uv[i].x >= -36.0 and uv[i].x <= -32.0 or uv[i].x == Models.FIXED) and colours[i].a == 1.0,
-				"parked mesh: parked paint roles and fixed, unlit details")
-	print("parked mesh: %d triangles per outline" % triangles)
+		_expect(uv[i].x >= -36.0 and uv[i].x <= -32.0 and colours[i].a == 1.0,
+				"parked mesh: reserved UV tag and opaque vertex colour")
 	for outline in 4:
 		var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX].duplicate()
 		var packed: PackedFloat32Array

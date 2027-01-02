@@ -1621,6 +1621,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_emit_sections(walls)
 	if _street_rows != null:
 		_street_rows.emit(walls, terrain_height, _out, _in_sector, _sector, street_row_audit, note_reach == 0)
+		_solid(&"building", _street_rows.solid_faces(terrain_height, _in_sector, _sector))
 		_resolve_row_shops(walls, wall_tiles)
 		for job in _row_entrances:
 			_emit_row_entrance(walls, job[0], job[1], job[2], job[3], job[4], job[5])
@@ -2714,7 +2715,6 @@ func _drive_level(x: float, z: float, near_y: float, kerbs := true) -> float:
 ## Traffic uses the lane graph and crosses where the slab runs back to the road.
 ## The temporary measuring switch is set before opening either city path.
 static var tram_look_old := false
-const L_TRAM_SLABS := 26.0
 const TRAM_HEIGHT_RATE := 8.0
 const TRAM_LOOK_NEW := &"TramLookNew"
 const TRAM_LOOK_OLD := &"TramLookOld"
@@ -9840,8 +9840,8 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# The ballast's street.y is the offset from the track's centre line, so ground.gdshader
 		# draws the two rails along it at any zoom (railway step 3: 0.2 m rail strips under a
 		# pixel read as dashes); its street.x the distance run along the track (`_along0`).
-		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST or _layer == L_TRACK or _layer == L_GUTTER or _layer >= L_TRAM_SLABS else 0.0
-		_along0 = (a.x * dir.x + a.y * dir.y - run) if _layer == L_BALLAST or _layer == L_TRAM_SLABS else 0.0
+		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST or _layer == L_TRACK or _layer == L_GUTTER else 0.0
+		_along0 = (a.x * dir.x + a.y * dir.y - run) if _layer == L_BALLAST else 0.0
 		run += d.length()
 		if extend:
 			a -= dir * hw
@@ -18984,6 +18984,8 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			for i: int in members:
 				placed.append(spots[i])
 			mmi.set_meta(&"r2_spots", placed)
+		if mesh != null and (mesh == _shared.get("bench") or mesh == _shared.get("bench_chopin")):
+			_note_seats(mmi, spots, members, 0.0 if mesh == _shared["bench"] else 0.15)
 		(parent if parent != null else _out).add_child(mmi)
 		if post_kind != &"":
 			mmi.set_meta(RoadPosts.KIND_META, post_kind)
@@ -18991,6 +18993,21 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			_posts.draw(mmi, members, post_slots, wet_offsets)
 		made.append(mmi)
 	return made
+
+
+## Where the benches of a tile stand, for the people who sit on them (bench_folk.gd): x, y, z (the seat
+## 0.45 m above y) and the turn (radians) of each, kept on the node, so the prebuilt city has them
+## without reading the renderer's buffer. Any other node of the city may carry the same group and meta.
+const SEATS := &"seats"
+
+
+func _note_seats(node: Node3D, spots: Array[Transform3D], members: Array, lift: float) -> void:
+	var out := PackedFloat32Array()
+	for i: int in members:
+		var x := spots[i]
+		out.append_array([x.origin.x, x.origin.y + lift, x.origin.z, atan2(x.basis.z.x, x.basis.z.z)])
+	node.set_meta(SEATS, out)
+	node.add_to_group(SEATS, true)
 
 
 ## A faceted crown: an icosahedron cut once (an icosphere), stretched a little, flat-shaded.

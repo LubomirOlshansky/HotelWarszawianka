@@ -434,6 +434,8 @@ func _load_run() -> void:
 func joined(ctx: GameCtx) -> void:
 	if ctx.soft_things != null:
 		ctx.soft_things.connect(&"player_smash", _on_soft_smash)
+	if ctx.traffic != null and ctx.traffic.has_signal("bike_hit"):
+		ctx.traffic.connect(&"bike_hit", _on_bike_hit)
 	if not active:
 		return
 	if test_jump == "palm" or test_jump == "race":
@@ -958,7 +960,9 @@ func _poster() -> Dictionary:
 
 func _offer_card() -> Dictionary:
 	var body := w("offer_body_heli" if _earns_flight() else "offer_body")
-	if intent != "replay":
+	if intent == "replay":
+		body = w("offer_body_replay")
+	else:
 		if saved == Saved.TAKEN:
 			body = w("offer_taken")
 		elif saved >= Saved.BOUGHT:
@@ -1824,6 +1828,17 @@ func _on_bump_pressure(_collider: Object, _speed: float) -> void:
 ## A breakable barrier has no solid collision to report through the car.
 func _on_soft_smash(speed: float) -> void:
 	if stage == Stage.TO_SHOP and speed >= BUMP_SPEED:
+		_dare_knock()
+
+
+## A bike hit comes from Traffic. Its player sample still has the speed before the car slowed.
+func _on_bike_hit(at: Vector3, _closing: float, _keep: float, _nudge: Vector3) -> void:
+	if stage != Stage.TO_SHOP:
+		return
+	var towards: Vector3 = at - traffic.player_pos
+	var vel: Vector3 = traffic.player_vel
+	var own := Vector2(vel.x, vel.z).dot(Vector2(towards.x, towards.z).normalized())
+	if own >= BUMP_SPEED:
 		_dare_knock()
 
 

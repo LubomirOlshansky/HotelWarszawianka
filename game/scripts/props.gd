@@ -2042,21 +2042,18 @@ static func add_kiosk(st: SurfaceTool, xf: Transform3D, graphite_counter := fals
 			Vector3.DOWN, px, Color("#1f4a36"), LIT_SIGN)
 
 
-## A round concrete planter (Warsaw's street bowls), 1.2 m across and 0.6 m tall, full of
-## flowers of one colour among green leaves. ~110 tris.
+## A round concrete planter (Warsaw's street bowls), 1.3 m across and 0.57 m tall, full of flowers of one colour
+## among green leaves: one shell. It was three boxes pushed through each other, whose corners stood out as torn
+## edges under a square green lid from behind the car (2 Jan 2027). ~100 tris.
 static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color, oblong := false) -> void:
 	var stone := Color("#8f8b84")
 	if oblong:
 		_xbox(st, xf, Vector3(0, 0.25, 0), Vector3(1.55, 0.5, 0.73), stone)
 		_xbox(st, xf, Vector3(0, 0.57, 0), Vector3(1.38, 0.2, 0.57), flower)
 		return
-	var turn := Basis(Vector3.UP, PI / 4.0)
-	_xbox(st, xf, Vector3(0, 0.3, 0), Vector3(1.2, 0.6, 0.62), stone)
-	_xbox(st, xf, Vector3(0, 0.3, 0), Vector3(0.62, 0.6, 1.2), stone)
-	obox(st, xf * Vector3(0, 0.3, 0), (xf.basis * turn).orthonormalized(), Vector3(1.05, 0.6, 1.05), stone)
-	_xbox(st, xf, Vector3(0, 0.66, 0), Vector3(0.95, 0.14, 0.95), Color("#4f7a3a"))
+	add_planter_bowl(st, xf, Vector2(1.3, 1.3), stone)
 	for p: Vector3 in [Vector3(-0.25, 0, -0.2), Vector3(0.22, 0, -0.25), Vector3(0.0, 0, 0.05), Vector3(-0.22, 0, 0.27), Vector3(0.27, 0, 0.22)]:
-		_xbox(st, xf, p + Vector3(0, 0.82, 0), Vector3(0.2, 0.16, 0.2), flower)
+		_xbox(st, xf, p + Vector3(0, 0.67, 0), Vector3(0.2, 0.2, 0.2), flower)
 
 
 ## A tapered oval bowl, `size` its measured plan, with a visible rim and evergreen leaves; add_planter_blooms adds the summer

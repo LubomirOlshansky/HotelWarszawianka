@@ -79,8 +79,8 @@ func set_cap(cap: int) -> void:
 
 
 ## Shared early-out for the weather owner, before reading poses or looking up any road texels.
-static func eligible(street: bool, rain: float, wet: float, cap: int, car: Car) -> bool:
-	return street and cap >= MIN_CAP and rain > 0.0 and wet > WET_ONSET and car != null \
+static func eligible(street: bool, wet: float, cap: int, car: Car) -> bool:
+	return street and cap >= MIN_CAP and wet > WET_ONSET and car != null \
 			and car.vel.length_squared() > SLOW * SLOW and car.tyres_down()
 
 
