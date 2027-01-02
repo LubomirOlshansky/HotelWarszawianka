@@ -507,6 +507,7 @@ func _check_near_fleet(t: UploadTraffic, cam: Camera3D) -> void:
 	t._active.assign(was_active)
 	far.fill(0.0)
 	Tiers.level = was_level
+	t.street_view = false
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	t._update_view()
 	t._write()
@@ -533,11 +534,6 @@ func _check_near_rows(t: UploadTraffic, cam: Camera3D) -> void:
 	d.brake_lamp = true
 	d.indicator = Traffic.Indicator.RIGHT
 	t._update_view()
-	t._write()
-	# The road's tilt is read every eighth frame and eased in; settled, two writes of a still car are the same row.
-	for f in Traffic.LIE_EVERY + 1:
-		t._write()
-	d.lie = d.lie_to
 	t._write()
 	var expected := t._buf[kind].slice(d.row * 16, (d.row + 1) * 16)
 	t.street_view = true
