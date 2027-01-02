@@ -257,6 +257,33 @@ func _check_benches() -> void:
 		f.step(DT)
 	_expect(f.flights == before and f.hops > 0, "a car 5 m off the bench at 108 km/h: %d ran, %d hops" % [f.flights - before, f.hops])
 	print("  benches: %d people, closest pass %.2f m, %d flights" % [people, closest, f.flights])
+	car[0] = Vector3.INF
+	f._scan(Vector2(40.0, 25.0))
+	f.step(DT)
+	var full := f._mm.visible_instance_count
+	var low_cap := BenchFolk.MAX / 2
+	_expect(full > low_cap, "bench tier fixture never exceeded the Low budget")
+	f.amount = 0.5
+	f.step(DT)
+	var low := f._mm.visible_instance_count
+	_expect(low > 0 and low <= low_cap, "bench tier drop drew %d people against a cap of %d" % [low, low_cap])
+	for b: BenchFolk.Bench in f.benches.values():
+		for p in b.folk:
+			p.act = BenchFolk.Do.HOP
+			p.t = 0.0
+	row.hide()
+	f.step(DT)
+	_expect(not f._mmi.visible and f._mm.visible_instance_count == 0, "hidden bench batch still drew its seated or hopping people")
+	f._scan(Vector2(40.0, 25.0))
+	f.step(DT)
+	_expect(not f._mmi.visible, "scan repopulated an invisible bench batch")
+	row.show()
+	f._scan(Vector2(40.0, 25.0))
+	f.step(DT)
+	_expect(f._mmi.visible, "a visible bench batch could not host people again")
+	root.remove_child(row)
+	f.step(DT)
+	_expect(not f._mmi.visible and f._mm.visible_instance_count == 0, "unloaded bench batch still drew people")
 	f.queue_free()
 	row.queue_free()
 

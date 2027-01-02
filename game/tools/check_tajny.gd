@@ -191,6 +191,7 @@ func _initialize() -> void:
 	_restored_boar_offer()
 	_drive_treat_reload()
 	_palm_heat()
+	_quit_palm_treat()
 	_travel_lines()
 	_dare()
 	await _dare_contacts()
@@ -1548,9 +1549,12 @@ class Street extends Node:
 	var asked := []
 	var seen := Callable()
 
-	func promise(kinds: Array, on_seen := Callable()) -> void:
+	func promise(kinds: Array, on_seen := Callable(), _owner: StringName = &"", _fallback: Array = []) -> void:
 		asked.append(kinds)
 		seen = on_seen
+
+	func cancel_promise(_owner: StringName) -> void:
+		pass
 
 
 class DareGame extends Main:
@@ -2304,24 +2308,30 @@ func _drive_treat_reload() -> void:
 		var street := CrashScenes.new()
 		street.wallet = back
 		street.setup(13)
-		var pending: Array = street._promised
+		var request := street._active_promise()
+		if request == null:
+			_expect(false, "Just drive asks again for its street scene on reload")
+			street.free()
+			back.free()
+			continue
+		var pending := request.kinds
 		_expect(pending.size() == Tajny.TREAT.size() and pending.all(func(kind: String) -> bool: return kind in Tajny.TREAT),
 				"Just drive asks again for its street scene on reload")
 		if seen:
-			street.scene = {"kind": Tajny.TREAT[0], "mid": Vector2.ZERO}
+			street.scene = {"kind": Tajny.TREAT[0], "mid": Vector2.ZERO, "street_promise": request}
 			street._recency.reset_action()
 			street._observe(true, 2.0)
 		else:
 			# No pavement in this fixture, so the scheduler drops unavailable skits.
 			street._due_kind(false)
-		_expect(street._promised.is_empty(), "the resolved street scene leaves the live queue")
+		_expect(not bool(street.moment_status()["small_owed"]), "the resolved street scene leaves the live queue")
 		street.free()
 		var resolved := _opening_reload(back)
 		back.free()
 		var again := CrashScenes.new()
 		again.wallet = resolved
 		again.setup(13)
-		_expect(again._promised.is_empty(), "a %s promise stays cleared on reload" % ("seen" if seen else "dropped"))
+		_expect(not bool(again.moment_status()["small_owed"]), "a %s promise stays cleared on reload" % ("seen" if seen else "dropped"))
 		again.free()
 		resolved.free()
 
@@ -2360,6 +2370,41 @@ func _palm_heat() -> void:
 	dlg.free()
 	hud.free()
 	w.free()
+
+
+func _quit_palm_treat() -> void:
+	for just_drive: bool in [false, true]:
+		var w := SaveWallet.new()
+		var hud := Fakes.Hud.new()
+		var dlg := Dialogue.new()
+		root.add_child(dlg)
+		var t := _probe(w, hud, dlg)
+		var street := CrashScenes.new()
+		root.add_child(street)
+		street.set_process(false)
+		street.add_to_group("street_scenes")
+		street.wallet = w
+		if just_drive:
+			w.keep[Tajny.DRIVE_TREAT_KEY] = true
+		street.setup(13)
+		t.stage = Tajny.Stage.TO_PALM
+		t._palm_kerb = {"ring": Vector3.ZERO}
+		t.bribe = 1
+		t.vehicle = func() -> Array: return [Vector3(1500, 0, 0), 60.0, false]
+		t._bag_t = Tajny.PALM_TREAT_AT - 0.25
+		t._run_tick(0.25)
+		_expect(bool(street.moment_status()["small_owed"]), "the Palm drive has promised a scene")
+		t.abort()
+		var request := street._active_promise()
+		_expect(bool(street.moment_status()["small_owed"]) == just_drive
+				and (request == null or request.owner == Tajny.DRIVE_TREAT_OWNER)
+				and bool(w.keep.get(Tajny.DRIVE_TREAT_KEY, false)) == just_drive,
+				"quitting the Palm drive should withdraw only its own scene (Just drive %s)" % just_drive)
+		street.free()
+		t.free()
+		dlg.free()
+		hud.free()
+		w.free()
 
 
 ## The locked chip explains the reward, QUESTS can call for the job, and the first clear's card flies.

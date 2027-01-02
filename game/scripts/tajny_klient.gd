@@ -103,6 +103,7 @@ enum Saved {NONE, TAKEN, BOUGHT, DONE = StoryArc.TAJNY_DONE}
 const OWED_KEY := "tajny_owed"
 const WIN_CALL_KEY := "tajny_win_call"
 const DRIVE_TREAT_KEY := "tajny_drive_treat"
+const DRIVE_TREAT_OWNER := &"just_drive"
 const INVITATION_KEY := "tajny_invitation"
 const CP_KEY := "tajny_cp"
 const GRADE_KEY := "tajny_grade"
@@ -704,7 +705,7 @@ func drive_picked() -> void:
 	wallet.keep_set(DRIVE_TREAT_KEY, true)
 	wallet.release_save()
 	if is_inside_tree():
-		get_tree().call_group("street_scenes", "promise", TREAT)
+		get_tree().call_group("street_scenes", "promise", TREAT, Callable(), DRIVE_TREAT_OWNER)
 
 
 ## What the ring's showing writes (story_quests.gd `_ring_shown`): presented, and his call back is armed.
@@ -999,6 +1000,9 @@ func _record_refusal(timed_out: bool) -> void:
 
 
 func _ended() -> void:
+	if is_inside_tree():
+		get_tree().call_group("street_scenes", "cancel_promise", SHOP_TREAT_OWNER)
+		get_tree().call_group("street_scenes", "cancel_promise", PALM_TREAT_OWNER)
 	_clear_travel_lines()
 	_flight_over()
 	_close_stand()
@@ -1309,7 +1313,7 @@ func _run_tick(dt: float) -> void:
 				var before_treat := _bag_t < PALM_TREAT_AT
 				_bag_t += dt
 				if before_treat and _bag_t >= PALM_TREAT_AT:
-					get_tree().call_group("street_scenes", "promise", PALM_TREAT)
+					get_tree().call_group("street_scenes", "promise", PALM_TREAT, Callable(), PALM_TREAT_OWNER)
 			var r: Vector3 = _palm_kerb["ring"]
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
 			_palm_said = _drive_lines(PALM_LINES, _palm_said, _palm_from, Vector2(at.x - r.x, at.z - r.z).length())
@@ -1366,9 +1370,12 @@ const DARE_SHOWN := 5.0
 ## The sure laugh of this drive, once: a car with a whole pizza (kebab, pieróg) on its roof, asked of the street
 ## (crash_scenes.gd `promise`) when the dare is won, or this many metres after he said it if it isn't.
 const TREAT := ["pizza_car", "kebab_car", "pierog_car"]
+const SHOP_TREAT_OWNER := &"tajny_to_shop"
+const SHOP_TREAT_FALLBACK := ["three_couriers", "minute_van", "sofa", "delivery"]
 const TREAT_AFTER := 400.0
 ## And one on the way to the Palm, this many seconds in: after the AI's offer that drive had its longest empty minute.
 const PALM_TREAT := ["three_couriers", "sofa", "melons", "film_set"]
+const PALM_TREAT_OWNER := &"tajny_to_palm"
 const PALM_TREAT_AT := 55.0
 var _treat_due := false
 var _treat_m := 0.0
@@ -1405,7 +1412,7 @@ func _dare_tick(dt: float, kmh: float, flying: bool) -> void:
 		_treat_m += drove
 		if not _dare or _treat_m >= TREAT_AFTER:
 			_treat_due = false
-			get_tree().call_group("street_scenes", "promise", TREAT, _treat_seen)
+			get_tree().call_group("street_scenes", "promise", TREAT, _treat_seen, SHOP_TREAT_OWNER, SHOP_TREAT_FALLBACK)
 	if flying or not (_dare or _dare_due):
 		return
 	_dare_m += drove
@@ -1503,6 +1510,7 @@ func _arrived(dt: float, at: Vector3, kmh: float, flying: bool, to: Vector3, lan
 func _counter() -> void:
 	if stage == Stage.COUNTER:
 		return
+	get_tree().call_group("street_scenes", "cancel_promise", SHOP_TREAT_OWNER)
 	stage = Stage.COUNTER
 	_clear_travel_lines()
 	hide_status()
@@ -1889,6 +1897,7 @@ func _bribe_answer(index: int) -> void:
 ## At the Palm: Kebabulo bites, on Zbyszek's livestream (palm_tasting_ui.gd over everything, the
 ## city's 3D off, the car held, as the stand).
 func _taste() -> void:
+	get_tree().call_group("street_scenes", "cancel_promise", PALM_TREAT_OWNER)
 	_clear_travel_lines()
 	stage = Stage.TASTE
 	hide_status()
@@ -2063,6 +2072,11 @@ static func grade_text(g: float) -> String:
 
 
 # --- chapter 3: the race back and the sticker --------------------------------------------------------
+
+## The car class is committed from the grid's countdown through the finish.
+func racing() -> bool:
+	return phase == Phase.RUN and stage == Stage.RACE
+
 
 func _start_race() -> void:
 	_came = "race"

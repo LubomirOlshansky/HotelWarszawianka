@@ -6,14 +6,14 @@ extends SceneTree
 
 const Door := preload("res://scripts/padel_door.gd")
 const Main := preload("res://scripts/main.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Trend := preload("res://scripts/trend_job.gd")
 
-class Purse extends Node:
-	var keep := {}
-	func keep_set(key: String, value: Variant) -> void:
-		if value == null:
-			keep.erase(key)
-		else:
-			keep[key] = value
+class SnapshotWallet extends Wallet:
+	var snapshots: Array[ConfigFile] = []
+
+	func _write_config(cfg: ConfigFile) -> void:
+		snapshots.append(cfg)
 
 ## Stands for the city under the court: counts the touches that got past it.
 class Under extends Node:
@@ -38,7 +38,7 @@ class StubCar extends CharacterBody3D:
 	var forward_speed := 0.0
 
 var door: Door
-var purse := Purse.new()
+var purse := Wallet.new()
 ## How many visits opened the first-time lesson.
 var lessons := 0
 var ends: Array = []
@@ -93,6 +93,7 @@ func _frames(n: int) -> void:
 func _go() -> void:
 	root.size = Vector2i(844, 390)
 	var before := Performance.get_monitor(Performance.MEMORY_STATIC)
+	purse.persistent = false
 	root.add_child(purse)
 	door = Door.new()
 	door.wallet = purse
@@ -101,6 +102,7 @@ func _go() -> void:
 	door.covered.connect(func(on: bool) -> void: covers.append(on))
 	_pedals()
 	await _pixels()
+	_deciding_point()
 	await _pixel_end()
 	await _back_while_loading()
 	await _choice()
@@ -151,6 +153,37 @@ func _pixels() -> void:
 	_ok(door.pixel.sim.games == [1, 0], "CH-01 a story visit with kept games resumes them")
 	door.pixel._finish(1, 0, true)
 	purse.keep = {}
+
+
+## Every save around the deciding point can be the last one before the app closes.
+func _deciding_point() -> void:
+	var save := SnapshotWallet.new()
+	var job := Trend.new()
+	job.wallet = save
+	job.phase = Trend.Phase.RUN
+	job.order = {"stage": "arcade", "road": 1400.0, "late": true, "flew": true, "seed": 51}
+	door.wallet = save
+	var info := _info(false, true)
+	info["on_game"] = job._padel_game
+	_enter(info)
+	door._on_pixel_game([1, 0])
+	_ok(door._saved().has("open_deska_story") and save.keep.get(Trend.PADEL_GAMES_KEY, [0])[0] == 1,
+			"DESKA deciding point: the first game is recoverable")
+	save.snapshots.clear()
+	door.pixel.finished.emit(2, 0, {})
+	var decided := false
+	for cfg: ConfigFile in save.snapshots:
+		var court: Dictionary = cfg.get_value("keep", Door.KEY, {})
+		var games_kept: Array = cfg.get_value("keep", Trend.PADEL_GAMES_KEY, [])
+		var payable := games_kept == [2, 0, 51, {"road": 1400.0, "late": true, "flew": true}]
+		_ok(court.has("open_deska_story") or payable,
+				"DESKA deciding point: retiring the open match must leave a payable result in the same save")
+		decided = decided or (not court.has("open_deska_story") and payable)
+	_ok(decided, "DESKA deciding point: the final score and original payout terms are recoverable")
+	door.pixel._finish(2, 0)
+	door.wallet = purse
+	job.free()
+	save.free()
 
 
 ## A pixel match with the job's pay, played to its end through the door: the result card with the pay, a

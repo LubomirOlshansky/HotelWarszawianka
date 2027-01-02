@@ -2487,8 +2487,9 @@ static func add_tram_shelter(st: SurfaceTool, xf: Transform3D) -> void:
 	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var lit: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	for i in range(0, at.size(), 3):
+		# A painted case keeps its own colours when the street lights come on.
 		tri(st, xf * at[i], xf * at[i + 1], xf * at[i + 2], (xf.basis * normals[i]).normalized(), colours[i],
-				LIT_WINDOW if lit[i].x > 0.5 else FIXED)
+				Models.LIT_SIGN if lit[i].x > 0.5 else FIXED)
 
 
 const SIGN_FACE_SCALE := 1.20

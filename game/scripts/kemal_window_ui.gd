@@ -391,11 +391,13 @@ func _notification(what: int) -> void:
 		_pad_skip = false
 		win.skip_t = 0.0
 		_back_skip_until = -INF
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and not _leaving and win.phase < Win.Phase.PARAGON:
-		if _t < _back_skip_until:
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and not _leaving:
+		if win.phase == Win.Phase.PARAGON:
+			_tap()
+		elif win.phase < Win.Phase.PARAGON and _t < _back_skip_until:
 			_back_skip_until = -INF
 			win.skip()
-		else:
+		elif win.phase < Win.Phase.PARAGON:
 			_back_skip_until = _t + 2.0
 
 

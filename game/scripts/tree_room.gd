@@ -90,20 +90,27 @@ func use(buildings: Array, lod2: Array, lamps: Array, more_lamps: PackedFloat32A
 func _crowd(trees: Array) -> void:
 	_gone = {}
 	_twins = {}
-	var first := {}
-	var near := {}
+	var by_foot := {}
 	for i in range(0, trees.size() - 5, 6):
-		near.get_or_add(Vector2i(roundi(float(trees[i])), roundi(float(trees[i + 1]))), []).append(i)
 		var key := _key(trees[i], trees[i + 1])
-		if first.has(key):
-			_twins[i] = true  # the same row twice
-		first[key] = true
+		var previous: int = by_foot.get(key, -1)
+		if previous == -1:
+			by_foot[key] = i
+		elif _better_scan(trees, i, previous):
+			_twins[previous] = true
+			by_foot[key] = i
+		else:
+			_twins[i] = true
+	var scans := by_foot.values()
+	var near := {}
+	for i: int in scans:
+		near.get_or_add(Vector2i(roundi(float(trees[i])), roundi(float(trees[i + 1]))), []).append(i)
 		if _in_pole(Vector2(trees[i], trees[i + 1])):
-			_gone[key] = true
-	_conifers(trees)
+			_gone[_key(trees[i], trees[i + 1])] = true
+	_conifers(trees, scans)
 	# Against every taller tree, dropped or not, so that the order of the rows changes nothing.
 	var before := _gone.duplicate()
-	for i in range(0, trees.size() - 5, 6):
+	for i: int in scans:
 		var mine := Vector3(trees[i + 2], trees[i], trees[i + 1])
 		if before.has(_key(mine.y, mine.z)):
 			continue
@@ -113,13 +120,21 @@ func _crowd(trees: Array) -> void:
 				_gone[_key(other.y, other.z)] = true
 
 
+## Prefer the tallest scan of the same foot, then its crown dimensions, kind and exact foot.
+func _better_scan(trees: Array, candidate: int, previous: int) -> bool:
+	for offset: int in [2, 3, 4, 5, 0, 1]:
+		if trees[candidate + offset] != trees[previous + offset]:
+			return float(trees[candidate + offset]) > float(trees[previous + offset])
+	return false
+
+
 ## A conifer inside a broad crown: its dark tip stuck out of the yellow leaves (Rozbrat). The lower one goes.
-func _conifers(trees: Array) -> void:
+func _conifers(trees: Array, scans: Array) -> void:
 	var broad := {}
-	for i in range(0, trees.size() - 5, 6):
+	for i: int in scans:
 		if int(trees[i + 5]) != 1:
 			broad.get_or_add(Vector2i(floori(float(trees[i]) / TALL), floori(float(trees[i + 1]) / TALL)), []).append(i)
-	for i in range(0, trees.size() - 5, 6):
+	for i: int in scans:
 		if int(trees[i + 5]) != 1:
 			continue
 		var at := Vector2(trees[i], trees[i + 1])
@@ -199,7 +214,7 @@ func _in_pole(at: Vector2) -> bool:
 	return false
 
 
-## A tree the data lists twice: only its first row grows. `i` is the row's place in `trees`.
+## Whether this row was superseded by another scan of the same foot.
 func twin(i: int) -> bool:
 	return _twins.has(i)
 

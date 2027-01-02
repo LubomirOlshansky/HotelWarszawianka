@@ -20,13 +20,31 @@ func _arg(key: String) -> String:
 		if a.begins_with("--%s=" % key): return a.trim_prefix("--%s=" % key)
 	return ""
 
+static func prepare_output(out: String) -> Error:
+	if out.strip_edges().is_empty():
+		return ERR_INVALID_PARAMETER
+	var err := DirAccess.make_dir_recursive_absolute(out)
+	if err == OK and not DirAccess.dir_exists_absolute(out):
+		return ERR_CANT_CREATE
+	return err
+
+static func write_picture(image: Image, path: String) -> Error:
+	return image.save_png(path) if image != null else ERR_CANT_CREATE
+
 func _run() -> void:
+	var out := _arg("out")
+	var err := prepare_output(out)
+	if err != OK:
+		push_error("front_stage: give a writable --out directory (got %s, %s)" % [out, error_string(err)])
+		quit(1)
+		return
 	var t := Time.get_ticks_msec()
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var map := Fakes.BuilderMap.new()
 	var b: Array = data["bounds"]
 	map._roof_x0 = b[0]; map._roof_z0 = b[1]
 	map._roof_nx = ceili((b[2] - b[0]) / map.ROOF_CELL); map._roof_nz = ceili((b[3] - b[1]) / map.ROOF_CELL)
+	Landmarks.only_keys = _arg("sites").split(",")
 	var marks = Landmarks.new(map, data)
 	print("read ", Time.get_ticks_msec() - t, " ms"); t = Time.get_ticks_msec()
 	var mat := ShaderMaterial.new()
@@ -63,7 +81,6 @@ func _run() -> void:
 	for k in near: lamps.city_maps.attach(k, lamps.map_slices(k)); lamps.city_maps.show(k)
 	print("lamps ", Time.get_ticks_msec() - t, " ms"); t = Time.get_ticks_msec()
 	var cam := Camera3D.new(); cam.fov = 50.0; cam.far = 600.0; world.add_child(cam)
-	var out := _arg("out"); DirAccess.make_dir_recursive_absolute(out)
 	for night in [false, true]:
 		clock.set_mode(TimeOfDay.NIGHT if night else TimeOfDay.DAY, true)
 		env.background_color = Color("#0b1026") if night else Color("#a9cfe4")
@@ -73,6 +90,12 @@ func _run() -> void:
 			cam.position = Vector3(v[0], 6.5, v[1]) - ahead * 11.5
 			cam.look_at(cam.position + ahead * 10.0 + Vector3.DOWN * 10.0 * tan(deg_to_rad(17.0)))
 			for i in 2: await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png("%s/%s-%s.png" % [out, "night" if night else "day", p[0]])
+			var path := out.path_join("%s-%s.png" % ["night" if night else "day", p[0]])
+			err = write_picture(root.get_texture().get_image(), path)
+			if err != OK:
+				push_error("front_stage: could not save %s (%s)" % [path, error_string(err)])
+				map.free()
+				quit(1)
+				return
 	print("pictures ", Time.get_ticks_msec() - t, " ms")
 	map.free(); quit()

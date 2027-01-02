@@ -13,6 +13,8 @@ const BODIES := [
 	["compact_suv", "coupe_crossover", "mpv"],
 ]
 const CABINS := 3
+## Chassis and cabin of the pickup in BODIES.
+const PICKUP := Vector2i(2, 2)
 const LIMIT := 12
 ## Traffic.Kind.CAR. Row shares the render fields without importing traffic.gd.
 const CAR := 0
@@ -39,6 +41,8 @@ static var off := false
 static var log_on := false
 static var _log := PackedInt32Array([0, 0, 0])
 static var _meshes: Array[ArrayMesh] = []
+## Chassis * CABINS + cabin: where the roof starts, metres up.
+static var _roofs := {}
 
 var batches: Array[MultiMesh] = []
 ## An empty batch still costs a draw in every pass, so its node hides.
@@ -103,6 +107,15 @@ static func body(chassis: int, cabin: int) -> Models.Shape:
 		return Models.Shape.new()
 	# Loaded here and not preloaded: traffic.gd is in main.tscn's script chain (check_load_memory.gd).
 	return load("res://scripts/show_cars.gd")._shape(spec, true)
+
+
+static func roof(chassis: int, cabin: int) -> float:
+	var key := chassis * CABINS + cabin
+	if not _roofs.has(key):
+		var spec: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + String(BODIES[chassis][cabin]) + ".json"))
+		## The cabin's rings from the front: the second is the roof's front edge, its last number the height.
+		_roofs[key] = float(spec["cabin"][1][4]) if spec is Dictionary else 1.5
+	return _roofs[key]
 
 
 static func family_mesh(cabin: int) -> ArrayMesh:
@@ -174,8 +187,9 @@ func upload(most: int, drivers: Array, camera: Camera3D, far: PackedFloat32Array
 			_on = false
 		return
 	_on = true
-	if _tick == 0:
-		_most = mini(most, LIMIT)
+	var cap := mini(most, LIMIT)
+	if _tick == 0 or cap != _most:
+		_most = cap
 		_pick(drivers, camera)
 	_tick = (_tick + 1) % PICK_EVERY
 	_counts.fill(0)

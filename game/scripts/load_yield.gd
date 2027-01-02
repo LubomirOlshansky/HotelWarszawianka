@@ -51,10 +51,10 @@ static var _first := false
 ## Nothing Phone (2026-12-31). So from the title on they are read on a worker, LATE_AT_ONCE at a time; a
 ## `load` that comes before its script is in waits for it as it always did. A script missing here is only slower.
 const LATE: Array[String] = ["missions", "promo_mode", "rivals", "rides", "eggs", "plac_zamkowy_life",
-		"napkin", "tape", "landmarks/jarmark", "trend_job", "tajny_klient", "old_tram", "campus_cart", "street_meet", "boat_race",
+		"napkin", "landmarks/jarmark", "trend_job", "tajny_klient", "campus_cart", "street_meet", "boat_race",
 		"shisha", "ev_tow", "striker_lift", "cow_lift", "speaker_lift", "drift_event", "chair_race", "river_race",
 		"vipkac_shop", "vipkac_drop", "closed_race", "rally", "wedding", "bus_tour", "boar_rush", "toilet_run", "taken_way",
-		"story_quests", "bar_crawl", "roundup_job", "packs", "fans", "event_day", "wellness", "crash_scenes", "daring", "roof_cargo", "kamikaze_taxi", "road_life"]
+		"story_quests", "bar_crawl", "roundup_job", "event_day", "wellness", "crash_scenes", "daring", "roof_cargo", "kamikaze_taxi", "road_life"]
 ## Two, so that the next is under way when the title's frame comes that asks for more; not all, as each
 ## would hold a worker while it waits for the one the engine compiles.
 const LATE_AT_ONCE := 2
@@ -129,16 +129,94 @@ static func _settle_one() -> void:
 static func settled() -> bool:
 	if _settlers.is_empty():
 		return true
-	if _settling > 0:
-		if Time.get_ticks_msec() - _settle_from <= SETTLE_MOST_MS:
-			return false
-		for task in _settlers:
-			if not WorkerThreadPool.is_task_completed(task):
-				return true  # the limit: whoever waits goes on, `after_build` collects them later
+	# The deadline limits how long a worker holds a slot. Shader callers still wait for every task.
 	for task in _settlers:
-		WorkerThreadPool.wait_for_task_completion(task)  # each has only its last 5 ms to go
+		if not WorkerThreadPool.is_task_completed(task):
+			return false
+	for task in _settlers:
+		WorkerThreadPool.wait_for_task_completion(task)
 	_settlers.clear()
 	return true
+
+
+## One small copy of every kind of thing in the city, drawn before the drive. A kind is what the engine makes a
+## pipeline for: a shader, its mesh's vertex layout and what each instance carries. The engine makes one the first
+## time a kind is SEEN, so a joke poster, a bench and a shop's screen each made theirs in the middle of a drive, and
+## the Nothing Phone stood still for 78 to 173 ms at the poster (2026-12-31). The city has far more kinds than the
+## start's view shows; hidden things count too, as most only wait to be near.
+## Under the title's build, and in the phones' measured drives, which start without one.
+static func draw_kinds(view: SubViewport, flags: RefCounted) -> void:
+	if DisplayServer.get_name() == "headless" or flags.no_kinds or not (on or flags.view_bench != ""):
+		return
+	var from := Time.get_ticks_msec()
+	var before := pipeline_counts()
+	var cam := view.get_camera_3d()
+	var stand := Node3D.new()
+	for copy in kinds_in(view):
+		stand.add_child(copy)
+	cam.add_child(stand)
+	stand.position.z = -maxf(1.0, cam.near * 2.0)
+	stand.scale = Vector3.ONE * KIND_SCALE
+	var mode := view.render_target_update_mode
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS  # drawn even while nothing shows the view
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await RenderingServer.frame_post_draw
+	view.render_target_update_mode = mode
+	print("pipelines: %d kinds drawn in %d ms · %s" % [stand.get_child_count(), Time.get_ticks_msec() - from, pipelines_line("with them", before)])
+	stand.queue_free()
+
+
+## Even a 512 m sector is then smaller than a pixel of it.
+const KIND_SCALE := 0.0001
+
+
+## A copy of the first of each kind under `root`, shown or not. Skinned meshes are left out: a copy would need
+## its skeleton.
+static func kinds_in(root: Node) -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	var seen := {}
+	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		var single := node as MeshInstance3D
+		var many: MultiMesh = (node as MultiMeshInstance3D).multimesh if node is MultiMeshInstance3D else null
+		var mesh: Mesh = many.mesh if many != null else (single.mesh if single != null and single.skin == null else null)
+		if mesh == null:
+			continue
+		var fresh := false
+		for i in mesh.get_surface_count():
+			var mat: Material = node.material_override
+			if mat == null and single != null:
+				mat = single.get_surface_override_material(i)
+			if mat == null:
+				mat = mesh.surface_get_material(i)
+			var look: Object = (mat as ShaderMaterial).shader if mat is ShaderMaterial else mat
+			var kind := [look, (mesh as ArrayMesh).surface_get_format(i) if mesh is ArrayMesh else 0, node.cast_shadow,
+					many != null, many != null and many.use_colors, many != null and many.use_custom_data]
+			fresh = fresh or not seen.has(kind)
+			seen[kind] = true
+		if not fresh:
+			continue
+		var copy: GeometryInstance3D
+		if many != null:
+			var one := MultiMesh.new()
+			one.transform_format = many.transform_format
+			one.use_colors = many.use_colors
+			one.use_custom_data = many.use_custom_data
+			one.mesh = mesh
+			one.instance_count = 1
+			if one.transform_format == MultiMesh.TRANSFORM_3D:
+				one.set_instance_transform(0, Transform3D.IDENTITY)
+			copy = MultiMeshInstance3D.new()
+			(copy as MultiMeshInstance3D).multimesh = one
+		else:
+			copy = MeshInstance3D.new()
+			(copy as MeshInstance3D).mesh = mesh
+			for i in mesh.get_surface_count():
+				(copy as MeshInstance3D).set_surface_override_material(i, single.get_surface_override_material(i))
+		copy.material_override = node.material_override
+		copy.cast_shadow = node.cast_shadow
+		copy.extra_cull_margin = 16.0
+		out.append(copy)
+	return out
 
 
 ## Whether the engine started with no saved pipelines: `driver` is the rendering driver, `noted` whether
@@ -505,8 +583,32 @@ static func begin() -> void:
 	_last_ms = Time.get_ticks_msec()
 
 
-static func finish() -> void:
+## Vulkan hands graphics memory to the engine in blocks of up to 256 MB, and a phone clears each one as it gives it. The
+## city after a launch fills its blocks nearly to the brim, so the next block came with the first map sectors of the
+## drive, and the game stood still until it was there: 64 to 92 ms about 3.5 s in on the Nothing Phone, more on a new
+## player's first drive (2027-01-02). Room for that growth is asked for here, under the loading bar, and given back,
+## all but the last piece: an empty block would go back too. Only what a drive takes in its first seconds anyway.
+const ROOM_MB := 64
+static var _room := RID()
+static func make_room() -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd == null or _room.is_valid() or RenderingServer.get_current_rendering_driver_name() != "vulkan":
+		return
+	var t0 := Time.get_ticks_msec()
+	var held: Array[RID] = []
+	for i: int in ROOM_MB:
+		held.append(rd.vertex_buffer_create(1 << 20))
+	_room = held.pop_back()
+	for rid: RID in held:
+		if rid.is_valid():
+			RenderingServer.call_on_render_thread(rd.free_rid.bind(rid))
+	print("graphics memory: room for %d MB in %d ms" % [ROOM_MB, Time.get_ticks_msec() - t0])
+
+
+static func finish(room := true) -> void:
 	on = false
+	if room:
+		make_room()
 	if not _late_left.is_empty() or not _late_coming.is_empty():
 		print("loading bar: %d scripts still to be read beside the build" % (_late_left.size() + _late_coming.size()))
 	_late_left.clear()
@@ -585,6 +687,9 @@ static func after_build() -> void:
 
 ## The game goes (a quit, a restart of its scene; the streamer says so): nothing of ours is left on the workers.
 static func let_go() -> void:
+	if _room.is_valid():
+		RenderingServer.call_on_render_thread(RenderingServer.get_rendering_device().free_rid.bind(_room))
+		_room = RID()
 	_settling = 0
 	for task in _settlers:
 		WorkerThreadPool.wait_for_task_completion(task)

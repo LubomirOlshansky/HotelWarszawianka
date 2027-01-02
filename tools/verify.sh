@@ -1259,19 +1259,25 @@ opening_play() {
 	local -a pids picks=(story boars)
 	for pick in $picks; do
 		# playtest.py gives each game its own user data folder.
-		GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
+		GODOT=$(command -v $GODOT) OPENING_GODOT_LOG="$logs/opening-play-$pick-godot.log" \
+			limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > "$logs/opening-play-$pick.log" 2>&1 &
 		pids+=($!)
 	done
-	local i code
+	local i code detail_log engine_log
 	for i in {1..$#picks}; do
 		pick=$picks[$i] code=0
 		wait $pids[$i] || code=$?
 		local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
-		local line=$(grep -m1 '^opening-play: ' $logs/opening-play-$pick.log)
+		detail_log="$logs/opening-play-$pick.log"
+		local line=$(grep -m1 '^opening-play: ' "$detail_log")
 		if (( code == 0 )) && [[ $line == 'opening-play: OK '* ]]; then
 			row PASS "opening-play $pick" $secs "${line#opening-play: OK }"
 		else
-			row FAIL "opening-play $pick" $secs "exit $code: ${line:-no verdict line} ($logs/opening-play-$pick.log)"
+			engine_log="$logs/opening-play-$pick-godot.log"
+			if (( code >= 132 && code <= 139 )) && [[ -f $engine_log ]]; then
+				detail_log=$engine_log
+			fi
+			row FAIL "opening-play $pick" $secs "exit $code: ${line:-no verdict line} ($detail_log)"
 		fi
 	done
 }

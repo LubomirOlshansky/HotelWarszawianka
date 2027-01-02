@@ -838,7 +838,7 @@ func _check_first_launch() -> void:
 	if early < main_text.find("LoadYield.warm_start(sv)") or early > main_text.find("LoadYield.tick(\"time of day\")"):
 		problems.append("loading bar: a first launch does not ask for the shaders behind the car beside the build")
 	var settle := main_text.find("LoadYield.settle()")
-	if settle < main_text.find("eyes.prepare_cabin(cam") or settle > main_text.find("LoadYield.finish()"):
+	if settle < main_text.find("eyes.prepare_cabin(cam") or settle > main_text.find("LoadYield.finish("):
 		problems.append("loading bar: the build's end does not wait for the shaders it asked for before the view takes them")
 	# What was asked for is collected after the build, whichever view the player keeps, and when the game goes.
 	LoadYield._late_left = LoadYield.LATE.slice(0, 1)
@@ -863,6 +863,43 @@ func _check_first_launch() -> void:
 	LoadYield.let_go()
 	if not held_back or not LoadYield._settlers.is_empty() or Time.get_ticks_msec() - LoadYield._settle_from > 2000:
 		problems.append("loading bar: the wait for the shaders does not hold, or outlives the game")
+	_shader_deadline()
+	# A copy of every kind of thing is drawn before the drive: a hidden one too, a second of a kind not again.
+	var things := Node3D.new()
+	var plain := PlaneMesh.new()
+	var arrays := plain.get_mesh_arrays()
+	arrays[Mesh.ARRAY_TEX_UV] = null
+	var bare := ArrayMesh.new()
+	bare.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var full := ArrayMesh.new()
+	full.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, plain.get_mesh_arrays())
+	var poster: Shader = load("res://shaders/poster.gdshader")
+	for mesh: Mesh in [bare, full, full]:
+		var one := MeshInstance3D.new()
+		one.mesh = mesh
+		one.material_override = ShaderMaterial.new()
+		(one.material_override as ShaderMaterial).shader = poster
+		one.visible = mesh == bare
+		things.add_child(one)
+	for coloured: bool in [false, true, true]:
+		var many := MultiMeshInstance3D.new()
+		many.multimesh = MultiMesh.new()
+		many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		many.multimesh.use_colors = coloured
+		many.multimesh.mesh = full
+		many.material_override = (things.get_child(0) as MeshInstance3D).material_override
+		things.add_child(many)
+	var copies := LoadYield.kinds_in(things)
+	if copies.size() != 4:
+		problems.append("loading bar: %d kinds of things are drawn before the drive, not the 4 there are" % copies.size())
+	for copy in copies:
+		if not copy.visible or copy.material_override == null:
+			problems.append("loading bar: a kind's copy is hidden or has lost its material")
+		copy.free()
+	things.free()
+	var kinds_at := main_text.find("LoadYield.draw_kinds(sv")
+	if kinds_at < main_text.find("eyes.prepare_cabin(cam") or kinds_at > settle:
+		problems.append("loading bar: the kinds are not drawn between the build's last step and the wait for their shaders")
 	_check_late_scripts(main_text)
 	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
 	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
@@ -920,6 +957,10 @@ func _check_first_launch() -> void:
 	if not ProjectSettings.has_setting(LoadYield.SAVE_SIZE):
 		problems.append("loading bar: no project setting %s" % LoadYield.SAVE_SIZE)
 	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
+	# The drive's first block of graphics memory is asked for under the bar, and a piece of it stays: an empty block
+	# goes back to the driver, and the drive would stop for it again. No driver here to ask.
+	if not main_text.contains("LoadYield.finish(not flags.no_room)") or not src.contains("_room = held.pop_back()"):
+		problems.append("loading bar: the drive's first graphics memory is not asked for, and kept, under the bar")
 	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
 		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
 	if src.contains("rd.free_rid(") or not src.contains("call_on_render_thread(rd.free_rid"):
@@ -942,6 +983,28 @@ func _save_pipes(path: String, mark: int, told: int, more: int, driver: int) -> 
 	file.close()
 
 
+## A queued worker can outlive the deadline on a slow phone. Hold a real task there without waiting 20 seconds.
+func _shader_deadline() -> void:
+	var hold := Semaphore.new()
+	LoadYield._settling = 1
+	LoadYield._settle_from = Time.get_ticks_msec() - LoadYield.SETTLE_MOST_MS - 1
+	var task := WorkerThreadPool.add_task(hold.wait)
+	LoadYield._settlers.append(task)
+	var pending := not LoadYield.settled()
+	hold.post()
+	var until := Time.get_ticks_msec() + 2000
+	while not WorkerThreadPool.is_task_completed(task) and Time.get_ticks_msec() < until:
+		OS.delay_msec(1)
+	var ready := LoadYield.settled() and LoadYield._settlers.is_empty()
+	LoadYield.let_go()
+	if not pending:
+		problems.append("loading bar: shader readiness opens past the deadline with a worker still pending")
+	if not ready:
+		problems.append("loading bar: shader readiness does not open and collect the worker after completion")
+	if pending and ready:
+		print("loading bar: shader readiness holds past the deadline until the last worker completes")
+
+
 ## Scan main.gd's load calls, including named script paths, so a new startup load needs a LATE entry
 ## or an explicit reason it is outside the queue.
 func _check_late_scripts(main_text: String) -> void:
@@ -955,37 +1018,48 @@ func _check_late_scripts(main_text: String) -> void:
 	}
 	# _build_places calls jarmark_rides.gd, which loads the kit; road_life.gd's setup loads the other two.
 	var indirect := {"landmarks/jarmark": true, "roof_cargo": true, "kamikaze_taxi": true}
-	var paths := {}
 	var path_const := RegEx.create_from_string('(?m)^const ([A-Z_0-9]+)\\s*:?=\\s*"res://scripts/([\\w/]+)\\.gd"')
-	for hit: RegExMatch in path_const.search_all(main_text):
-		paths[hit.get_string(1)] = hit.get_string(2)
-	var loaded := {}
-	var preloaded := {}
-	var script_call := RegEx.create_from_string('#[^\\n]*|\\b(preload|load)\\s*\\(\\s*(?:"res://scripts/([\\w/]+)\\.gd"|([A-Z_0-9]+))\\s*\\)')
-	for hit: RegExMatch in script_call.search_all(main_text):
-		var name := hit.get_string(2)
-		if name.is_empty():
-			name = paths.get(hit.get_string(3), "")
-		if name.is_empty():
-			continue
-		if hit.get_string(1) == "preload":
-			preloaded[name] = true
-		else:
-			loaded[name] = true
+	var script_call := RegEx.create_from_string('#[^\\n]*|\\b(preload|load)\\s*\\(\\s*(?:"res://scripts/([\\w/]+)\\.gd"|([A-Z_0-9]+))\\s*\\)|\\b(extends)\\s+"res://scripts/([\\w/]+)\\.gd"')
+	var loaded := _script_calls(main_text, path_const, script_call, true)
+	var startup := {"main": true}
+	var todo: Array[String] = ["main"]
+	while not todo.is_empty():
+		var source := FileAccess.get_file_as_string("res://scripts/%s.gd" % todo.pop_back())
+		for name: String in _script_calls(source, path_const, script_call, false):
+			if not startup.has(name):
+				startup[name] = true
+				todo.append(name)
 	for name: String in loaded:
-		if name not in LoadYield.LATE and not exceptions.has(name):
+		if name not in LoadYield.LATE and not startup.has(name) and not exceptions.has(name):
 			problems.append("loading bar: main.gd loads %s but it is missing from LoadYield.LATE" % name)
 	for hit: RegExMatch in RegEx.create_from_string('LoadYield\\.tick\\("[^"]*", "([^"]*)"\\)').search_all(main_text):
 		if hit.get_string(1) not in LoadYield.LATE:
 			problems.append("loading bar: main.gd waits for %s, which is not in LoadYield.LATE, so it doesn't wait" % hit.get_string(1))
 	for late: String in LoadYield.LATE:
 		var path := "res://scripts/%s.gd" % late
-		if preloaded.has(late):
-			problems.append("loading bar: main.gd preloads %s, which is also in LoadYield.LATE" % path)
+		if startup.has(late):
+			problems.append("loading bar: main.gd already reaches %s at startup, but LoadYield.LATE requests it again" % path)
 		if not ResourceLoader.exists(path):
 			problems.append("loading bar: %s is to be read beside the build and is not there" % path)
 		elif not loaded.has(late) and not indirect.has(late):
 			problems.append("loading bar: main.gd does not load %s any more" % path)
+
+
+## Runtime loads are used by the build. Preloads and script bases are needed as a script is read.
+func _script_calls(source: String, path_const: RegEx, script_call: RegEx, runtime: bool) -> Dictionary:
+	var paths := {}
+	for hit: RegExMatch in path_const.search_all(source):
+		paths[hit.get_string(1)] = hit.get_string(2)
+	var found := {}
+	for hit: RegExMatch in script_call.search_all(source):
+		if runtime != (hit.get_string(1) == "load"):
+			continue
+		var name := hit.get_string(2)
+		if name.is_empty():
+			name = hit.get_string(5) if hit.get_string(4) == "extends" else paths.get(hit.get_string(3), "")
+		if not name.is_empty():
+			found[name] = true
+	return found
 
 
 func _zeros(n: int) -> PackedByteArray:

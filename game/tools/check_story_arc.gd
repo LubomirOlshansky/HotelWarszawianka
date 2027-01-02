@@ -134,14 +134,15 @@ func _initialize() -> void:
 	# The friends' napkin lines: written once, from chapter 2, every chapter has one.
 	var nap := {}
 	_expect(not StoryArc.write_napkin(nap, "tajny") and nap.is_empty(), "the opening's line is Kebabulo's own: no write")
-	StoryArc.defer_napkin(nap, "padel")
-	# The save keeps [intro] as whole numbers, so an id written there came back as "0".
-	nap["qnap_due"] = int(nap["qnap_due"])
-	_expect(StoryArc.napkin_due(nap) == "padel", "CH-08 the owed note survives the save's numbers")
+	nap[StoryArc.NAPKIN_DUE] = StoryArc.number("padel")
+	StoryArc.defer_napkin(nap, "boat")
+	_expect(StoryArc.napkin_due(nap) == "padel", "CH-08 the old numbered debt survives and comes before a later one")
 	_expect(StoryArc.write_napkin(nap, "padel") and nap.has(StoryArc.NAPKIN_KEY + "padel"), "padel's line is written once")
-	_expect(not nap.has("qnap_due"), "CH-08 writing the napkin clears the pending note")
+	_expect(not nap.has(StoryArc.NAPKIN_DUE) and StoryArc.napkin_due(nap) == "boat",
+			"CH-08 acknowledging one note keeps the other chapter's debt")
+	_expect(StoryArc.write_napkin(nap, "boat") and StoryArc.napkin_due(nap) == "", "CH-08 the second debt can be acknowledged")
 	_expect(not StoryArc.write_napkin(nap, "padel"), "and never twice")
-	_expect(not StoryArc.write_napkin(nap, "nope") and nap.size() == 1, "a non-chapter writes nothing")
+	_expect(not StoryArc.write_napkin(nap, "nope") and not nap.has(StoryArc.NAPKIN_KEY + "nope"), "a non-chapter writes nothing")
 	for r: Dictionary in StoryArc.rows(intro, jobs):
 		_expect(str(r["napkin"][0]) != "" and str(r["napkin"][1]) != "", "%s's row carries its napkin line" % r["id"])
 

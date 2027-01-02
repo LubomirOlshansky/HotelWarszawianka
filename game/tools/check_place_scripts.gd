@@ -36,6 +36,7 @@ extends SceneTree
 const Places := preload("res://scripts/places.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const TrasaWz := preload("res://scripts/trasa_wz.gd")
 const Weather := preload("res://scripts/weather.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
 const Models := preload("res://scripts/models.gd")
@@ -210,6 +211,7 @@ func _initialize() -> void:
 	_shared_scripts_held()
 	var map := Fakes.BuilderMap.new()
 	map.data = data
+	_nowy_zjazd_plate(map)
 	var places := Places.new()
 	places.name = "Places"
 	_build_and_count(places, map, ctx)
@@ -234,6 +236,32 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## Build the Trasa W-Z sign post at each tier. Its white lettering must cover more of the plate on Low.
+func _nowy_zjazd_plate(map: Node3D) -> void:
+	var areas: Array[float] = []
+	for low: bool in [false, true]:
+		var place := TrasaWz.new()
+		place.map = map
+		place.ctx = {"low": low}
+		place._st = SurfaceTool.new()
+		place._st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		place._plate_post(Vector2(-636.8, -1397.2), TrasaWz.FACE_WEST)
+		var arrays := place._st.commit_to_arrays()
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var area := 0.0
+		for i in range(0, verts.size(), 3):
+			if colours[i].is_equal_approx(Color("#f2f2ee")):
+				area += (verts[i + 1] - verts[i]).cross(verts[i + 2] - verts[i]).length() * 0.5
+		areas.append(area)
+		place.free()
+	if areas[0] <= 0.0 or areas[1] <= areas[0]:
+		problems.append("Nowy Zjazd plate: Low lettering must cover more area (Low %.3f m², upper tier %.3f m²)" % [areas[1], areas[0]])
+		print("check_place_scripts: FAIL: " + problems.back())
+	else:
+		print("check_place_scripts: Nowy Zjazd lettering area %.3f m² on Low, %.3f m² on upper tiers" % [areas[1], areas[0]])
 
 
 ## The hand-placed figures keep their bodies clear of the ground-level road ribbons.

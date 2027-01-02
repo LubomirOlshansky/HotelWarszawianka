@@ -91,7 +91,8 @@ class Rest:
 
 
 class RestHud extends Fakes.Hud:
-	var messages := Rest.new()
+	func _init() -> void:
+		messages = Rest.new()
 
 
 ## The rivals as garage.gd `car_races` asks them.
@@ -362,7 +363,33 @@ func _check_forecourt_during_opening() -> void:
 	game.tajny = preload("res://scripts/tajny_klient.gd").new()
 	world.add_child(game.tajny)
 	game.activities.add(game.tajny)
+	game.hud.full_map = FullMap.new()
+	game.hud.add_child(game.hud.full_map)
+	game._wire_full_map()
 	game.tajny.phase = game.tajny.Phase.RUN
+	car.global_position = apron + Vector3(Garage.RING + 2.0, 0, 0)
+	game.tajny.stage = game.tajny.Stage.TO_PALM
+	_expect("the map permits MOJE AUTO on the drive to the Palm", game.hud.full_map.my_car_block.call(), [])
+	game._open_my_car()
+	_expect("MOJE AUTO opens on the drive to the Palm", game.garage.is_open(), true)
+	game.garage.close_card()
+	game.tajny.stage = game.tajny.Stage.RACE
+	for count: float in [3.0, 0.0]:
+		game.tajny._count = count
+		var label := "countdown" if count > 0.0 else "race"
+		var refusal: Array = game.hud.full_map.my_car_block.call()
+		_expect("the map explains why MOJE AUTO waits during Tajny's " + label, refusal.is_empty(), false)
+		game._open_my_car()
+		_expect("MOJE AUTO blocks Tajny's " + label, game.garage.is_open(), false)
+		if game.garage.is_open():
+			game.garage.close_card()
+	game.tajny.stage = game.tajny.Stage.PAYOFF
+	_expect("the map releases MOJE AUTO after Tajny's race", game.hud.full_map.my_car_block.call(), [])
+	game._open_my_car()
+	_expect("MOJE AUTO opens after Tajny's race", game.garage.is_open(), true)
+	game.garage.close_card()
+	game.tajny.stage = game.tajny.Stage.NONE
+	car.global_position = apron
 	game.garage.tick()
 	_expect("forecourt: no garage offer during Tajny klient", game.hud.card_is(game.garage), false)
 	game.tajny.phase = game.tajny.Phase.IDLE

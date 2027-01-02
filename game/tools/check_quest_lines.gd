@@ -27,7 +27,8 @@ const CourierRace := preload("res://scripts/courier_race.gd")
 
 
 class OrderHud extends Fakes.Hud:
-	var messages := Main.Messages.new()
+	func _init() -> void:
+		messages = Main.Messages.new()
 	var quest_focus := false
 
 	var arrow := false

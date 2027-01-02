@@ -6,11 +6,17 @@ extends RefCounted
 ## nearest dry ground; INF when nothing is free (every caller keeps the car where it is or retries).
 ## Moved out of main.gd with collision plan PR 1 (C04: soft parked cars were missed).
 
-const PLACEMENT_BOX := Vector3(2.2, 1.0, 4.4)
+const PLACEMENT_MARGIN := 0.4
 const PLACEMENT_Y := 0.9
 const PLACEMENT_REACH := 24.0
 const PLACEMENT_STEP := 4.0
 const PLACEMENT_SAMPLES := 12
+
+
+## The room `car` needs: its own footprint (`car.half`) and PLACEMENT_MARGIN.
+static func box_size(car: PhysicsBody3D) -> Vector3:
+	var half: Vector2 = car.get("half")
+	return Vector3(half.x * 2.0 + PLACEMENT_MARGIN, 1.0, half.y * 2.0 + PLACEMENT_MARGIN)
 
 
 ## `blockers` are nodes with `overlaps_car_box(pose, size)` whose bodies may be off (traffic,
@@ -29,7 +35,7 @@ static func _rings(car: PhysicsBody3D, map: Node, blockers: Array, p: Vector3, y
 	var space := car.get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
-	box.size = PLACEMENT_BOX
+	box.size = box_size(car)
 	query.shape = box
 	query.exclude = [car.get_rid()]
 	var r := 0.0

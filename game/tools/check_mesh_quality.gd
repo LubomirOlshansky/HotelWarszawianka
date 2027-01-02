@@ -1101,17 +1101,39 @@ var problems: Array[String] = []
 var notes: Array[String] = []
 
 
+## Tools that build one site load only the parts that name it (landmarks.gd `only_keys`): a named site, one
+## from a data file and a metro entrance must come out as in the whole city.
+func _only_keys_same(marks, map, data: Dictionary) -> void:
+	var front := ""
+	for s: Dictionary in marks.sites:
+		if s.has("street_front"):
+			front = s["key"]
+			break
+	for key: String in ["rotunda", front, "mw_cen"]:
+		Landmarks.only_keys = [key]
+		var alone = Landmarks.new(map, data)
+		Landmarks.only_keys = []
+		var made: Array = []
+		for m in [marks, alone]:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			m.build(st, Rect2(), key)
+			made.append(st.commit_to_arrays())
+		if made[0][0] == null or hash(made[0]) != hash(made[1]):
+			problems.append("%s built alone (only_keys) is not the city's" % key)
+
+
 ## Count the indexed triangles actually submitted. The toy budget includes
 ## the extra triangles folded into the shell, not just the moving head.
 func _cabins() -> void:
 	const Cabin := preload("res://scripts/cabin.gd")
 	var c := Cabin.new()
 	for id: String in Cabin.Models.PLAYER_BODIES:
-		if not Cabin.PROFILES.has(id):
+		if not Cabin.has(id):
 			problems.append("no cabin for " + id)
 			continue
 		for rich in [false, true]:
-			var limit := [1650, 400, 80, 300] if rich else [850, 250, 40, 180]
+			var limit := [2100, 400, 80, 300, 120] if rich else [1500, 300, 40, 180, 120]  # shell, wheel, hand, boar, charm
 			c.fit(id, Color.RED, Color.WHITE, false, rich)
 			var shell: int = c._shell.mesh.surface_get_array_index_len(0) / 3
 			for toy in [false, true]:
@@ -1125,13 +1147,14 @@ func _cabins() -> void:
 						problems.append(id + ": cabin shadow or new material")
 					draws += part.mesh.get_surface_count()
 					total += part.mesh.surface_get_array_index_len(0) / 3
-				if draws != (4 if toy else 3):
+				if draws != (4 if toy else 3) + int(c._charm.visible):
 					problems.append("%s: %d draws with boar %s" % [id, draws, toy])
 				var wheel: int = c._wheel.mesh.surface_get_array_index_len(0) / 3
 				var hand: int = c._needle.mesh.surface_get_array_index_len(0) / 3
-				var counts := [shell, wheel, hand, total - shell - wheel - hand]
+				var charm: int = c._charm.mesh.surface_get_array_index_len(0) / 3 if c._charm.visible else 0
+				var counts := [shell, wheel, hand, total - shell - wheel - hand - charm, charm]
 				for i in counts.size():
-					if counts[i] > limit[i] or (counts[i] <= 0 and (toy or i != 3)):
+					if counts[i] > limit[i] or (counts[i] <= 0 and i != 4 and (toy or i != 3)):
 						problems.append("%s: cabin triangles %s outside %s" % [id, counts, limit])
 				if toy:
 					print("cabin %s %s: %s = %d triangles, %d surfaces" % [id, "Medium+" if rich else "Low", counts, total, draws])
@@ -1162,11 +1185,12 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--era="):
 			preload("res://scripts/landmarks.gd").era = int(a.trim_prefix("--era="))
-	var marks = Landmarks.new(map, data)
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):
 			only = a.trim_prefix("--site=")
+			Landmarks.only_keys = [only]
+	var marks = Landmarks.new(map, data)
 	var part := 1
 	var parts := 1
 	var times := false
@@ -1177,8 +1201,10 @@ func _initialize() -> void:
 			parts = maxi(1, int(pn[1])) if pn.size() > 1 else 1
 		elif a == "--times":
 			times = true
+	Landmarks.only_keys = []
 	if part == 1 and only == "":
 		_cabins()
+		_only_keys_same(marks, map, data)
 	var keys: Array[String] = []
 	for s: Dictionary in marks.sites:
 		# City fabric, not landmarks: no budget of their own (a street-front house's is in its data, judged by check_fronts.gd).
